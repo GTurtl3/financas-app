@@ -1,0 +1,26 @@
+# Dependências e Variáveis de Ambiente
+node_modules/
+.env
+.env.local
+
+# Bases de Dados SQLite Locais (Privacidade)
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+data/
+
+# Extratos Bancários e Ficheiros Importados (Privacidade)
+*.csv
+*.xlsx
+*.xls
+uploads/
+imports/
+
+# Builds e Logs
+dist/
+build/
+logs/
+*.log
+.DS_Store

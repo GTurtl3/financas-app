@@ -1,0 +1,117 @@
+-- Configuração Inicial
+PRAGMA foreign_keys = ON;
+
+-- 1. Contas Financeiras (valores monetários em cêntimos)
+CREATE TABLE IF NOT EXISTS accounts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE,
+  type TEXT NOT NULL CHECK (type IN ('BANK', 'REVOLUT', 'CASH')),
+  parser_type TEXT NOT NULL DEFAULT 'MANUAL' CHECK (parser_type IN ('SANTANDER', 'REVOLUT', 'MANUAL')),
+  initial_balance INTEGER NOT NULL DEFAULT 0,
+  currency TEXT NOT NULL DEFAULT 'EUR',
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 2. Categorias
+CREATE TABLE IF NOT EXISTS categories (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE,
+  type TEXT NOT NULL CHECK (type IN ('EXPENSE', 'INCOME')),
+  color TEXT NOT NULL DEFAULT '#64748B',
+  icon TEXT NOT NULL DEFAULT 'tag',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 3. Regras de Auto-categorização
+CREATE TABLE IF NOT EXISTS categorization_rules (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  keyword TEXT NOT NULL,
+  match_type TEXT NOT NULL DEFAULT 'CONTAINS' CHECK (match_type IN ('CONTAINS', 'EXACT', 'STARTS_WITH')),
+  category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+  auto_type TEXT CHECK (auto_type IN ('EXPENSE', 'INCOME', 'TRANSFER', 'REFUND', 'DEBT_SETTLEMENT')),
+  account_id INTEGER REFERENCES accounts(id) ON DELETE CASCADE,
+  priority INTEGER NOT NULL DEFAULT 10,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 4. Movimentos Financeiros (amount em cêntimos: negativo = saída, positivo = entrada)
+CREATE TABLE IF NOT EXISTS transactions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE RESTRICT,
+  category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+  date TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  description TEXT NOT NULL,
+  notes TEXT,
+  type TEXT NOT NULL CHECK (type IN ('EXPENSE', 'INCOME', 'TRANSFER', 'REFUND', 'DEBT_SETTLEMENT')),
+  linked_transaction_id INTEGER REFERENCES transactions(id) ON DELETE SET NULL,
+  external_hash TEXT,
+  source TEXT NOT NULL DEFAULT 'MANUAL' CHECK (source IN ('IMPORT', 'MANUAL')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 5. Quarentena de Importação (evita duplicados entre extratos e na própria quarentena)
+CREATE TABLE IF NOT EXISTS import_quarantine (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  description TEXT NOT NULL,
+  suggested_category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+  suggested_type TEXT NOT NULL DEFAULT 'EXPENSE' CHECK (suggested_type IN ('EXPENSE', 'INCOME', 'TRANSFER', 'REFUND', 'DEBT_SETTLEMENT')),
+  matched_transaction_id INTEGER REFERENCES transactions(id) ON DELETE SET NULL,
+  reason TEXT NOT NULL DEFAULT 'POTENTIAL_DUPLICATE' CHECK (reason IN ('EXACT_HASH', 'SIMILAR_MOVEMENT')),
+  external_hash TEXT NOT NULL,
+  raw_data TEXT,
+  status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'IGNORED', 'IMPORTED')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  resolved_at TEXT
+);
+
+-- 6. Pessoas
+CREATE TABLE IF NOT EXISTS people (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE,
+  match_keywords TEXT,
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 7. Dívidas (divisões de movimentos ou avulsas; amount em cêntimos sempre > 0)
+CREATE TABLE IF NOT EXISTS debts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+  transaction_id INTEGER REFERENCES transactions(id) ON DELETE SET NULL,
+  direction TEXT NOT NULL CHECK (direction IN ('OWED_TO_ME', 'I_OWE')),
+  amount INTEGER NOT NULL CHECK (amount > 0),
+  description TEXT NOT NULL,
+  date TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'PARTIAL', 'SETTLED')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 8. Acertos / Pagamentos de Dívidas (amount em cêntimos sempre > 0)
+CREATE TABLE IF NOT EXISTS debt_settlements (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+  debt_id INTEGER REFERENCES debts(id) ON DELETE SET NULL,
+  transaction_id INTEGER REFERENCES transactions(id) ON DELETE SET NULL,
+  direction TEXT NOT NULL CHECK (direction IN ('I_PAID', 'PAID_ME')),
+  payment_method TEXT NOT NULL CHECK (payment_method IN ('BANK_TRANSFER', 'CASH')),
+  amount INTEGER NOT NULL CHECK (amount > 0),
+  date TEXT NOT NULL,
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Índices para Performance e Verificação de Duplicados
+CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date);
+CREATE INDEX IF NOT EXISTS idx_transactions_account ON transactions(account_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_type ON transactions(type);
+CREATE INDEX IF NOT EXISTS idx_transactions_hash ON transactions(external_hash);
+CREATE INDEX IF NOT EXISTS idx_quarantine_hash_status ON import_quarantine(external_hash, status);
+CREATE INDEX IF NOT EXISTS idx_quarantine_account_status ON import_quarantine(account_id, status);
+CREATE INDEX IF NOT EXISTS idx_debts_person_status ON debts(person_id, status);
+CREATE INDEX IF NOT EXISTS idx_settlements_person ON debt_settlements(person_id);
