@@ -18,51 +18,6 @@ function buildOrderByClause(sortBy, sortDir) {
   return `ORDER BY ${column} ${direction}, t.id DESC`;
 }
 
-export function bulkUpdate(ids, fields) {
-  const db = getDatabase();
-  const hasCategory = Object.hasOwn(fields, 'category_id');
-  const hasType = Object.hasOwn(fields, 'type');
-
-  const setClauses = [];
-  const baseValues = [];
-  if (hasCategory) {
-    setClauses.push('category_id = ?');
-    baseValues.push(fields.category_id);
-  }
-  if (hasType) {
-    setClauses.push('type = ?');
-    baseValues.push(fields.type);
-  }
-
-  const stmt = db.prepare(`UPDATE transactions SET ${setClauses.join(', ')} WHERE id = ?`);
-
-  const runBulk = db.transaction(() => {
-    let updatedCount = 0;
-    for (const id of ids) {
-      const res = stmt.run(...baseValues, id);
-      updatedCount += res.changes;
-    }
-    return updatedCount;
-  });
-
-  return { updatedCount: runBulk() };
-}
-
-export function findAutoLinkTransferCandidates() {
-  const db = getDatabase();
-  return db.prepare(`
-    SELECT t.*, a.name AS account_name
-    FROM transactions t
-    JOIN accounts a ON a.id = t.account_id
-    WHERE t.linked_transaction_id IS NULL
-      AND t.type NOT IN ('REFUND', 'DEBT_SETTLEMENT')
-      AND t.id NOT IN (
-        SELECT transaction_id FROM debt_settlements WHERE transaction_id IS NOT NULL
-      )
-    ORDER BY t.date ASC, t.id ASC
-  `).all();
-}
-
 function buildFilterClause(filters) {
   const conditions = [];
   const params = [];
@@ -74,6 +29,10 @@ function buildFilterClause(filters) {
   if (filters.categoryId) {
     conditions.push('t.category_id = ?');
     params.push(filters.categoryId);
+  }
+  if (filters.personId) {
+    conditions.push('t.person_id = ?');
+    params.push(filters.personId);
   }
   if (filters.type) {
     conditions.push('t.type = ?');
@@ -111,10 +70,12 @@ export function findAll(filters = {}, { limit = 50, offset = 0, sortBy = 'date',
       t.*,
       a.name AS account_name,
       c.name AS category_name,
-      c.color AS category_color
+      c.color AS category_color,
+      p.name AS person_name
     FROM transactions t
     JOIN accounts a ON a.id = t.account_id
     LEFT JOIN categories c ON c.id = t.category_id
+    LEFT JOIN people p ON p.id = t.person_id
     ${whereClause}
     ${orderByClause}
     LIMIT ? OFFSET ?
@@ -129,6 +90,96 @@ export function findAll(filters = {}, { limit = 50, offset = 0, sortBy = 'date',
   return { items, total: countRow.total };
 }
 
+export function findById(id) {
+  const db = getDatabase();
+  return db.prepare(`
+    SELECT
+      t.*,
+      a.name AS account_name,
+      c.name AS category_name,
+      c.color AS category_color,
+      p.name AS person_name
+    FROM transactions t
+    JOIN accounts a ON a.id = t.account_id
+    LEFT JOIN categories c ON c.id = t.category_id
+    LEFT JOIN people p ON p.id = t.person_id
+    WHERE t.id = ?
+  `).get(id);
+}
+
+export function findByPersonId(personId) {
+  const db = getDatabase();
+  return db.prepare(`
+    SELECT
+      t.*,
+      a.name AS account_name,
+      c.name AS category_name,
+      c.color AS category_color
+    FROM transactions t
+    JOIN accounts a ON a.id = t.account_id
+    LEFT JOIN categories c ON c.id = t.category_id
+    WHERE t.person_id = ?
+    ORDER BY t.date DESC, t.id DESC
+  `).all(personId);
+}
+
+export function findLinkableTransactions({ search = '', limit = 100 } = {}) {
+  const db = getDatabase();
+  if (search) {
+    const term = `%${search}%`;
+    return db.prepare(`
+      SELECT
+        t.*,
+        a.name AS account_name,
+        c.name AS category_name
+      FROM transactions t
+      JOIN accounts a ON a.id = t.account_id
+      LEFT JOIN categories c ON c.id = t.category_id
+      WHERE t.person_id IS NULL
+        AND (t.description LIKE ? OR t.notes LIKE ?)
+      ORDER BY t.date DESC, t.id DESC
+      LIMIT ?
+    `).all(term, term, limit);
+  }
+
+  return db.prepare(`
+    SELECT
+      t.*,
+      a.name AS account_name,
+      c.name AS category_name
+    FROM transactions t
+    JOIN accounts a ON a.id = t.account_id
+    LEFT JOIN categories c ON c.id = t.category_id
+    WHERE t.person_id IS NULL
+    ORDER BY t.date DESC, t.id DESC
+    LIMIT ?
+  `).all(limit);
+}
+
+export function assignPersonToTransactions(personId, transactionIds) {
+  const db = getDatabase();
+  const stmt = db.prepare('UPDATE transactions SET person_id = ? WHERE id = ?');
+
+  const runAssign = db.transaction(() => {
+    let linkedCount = 0;
+    for (const txId of transactionIds) {
+      const res = stmt.run(personId, txId);
+      linkedCount += res.changes;
+    }
+    return linkedCount;
+  });
+
+  return { linkedCount: runAssign() };
+}
+
+export function findUncategorized() {
+  const db = getDatabase();
+  return db.prepare(`
+    SELECT * FROM transactions
+    WHERE category_id IS NULL AND type IN ('EXPENSE', 'INCOME')
+  `).all();
+}
+
 export function findUncategorizedForGrouping() {
   const db = getDatabase();
   return db.prepare(`
@@ -140,26 +191,61 @@ export function findUncategorizedForGrouping() {
   `).all();
 }
 
-export function findById(id) {
-  const db = getDatabase();
-  return db.prepare(`
-    SELECT
-      t.*,
-      a.name AS account_name,
-      c.name AS category_name,
-      c.color AS category_color
-    FROM transactions t
-    JOIN accounts a ON a.id = t.account_id
-    LEFT JOIN categories c ON c.id = t.category_id
-    WHERE t.id = ?
-  `).get(id);
-}
-
-export function findUncategorized() {
+export function findByExternalHash(accountId, externalHash) {
   const db = getDatabase();
   return db.prepare(`
     SELECT * FROM transactions
-    WHERE category_id IS NULL AND type IN ('EXPENSE', 'INCOME')
+    WHERE account_id = ? AND external_hash = ?
+    LIMIT 1
+  `).get(accountId, externalHash);
+}
+
+export function getMaxTransactionId() {
+  const db = getDatabase();
+  const row = db.prepare('SELECT COALESCE(MAX(id), 0) AS maxId FROM transactions').get();
+  return row.maxId;
+}
+
+export function findSimilarMovement(accountId, amount, date, maxExistingId) {
+  const db = getDatabase();
+  return db.prepare(`
+    SELECT * FROM transactions
+    WHERE id <= ?
+      AND account_id = ?
+      AND amount = ?
+      AND date BETWEEN date(?, '-2 days') AND date(?, '+2 days')
+    ORDER BY ABS(julianday(date) - julianday(?)) ASC
+    LIMIT 1
+  `).get(maxExistingId, accountId, amount, date, date, date);
+}
+
+export function findUnlinkedSettlementCandidates(limit = 300) {
+  const db = getDatabase();
+  return db.prepare(`
+    SELECT t.*, a.name AS account_name
+    FROM transactions t
+    JOIN accounts a ON a.id = t.account_id
+    WHERE t.type != 'TRANSFER'
+      AND t.id NOT IN (
+        SELECT transaction_id FROM debt_settlements WHERE transaction_id IS NOT NULL
+      )
+    ORDER BY t.date DESC, t.id DESC
+    LIMIT ?
+  `).all(limit);
+}
+
+export function findAutoLinkTransferCandidates() {
+  const db = getDatabase();
+  return db.prepare(`
+    SELECT t.*, a.name AS account_name
+    FROM transactions t
+    JOIN accounts a ON a.id = t.account_id
+    WHERE t.linked_transaction_id IS NULL
+      AND t.type NOT IN ('REFUND', 'DEBT_SETTLEMENT')
+      AND t.id NOT IN (
+        SELECT transaction_id FROM debt_settlements WHERE transaction_id IS NOT NULL
+      )
+    ORDER BY t.date ASC, t.id ASC
   `).all();
 }
 
@@ -167,12 +253,13 @@ export function create(data) {
   const db = getDatabase();
   const result = db.prepare(`
     INSERT INTO transactions (
-      account_id, category_id, date, amount, description,
+      account_id, category_id, person_id, date, amount, description,
       notes, type, linked_transaction_id, external_hash, source
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     data.account_id,
     data.category_id ?? null,
+    data.person_id ?? null,
     data.date,
     data.amount,
     data.description,
@@ -190,12 +277,13 @@ export function update(id, data) {
   const db = getDatabase();
   db.prepare(`
     UPDATE transactions
-    SET account_id = ?, category_id = ?, date = ?, amount = ?,
+    SET account_id = ?, category_id = ?, person_id = ?, date = ?, amount = ?,
         description = ?, notes = ?, type = ?, linked_transaction_id = ?
     WHERE id = ?
   `).run(
     data.account_id,
     data.category_id,
+    data.person_id ?? null,
     data.date,
     data.amount,
     data.description,
@@ -213,6 +301,44 @@ export function updateCategoryAndType(id, categoryId, type) {
   db.prepare(`
     UPDATE transactions SET category_id = ?, type = ? WHERE id = ?
   `).run(categoryId, type, id);
+}
+
+export function updateType(id, type) {
+  const db = getDatabase();
+  db.prepare('UPDATE transactions SET type = ? WHERE id = ?').run(type, id);
+  return findById(id);
+}
+
+export function bulkUpdate(ids, fields) {
+  const db = getDatabase();
+  const setClauses = [];
+  const baseValues = [];
+
+  if (Object.hasOwn(fields, 'category_id')) {
+    setClauses.push('category_id = ?');
+    baseValues.push(fields.category_id);
+  }
+  if (Object.hasOwn(fields, 'type')) {
+    setClauses.push('type = ?');
+    baseValues.push(fields.type);
+  }
+  if (Object.hasOwn(fields, 'person_id')) {
+    setClauses.push('person_id = ?');
+    baseValues.push(fields.person_id);
+  }
+
+  const stmt = db.prepare(`UPDATE transactions SET ${setClauses.join(', ')} WHERE id = ?`);
+
+  const runBulk = db.transaction(() => {
+    let updatedCount = 0;
+    for (const id of ids) {
+      const res = stmt.run(...baseValues, id);
+      updatedCount += res.changes;
+    }
+    return updatedCount;
+  });
+
+  return { updatedCount: runBulk() };
 }
 
 export function createTransferPair({ fromAccountId, toAccountId, amount, date, description, notes }) {
@@ -262,53 +388,4 @@ export function linkPair(idA, idB, typeA, typeB) {
 export function remove(id) {
   const db = getDatabase();
   return db.prepare('DELETE FROM transactions WHERE id = ?').run(id);
-}
-
-export function findByExternalHash(accountId, externalHash) {
-  const db = getDatabase();
-  return db.prepare(`
-    SELECT * FROM transactions
-    WHERE account_id = ? AND external_hash = ?
-    LIMIT 1
-  `).get(accountId, externalHash);
-}
-
-export function findSimilarMovement(accountId, amount, date, maxExistingId) {
-  const db = getDatabase();
-  return db.prepare(`
-    SELECT * FROM transactions
-    WHERE id <= ?
-      AND account_id = ?
-      AND amount = ?
-      AND date BETWEEN date(?, '-2 days') AND date(?, '+2 days')
-    ORDER BY ABS(julianday(date) - julianday(?)) ASC
-    LIMIT 1
-  `).get(maxExistingId, accountId, amount, date, date, date);
-}
-
-export function getMaxTransactionId() {
-  const db = getDatabase();
-  const row = db.prepare('SELECT COALESCE(MAX(id), 0) AS maxId FROM transactions').get();
-  return row.maxId;
-}
-
-export function updateType(id, type) {
-  const db = getDatabase();
-  db.prepare('UPDATE transactions SET type = ? WHERE id = ?').run(type, id);
-  return findById(id);
-}
-
-export function findUnlinkedSettlementCandidates(limit = 300) {
-  const db = getDatabase();
-  return db.prepare(`
-    SELECT t.*, a.name AS account_name
-    FROM transactions t
-    JOIN accounts a ON a.id = t.account_id
-    WHERE t.type != 'TRANSFER'
-      AND t.id NOT IN (
-        SELECT transaction_id FROM debt_settlements WHERE transaction_id IS NOT NULL
-      )
-    ORDER BY t.date DESC, t.id DESC
-    LIMIT ?
-  `).all(limit);
 }

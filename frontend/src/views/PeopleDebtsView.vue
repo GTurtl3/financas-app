@@ -4,15 +4,22 @@ import { computed, onMounted, ref } from 'vue';
 import { UserPlus, Sparkles } from 'lucide-vue-next';
 import { personService } from '../services/personService.js';
 import { debtService } from '../services/debtService.js';
+import { transactionService } from '../services/transactionService.js';
+import { accountService } from '../services/accountService.js';
+import { categoryService } from '../services/categoryService.js';
 import { formatCents } from '../utils/formatters.js';
 import PersonFormModal from '../components/people/PersonFormModal.vue';
 import AvulsaDebtModal from '../components/people/AvulsaDebtModal.vue';
 import SettlementFormModal from '../components/people/SettlementFormModal.vue';
 import PersonDetailPanel from '../components/people/PersonDetailPanel.vue';
 import DiscoverProfilesModal from '../components/people/DiscoverProfilesModal.vue';
+import LinkProfileTransactionsModal from '../components/people/LinkProfileTransactionsModal.vue';
+import TransactionFormModal from '../components/transactions/TransactionFormModal.vue';
 
 // Variables
 const people = ref([]);
+const accounts = ref([]);
+const categories = ref([]);
 const typeFilter = ref('ALL'); // 'ALL' | 'PERSON' | 'ENTITY'
 const selectedPersonId = ref(null);
 const selectedPersonDetail = ref(null);
@@ -25,6 +32,9 @@ const editingPerson = ref(null);
 const showDebtModal = ref(false);
 const showSettlementModal = ref(false);
 const showDiscoverModal = ref(false);
+const showLinkTxModal = ref(false);
+const showEditTxModal = ref(false);
+const editingTx = ref(null);
 const preselectedTx = ref(null);
 const preselectedDebtId = ref(null);
 
@@ -41,6 +51,22 @@ const openDebtsForSelected = computed(() =>
 function showTemporaryFeedback(message) {
   feedbackMessage.value = message;
   setTimeout(() => { feedbackMessage.value = ''; }, 5000);
+}
+
+function getSidebarSummaryValue(person) {
+  if (person.type === 'ENTITY' && person.net_balance === 0) {
+    return person.total_received - person.total_spent;
+  }
+  return person.net_balance;
+}
+
+async function loadReferenceData() {
+  const [accList, catList] = await Promise.all([
+    accountService.getAll(),
+    categoryService.getAll()
+  ]);
+  accounts.value = accList;
+  categories.value = catList;
 }
 
 async function loadPeople(keepSelection = true) {
@@ -106,6 +132,41 @@ async function handleDeletePerson(person) {
   }
 }
 
+async function handleTransactionsLinked(linkedCount) {
+  showLinkTxModal.value = false;
+  await loadPeople(true);
+  showTemporaryFeedback(`Associado(s) ${linkedCount} movimento(s) diretamente a ${selectedPersonDetail.value?.name}.`);
+}
+
+function openEditLinkedTransaction(tx) {
+  editingTx.value = tx;
+  showEditTxModal.value = true;
+}
+
+async function handleSaveEditedTransaction({ id, payload }) {
+  errorMessage.value = '';
+  try {
+    await transactionService.update(id, payload);
+    showEditTxModal.value = false;
+    await loadPeople(true);
+    showTemporaryFeedback('Movimento atualizado com sucesso.');
+  } catch (error) {
+    errorMessage.value = error.message;
+  }
+}
+
+async function handleUnlinkTransaction(tx) {
+  if (!window.confirm(`Desassociar "${tx.description}" deste perfil? (O movimento não será apagado.)`)) return;
+  errorMessage.value = '';
+  try {
+    await transactionService.bulkUpdate({ ids: [tx.id], person_id: null });
+    await loadPeople(true);
+    showTemporaryFeedback('Movimento desassociado do perfil.');
+  } catch (error) {
+    errorMessage.value = error.message;
+  }
+}
+
 async function handleSaveAvulsaDebt(payload) {
   errorMessage.value = '';
   try {
@@ -161,7 +222,9 @@ async function handleProfilesDiscovered(createdCount) {
 }
 
 // Lifecycle
-onMounted(() => loadPeople(false));
+onMounted(async () => {
+  await Promise.all([loadReferenceData(), loadPeople(false)]);
+});
 </script>
 
 <template>
@@ -169,7 +232,7 @@ onMounted(() => loadPeople(false));
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div>
         <h1 class="text-2xl font-bold text-slate-900">Pessoas & Entidades</h1>
-        <p class="text-sm text-slate-500">Saldos, acertos dinheiro/banco e deteção automática nos extratos</p>
+        <p class="text-sm text-slate-500">Saldos, acertos de dívidas e movimentos associados diretamente</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
@@ -260,13 +323,15 @@ onMounted(() => loadPeople(false));
                   {{ p.type === 'ENTITY' ? 'Entidade' : 'Pessoa' }}
                 </span>
               </div>
-              <p v-if="p.match_keywords" class="text-[11px] text-slate-400 truncate mt-0.5">{{ p.match_keywords }}</p>
+              <p class="text-[11px] text-slate-400 truncate mt-0.5">
+                {{ p.linked_count > 0 ? `${p.linked_count} mov. associado(s)` : (p.match_keywords || 'Sem palavras-chave') }}
+              </p>
             </div>
             <span
               class="text-xs font-bold whitespace-nowrap"
-              :class="p.net_balance > 0 ? 'text-emerald-600' : p.net_balance < 0 ? 'text-rose-600' : 'text-slate-400'"
+              :class="getSidebarSummaryValue(p) > 0 ? 'text-emerald-600' : getSidebarSummaryValue(p) < 0 ? 'text-rose-600' : 'text-slate-400'"
             >
-              {{ formatCents(p.net_balance) }}
+              {{ formatCents(getSidebarSummaryValue(p)) }}
             </span>
           </button>
         </div>
@@ -279,6 +344,9 @@ onMounted(() => loadPeople(false));
           :person="selectedPersonDetail"
           @edit-person="openEditPerson"
           @delete-person="handleDeletePerson"
+          @open-link-transactions="showLinkTxModal = true"
+          @edit-transaction="openEditLinkedTransaction"
+          @unlink-transaction="handleUnlinkTransaction"
           @new-debt="showDebtModal = true"
           @new-settlement="openSettlementModal()"
           @settle-debt="openSettlementModal({ debtId: $event.id })"
@@ -287,7 +355,7 @@ onMounted(() => loadPeople(false));
           @delete-settlement="handleDeleteSettlement"
         />
         <div v-else class="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
-          Seleciona um perfil à esquerda para ver o detalhe, histórico e sugestões automáticas.
+          Seleciona um perfil à esquerda para ver o detalhe, movimentos associados e histórico.
         </div>
       </div>
     </div>
@@ -320,6 +388,22 @@ onMounted(() => loadPeople(false));
       :open="showDiscoverModal"
       @close="showDiscoverModal = false"
       @created="handleProfilesDiscovered"
+    />
+
+    <LinkProfileTransactionsModal
+      :open="showLinkTxModal"
+      :person="selectedPersonDetail"
+      @close="showLinkTxModal = false"
+      @linked="handleTransactionsLinked"
+    />
+
+    <TransactionFormModal
+      :open="showEditTxModal"
+      :transaction="editingTx"
+      :accounts="accounts"
+      :categories="categories"
+      @close="showEditTxModal = false"
+      @save="handleSaveEditedTransaction"
     />
   </div>
 </template>

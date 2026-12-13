@@ -3,6 +3,7 @@ import { getDatabase } from '../db/database.js';
 import * as transactionRepo from '../repositories/transactionRepository.js';
 import * as accountRepo from '../repositories/accountRepository.js';
 import * as categoryRepo from '../repositories/categoryRepository.js';
+import * as personRepo from '../repositories/personRepository.js';
 import { matchRuleForMovement } from './ruleService.js';
 import {
   createHttpError,
@@ -19,30 +20,40 @@ const ALLOWED_SORT_BY = ['date', 'description', 'amount'];
 const ALLOWED_SORT_DIR = ['asc', 'desc'];
 
 // Helper Methods
-function extractCleanEntityKey(description) {
-  let text = String(description || '')
-    .replace(/[\x00-\x1F\x7F]/g, '')
-    .trim();
+function assertRelationsExist(accountId, categoryId, personId) {
+  if (!accountRepo.findById(accountId)) {
+    throw createHttpError(400, 'A conta indicada não existe.');
+  }
+  if (categoryId !== null && categoryId !== undefined && !categoryRepo.findById(categoryId)) {
+    throw createHttpError(400, 'A categoria indicada não existe.');
+  }
+  if (personId !== null && personId !== undefined && !personRepo.findById(personId)) {
+    throw createHttpError(400, 'O perfil (Pessoa/Entidade) indicado não existe.');
+  }
+}
 
-  text = text
-    .replace(/^compra\s*\*\d+\s*/i, '')
-    .replace(/^pagamento\s+/i, '')
-    .replace(/^trf\.?\s*mb\s*way\s+(para|de)\s+/i, '')
-    .replace(/^trf\.?\s*imed\.?\s+(para|de)\s+/i, '')
-    .replace(/^transfer[eê]ncia\s+(para|de)\s+/i, '');
+function inferDefaultType(amount) {
+  return amount < 0 ? 'EXPENSE' : 'INCOME';
+}
 
-  // Preservar hífen '-' para garantir correspondência exata em regras CONTAINS
-  text = text
-    .replace(/\(\d+\/\d+\)/g, ' ')
-    .replace(/[*,._/]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+function parseQueryFilters(query) {
+  return {
+    accountId: query.accountId ? Number(query.accountId) : null,
+    categoryId: query.categoryId ? Number(query.categoryId) : null,
+    personId: query.personId ? Number(query.personId) : null,
+    type: query.type || null,
+    startDate: query.startDate || null,
+    endDate: query.endDate || null,
+    uncategorized: query.uncategorized === 'true',
+    search: query.search ? query.search.trim() : null
+  };
+}
 
-  const words = text.split(' ').filter(Boolean);
-  if (words.length === 0) return 'OUTROS';
-
-  const wordCount = words[0].length <= 2 && words.length >= 3 ? 3 : Math.min(2, words.length);
-  return words.slice(0, wordCount).join(' ').toUpperCase();
+function parseOptionalId(rawValue, fieldName) {
+  if (rawValue === null || rawValue === undefined || rawValue === '') {
+    return null;
+  }
+  return requirePositiveInteger(Number(rawValue), fieldName);
 }
 
 function getDaysDiffAbs(dateA, dateB) {
@@ -86,29 +97,29 @@ function buildRankedCandidatePairs(candidates) {
   return scoredPairs.sort((a, b) => b.score - a.score);
 }
 
-function assertAccountAndCategory(accountId, categoryId) {
-  if (!accountRepo.findById(accountId)) {
-    throw createHttpError(400, 'A conta indicada não existe.');
-  }
-  if (categoryId !== null && categoryId !== undefined && !categoryRepo.findById(categoryId)) {
-    throw createHttpError(400, 'A categoria indicada não existe.');
-  }
-}
+function extractCleanEntityKey(description) {
+  let text = String(description || '')
+    .replace(/[\x00-\x1F\x7F]/g, '')
+    .trim();
 
-function inferDefaultType(amount) {
-  return amount < 0 ? 'EXPENSE' : 'INCOME';
-}
+  text = text
+    .replace(/^compra\s*\*\d+\s*/i, '')
+    .replace(/^pagamento\s+/i, '')
+    .replace(/^trf\.?\s*mb\s*way\s+(para|de)\s+/i, '')
+    .replace(/^trf\.?\s*imed\.?\s+(para|de)\s+/i, '')
+    .replace(/^transfer[eê]ncia\s+(para|de)\s+/i, '');
 
-function parseQueryFilters(query) {
-  return {
-    accountId: query.accountId ? Number(query.accountId) : null,
-    categoryId: query.categoryId ? Number(query.categoryId) : null,
-    type: query.type || null,
-    startDate: query.startDate || null,
-    endDate: query.endDate || null,
-    uncategorized: query.uncategorized === 'true',
-    search: query.search ? query.search.trim() : null
-  };
+  text = text
+    .replace(/\(\d+\/\d+\)/g, ' ')
+    .replace(/[*,._/]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const words = text.split(' ').filter(Boolean);
+  if (words.length === 0) return 'OUTROS';
+
+  const wordCount = words[0].length <= 2 && words.length >= 3 ? 3 : Math.min(2, words.length);
+  return words.slice(0, wordCount).join(' ').toUpperCase();
 }
 
 // Validation
@@ -121,8 +132,9 @@ function validateCreatePayload(payload) {
 
   const description = requireNonEmptyString(payload.description, 'description');
   const date = requireValidDate(payload.date, 'date');
+  const personId = parseOptionalId(payload.person_id, 'person_id');
 
-  let categoryId = payload.category_id ?? null;
+  let categoryId = parseOptionalId(payload.category_id, 'category_id');
   let type = payload.type ? requireEnum(payload.type, TRANSACTION_TYPES, 'type') : null;
 
   if (categoryId === null || type === null) {
@@ -131,11 +143,12 @@ function validateCreatePayload(payload) {
     if (type === null) type = ruleMatch.auto_type || inferDefaultType(amount);
   }
 
-  assertAccountAndCategory(accountId, categoryId);
+  assertRelationsExist(accountId, categoryId, personId);
 
   return {
     account_id: accountId,
     category_id: categoryId,
+    person_id: personId,
     date,
     amount,
     description,
@@ -151,8 +164,15 @@ function validateUpdatePayload(existing, payload) {
     ? requirePositiveInteger(payload.account_id, 'account_id')
     : existing.account_id;
 
-  const categoryId = payload.category_id !== undefined ? payload.category_id : existing.category_id;
-  assertAccountAndCategory(accountId, categoryId);
+  const categoryId = payload.category_id !== undefined
+    ? parseOptionalId(payload.category_id, 'category_id')
+    : existing.category_id;
+
+  const personId = payload.person_id !== undefined
+    ? parseOptionalId(payload.person_id, 'person_id')
+    : existing.person_id;
+
+  assertRelationsExist(accountId, categoryId, personId);
 
   const amount = payload.amount !== undefined
     ? requireInteger(payload.amount, 'amount')
@@ -165,6 +185,7 @@ function validateUpdatePayload(existing, payload) {
   return {
     account_id: accountId,
     category_id: categoryId,
+    person_id: personId,
     date: payload.date !== undefined ? requireValidDate(payload.date, 'date') : existing.date,
     amount,
     description: payload.description !== undefined
@@ -179,6 +200,80 @@ function validateUpdatePayload(existing, payload) {
 }
 
 // Main Logic
+export function listTransactions(query) {
+  const filters = parseQueryFilters(query);
+  const limit = Math.min(Number(query.limit) || 50, 200);
+  const offset = Math.max(Number(query.offset) || 0, 0);
+  const sortBy = query.sortBy ? requireEnum(query.sortBy, ALLOWED_SORT_BY, 'sortBy') : 'date';
+  const sortDir = query.sortDir
+    ? requireEnum(String(query.sortDir).toLowerCase(), ALLOWED_SORT_DIR, 'sortDir')
+    : 'desc';
+
+  return transactionRepo.findAll(filters, { limit, offset, sortBy, sortDir });
+}
+
+export function getTransactionById(id) {
+  const tx = transactionRepo.findById(id);
+  if (!tx) {
+    throw createHttpError(404, 'Movimento não encontrado.');
+  }
+  return tx;
+}
+
+export function createTransaction(payload) {
+  const validData = validateCreatePayload(payload);
+  return transactionRepo.create(validData);
+}
+
+export function createInternalTransfer(payload) {
+  const fromAccountId = requirePositiveInteger(payload.from_account_id, 'from_account_id');
+  const toAccountId = requirePositiveInteger(payload.to_account_id, 'to_account_id');
+
+  if (fromAccountId === toAccountId) {
+    throw createHttpError(400, 'A conta de origem e destino devem ser diferentes.');
+  }
+
+  assertRelationsExist(fromAccountId, null, null);
+  assertRelationsExist(toAccountId, null, null);
+
+  const amount = requirePositiveInteger(payload.amount, 'amount');
+  const date = requireValidDate(payload.date, 'date');
+  const description = payload.description
+    ? requireNonEmptyString(payload.description, 'description')
+    : 'Transferência Interna';
+
+  return transactionRepo.createTransferPair({
+    fromAccountId,
+    toAccountId,
+    amount,
+    date,
+    description,
+    notes: payload.notes ? String(payload.notes).trim() : null
+  });
+}
+
+export function linkTransactions(idA, idB, mode = 'TRANSFER') {
+  const txA = getTransactionById(idA);
+  const txB = getTransactionById(idB);
+
+  if (txA.id === txB.id) {
+    throw createHttpError(400, 'Não é possível ligar um movimento a si próprio.');
+  }
+
+  if (mode === 'REFUND') {
+    const [expenseTx, refundTx] = txA.amount < 0 ? [txA, txB] : [txB, txA];
+    return transactionRepo.linkPair(expenseTx.id, refundTx.id, 'EXPENSE', 'REFUND');
+  }
+
+  return transactionRepo.linkPair(txA.id, txB.id, 'TRANSFER', 'TRANSFER');
+}
+
+export function updateTransaction(id, payload) {
+  const existing = getTransactionById(id);
+  const validData = validateUpdatePayload(existing, payload);
+  return transactionRepo.update(id, validData);
+}
+
 export function bulkUpdateTransactions(payload) {
   if (!Array.isArray(payload.ids) || payload.ids.length === 0) {
     throw createHttpError(400, 'Indica uma lista não vazia de IDs em "ids".');
@@ -190,17 +285,15 @@ export function bulkUpdateTransactions(payload) {
   const uniqueIds = [...new Set(payload.ids.map((id) => requirePositiveInteger(Number(id), 'ids')))];
   const hasCategory = Object.hasOwn(payload, 'category_id');
   const hasType = Object.hasOwn(payload, 'type');
+  const hasPersonId = Object.hasOwn(payload, 'person_id');
 
-  if (!hasCategory && !hasType) {
-    throw createHttpError(400, 'Indica pelo menos "category_id" ou "type" para atualizar.');
+  if (!hasCategory && !hasType && !hasPersonId) {
+    throw createHttpError(400, 'Indica pelo menos "category_id", "type" ou "person_id" para atualizar.');
   }
 
   const fields = {};
   if (hasCategory) {
-    const categoryId = payload.category_id === null || payload.category_id === ''
-      ? null
-      : requirePositiveInteger(Number(payload.category_id), 'category_id');
-
+    const categoryId = parseOptionalId(payload.category_id, 'category_id');
     if (categoryId !== null && !categoryRepo.findById(categoryId)) {
       throw createHttpError(400, 'A categoria indicada não existe.');
     }
@@ -209,6 +302,14 @@ export function bulkUpdateTransactions(payload) {
 
   if (hasType) {
     fields.type = requireEnum(payload.type, TRANSACTION_TYPES, 'type');
+  }
+
+  if (hasPersonId) {
+    const personId = parseOptionalId(payload.person_id, 'person_id');
+    if (personId !== null && !personRepo.findById(personId)) {
+      throw createHttpError(400, 'O perfil (Pessoa/Entidade) indicado não existe.');
+    }
+    fields.person_id = personId;
   }
 
   return transactionRepo.bulkUpdate(uniqueIds, fields);
@@ -247,18 +348,6 @@ export function autoLinkTransferPairs() {
   };
 }
 
-export function listTransactions(query) {
-  const filters = parseQueryFilters(query);
-  const limit = Math.min(Number(query.limit) || 50, 200);
-  const offset = Math.max(Number(query.offset) || 0, 0);
-  const sortBy = query.sortBy ? requireEnum(query.sortBy, ALLOWED_SORT_BY, 'sortBy') : 'date';
-  const sortDir = query.sortDir
-    ? requireEnum(String(query.sortDir).toLowerCase(), ALLOWED_SORT_DIR, 'sortDir')
-    : 'desc';
-
-  return transactionRepo.findAll(filters, { limit, offset, sortBy, sortDir });
-}
-
 export function getUncategorizedGroups() {
   const rows = transactionRepo.findUncategorizedForGrouping();
   const groupMap = new Map();
@@ -289,68 +378,6 @@ export function getUncategorizedGroups() {
     totalUncategorized: rows.length,
     groups
   };
-}
-
-export function getTransactionById(id) {
-  const tx = transactionRepo.findById(id);
-  if (!tx) {
-    throw createHttpError(404, 'Movimento não encontrado.');
-  }
-  return tx;
-}
-
-export function createTransaction(payload) {
-  const validData = validateCreatePayload(payload);
-  return transactionRepo.create(validData);
-}
-
-export function createInternalTransfer(payload) {
-  const fromAccountId = requirePositiveInteger(payload.from_account_id, 'from_account_id');
-  const toAccountId = requirePositiveInteger(payload.to_account_id, 'to_account_id');
-
-  if (fromAccountId === toAccountId) {
-    throw createHttpError(400, 'A conta de origem e destino devem ser diferentes.');
-  }
-
-  assertAccountAndCategory(fromAccountId, null);
-  assertAccountAndCategory(toAccountId, null);
-
-  const amount = requirePositiveInteger(payload.amount, 'amount');
-  const date = requireValidDate(payload.date, 'date');
-  const description = payload.description
-    ? requireNonEmptyString(payload.description, 'description')
-    : 'Transferência Interna';
-
-  return transactionRepo.createTransferPair({
-    fromAccountId,
-    toAccountId,
-    amount,
-    date,
-    description,
-    notes: payload.notes ? String(payload.notes).trim() : null
-  });
-}
-
-export function linkTransactions(idA, idB, mode = 'TRANSFER') {
-  const txA = getTransactionById(idA);
-  const txB = getTransactionById(idB);
-
-  if (txA.id === txB.id) {
-    throw createHttpError(400, 'Não é possível ligar um movimento a si próprio.');
-  }
-
-  if (mode === 'REFUND') {
-    const [expenseTx, refundTx] = txA.amount < 0 ? [txA, txB] : [txB, txA];
-    return transactionRepo.linkPair(expenseTx.id, refundTx.id, 'EXPENSE', 'REFUND');
-  }
-
-  return transactionRepo.linkPair(txA.id, txB.id, 'TRANSFER', 'TRANSFER');
-}
-
-export function updateTransaction(id, payload) {
-  const existing = getTransactionById(id);
-  const validData = validateUpdatePayload(existing, payload);
-  return transactionRepo.update(id, validData);
 }
 
 export function deleteTransaction(id) {

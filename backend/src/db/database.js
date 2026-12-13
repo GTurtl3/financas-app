@@ -28,11 +28,6 @@ function runSqlFile(db, fileName) {
   db.exec(sqlContent);
 }
 
-function isDatabaseSeeded(db) {
-  const row = db.prepare('SELECT COUNT(*) AS total FROM accounts').get();
-  return row.total > 0;
-}
-
 function ensurePeopleTypeColumn(db) {
   const columns = db.prepare('PRAGMA table_info(people)').all();
   const hasType = columns.some((col) => col.name === 'type');
@@ -41,6 +36,20 @@ function ensurePeopleTypeColumn(db) {
       "ALTER TABLE people ADD COLUMN type TEXT NOT NULL DEFAULT 'PERSON' CHECK (type IN ('PERSON', 'ENTITY'))"
     );
   }
+}
+
+function ensureTransactionPersonIdColumn(db) {
+  const columns = db.prepare('PRAGMA table_info(transactions)').all();
+  const hasPersonId = columns.some((col) => col.name === 'person_id');
+  if (!hasPersonId) {
+    db.exec('ALTER TABLE transactions ADD COLUMN person_id INTEGER REFERENCES people(id) ON DELETE SET NULL');
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS idx_transactions_person ON transactions(person_id)');
+}
+
+function isDatabaseSeeded(db) {
+  const row = db.prepare('SELECT COUNT(*) AS total FROM accounts').get();
+  return row.total > 0;
 }
 
 // Main Logic
@@ -58,6 +67,7 @@ export function initDatabase() {
 
   runSqlFile(db, 'schema.sql');
   ensurePeopleTypeColumn(db);
+  ensureTransactionPersonIdColumn(db);
 
   if (!isDatabaseSeeded(db)) {
     runSqlFile(db, 'seed.sql');

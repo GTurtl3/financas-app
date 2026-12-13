@@ -14,7 +14,10 @@ export function findAllWithBalances() {
       (
         (COALESCE(d.owed_to_me_total, 0) - COALESCE(s.paid_me_total, 0)) -
         (COALESCE(d.i_owe_total, 0) - COALESCE(s.i_paid_total, 0))
-      ) AS net_balance
+      ) AS net_balance,
+      COALESCE(tx.linked_count, 0) AS linked_count,
+      COALESCE(tx.total_spent, 0) AS total_spent,
+      COALESCE(tx.total_received, 0) AS total_received
     FROM people p
     LEFT JOIN (
       SELECT
@@ -32,7 +35,17 @@ export function findAllWithBalances() {
       FROM debt_settlements
       GROUP BY person_id
     ) s ON s.person_id = p.id
-    ORDER BY ABS(net_balance) DESC, p.name ASC
+    LEFT JOIN (
+      SELECT
+        person_id,
+        COUNT(*) AS linked_count,
+        COALESCE(SUM(CASE WHEN amount < 0 THEN ABS(amount) ELSE 0 END), 0) AS total_spent,
+        COALESCE(SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END), 0) AS total_received
+      FROM transactions
+      WHERE person_id IS NOT NULL
+      GROUP BY person_id
+    ) tx ON tx.person_id = p.id
+    ORDER BY ABS(net_balance) DESC, tx.linked_count DESC, p.name ASC
   `).all();
 }
 
@@ -48,7 +61,10 @@ export function findByIdWithBalance(id) {
       (
         (COALESCE(d.owed_to_me_total, 0) - COALESCE(s.paid_me_total, 0)) -
         (COALESCE(d.i_owe_total, 0) - COALESCE(s.i_paid_total, 0))
-      ) AS net_balance
+      ) AS net_balance,
+      COALESCE(tx.linked_count, 0) AS linked_count,
+      COALESCE(tx.total_spent, 0) AS total_spent,
+      COALESCE(tx.total_received, 0) AS total_received
     FROM people p
     LEFT JOIN (
       SELECT
@@ -66,6 +82,16 @@ export function findByIdWithBalance(id) {
       FROM debt_settlements
       GROUP BY person_id
     ) s ON s.person_id = p.id
+    LEFT JOIN (
+      SELECT
+        person_id,
+        COUNT(*) AS linked_count,
+        COALESCE(SUM(CASE WHEN amount < 0 THEN ABS(amount) ELSE 0 END), 0) AS total_spent,
+        COALESCE(SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END), 0) AS total_received
+      FROM transactions
+      WHERE person_id IS NOT NULL
+      GROUP BY person_id
+    ) tx ON tx.person_id = p.id
     WHERE p.id = ?
   `).get(id);
 }

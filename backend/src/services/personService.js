@@ -8,7 +8,8 @@ import {
   createHttpError,
   isSqliteUniqueError,
   requireEnum,
-  requireNonEmptyString
+  requireNonEmptyString,
+  requirePositiveInteger
 } from '../utils/validation.js';
 
 // Variables
@@ -53,7 +54,6 @@ function extractCandidateFromDescription(description) {
     .trim();
   if (!raw) return null;
 
-  // 1. Padrões de transferência pessoal -> PERSON
   const personMatch = raw.match(
     /^(?:trf\.?\s*mb\s*way\s+(?:para|de)|trf\.?\s*imed\.?\s+(?:para|de)|transfer[eê]ncia\s+(?:para|de)|transfer\s+(?:to|from))\s+(.+)$/i
   );
@@ -68,7 +68,6 @@ function extractCandidateFromDescription(description) {
     return { name: toTitleCase(cleanedName), suggestedType: 'PERSON' };
   }
 
-  // 2. Padrões comerciais / entidades -> ENTITY
   if (/^(imp\.selo|comiss|juros)/i.test(raw) || isOpaqueReference(raw)) {
     return null;
   }
@@ -108,6 +107,26 @@ function extractKeywords(person) {
     .split(',')
     .map(normalizeForMatch)
     .filter((kw) => kw.length >= 2);
+}
+
+function computeActivitySummary(linkedTransactions) {
+  let totalSpent = 0;
+  let totalReceived = 0;
+
+  for (const tx of linkedTransactions) {
+    if (tx.amount < 0) {
+      totalSpent += Math.abs(tx.amount);
+    } else if (tx.amount > 0) {
+      totalReceived += tx.amount;
+    }
+  }
+
+  return {
+    total_spent: totalSpent,
+    total_received: totalReceived,
+    net_flow: totalReceived - totalSpent,
+    transaction_count: linkedTransactions.length
+  };
 }
 
 function scoreCandidateTransaction(tx, keywords, person, openDebts) {
@@ -177,7 +196,7 @@ export function listPeople() {
 export function getSuggestedTransactionsForPerson(personId) {
   const person = personRepo.findByIdWithBalance(personId);
   if (!person) {
-    throw createHttpError(404, 'Pessoa não encontrada.');
+    throw createHttpError(404, 'Perfil não encontrado.');
   }
 
   const keywords = extractKeywords(person);
@@ -199,19 +218,52 @@ export function getSuggestedTransactionsForPerson(personId) {
 export function getPersonDetails(id) {
   const person = personRepo.findByIdWithBalance(id);
   if (!person) {
-    throw createHttpError(404, 'Pessoa não encontrada.');
+    throw createHttpError(404, 'Perfil não encontrado.');
   }
 
+  const linked_transactions = transactionRepo.findByPersonId(id);
+  const activity_summary = computeActivitySummary(linked_transactions);
   const debts = debtRepo.findAll({ personId: id });
   const settlements = settlementRepo.findByPerson(id);
-  const suggested_transactions = getSuggestedTransactionsForPerson(id);
+  const suggested_transactions = person.type === 'ENTITY'
+    ? []
+    : getSuggestedTransactionsForPerson(id);
 
   return {
     ...person,
+    linked_transactions,
+    activity_summary,
     debts,
     settlements,
     suggested_transactions
   };
+}
+
+export function getLinkableTransactionsForPerson(personId, searchQuery) {
+  const person = personRepo.findById(personId);
+  if (!person) {
+    throw createHttpError(404, 'Perfil não encontrado.');
+  }
+
+  const search = searchQuery !== undefined ? String(searchQuery).trim() : person.name;
+  return transactionRepo.findLinkableTransactions({ search, limit: 100 });
+}
+
+export function linkTransactionsToPerson(personId, payload) {
+  const person = personRepo.findById(personId);
+  if (!person) {
+    throw createHttpError(404, 'Perfil não encontrado.');
+  }
+
+  if (!Array.isArray(payload.transactionIds) || payload.transactionIds.length === 0) {
+    throw createHttpError(400, 'Indica pelo menos um ID em "transactionIds".');
+  }
+  if (payload.transactionIds.length > 500) {
+    throw createHttpError(400, 'O máximo permitido por associação em lote é de 500 movimentos.');
+  }
+
+  const uniqueIds = [...new Set(payload.transactionIds.map((id) => requirePositiveInteger(Number(id), 'transactionIds')))];
+  return transactionRepo.assignPersonToTransactions(person.id, uniqueIds);
 }
 
 export function discoverProfiles() {

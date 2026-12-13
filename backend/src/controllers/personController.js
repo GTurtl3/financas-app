@@ -42,6 +42,30 @@ export function getSuggestions(req, res, next) {
   }
 }
 
+export function getLinkableTransactions(req, res, next) {
+  try {
+    const items = personService.getLinkableTransactionsForPerson(
+      Number(req.params.id),
+      req.query.search
+    );
+    res.json(items);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function linkTransactions(req, res, next) {
+  try {
+    const result = personService.linkTransactionsToPerson(
+      Number(req.params.id),
+      req.body
+    );
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
 export function create(req, res, next) {
   try {
     res.status(201).json(personService.createPerson(req.body));
