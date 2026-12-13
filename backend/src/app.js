@@ -1,6 +1,7 @@
 // Imports
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import healthRoutes from './routes/healthRoutes.js';
 import accountRoutes from './routes/accountRoutes.js';
 import categoryRoutes from './routes/categoryRoutes.js';
@@ -12,10 +13,19 @@ import debtRoutes from './routes/debtRoutes.js';
 import statsRoutes from './routes/statsRoutes.js';
 
 // Helper Methods
+function resolveStrictCorsOrigin() {
+  const origin = (process.env.CORS_ORIGIN || 'http://localhost:5173').trim();
+  if (origin === '*') {
+    throw new Error('Configuração insegura: CORS_ORIGIN não pode ser "*".');
+  }
+  return origin;
+}
+
 function configureMiddleware(app) {
-  const corsOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173';
-  app.use(cors({ origin: corsOrigin }));
-  app.use(express.json());
+  const allowedOrigin = resolveStrictCorsOrigin();
+  app.use(helmet());
+  app.use(cors({ origin: allowedOrigin }));
+  app.use(express.json({ limit: '1mb' }));
 }
 
 function registerRoutes(app) {
