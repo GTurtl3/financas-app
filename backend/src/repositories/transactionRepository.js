@@ -1,0 +1,192 @@
+// Imports
+import { getDatabase } from '../db/database.js';
+
+// Helper Methods
+function buildFilterClause(filters) {
+  const conditions = [];
+  const params = [];
+
+  if (filters.accountId) {
+    conditions.push('t.account_id = ?');
+    params.push(filters.accountId);
+  }
+  if (filters.categoryId) {
+    conditions.push('t.category_id = ?');
+    params.push(filters.categoryId);
+  }
+  if (filters.type) {
+    conditions.push('t.type = ?');
+    params.push(filters.type);
+  }
+  if (filters.startDate) {
+    conditions.push('t.date >= ?');
+    params.push(filters.startDate);
+  }
+  if (filters.endDate) {
+    conditions.push('t.date <= ?');
+    params.push(filters.endDate);
+  }
+  if (filters.uncategorized === true) {
+    conditions.push('t.category_id IS NULL AND t.type NOT IN (\'TRANSFER\', \'DEBT_SETTLEMENT\')');
+  }
+  if (filters.search) {
+    conditions.push('(t.description LIKE ? OR t.notes LIKE ?)');
+    const term = `%${filters.search}%`;
+    params.push(term, term);
+  }
+
+  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+  return { whereClause, params };
+}
+
+// Main Logic
+export function findAll(filters = {}, { limit = 50, offset = 0 } = {}) {
+  const db = getDatabase();
+  const { whereClause, params } = buildFilterClause(filters);
+
+  const items = db.prepare(`
+    SELECT
+      t.*,
+      a.name AS account_name,
+      c.name AS category_name,
+      c.color AS category_color
+    FROM transactions t
+    JOIN accounts a ON a.id = t.account_id
+    LEFT JOIN categories c ON c.id = t.category_id
+    ${whereClause}
+    ORDER BY t.date DESC, t.id DESC
+    LIMIT ? OFFSET ?
+  `).all(...params, limit, offset);
+
+  const countRow = db.prepare(`
+    SELECT COUNT(*) AS total
+    FROM transactions t
+    ${whereClause}
+  `).get(...params);
+
+  return { items, total: countRow.total };
+}
+
+export function findById(id) {
+  const db = getDatabase();
+  return db.prepare(`
+    SELECT
+      t.*,
+      a.name AS account_name,
+      c.name AS category_name,
+      c.color AS category_color
+    FROM transactions t
+    JOIN accounts a ON a.id = t.account_id
+    LEFT JOIN categories c ON c.id = t.category_id
+    WHERE t.id = ?
+  `).get(id);
+}
+
+export function findUncategorized() {
+  const db = getDatabase();
+  return db.prepare(`
+    SELECT * FROM transactions
+    WHERE category_id IS NULL AND type IN ('EXPENSE', 'INCOME')
+  `).all();
+}
+
+export function create(data) {
+  const db = getDatabase();
+  const result = db.prepare(`
+    INSERT INTO transactions (
+      account_id, category_id, date, amount, description,
+      notes, type, linked_transaction_id, external_hash, source
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    data.account_id,
+    data.category_id ?? null,
+    data.date,
+    data.amount,
+    data.description,
+    data.notes ?? null,
+    data.type,
+    data.linked_transaction_id ?? null,
+    data.external_hash ?? null,
+    data.source ?? 'MANUAL'
+  );
+
+  return findById(result.lastInsertRowid);
+}
+
+export function update(id, data) {
+  const db = getDatabase();
+  db.prepare(`
+    UPDATE transactions
+    SET account_id = ?, category_id = ?, date = ?, amount = ?,
+        description = ?, notes = ?, type = ?, linked_transaction_id = ?
+    WHERE id = ?
+  `).run(
+    data.account_id,
+    data.category_id,
+    data.date,
+    data.amount,
+    data.description,
+    data.notes,
+    data.type,
+    data.linked_transaction_id,
+    id
+  );
+
+  return findById(id);
+}
+
+export function updateCategoryAndType(id, categoryId, type) {
+  const db = getDatabase();
+  db.prepare(`
+    UPDATE transactions SET category_id = ?, type = ? WHERE id = ?
+  `).run(categoryId, type, id);
+}
+
+export function createTransferPair({ fromAccountId, toAccountId, amount, date, description, notes }) {
+  const db = getDatabase();
+
+  const runPair = db.transaction(() => {
+    const outTx = create({
+      account_id: fromAccountId,
+      date,
+      amount: -Math.abs(amount),
+      description,
+      notes,
+      type: 'TRANSFER',
+      source: 'MANUAL'
+    });
+
+    const inTx = create({
+      account_id: toAccountId,
+      date,
+      amount: Math.abs(amount),
+      description,
+      notes,
+      type: 'TRANSFER',
+      linked_transaction_id: outTx.id,
+      source: 'MANUAL'
+    });
+
+    db.prepare('UPDATE transactions SET linked_transaction_id = ? WHERE id = ?').run(inTx.id, outTx.id);
+    return [findById(outTx.id), findById(inTx.id)];
+  });
+
+  return runPair();
+}
+
+export function linkPair(idA, idB, typeA, typeB) {
+  const db = getDatabase();
+
+  const runLink = db.transaction(() => {
+    db.prepare('UPDATE transactions SET linked_transaction_id = ?, type = ? WHERE id = ?').run(idB, typeA, idA);
+    db.prepare('UPDATE transactions SET linked_transaction_id = ?, type = ? WHERE id = ?').run(idA, typeB, idB);
+    return [findById(idA), findById(idB)];
+  });
+
+  return runLink();
+}
+
+export function remove(id) {
+  const db = getDatabase();
+  return db.prepare('DELETE FROM transactions WHERE id = ?').run(id);
+}

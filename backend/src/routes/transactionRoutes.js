@@ -1,0 +1,17 @@
+// Imports
+import { Router } from 'express';
+import * as transactionController from '../controllers/transactionController.js';
+
+// Variables
+const router = Router();
+
+// Routes
+router.get('/', transactionController.getAll);
+router.get('/:id', transactionController.getOne);
+router.post('/', transactionController.create);
+router.post('/transfer', transactionController.createTransfer);
+router.post('/link', transactionController.linkPair);
+router.put('/:id', transactionController.update);
+router.delete('/:id', transactionController.remove);
+
+export default router;

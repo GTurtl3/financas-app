@@ -2,6 +2,10 @@
 import express from 'express';
 import cors from 'cors';
 import healthRoutes from './routes/healthRoutes.js';
+import accountRoutes from './routes/accountRoutes.js';
+import categoryRoutes from './routes/categoryRoutes.js';
+import ruleRoutes from './routes/ruleRoutes.js';
+import transactionRoutes from './routes/transactionRoutes.js';
 
 // Helper Methods
 function configureMiddleware(app) {
@@ -12,6 +16,10 @@ function configureMiddleware(app) {
 
 function registerRoutes(app) {
   app.use('/api/health', healthRoutes);
+  app.use('/api/accounts', accountRoutes);
+  app.use('/api/categories', categoryRoutes);
+  app.use('/api/rules', ruleRoutes);
+  app.use('/api/transactions', transactionRoutes);
 }
 
 function registerErrorHandlers(app) {
