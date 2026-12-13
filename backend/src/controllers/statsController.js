@@ -17,3 +17,11 @@ export function getOverview(req, res, next) {
     next(error);
   }
 }
+
+export function getPeriods(req, res, next) {
+  try {
+    res.json(statsService.getPeriodsStats(req.query));
+  } catch (error) {
+    next(error);
+  }
+}

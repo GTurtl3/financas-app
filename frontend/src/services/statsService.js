@@ -9,5 +9,8 @@ export const statsService = {
 
   getOverview(filters) {
     return apiClient.get('/stats/overview', filters);
-  }
+  },
+  getPeriods(filters) {
+      return apiClient.get('/stats/periods', filters);
+    }
 };

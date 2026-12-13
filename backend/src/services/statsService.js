@@ -7,8 +7,62 @@ import { createHttpError, requireEnum, requireValidDate } from '../utils/validat
 
 // Variables
 const STATS_MODES = ['REAL_COST', 'CASH_FLOW'];
+const GRANULARITIES = ['MONTH', 'YEAR'];
 
 // Helper Methods
+function calculateSavingsRate(income, expense) {
+  if (income <= 0) return null;
+  return Number((((income - expense) / income) * 100).toFixed(1));
+}
+
+function buildEmptyYearMonths(year) {
+  const map = new Map();
+  for (let m = 1; m <= 12; m++) {
+    const period = `${year}-${String(m).padStart(2, '0')}`;
+    map.set(period, {
+      period,
+      income: 0,
+      expense: 0,
+      net: 0,
+      savings_rate: null,
+      transaction_count: 0
+    });
+  }
+  return map;
+}
+
+function aggregateByPeriod(rows, { granularity, mode, year }) {
+  const bucketMap = granularity === 'MONTH' ? buildEmptyYearMonths(year) : new Map();
+
+  for (const tx of rows) {
+    const periodKey = granularity === 'MONTH' ? tx.date.slice(0, 7) : tx.date.slice(0, 4);
+    const { incomeEffect, expenseEffect } = calculateMovementEffect(tx, mode);
+    const countsInMode = mode === 'CASH_FLOW' || tx.type !== 'DEBT_SETTLEMENT';
+
+    if (!countsInMode && incomeEffect === 0 && expenseEffect === 0) continue;
+
+    if (!bucketMap.has(periodKey)) {
+      bucketMap.set(periodKey, {
+        period: periodKey,
+        income: 0,
+        expense: 0,
+        net: 0,
+        savings_rate: null,
+        transaction_count: 0
+      });
+    }
+
+    const bucket = bucketMap.get(periodKey);
+    bucket.income += incomeEffect;
+    bucket.expense += expenseEffect;
+    bucket.net = bucket.income - bucket.expense;
+    bucket.savings_rate = calculateSavingsRate(bucket.income, bucket.expense);
+    if (countsInMode) bucket.transaction_count += 1;
+  }
+
+  return Array.from(bucketMap.values()).sort((a, b) => a.period.localeCompare(b.period));
+}
+
 function parseAccountIdsFilter(query) {
   if (query.accountIds) {
     return String(query.accountIds)
@@ -225,9 +279,43 @@ export function getStatsOverview(query = {}) {
 
   return {
     filters: { mode, startDate, endDate, accountIds },
+    available_years: statsRepo.findAvailableYears(),
     totals: aggregateTotals(rows, mode),
     by_category: aggregateByCategory(rows, mode),
     monthly_evolution: aggregateMonthlyEvolution(rows, mode),
     people_breakdown: people
+  };
+}
+
+// Main Logic
+export function getPeriodsStats(query = {}) {
+  const granularity = query.granularity ? requireEnum(query.granularity, GRANULARITIES, 'granularity') : 'MONTH';
+  const mode = query.mode ? requireEnum(query.mode, STATS_MODES, 'mode') : 'REAL_COST';
+  const accountIds = parseAccountIdsFilter(query);
+  const availableYears = statsRepo.findAvailableYears();
+
+  const fallbackYear = availableYears[0] ?? new Date().getFullYear();
+  let targetYear = null;
+  let startDate = null;
+  let endDate = null;
+
+  if (granularity === 'MONTH') {
+    targetYear = query.year ? Number(query.year) : fallbackYear;
+    if (!Number.isInteger(targetYear) || targetYear < 1900 || targetYear > 2100) {
+      throw createHttpError(400, 'O parâmetro "year" deve ser um ano válido (ex.: 2026).');
+    }
+    startDate = `${targetYear}-01-01`;
+    endDate = `${targetYear}-12-31`;
+  }
+
+  const rows = statsRepo.findTransactionsForStats({ startDate, endDate, accountIds });
+
+  return {
+    granularity,
+    mode,
+    year: targetYear,
+    available_years: availableYears,
+    periods: aggregateByPeriod(rows, { granularity, mode, year: targetYear }),
+    totals: aggregateTotals(rows, mode)
   };
 }

@@ -85,3 +85,17 @@ export function countUncategorizedTransactions() {
   `).get();
   return row.total;
 }
+
+export function findAvailableYears() {
+  const db = getDatabase();
+  const rows = db.prepare(`
+    SELECT DISTINCT CAST(substr(date, 1, 4) AS INTEGER) AS year
+    FROM transactions
+    WHERE length(date) >= 4
+    ORDER BY year DESC
+  `).all();
+
+  return rows
+    .map((r) => r.year)
+    .filter((y) => Number.isInteger(y) && y > 1900);
+}

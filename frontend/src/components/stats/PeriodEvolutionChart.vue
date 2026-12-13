@@ -1,0 +1,107 @@
+<script setup>
+// Imports
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { Chart, registerables } from 'chart.js';
+
+Chart.register(...registerables);
+
+// Props
+const props = defineProps({
+  periods: { type: Array, default: () => [] },
+  granularity: { type: String, default: 'MONTH' }
+});
+
+// Variables
+const canvasRef = ref(null);
+let chartInstance = null;
+const MONTH_NAMES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+// Helper Methods
+function formatPeriodLabel(period) {
+  if (props.granularity === 'MONTH' && period.includes('-')) {
+    const monthIndex = Number(period.split('-')[1]) - 1;
+    return MONTH_NAMES[monthIndex] || period;
+  }
+  return period;
+}
+
+function formatEuroTooltip(value) {
+  return new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' }).format(value);
+}
+
+function destroyChart() {
+  if (chartInstance) {
+    chartInstance.destroy();
+    chartInstance = null;
+  }
+}
+
+async function renderChart() {
+  await nextTick();
+  destroyChart();
+  if (!canvasRef.value || props.periods.length === 0) return;
+
+  chartInstance = new Chart(canvasRef.value, {
+    type: 'bar',
+    data: {
+      labels: props.periods.map((p) => formatPeriodLabel(p.period)),
+      datasets: [
+        {
+          label: 'Poupança Líquida',
+          type: 'line',
+          data: props.periods.map((p) => Number((p.net / 100).toFixed(2))),
+          borderColor: '#6366F1',
+          backgroundColor: '#6366F1',
+          borderWidth: 2,
+          tension: 0.25,
+          pointRadius: 3,
+          order: 0
+        },
+        {
+          label: 'Receitas',
+          data: props.periods.map((p) => Number((p.income / 100).toFixed(2))),
+          backgroundColor: '#10B981',
+          borderRadius: 5,
+          order: 1
+        },
+        {
+          label: 'Despesas',
+          data: props.periods.map((p) => Number((p.expense / 100).toFixed(2))),
+          backgroundColor: '#F43F5E',
+          borderRadius: 5,
+          order: 2
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom' },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => `${ctx.dataset.label}: ${formatEuroTooltip(ctx.raw)}`
+          }
+        }
+      },
+      scales: {
+        y: { beginAtZero: true }
+      }
+    }
+  });
+}
+
+// Lifecycle
+onMounted(renderChart);
+watch(() => [props.periods, props.granularity], renderChart, { deep: true });
+onBeforeUnmount(destroyChart);
+</script>
+
+<template>
+  <div class="h-80 relative">
+    <p v-if="periods.length === 0" class="text-sm text-slate-500 text-center pt-28">
+      Sem dados para este período.
+    </p>
+    <canvas v-show="periods.length > 0" ref="canvasRef" />
+  </div>
+</template>
