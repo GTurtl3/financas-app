@@ -9,6 +9,12 @@ export const personService = {
   getOne(id) {
     return apiClient.get(`/people/${id}`);
   },
+  discover() {
+    return apiClient.get('/people/discover');
+  },
+  bulkCreate(items) {
+    return apiClient.post('/people/bulk', { items });
+  },
   create(payload) {
     return apiClient.post('/people', payload);
   },

@@ -33,6 +33,16 @@ function isDatabaseSeeded(db) {
   return row.total > 0;
 }
 
+function ensurePeopleTypeColumn(db) {
+  const columns = db.prepare('PRAGMA table_info(people)').all();
+  const hasType = columns.some((col) => col.name === 'type');
+  if (!hasType) {
+    db.exec(
+      "ALTER TABLE people ADD COLUMN type TEXT NOT NULL DEFAULT 'PERSON' CHECK (type IN ('PERSON', 'ENTITY'))"
+    );
+  }
+}
+
 // Main Logic
 export function initDatabase() {
   if (dbInstance) {
@@ -47,6 +57,7 @@ export function initDatabase() {
   db.pragma('foreign_keys = ON');
 
   runSqlFile(db, 'schema.sql');
+  ensurePeopleTypeColumn(db);
 
   if (!isDatabaseSeeded(db)) {
     runSqlFile(db, 'seed.sql');

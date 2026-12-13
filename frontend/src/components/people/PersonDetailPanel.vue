@@ -45,8 +45,16 @@ const balanceLabel = computed(() => {
     <!-- Cabeçalho -->
     <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
       <div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <h2 class="text-xl font-bold text-slate-900">{{ person.name }}</h2>
+          <span
+            class="px-2 py-0.5 rounded-full text-[11px] font-semibold border"
+            :class="person.type === 'ENTITY'
+              ? 'bg-amber-50 text-amber-800 border-amber-200'
+              : 'bg-sky-50 text-sky-700 border-sky-200'"
+          >
+            {{ person.type === 'ENTITY' ? 'Entidade' : 'Pessoa' }}
+          </span>
           <button type="button" class="p-1 text-slate-400 hover:text-slate-700" title="Editar" @click="emit('edit-person', person)">
             <Pencil class="w-4 h-4" />
           </button>

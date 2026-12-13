@@ -10,6 +10,22 @@ export function getAll(req, res, next) {
   }
 }
 
+export function discover(req, res, next) {
+  try {
+    res.json(personService.discoverProfiles());
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function bulkCreate(req, res, next) {
+  try {
+    res.status(201).json(personService.bulkCreateProfiles(req.body));
+  } catch (error) {
+    next(error);
+  }
+}
+
 export function getOne(req, res, next) {
   try {
     res.json(personService.getPersonDetails(Number(req.params.id)));

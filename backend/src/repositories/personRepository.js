@@ -75,23 +75,33 @@ export function findById(id) {
   return db.prepare('SELECT * FROM people WHERE id = ?').get(id);
 }
 
-export function create({ name, match_keywords, notes }) {
+export function findAllForDedup() {
+  const db = getDatabase();
+  return db.prepare('SELECT id, name, match_keywords FROM people').all();
+}
+
+export function findTransactionsForDiscovery() {
+  const db = getDatabase();
+  return db.prepare('SELECT id, description, amount FROM transactions ORDER BY id DESC').all();
+}
+
+export function create({ name, type, match_keywords, notes }) {
   const db = getDatabase();
   const result = db.prepare(`
-    INSERT INTO people (name, match_keywords, notes)
-    VALUES (?, ?, ?)
-  `).run(name, match_keywords, notes);
+    INSERT INTO people (name, type, match_keywords, notes)
+    VALUES (?, ?, ?, ?)
+  `).run(name, type, match_keywords, notes);
 
   return findByIdWithBalance(result.lastInsertRowid);
 }
 
-export function update(id, { name, match_keywords, notes }) {
+export function update(id, { name, type, match_keywords, notes }) {
   const db = getDatabase();
   db.prepare(`
     UPDATE people
-    SET name = ?, match_keywords = ?, notes = ?
+    SET name = ?, type = ?, match_keywords = ?, notes = ?
     WHERE id = ?
-  `).run(name, match_keywords, notes, id);
+  `).run(name, type, match_keywords, notes, id);
 
   return findByIdWithBalance(id);
 }

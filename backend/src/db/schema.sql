@@ -70,10 +70,11 @@ CREATE TABLE IF NOT EXISTS import_quarantine (
   resolved_at TEXT
 );
 
--- 6. Pessoas
+-- 6. Pessoas e Entidades
 CREATE TABLE IF NOT EXISTS people (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL UNIQUE,
+  type TEXT NOT NULL DEFAULT 'PERSON' CHECK (type IN ('PERSON', 'ENTITY')),
   match_keywords TEXT,
   notes TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))

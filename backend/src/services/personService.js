@@ -1,4 +1,5 @@
 // Imports
+import { getDatabase } from '../db/database.js';
 import * as personRepo from '../repositories/personRepository.js';
 import * as debtRepo from '../repositories/debtRepository.js';
 import * as settlementRepo from '../repositories/settlementRepository.js';
@@ -6,8 +7,13 @@ import * as transactionRepo from '../repositories/transactionRepository.js';
 import {
   createHttpError,
   isSqliteUniqueError,
+  requireEnum,
   requireNonEmptyString
 } from '../utils/validation.js';
+
+// Variables
+const PROFILE_TYPES = ['PERSON', 'ENTITY'];
+const LOWER_PARTICLES = new Set(['da', 'de', 'do', 'dos', 'das', 'e']);
 
 // Helper Methods
 function normalizeForMatch(text) {
@@ -17,6 +23,80 @@ function normalizeForMatch(text) {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function toTitleCase(text) {
+  return String(text || '')
+    .toLowerCase()
+    .split(' ')
+    .filter(Boolean)
+    .map((word, idx) => {
+      if (idx > 0 && LOWER_PARTICLES.has(word)) return word;
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    })
+    .join(' ');
+}
+
+function isOpaqueReference(text) {
+  return (
+    /^[0-9a-f]{8,}-e\d+$/i.test(text) ||
+    /^nr\.?\s*x+\d+$/i.test(text) ||
+    /^emitida$/i.test(text) ||
+    text.length < 2
+  );
+}
+
+function extractCandidateFromDescription(description) {
+  const raw = String(description || '')
+    .replace(/[\x00-\x1F\x7F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!raw) return null;
+
+  // 1. Padrões de transferência pessoal -> PERSON
+  const personMatch = raw.match(
+    /^(?:trf\.?\s*mb\s*way\s+(?:para|de)|trf\.?\s*imed\.?\s+(?:para|de)|transfer[eê]ncia\s+(?:para|de)|transfer\s+(?:to|from))\s+(.+)$/i
+  );
+  if (personMatch) {
+    const cleanedName = personMatch[1]
+      .replace(/-[a-z]?\d{5,}$/i, '')
+      .replace(/[*,._]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (!cleanedName || isOpaqueReference(cleanedName)) return null;
+    return { name: toTitleCase(cleanedName), suggestedType: 'PERSON' };
+  }
+
+  // 2. Padrões comerciais / entidades -> ENTITY
+  if (/^(imp\.selo|comiss|juros)/i.test(raw) || isOpaqueReference(raw)) {
+    return null;
+  }
+
+  const entityText = raw
+    .replace(/^compra\s*\*\d+\s*/i, '')
+    .replace(/^pagamento\s+(?:de\s+conta\s+|serv\s+|ao\s+)?/i, '')
+    .replace(/\(\d+\/\d+\)/g, ' ')
+    .replace(/[*,._/]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!entityText || isOpaqueReference(entityText)) return null;
+
+  const words = entityText.split(' ').filter(Boolean);
+  const takeCount = words[0].length <= 2 && words.length >= 3 ? 3 : Math.min(2, words.length);
+  const entityName = toTitleCase(words.slice(0, takeCount).join(' '));
+
+  if (isOpaqueReference(entityName)) return null;
+  return { name: entityName, suggestedType: 'ENTITY' };
+}
+
+function buildExistingProfileSet(existingPeople) {
+  const set = new Set();
+  for (const person of existingPeople) {
+    set.add(normalizeForMatch(person.name));
+  }
+  return set;
 }
 
 function extractKeywords(person) {
@@ -77,6 +157,9 @@ function validatePersonPayload(payload, existing = null) {
     name: payload.name !== undefined
       ? requireNonEmptyString(payload.name, 'name')
       : existing.name,
+    type: payload.type !== undefined
+      ? requireEnum(payload.type, PROFILE_TYPES, 'type')
+      : existing?.type || 'PERSON',
     match_keywords: payload.match_keywords !== undefined
       ? (payload.match_keywords ? String(payload.match_keywords).trim() : null)
       : existing?.match_keywords ?? null,
@@ -131,13 +214,87 @@ export function getPersonDetails(id) {
   };
 }
 
+export function discoverProfiles() {
+  const transactions = personRepo.findTransactionsForDiscovery();
+  const existingSet = buildExistingProfileSet(personRepo.findAllForDedup());
+  const candidateMap = new Map();
+
+  for (const tx of transactions) {
+    const extracted = extractCandidateFromDescription(tx.description);
+    if (!extracted) continue;
+
+    const key = normalizeForMatch(extracted.name);
+    if (!key || existingSet.has(key)) continue;
+
+    if (!candidateMap.has(key)) {
+      candidateMap.set(key, {
+        name: extracted.name,
+        suggestedType: extracted.suggestedType,
+        count: 0,
+        totalAmount: 0,
+        sampleDescription: tx.description
+      });
+    }
+
+    const entry = candidateMap.get(key);
+    entry.count += 1;
+    entry.totalAmount += tx.amount;
+  }
+
+  const candidates = Array.from(candidateMap.values())
+    .filter((c) => c.suggestedType === 'PERSON' || c.count >= 2)
+    .sort((a, b) => b.count - a.count || Math.abs(b.totalAmount) - Math.abs(a.totalAmount));
+
+  return { candidates };
+}
+
+export function bulkCreateProfiles(payload) {
+  if (!Array.isArray(payload.items) || payload.items.length === 0) {
+    throw createHttpError(400, 'Indica uma lista não vazia de perfis em "items".');
+  }
+  if (payload.items.length > 100) {
+    throw createHttpError(400, 'O máximo permitido por lote é de 100 perfis.');
+  }
+
+  const validItems = payload.items.map((item) => ({
+    name: requireNonEmptyString(item.name, 'name'),
+    type: requireEnum(item.type || 'PERSON', PROFILE_TYPES, 'type')
+  }));
+
+  const existingSet = buildExistingProfileSet(personRepo.findAllForDedup());
+  const db = getDatabase();
+
+  const created = db.transaction(() => {
+    const inserted = [];
+    for (const item of validItems) {
+      const normalized = normalizeForMatch(item.name);
+      if (existingSet.has(normalized)) continue;
+
+      existingSet.add(normalized);
+      const profile = personRepo.create({
+        name: item.name,
+        type: item.type,
+        match_keywords: item.name,
+        notes: null
+      });
+      inserted.push(profile);
+    }
+    return inserted;
+  })();
+
+  return {
+    createdCount: created.length,
+    created
+  };
+}
+
 export function createPerson(payload) {
   const validData = validatePersonPayload(payload);
   try {
     return personRepo.create(validData);
   } catch (error) {
     if (isSqliteUniqueError(error)) {
-      throw createHttpError(409, 'Já existe uma pessoa com esse nome.');
+      throw createHttpError(409, 'Já existe um perfil com esse nome.');
     }
     throw error;
   }
@@ -146,7 +303,7 @@ export function createPerson(payload) {
 export function updatePerson(id, payload) {
   const existing = personRepo.findById(id);
   if (!existing) {
-    throw createHttpError(404, 'Pessoa não encontrada.');
+    throw createHttpError(404, 'Perfil não encontrado.');
   }
 
   const validData = validatePersonPayload(payload, existing);
@@ -154,7 +311,7 @@ export function updatePerson(id, payload) {
     return personRepo.update(id, validData);
   } catch (error) {
     if (isSqliteUniqueError(error)) {
-      throw createHttpError(409, 'Já existe outra pessoa com esse nome.');
+      throw createHttpError(409, 'Já existe outro perfil com esse nome.');
     }
     throw error;
   }
@@ -163,7 +320,7 @@ export function updatePerson(id, payload) {
 export function deletePerson(id) {
   const existing = personRepo.findById(id);
   if (!existing) {
-    throw createHttpError(404, 'Pessoa não encontrada.');
+    throw createHttpError(404, 'Perfil não encontrado.');
   }
   personRepo.remove(id);
 }
