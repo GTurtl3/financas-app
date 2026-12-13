@@ -51,6 +51,14 @@ export function createSettlement(req, res, next) {
   }
 }
 
+export function createBulkSettlements(req, res, next) {
+  try {
+    res.status(201).json(debtService.createBulkSettlements(req.body));
+  } catch (error) {
+    next(error);
+  }
+}
+
 export function removeSettlement(req, res, next) {
   try {
     debtService.deleteSettlement(Number(req.params.id));

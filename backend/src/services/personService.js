@@ -131,6 +131,10 @@ function computeActivitySummary(linkedTransactions) {
 
 function scoreCandidateTransaction(tx, keywords, person, openDebts) {
   const normalizedDesc = normalizeForMatch(tx.description);
+  if (/comiss|imp\.?selo|imposto do selo/.test(normalizedDesc)) {
+    return null;
+  }
+
   const matchedKeywords = keywords.filter((kw) => normalizedDesc.includes(kw));
 
   if (matchedKeywords.length === 0) {

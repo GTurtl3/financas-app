@@ -258,6 +258,62 @@ export function createSettlement(payload) {
   return runSettlement();
 }
 
+export function createBulkSettlements(payload) {
+  const personId = requirePositiveInteger(payload.person_id, 'person_id');
+  assertPersonExists(personId);
+
+  if (!Array.isArray(payload.transactionIds) || payload.transactionIds.length === 0) {
+    throw createHttpError(400, 'Indica pelo menos um ID em "transactionIds".');
+  }
+  if (payload.transactionIds.length > 200) {
+    throw createHttpError(400, 'O máximo permitido por lote é de 200 acertos.');
+  }
+
+  const uniqueTxIds = [...new Set(payload.transactionIds.map((id) => requirePositiveInteger(Number(id), 'transactionIds')))];
+  const db = getDatabase();
+
+  const created = db.transaction(() => {
+    const inserted = [];
+    for (const txId of uniqueTxIds) {
+      const tx = transactionRepo.findById(txId);
+      if (!tx) {
+        throw createHttpError(404, `Transação #${txId} não encontrada.`);
+      }
+
+      const alreadyAllocated = settlementRepo.sumAllocatedForTransaction(txId);
+      const remainingAmount = Math.abs(tx.amount) - alreadyAllocated;
+      if (remainingAmount <= 0) {
+        throw createHttpError(400, `A transação #${txId} já está totalmente alocada.`);
+      }
+
+      const direction = tx.amount > 0 ? 'PAID_ME' : 'I_PAID';
+      const resolved = resolveBankTransferSettlement({
+        transactionId: txId,
+        amount: remainingAmount,
+        direction
+      });
+
+      const settlement = settlementRepo.create({
+        person_id: personId,
+        debt_id: null,
+        transaction_id: resolved.transactionId,
+        direction: resolved.direction,
+        payment_method: 'BANK_TRANSFER',
+        amount: remainingAmount,
+        date: resolved.date,
+        notes: 'Acerto associado em lote'
+      });
+      inserted.push(settlement);
+    }
+    return inserted;
+  })();
+
+  return {
+    createdCount: created.length,
+    settlements: created
+  };
+}
+
 export function deleteSettlement(id) {
   const settlement = settlementRepo.findById(id);
   if (!settlement) {

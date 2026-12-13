@@ -347,7 +347,9 @@ async function handleAutoOrganizeAll() {
     await Promise.all([loadReferenceData(), loadTransactions()]);
     const totalCat = res.rulesApplied + res.autoCategorized;
     showTemporaryFeedback(
-      `Auto-organização concluída: ${totalCat} movimento(s) categorizados (${res.rulesApplied} por regras, ${res.autoCategorized} entidades conhecidas), ${res.profilesCreated} perfil(is) criados e ${res.transfersLinked} transferência(s) ligadas.`
+      `Auto-organização concluída: ${totalCat} movimento(s) categorizados (${res.rulesApplied} por regras, ${res.autoCategorized} 
+      entidades conhecidas), ${res.profilesCreated} perfil(is) criados, ${res.transactionsLinkedToProfiles} 
+      movimento(s) associados a perfis e ${res.transfersLinked} transferência(s) ligadas.`
     );
   } catch (error) {
     errorMessage.value = error.message;

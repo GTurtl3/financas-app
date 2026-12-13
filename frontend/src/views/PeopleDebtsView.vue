@@ -195,6 +195,18 @@ async function handleSaveSettlement(payload) {
   }
 }
 
+async function handleBulkAcceptSuggestions(transactionIds) {
+  if (!selectedPersonDetail.value || transactionIds.length === 0) return;
+  errorMessage.value = '';
+  try {
+    const res = await debtService.createBulkSettlements(selectedPersonDetail.value.id, transactionIds);
+    await loadPeople(true);
+    showTemporaryFeedback(`Registado(s) ${res.createdCount} acerto(s) em lote para ${selectedPersonDetail.value.name}.`);
+  } catch (error) {
+    errorMessage.value = error.message;
+  }
+}
+
 async function handleDeleteDebt(debt) {
   if (!window.confirm(`Eliminar a dívida "${debt.description}"?`)) return;
   try {
@@ -351,6 +363,7 @@ onMounted(async () => {
           @new-settlement="openSettlementModal()"
           @settle-debt="openSettlementModal({ debtId: $event.id })"
           @accept-suggestion="openSettlementModal({ tx: $event })"
+          @accept-bulk-suggestions="handleBulkAcceptSuggestions"
           @delete-debt="handleDeleteDebt"
           @delete-settlement="handleDeleteSettlement"
         />

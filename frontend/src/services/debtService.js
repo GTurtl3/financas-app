@@ -21,6 +21,9 @@ export const debtService = {
   createSettlement(payload) {
     return apiClient.post('/debts/settlements', payload);
   },
+  createBulkSettlements(personId, transactionIds) {
+    return apiClient.post('/debts/settlements/bulk', { person_id: personId, transactionIds });
+  },
   removeSettlement(id) {
     return apiClient.delete(`/debts/settlements/${id}`);
   }

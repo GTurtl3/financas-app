@@ -123,6 +123,16 @@ export function findByPersonId(personId) {
   `).all(personId);
 }
 
+export function findTransactionsWithoutPerson() {
+  const db = getDatabase();
+  return db.prepare(`
+    SELECT id, description
+    FROM transactions
+    WHERE person_id IS NULL
+    ORDER BY id DESC
+  `).all();
+}
+
 export function findLinkableTransactions({ search = '', limit = 100 } = {}) {
   const db = getDatabase();
   if (search) {

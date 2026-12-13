@@ -2,6 +2,7 @@
 import { getDatabase } from '../db/database.js';
 import * as categoryRepo from '../repositories/categoryRepository.js';
 import * as transactionRepo from '../repositories/transactionRepository.js';
+import * as personRepo from '../repositories/personRepository.js';
 import * as ruleService from './ruleService.js';
 import * as personService from './personService.js';
 import * as transactionService from './transactionService.js';
@@ -163,17 +164,73 @@ function autoCreateDetectedPeople() {
   return res.createdCount;
 }
 
+function isBankFeeOrTaxDescription(normalizedDesc) {
+  return (
+    normalizedDesc.includes('COMISS') ||
+    normalizedDesc.includes('IMP.SELO') ||
+    normalizedDesc.includes('IMPOSTO DO SELO')
+  );
+}
+
+function buildProfileKeywordMatchers(peopleList) {
+  const matchers = [];
+  for (const person of peopleList) {
+    const rawKeywords = person.match_keywords && person.match_keywords.trim().length > 0
+      ? person.match_keywords
+      : person.name;
+
+    const keywords = rawKeywords
+      .split(',')
+      .map(normalizeText)
+      .filter((kw) => kw.length >= 2);
+
+    for (const kw of keywords) {
+      matchers.push({ personId: person.id, keyword: kw, length: kw.length });
+    }
+  }
+
+  return matchers.sort((a, b) => b.length - a.length);
+}
+
+function autoLinkTransactionsToProfiles() {
+  const unlinkedTxs = transactionRepo.findTransactionsWithoutPerson();
+  if (unlinkedTxs.length === 0) return 0;
+
+  const matchers = buildProfileKeywordMatchers(personRepo.findAllForDedup());
+  if (matchers.length === 0) return 0;
+
+  const db = getDatabase();
+  const updateStmt = db.prepare('UPDATE transactions SET person_id = ? WHERE id = ?');
+
+  return db.transaction(() => {
+    let linkedCount = 0;
+    for (const tx of unlinkedTxs) {
+      const normalizedDesc = normalizeText(tx.description);
+      if (isBankFeeOrTaxDescription(normalizedDesc)) continue;
+
+      const matched = matchers.find((m) => normalizedDesc.includes(m.keyword));
+      if (matched) {
+        updateStmt.run(matched.personId, tx.id);
+        linkedCount += 1;
+      }
+    }
+    return linkedCount;
+  })();
+}
+
 // Main Logic
 export function autoOrganize() {
   const rulesSummary = ruleService.applyRulesToUncategorized();
   const autoCategorized = autoCategorizeCommonEntities();
   const profilesCreated = autoCreateDetectedPeople();
+  const transactionsLinkedToProfiles = autoLinkTransactionsToProfiles();
   const transferResult = transactionService.autoLinkTransferPairs();
 
   return {
     rulesApplied: rulesSummary.updated,
     autoCategorized,
     profilesCreated,
+    transactionsLinkedToProfiles,
     transfersLinked: transferResult.linkedPairsCount
   };
 }

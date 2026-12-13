@@ -19,6 +19,7 @@ const emit = defineEmits([
   'new-settlement',
   'settle-debt',
   'accept-suggestion',
+  'accept-bulk-suggestions',
   'delete-debt',
   'delete-settlement'
 ]);
@@ -265,6 +266,7 @@ const balanceLabel = computed(() => {
       v-if="!isEntity"
       :suggestions="person.suggested_transactions"
       @accept="emit('accept-suggestion', $event)"
+      @accept-bulk="emit('accept-bulk-suggestions', $event)"
     />
 
     <!-- Botão colapsável opcional para Dívidas em Entidades -->

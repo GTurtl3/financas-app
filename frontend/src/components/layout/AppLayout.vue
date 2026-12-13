@@ -33,10 +33,10 @@ watch(() => route.fullPath, refreshQuarantineCount);
 </script>
 
 <template>
-  <div class="min-h-screen flex bg-slate-50">
+  <div class="h-screen overflow-hidden flex bg-slate-50">
     <AppSidebar :quarantine-count="quarantineCount" />
 
-    <main class="flex-1 min-w-0 p-6 lg:p-8">
+    <main class="flex-1 min-w-0 overflow-y-auto p-6 lg:p-8">
       <div class="max-w-7xl mx-auto">
         <slot />
       </div>
