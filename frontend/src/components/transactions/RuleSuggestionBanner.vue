@@ -1,0 +1,68 @@
+<script setup>
+// Imports
+import { ref, watch } from 'vue';
+import { Sparkles, X } from 'lucide-vue-next';
+
+// Props & Emits
+const props = defineProps({
+  suggestion: { type: Object, default: null },
+  saving: { type: Boolean, default: false }
+});
+const emit = defineEmits(['save', 'dismiss']);
+
+// Variables
+const editableKeyword = ref('');
+
+// Main Logic
+function handleSave() {
+  const cleanKeyword = editableKeyword.value.trim();
+  if (!cleanKeyword || !props.suggestion) return;
+  emit('save', {
+    keyword: cleanKeyword,
+    categoryId: props.suggestion.categoryId,
+    categoryName: props.suggestion.categoryName
+  });
+}
+
+// Lifecycle
+watch(() => props.suggestion, (nextVal) => {
+  editableKeyword.value = nextVal?.keyword || '';
+});
+</script>
+
+<template>
+  <div
+    v-if="suggestion"
+    class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+  >
+    <div class="flex flex-wrap items-center gap-2 text-xs text-emerald-950">
+      <Sparkles class="w-4 h-4 text-emerald-600 shrink-0" />
+      <span>Criar regra automática:</span>
+      <input
+        v-model="editableKeyword"
+        type="text"
+        class="rounded-md border border-emerald-300 bg-white px-2 py-1 text-xs font-semibold text-slate-900 w-44 focus:border-emerald-500 focus:outline-none"
+      />
+      <span>→ <strong>{{ suggestion.categoryName }}</strong></span>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <button
+        type="button"
+        :disabled="saving || !editableKeyword.trim()"
+        class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+        @click="handleSave"
+      >
+        {{ saving ? 'A aplicar...' : 'Guardar regra e aplicar aos semelhantes' }}
+      </button>
+      <button
+        type="button"
+        class="p-1 text-emerald-700 hover:text-emerald-950"
+        title="Dispensar"
+        @click="emit('dismiss')"
+      >
+        <X class="w-4 h-4" />
+      </button>
+    </div>
+  </div>
+</template>

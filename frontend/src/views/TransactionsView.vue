@@ -1,6 +1,6 @@
 <script setup>
 // Imports
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { transactionService } from '../services/transactionService.js';
 import { accountService } from '../services/accountService.js';
@@ -12,8 +12,11 @@ import TransactionFiltersBar from '../components/transactions/TransactionFilters
 import TransactionFormModal from '../components/transactions/TransactionFormModal.vue';
 import InternalTransferModal from '../components/transactions/InternalTransferModal.vue';
 import SplitTransactionModal from '../components/transactions/SplitTransactionModal.vue';
-import { Plus, ArrowLeftRight, Pencil, Users, Trash2, Link2 } from 'lucide-vue-next';
+import { Plus, ArrowLeftRight, Pencil, Users, Trash2, Link2, Wand2 } from 'lucide-vue-next';
 import LinkTransactionsModal from '../components/transactions/LinkTransactionsModal.vue';
+import { ruleService } from '../services/ruleService.js';
+import TransactionBulkBar from '../components/transactions/TransactionBulkBar.vue';
+import RuleSuggestionBanner from '../components/transactions/RuleSuggestionBanner.vue';
 
 // Variables
 const route = useRoute();
@@ -27,6 +30,10 @@ const feedbackMessage = ref('');
 const errorMessage = ref('');
 const showLinkModal = ref(false);
 const linkingTx = ref(null);
+const selectedIds = ref([]);
+const ruleSuggestion = ref(null);
+const savingRule = ref(false);
+const autoLinking = ref(false);
 
 const pagination = reactive({ limit: 40, offset: 0 });
 const filters = reactive({
@@ -39,6 +46,10 @@ const filters = reactive({
   uncategorized: route.query.uncategorized === 'true'
 });
 
+const allOnPageSelected = computed(() =>
+  transactions.value.length > 0 && transactions.value.every((t) => selectedIds.value.includes(t.id))
+);
+
 const showTxModal = ref(false);
 const editingTx = ref(null);
 const showTransferModal = ref(false);
@@ -46,6 +57,43 @@ const showSplitModal = ref(false);
 const splittingTx = ref(null);
 
 // Helper Methods
+function extractSuggestedKeyword(description) {
+  const cleaned = String(description || '')
+    .replace(/^compra\s*\*\d+\s*/i, '')
+    .replace(/^pagamento\s+/i, '')
+    .replace(/^trf\.\s*mb\s*way\s*(para|de)\s*/i, '')
+    .replace(/^transfer[eê]ncia\s*(para|de)\s*/i, '')
+    .replace(/[.*]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const words = cleaned.split(' ').filter((w) => w.length > 0);
+  if (words.length === 0) return '';
+  if (words[0].length >= 4 || words.length === 1) return words[0].toUpperCase();
+  return `${words[0]} ${words[1]}`.toUpperCase();
+}
+
+function toggleSelectAll() {
+  if (allOnPageSelected.value) {
+    selectedIds.value = [];
+  } else {
+    selectedIds.value = transactions.value.map((t) => t.id);
+  }
+}
+
+function toggleRowSelection(txId) {
+  if (selectedIds.value.includes(txId)) {
+    selectedIds.value = selectedIds.value.filter((id) => id !== txId);
+  } else {
+    selectedIds.value = [...selectedIds.value, txId];
+  }
+}
+
+function showTemporaryFeedback(message) {
+  feedbackMessage.value = message;
+  setTimeout(() => { feedbackMessage.value = ''; }, 5000);
+}
+
 function buildApiFilters() {
   return {
     ...filters,
@@ -69,6 +117,7 @@ async function loadReferenceData() {
 async function loadTransactions() {
   loading.value = true;
   errorMessage.value = '';
+  selectedIds.value = [];
   try {
     const res = await transactionService.getAll(buildApiFilters());
     transactions.value = res.items;
@@ -183,8 +232,78 @@ async function handleQuickCategoryChange(tx, event) {
   try {
     await transactionService.update(tx.id, { category_id: newCategoryId });
     await loadTransactions();
+
+    if (newCategoryId) {
+      const cat = categories.value.find((c) => c.id === newCategoryId);
+      const keyword = extractSuggestedKeyword(tx.description);
+      if (cat && keyword) {
+        ruleSuggestion.value = {
+          keyword,
+          categoryId: newCategoryId,
+          categoryName: cat.name
+        };
+      }
+    } else {
+      ruleSuggestion.value = null;
+    }
   } catch (error) {
     errorMessage.value = error.message;
+  }
+}
+
+async function handleSaveQuickRule({ keyword, categoryId, categoryName }) {
+  savingRule.value = true;
+  errorMessage.value = '';
+  try {
+    await ruleService.create({ keyword, match_type: 'CONTAINS', category_id: categoryId });
+    const summary = await ruleService.applyRetroactively();
+    ruleSuggestion.value = null;
+    await loadTransactions();
+    showTemporaryFeedback(`Regra "${keyword}" → "${categoryName}" guardada! Atualizados ${summary.updated} movimento(s) semelhantes.`);
+  } catch (error) {
+    errorMessage.value = error.message;
+  } finally {
+    savingRule.value = false;
+  }
+}
+
+async function handleBulkCategory(categoryId) {
+  errorMessage.value = '';
+  try {
+    const res = await transactionService.bulkUpdate({ ids: selectedIds.value, category_id: categoryId });
+    await loadTransactions();
+    showTemporaryFeedback(`Categoria atualizada em ${res.updatedCount} movimento(s).`);
+  } catch (error) {
+    errorMessage.value = error.message;
+  }
+}
+
+async function handleBulkType(type) {
+  errorMessage.value = '';
+  try {
+    const res = await transactionService.bulkUpdate({ ids: selectedIds.value, type });
+    await loadTransactions();
+    showTemporaryFeedback(`Tipo atualizado em ${res.updatedCount} movimento(s).`);
+  } catch (error) {
+    errorMessage.value = error.message;
+  }
+}
+
+async function handleAutoLinkTransfers() {
+  autoLinking.value = true;
+  errorMessage.value = '';
+  try {
+    const res = await transactionService.autoLinkTransfers();
+    await loadTransactions();
+    if (res.linkedPairsCount > 0) {
+      showTemporaryFeedback(`Foram emparelhados ${res.linkedPairsCount} par(es) de transferências internas.`);
+    } else {
+      showTemporaryFeedback('Nenhum novo par de transferências internas encontrado.');
+    }
+  } catch (error) {
+    errorMessage.value = error.message;
+  } finally {
+    autoLinking.value = false;
   }
 }
 
@@ -213,7 +332,17 @@ onMounted(async () => {
         <p class="text-sm text-slate-500">Consulta, categoriza e divide despesas ou transferências</p>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          :disabled="autoLinking"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-3.5 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
+          @click="handleAutoLinkTransfers"
+        >
+          <Wand2 class="w-4 h-4" />
+          {{ autoLinking ? 'A procurar pares...' : 'Auto-ligar Transferências' }}
+        </button>
+
         <button
           type="button"
           class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
@@ -242,6 +371,21 @@ onMounted(async () => {
       @reset="resetFilters"
     />
 
+    <RuleSuggestionBanner
+      :suggestion="ruleSuggestion"
+      :saving="savingRule"
+      @save="handleSaveQuickRule"
+      @dismiss="ruleSuggestion = null"
+    />
+
+    <TransactionBulkBar
+      :selected-count="selectedIds.length"
+      :categories="categories"
+      @apply-category="handleBulkCategory"
+      @apply-type="handleBulkType"
+      @clear="selectedIds = []"
+    />
+
     <div v-if="feedbackMessage" class="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800">
       {{ feedbackMessage }}
     </div>
@@ -255,6 +399,14 @@ onMounted(async () => {
         <table class="w-full text-left text-sm">
           <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
             <tr>
+              <th class="px-3 py-3 w-10">
+                <input
+                  type="checkbox"
+                  :checked="allOnPageSelected"
+                  class="rounded border-slate-300"
+                  @change="toggleSelectAll"
+                />
+              </th>
               <th class="px-4 py-3">Data</th>
               <th class="px-4 py-3">Descrição</th>
               <th class="px-4 py-3">Conta</th>
@@ -266,12 +418,20 @@ onMounted(async () => {
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-if="loading">
-              <td colspan="7" class="px-4 py-8 text-center text-slate-500">A carregar movimentos...</td>
+              <td colspan="8" class="px-4 py-8 text-center text-slate-500">A carregar movimentos...</td>
             </tr>
             <tr v-else-if="transactions.length === 0">
-              <td colspan="7" class="px-4 py-8 text-center text-slate-500">Nenhum movimento encontrado com estes filtros.</td>
+              <td colspan="8" class="px-4 py-8 text-center text-slate-500">Nenhum movimento encontrado com estes filtros.</td>
             </tr>
             <tr v-for="tx in transactions" :key="tx.id" class="hover:bg-slate-50">
+              <td class="px-3 py-3">
+                <input
+                  type="checkbox"
+                  :checked="selectedIds.includes(tx.id)"
+                  class="rounded border-slate-300"
+                  @change="toggleRowSelection(tx.id)"
+                />
+              </td>
               <td class="px-4 py-3 whitespace-nowrap text-slate-600">{{ formatDatePt(tx.date) }}</td>
               <td class="px-4 py-3 max-w-xs">
                 <p class="font-medium text-slate-900 truncate" :title="tx.description">{{ tx.description }}</p>
@@ -386,6 +546,7 @@ onMounted(async () => {
       @close="showSplitModal = false"
       @save="handleSaveSplit"
     />
+
     <LinkTransactionsModal
       :open="showLinkModal"
       :transaction="linkingTx"

@@ -1,4 +1,5 @@
 // Imports
+import { getDatabase } from '../db/database.js';
 import * as transactionRepo from '../repositories/transactionRepository.js';
 import * as accountRepo from '../repositories/accountRepository.js';
 import * as categoryRepo from '../repositories/categoryRepository.js';
@@ -16,6 +17,47 @@ import {
 const TRANSACTION_TYPES = ['EXPENSE', 'INCOME', 'TRANSFER', 'REFUND', 'DEBT_SETTLEMENT'];
 
 // Helper Methods
+function getDaysDiffAbs(dateA, dateB) {
+  const msA = Date.parse(`${dateA}T00:00:00Z`);
+  const msB = Date.parse(`${dateB}T00:00:00Z`);
+  return Math.abs(Math.round((msA - msB) / 86400000));
+}
+
+function scoreTransferPair(outTx, inTx, daysDiff) {
+  let score = 100 - daysDiff * 20;
+  const combinedDesc = `${outTx.description} ${inTx.description}`.toLowerCase();
+
+  if (outTx.type === 'TRANSFER' || inTx.type === 'TRANSFER') score += 15;
+  if (/revolut|santander|top-up|topup|trf\.?imed|transfer/.test(combinedDesc)) score += 10;
+
+  return score;
+}
+
+function buildRankedCandidatePairs(candidates) {
+  const outgoing = candidates.filter((t) => t.amount < 0);
+  const incoming = candidates.filter((t) => t.amount > 0);
+  const scoredPairs = [];
+
+  for (const outTx of outgoing) {
+    const absOut = Math.abs(outTx.amount);
+    for (const inTx of incoming) {
+      if (outTx.account_id === inTx.account_id) continue;
+      if (inTx.amount !== absOut) continue;
+
+      const daysDiff = getDaysDiffAbs(outTx.date, inTx.date);
+      if (daysDiff > 2) continue;
+
+      scoredPairs.push({
+        outTx,
+        inTx,
+        score: scoreTransferPair(outTx, inTx, daysDiff)
+      });
+    }
+  }
+
+  return scoredPairs.sort((a, b) => b.score - a.score);
+}
+
 function assertAccountAndCategory(accountId, categoryId) {
   if (!accountRepo.findById(accountId)) {
     throw createHttpError(400, 'A conta indicada não existe.');
@@ -109,6 +151,74 @@ function validateUpdatePayload(existing, payload) {
 }
 
 // Main Logic
+export function bulkUpdateTransactions(payload) {
+  if (!Array.isArray(payload.ids) || payload.ids.length === 0) {
+    throw createHttpError(400, 'Indica uma lista não vazia de IDs em "ids".');
+  }
+  if (payload.ids.length > 500) {
+    throw createHttpError(400, 'O máximo permitido por operação em massa é de 500 movimentos.');
+  }
+
+  const uniqueIds = [...new Set(payload.ids.map((id) => requirePositiveInteger(Number(id), 'ids')))];
+  const hasCategory = Object.hasOwn(payload, 'category_id');
+  const hasType = Object.hasOwn(payload, 'type');
+
+  if (!hasCategory && !hasType) {
+    throw createHttpError(400, 'Indica pelo menos "category_id" ou "type" para atualizar.');
+  }
+
+  const fields = {};
+  if (hasCategory) {
+    const categoryId = payload.category_id === null || payload.category_id === ''
+      ? null
+      : requirePositiveInteger(Number(payload.category_id), 'category_id');
+
+    if (categoryId !== null && !categoryRepo.findById(categoryId)) {
+      throw createHttpError(400, 'A categoria indicada não existe.');
+    }
+    fields.category_id = categoryId;
+  }
+
+  if (hasType) {
+    fields.type = requireEnum(payload.type, TRANSACTION_TYPES, 'type');
+  }
+
+  return transactionRepo.bulkUpdate(uniqueIds, fields);
+}
+
+export function autoLinkTransferPairs() {
+  const candidates = transactionRepo.findAutoLinkTransferCandidates();
+  const rankedPairs = buildRankedCandidatePairs(candidates);
+
+  const usedIds = new Set();
+  const matchedPairs = [];
+
+  for (const item of rankedPairs) {
+    if (usedIds.has(item.outTx.id) || usedIds.has(item.inTx.id)) continue;
+    usedIds.add(item.outTx.id);
+    usedIds.add(item.inTx.id);
+    matchedPairs.push({ outTx: item.outTx, inTx: item.inTx });
+  }
+
+  const db = getDatabase();
+  const linkedPairs = db.transaction(() => {
+    return matchedPairs.map(({ outTx, inTx }) => {
+      const [updatedOut, updatedIn] = transactionRepo.linkPair(
+        outTx.id,
+        inTx.id,
+        'TRANSFER',
+        'TRANSFER'
+      );
+      return { out_transaction: updatedOut, in_transaction: updatedIn };
+    });
+  })();
+
+  return {
+    linkedPairsCount: linkedPairs.length,
+    pairs: linkedPairs
+  };
+}
+
 export function listTransactions(query) {
   const filters = parseQueryFilters(query);
   const limit = Math.min(Number(query.limit) || 50, 200);

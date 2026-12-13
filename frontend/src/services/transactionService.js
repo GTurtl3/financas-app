@@ -18,6 +18,12 @@ export const transactionService = {
   linkPair(payload) {
     return apiClient.post('/transactions/link', payload);
   },
+  bulkUpdate(payload) {
+    return apiClient.patch('/transactions/bulk', payload);
+  },
+  autoLinkTransfers() {
+    return apiClient.post('/transactions/auto-link-transfers', {});
+  },
   update(id, payload) {
     return apiClient.put(`/transactions/${id}`, payload);
   },

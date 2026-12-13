@@ -32,6 +32,14 @@ export const apiClient = {
     return fetch(`${BASE_URL}${path}${buildQueryString(params)}`).then(handleResponse);
   },
 
+  patch(path, body) {
+    return fetch(`${BASE_URL}${path}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(handleResponse);
+  },
+  
   post(path, body) {
     return fetch(`${BASE_URL}${path}`, {
       method: 'POST',

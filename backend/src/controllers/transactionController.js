@@ -1,6 +1,25 @@
 // Imports
 import * as transactionService from '../services/transactionService.js';
 
+// Helper Methods 
+export function bulkUpdate(req, res, next) {
+  try {
+    const result = transactionService.bulkUpdateTransactions(req.body);
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function autoLinkTransfers(req, res, next) {
+  try {
+    const result = transactionService.autoLinkTransferPairs();
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
 // Main Logic
 export function getAll(req, res, next) {
   try {

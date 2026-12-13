@@ -2,6 +2,51 @@
 import { getDatabase } from '../db/database.js';
 
 // Helper Methods
+export function bulkUpdate(ids, fields) {
+  const db = getDatabase();
+  const hasCategory = Object.hasOwn(fields, 'category_id');
+  const hasType = Object.hasOwn(fields, 'type');
+
+  const setClauses = [];
+  const baseValues = [];
+  if (hasCategory) {
+    setClauses.push('category_id = ?');
+    baseValues.push(fields.category_id);
+  }
+  if (hasType) {
+    setClauses.push('type = ?');
+    baseValues.push(fields.type);
+  }
+
+  const stmt = db.prepare(`UPDATE transactions SET ${setClauses.join(', ')} WHERE id = ?`);
+
+  const runBulk = db.transaction(() => {
+    let updatedCount = 0;
+    for (const id of ids) {
+      const res = stmt.run(...baseValues, id);
+      updatedCount += res.changes;
+    }
+    return updatedCount;
+  });
+
+  return { updatedCount: runBulk() };
+}
+
+export function findAutoLinkTransferCandidates() {
+  const db = getDatabase();
+  return db.prepare(`
+    SELECT t.*, a.name AS account_name
+    FROM transactions t
+    JOIN accounts a ON a.id = t.account_id
+    WHERE t.linked_transaction_id IS NULL
+      AND t.type NOT IN ('REFUND', 'DEBT_SETTLEMENT')
+      AND t.id NOT IN (
+        SELECT transaction_id FROM debt_settlements WHERE transaction_id IS NOT NULL
+      )
+    ORDER BY t.date ASC, t.id ASC
+  `).all();
+}
+
 function buildFilterClause(filters) {
   const conditions = [];
   const params = [];
