@@ -11,6 +11,7 @@ import importRoutes from './routes/importRoutes.js';
 import personRoutes from './routes/personRoutes.js';
 import debtRoutes from './routes/debtRoutes.js';
 import statsRoutes from './routes/statsRoutes.js';
+import backupRoutes from './routes/backupRoutes.js';
 
 // Helper Methods
 function resolveStrictCorsOrigin() {
@@ -38,6 +39,7 @@ function registerRoutes(app) {
   app.use('/api/people', personRoutes);
   app.use('/api/debts', debtRoutes);
   app.use('/api/stats', statsRoutes);
+  app.use('/api/backup', backupRoutes);
 }
 
 function registerErrorHandlers(app) {

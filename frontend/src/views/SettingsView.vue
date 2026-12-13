@@ -7,6 +7,8 @@ import { ruleService } from '../services/ruleService.js';
 import AccountsSettingsTab from '../components/settings/AccountsSettingsTab.vue';
 import CategoriesSettingsTab from '../components/settings/CategoriesSettingsTab.vue';
 import RulesSettingsTab from '../components/settings/RulesSettingsTab.vue';
+import { Download, ShieldCheck } from 'lucide-vue-next';
+import { backupService } from '../services/backupService.js';
 
 // Variables
 const activeTab = ref('RULES');
@@ -15,6 +17,7 @@ const categories = ref([]);
 const rules = ref([]);
 const errorMessage = ref('');
 const successMessage = ref('');
+const downloadingBackup = ref(false);
 
 // Helper Methods
 function showSuccess(msg) {
@@ -29,6 +32,18 @@ function showError(msg) {
 }
 
 // Main Logic
+async function handleDownloadBackup() {
+  downloadingBackup.value = true;
+  try {
+    const filename = await backupService.downloadSqliteBackup();
+    showSuccess(`Backup "${filename}" descarregado com sucesso.`);
+  } catch (error) {
+    showError(error.message);
+  } finally {
+    downloadingBackup.value = false;
+  }
+}
+
 async function loadAllData() {
   try {
     const [accList, catList, ruleList] = await Promise.all([
@@ -88,6 +103,29 @@ onMounted(loadAllData);
 
     <div v-if="successMessage" class="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800">
       {{ successMessage }}
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+          <ShieldCheck class="w-5 h-5" />
+        </div>
+        <div>
+          <h2 class="text-sm font-semibold text-slate-900">Backup & Segurança Local</h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            Gera uma cópia consistente da base de dados SQLite local sem interromper o servidor.
+          </p>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        :disabled="downloadingBackup"
+        class="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 shrink-0"
+        @click="handleDownloadBackup"
+      >
+        <Download class="w-4 h-4" />
+        {{ downloadingBackup ? 'A gerar backup...' : 'Descarregar Backup (.sqlite)' }}
+      </button>
     </div>
 
     <RulesSettingsTab

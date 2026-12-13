@@ -12,6 +12,7 @@ router.post('/', transactionController.create);
 router.post('/transfer', transactionController.createTransfer);
 router.patch('/bulk', transactionController.bulkUpdate);
 router.post('/auto-link-transfers', transactionController.autoLinkTransfers);
+router.get('/uncategorized-groups', transactionController.getUncategorizedGroups);
 router.post('/link', transactionController.linkPair);
 router.put('/:id', transactionController.update);
 router.delete('/:id', transactionController.remove);

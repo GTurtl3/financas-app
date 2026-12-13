@@ -2,6 +2,15 @@
 import * as transactionService from '../services/transactionService.js';
 
 // Helper Methods 
+export function getUncategorizedGroups(req, res, next) {
+  try {
+    const result = transactionService.getUncategorizedGroups();
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+}
+
 export function bulkUpdate(req, res, next) {
   try {
     const result = transactionService.bulkUpdateTransactions(req.body);

@@ -15,8 +15,36 @@ import {
 
 // Variables
 const TRANSACTION_TYPES = ['EXPENSE', 'INCOME', 'TRANSFER', 'REFUND', 'DEBT_SETTLEMENT'];
+const ALLOWED_SORT_BY = ['date', 'description', 'amount'];
+const ALLOWED_SORT_DIR = ['asc', 'desc'];
 
 // Helper Methods
+function extractCleanEntityKey(description) {
+  let text = String(description || '')
+    .replace(/[\x00-\x1F\x7F]/g, '')
+    .trim();
+
+  text = text
+    .replace(/^compra\s*\*\d+\s*/i, '')
+    .replace(/^pagamento\s+/i, '')
+    .replace(/^trf\.?\s*mb\s*way\s+(para|de)\s+/i, '')
+    .replace(/^trf\.?\s*imed\.?\s+(para|de)\s+/i, '')
+    .replace(/^transfer[eê]ncia\s+(para|de)\s+/i, '');
+
+  // Preservar hífen '-' para garantir correspondência exata em regras CONTAINS
+  text = text
+    .replace(/\(\d+\/\d+\)/g, ' ')
+    .replace(/[*,._/]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const words = text.split(' ').filter(Boolean);
+  if (words.length === 0) return 'OUTROS';
+
+  const wordCount = words[0].length <= 2 && words.length >= 3 ? 3 : Math.min(2, words.length);
+  return words.slice(0, wordCount).join(' ').toUpperCase();
+}
+
 function getDaysDiffAbs(dateA, dateB) {
   const msA = Date.parse(`${dateA}T00:00:00Z`);
   const msB = Date.parse(`${dateB}T00:00:00Z`);
@@ -223,8 +251,44 @@ export function listTransactions(query) {
   const filters = parseQueryFilters(query);
   const limit = Math.min(Number(query.limit) || 50, 200);
   const offset = Math.max(Number(query.offset) || 0, 0);
+  const sortBy = query.sortBy ? requireEnum(query.sortBy, ALLOWED_SORT_BY, 'sortBy') : 'date';
+  const sortDir = query.sortDir
+    ? requireEnum(String(query.sortDir).toLowerCase(), ALLOWED_SORT_DIR, 'sortDir')
+    : 'desc';
 
-  return transactionRepo.findAll(filters, { limit, offset });
+  return transactionRepo.findAll(filters, { limit, offset, sortBy, sortDir });
+}
+
+export function getUncategorizedGroups() {
+  const rows = transactionRepo.findUncategorizedForGrouping();
+  const groupMap = new Map();
+
+  for (const tx of rows) {
+    const entityKey = extractCleanEntityKey(tx.description);
+    if (!groupMap.has(entityKey)) {
+      groupMap.set(entityKey, {
+        entityKey,
+        sampleDescription: tx.description,
+        count: 0,
+        totalAmount: 0,
+        transactionIds: []
+      });
+    }
+
+    const group = groupMap.get(entityKey);
+    group.count += 1;
+    group.totalAmount += tx.amount;
+    group.transactionIds.push(tx.id);
+  }
+
+  const groups = Array.from(groupMap.values()).sort(
+    (a, b) => b.count - a.count || Math.abs(b.totalAmount) - Math.abs(a.totalAmount)
+  );
+
+  return {
+    totalUncategorized: rows.length,
+    groups
+  };
 }
 
 export function getTransactionById(id) {

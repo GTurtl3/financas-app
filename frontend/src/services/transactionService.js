@@ -24,6 +24,9 @@ export const transactionService = {
   autoLinkTransfers() {
     return apiClient.post('/transactions/auto-link-transfers', {});
   },
+  getUncategorizedGroups() {
+    return apiClient.get('/transactions/uncategorized-groups');
+  },
   update(id, payload) {
     return apiClient.put(`/transactions/${id}`, payload);
   },

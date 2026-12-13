@@ -1,7 +1,23 @@
 // Imports
 import { getDatabase } from '../db/database.js';
 
+// Variables
+const SORT_COLUMN_MAP = {
+  date: 't.date',
+  description: 'LOWER(t.description)',
+  amount: 't.amount'
+};
+
 // Helper Methods
+function buildOrderByClause(sortBy, sortDir) {
+  const column = SORT_COLUMN_MAP[sortBy];
+  if (!column) {
+    return 'ORDER BY t.date DESC, t.id DESC';
+  }
+  const direction = String(sortDir || '').toLowerCase() === 'asc' ? 'ASC' : 'DESC';
+  return `ORDER BY ${column} ${direction}, t.id DESC`;
+}
+
 export function bulkUpdate(ids, fields) {
   const db = getDatabase();
   const hasCategory = Object.hasOwn(fields, 'category_id');
@@ -85,9 +101,10 @@ function buildFilterClause(filters) {
 }
 
 // Main Logic
-export function findAll(filters = {}, { limit = 50, offset = 0 } = {}) {
+export function findAll(filters = {}, { limit = 50, offset = 0, sortBy = 'date', sortDir = 'desc' } = {}) {
   const db = getDatabase();
   const { whereClause, params } = buildFilterClause(filters);
+  const orderByClause = buildOrderByClause(sortBy, sortDir);
 
   const items = db.prepare(`
     SELECT
@@ -99,7 +116,7 @@ export function findAll(filters = {}, { limit = 50, offset = 0 } = {}) {
     JOIN accounts a ON a.id = t.account_id
     LEFT JOIN categories c ON c.id = t.category_id
     ${whereClause}
-    ORDER BY t.date DESC, t.id DESC
+    ${orderByClause}
     LIMIT ? OFFSET ?
   `).all(...params, limit, offset);
 
@@ -110,6 +127,17 @@ export function findAll(filters = {}, { limit = 50, offset = 0 } = {}) {
   `).get(...params);
 
   return { items, total: countRow.total };
+}
+
+export function findUncategorizedForGrouping() {
+  const db = getDatabase();
+  return db.prepare(`
+    SELECT id, description, amount, date
+    FROM transactions
+    WHERE category_id IS NULL
+      AND type NOT IN ('TRANSFER', 'REFUND', 'DEBT_SETTLEMENT')
+    ORDER BY date DESC, id DESC
+  `).all();
 }
 
 export function findById(id) {

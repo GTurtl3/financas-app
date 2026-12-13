@@ -2,21 +2,34 @@
 // Imports
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
+import {
+  Plus,
+  ArrowLeftRight,
+  Pencil,
+  Users,
+  Trash2,
+  Link2,
+  Wand2,
+  Layers,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpDown
+} from 'lucide-vue-next';
 import { transactionService } from '../services/transactionService.js';
 import { accountService } from '../services/accountService.js';
 import { categoryService } from '../services/categoryService.js';
 import { personService } from '../services/personService.js';
 import { debtService } from '../services/debtService.js';
+import { ruleService } from '../services/ruleService.js';
 import { formatCents, formatDatePt, getTransactionTypeMeta } from '../utils/formatters.js';
 import TransactionFiltersBar from '../components/transactions/TransactionFiltersBar.vue';
+import TransactionBulkBar from '../components/transactions/TransactionBulkBar.vue';
+import RuleSuggestionBanner from '../components/transactions/RuleSuggestionBanner.vue';
 import TransactionFormModal from '../components/transactions/TransactionFormModal.vue';
 import InternalTransferModal from '../components/transactions/InternalTransferModal.vue';
 import SplitTransactionModal from '../components/transactions/SplitTransactionModal.vue';
-import { Plus, ArrowLeftRight, Pencil, Users, Trash2, Link2, Wand2 } from 'lucide-vue-next';
 import LinkTransactionsModal from '../components/transactions/LinkTransactionsModal.vue';
-import { ruleService } from '../services/ruleService.js';
-import TransactionBulkBar from '../components/transactions/TransactionBulkBar.vue';
-import RuleSuggestionBanner from '../components/transactions/RuleSuggestionBanner.vue';
+import UncategorizedGroupsModal from '../components/transactions/UncategorizedGroupsModal.vue';
 
 // Variables
 const route = useRoute();
@@ -28,14 +41,11 @@ const people = ref([]);
 const loading = ref(false);
 const feedbackMessage = ref('');
 const errorMessage = ref('');
-const showLinkModal = ref(false);
-const linkingTx = ref(null);
-const selectedIds = ref([]);
-const ruleSuggestion = ref(null);
-const savingRule = ref(false);
-const autoLinking = ref(false);
 
 const pagination = reactive({ limit: 40, offset: 0 });
+const sortBy = ref('date');
+const sortDir = ref('desc');
+
 const filters = reactive({
   search: '',
   accountId: '',
@@ -46,17 +56,41 @@ const filters = reactive({
   uncategorized: route.query.uncategorized === 'true'
 });
 
-const allOnPageSelected = computed(() =>
-  transactions.value.length > 0 && transactions.value.every((t) => selectedIds.value.includes(t.id))
-);
+const selectedIds = ref([]);
+const ruleSuggestion = ref(null);
+const savingRule = ref(false);
+const autoLinking = ref(false);
 
 const showTxModal = ref(false);
 const editingTx = ref(null);
 const showTransferModal = ref(false);
 const showSplitModal = ref(false);
 const splittingTx = ref(null);
+const showLinkModal = ref(false);
+const linkingTx = ref(null);
+const showGroupsModal = ref(false);
+
+const allOnPageSelected = computed(() =>
+  transactions.value.length > 0 && transactions.value.every((t) => selectedIds.value.includes(t.id))
+);
 
 // Helper Methods
+function buildApiFilters() {
+  return {
+    ...filters,
+    uncategorized: filters.uncategorized ? 'true' : undefined,
+    sortBy: sortBy.value,
+    sortDir: sortDir.value,
+    limit: pagination.limit,
+    offset: pagination.offset
+  };
+}
+
+function showTemporaryFeedback(message) {
+  feedbackMessage.value = message;
+  setTimeout(() => { feedbackMessage.value = ''; }, 5000);
+}
+
 function extractSuggestedKeyword(description) {
   const cleaned = String(description || '')
     .replace(/^compra\s*\*\d+\s*/i, '')
@@ -89,18 +123,15 @@ function toggleRowSelection(txId) {
   }
 }
 
-function showTemporaryFeedback(message) {
-  feedbackMessage.value = message;
-  setTimeout(() => { feedbackMessage.value = ''; }, 5000);
-}
-
-function buildApiFilters() {
-  return {
-    ...filters,
-    uncategorized: filters.uncategorized ? 'true' : undefined,
-    limit: pagination.limit,
-    offset: pagination.offset
-  };
+function toggleSort(column) {
+  if (sortBy.value === column) {
+    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
+  } else {
+    sortBy.value = column;
+    sortDir.value = column === 'description' ? 'asc' : 'desc';
+  }
+  pagination.offset = 0;
+  loadTransactions();
 }
 
 async function loadReferenceData() {
@@ -180,18 +211,6 @@ function openLinkModal(tx) {
   showLinkModal.value = true;
 }
 
-async function handleSaveLink(payload) {
-  try {
-    await transactionService.linkPair(payload);
-    showLinkModal.value = false;
-    feedbackMessage.value = 'Movimentos ligados com sucesso.';
-    setTimeout(() => { feedbackMessage.value = ''; }, 4000);
-    await loadTransactions();
-  } catch (error) {
-    errorMessage.value = error.message;
-  }
-}
-
 async function handleSaveTransaction({ id, payload }) {
   try {
     if (id) {
@@ -220,8 +239,18 @@ async function handleSaveSplit(payload) {
   try {
     await debtService.splitTransaction(payload);
     showSplitModal.value = false;
-    feedbackMessage.value = 'Divisão registada nas dívidas da(s) pessoa(s).';
-    setTimeout(() => { feedbackMessage.value = ''; }, 4000);
+    showTemporaryFeedback('Divisão registada nas dívidas da(s) pessoa(s).');
+  } catch (error) {
+    errorMessage.value = error.message;
+  }
+}
+
+async function handleSaveLink(payload) {
+  try {
+    await transactionService.linkPair(payload);
+    showLinkModal.value = false;
+    showTemporaryFeedback('Movimentos ligados com sucesso.');
+    await loadTransactions();
   } catch (error) {
     errorMessage.value = error.message;
   }
@@ -326,13 +355,22 @@ onMounted(async () => {
 
 <template>
   <div class="space-y-5">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
       <div>
         <h1 class="text-2xl font-bold text-slate-900">Movimentos</h1>
         <p class="text-sm text-slate-500">Consulta, categoriza e divide despesas ou transferências</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-sm font-medium text-amber-800 hover:bg-amber-100"
+          @click="showGroupsModal = true"
+        >
+          <Layers class="w-4 h-4" />
+          Categorizar por Grupos
+        </button>
+
         <button
           type="button"
           :disabled="autoLinking"
@@ -407,12 +445,33 @@ onMounted(async () => {
                   @change="toggleSelectAll"
                 />
               </th>
-              <th class="px-4 py-3">Data</th>
-              <th class="px-4 py-3">Descrição</th>
+              <th class="px-4 py-3">
+                <button type="button" class="inline-flex items-center gap-1 hover:text-slate-900 uppercase" @click="toggleSort('date')">
+                  <span>Data</span>
+                  <ArrowUp v-if="sortBy === 'date' && sortDir === 'asc'" class="w-3.5 h-3.5 text-emerald-600" />
+                  <ArrowDown v-else-if="sortBy === 'date' && sortDir === 'desc'" class="w-3.5 h-3.5 text-emerald-600" />
+                  <ArrowUpDown v-else class="w-3.5 h-3.5 text-slate-400" />
+                </button>
+              </th>
+              <th class="px-4 py-3">
+                <button type="button" class="inline-flex items-center gap-1 hover:text-slate-900 uppercase" @click="toggleSort('description')">
+                  <span>Descrição</span>
+                  <ArrowUp v-if="sortBy === 'description' && sortDir === 'asc'" class="w-3.5 h-3.5 text-emerald-600" />
+                  <ArrowDown v-else-if="sortBy === 'description' && sortDir === 'desc'" class="w-3.5 h-3.5 text-emerald-600" />
+                  <ArrowUpDown v-else class="w-3.5 h-3.5 text-slate-400" />
+                </button>
+              </th>
               <th class="px-4 py-3">Conta</th>
               <th class="px-4 py-3">Categoria</th>
               <th class="px-4 py-3">Tipo</th>
-              <th class="px-4 py-3 text-right">Valor</th>
+              <th class="px-4 py-3 text-right">
+                <button type="button" class="inline-flex items-center justify-end gap-1 hover:text-slate-900 uppercase" @click="toggleSort('amount')">
+                  <span>Valor</span>
+                  <ArrowUp v-if="sortBy === 'amount' && sortDir === 'asc'" class="w-3.5 h-3.5 text-emerald-600" />
+                  <ArrowDown v-else-if="sortBy === 'amount' && sortDir === 'desc'" class="w-3.5 h-3.5 text-emerald-600" />
+                  <ArrowUpDown v-else class="w-3.5 h-3.5 text-slate-400" />
+                </button>
+              </th>
               <th class="px-4 py-3 text-right">Ações</th>
             </tr>
           </thead>
@@ -553,6 +612,12 @@ onMounted(async () => {
       @close="showLinkModal = false"
       @save="handleSaveLink"
     />
+
+    <UncategorizedGroupsModal
+      :open="showGroupsModal"
+      :categories="categories"
+      @close="showGroupsModal = false"
+      @applied="loadTransactions"
+    />
   </div>
 </template>
-
