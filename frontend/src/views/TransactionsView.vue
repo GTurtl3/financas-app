@@ -2,7 +2,6 @@
 // Imports
 import { onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
-import { Plus, ArrowLeftRight, Pencil, Users, Trash2 } from 'lucide-vue-next';
 import { transactionService } from '../services/transactionService.js';
 import { accountService } from '../services/accountService.js';
 import { categoryService } from '../services/categoryService.js';
@@ -13,6 +12,8 @@ import TransactionFiltersBar from '../components/transactions/TransactionFilters
 import TransactionFormModal from '../components/transactions/TransactionFormModal.vue';
 import InternalTransferModal from '../components/transactions/InternalTransferModal.vue';
 import SplitTransactionModal from '../components/transactions/SplitTransactionModal.vue';
+import { Plus, ArrowLeftRight, Pencil, Users, Trash2, Link2 } from 'lucide-vue-next';
+import LinkTransactionsModal from '../components/transactions/LinkTransactionsModal.vue';
 
 // Variables
 const route = useRoute();
@@ -24,6 +25,8 @@ const people = ref([]);
 const loading = ref(false);
 const feedbackMessage = ref('');
 const errorMessage = ref('');
+const showLinkModal = ref(false);
+const linkingTx = ref(null);
 
 const pagination = reactive({ limit: 40, offset: 0 });
 const filters = reactive({
@@ -121,6 +124,23 @@ function openEditModal(tx) {
 function openSplitModal(tx) {
   splittingTx.value = tx;
   showSplitModal.value = true;
+}
+
+function openLinkModal(tx) {
+  linkingTx.value = tx;
+  showLinkModal.value = true;
+}
+
+async function handleSaveLink(payload) {
+  try {
+    await transactionService.linkPair(payload);
+    showLinkModal.value = false;
+    feedbackMessage.value = 'Movimentos ligados com sucesso.';
+    setTimeout(() => { feedbackMessage.value = ''; }, 4000);
+    await loadTransactions();
+  } catch (error) {
+    errorMessage.value = error.message;
+  }
 }
 
 async function handleSaveTransaction({ id, payload }) {
@@ -272,12 +292,23 @@ onMounted(async () => {
                 <span class="px-2 py-0.5 rounded-full text-xs font-medium border" :class="getTransactionTypeMeta(tx.type).badgeClass">
                   {{ getTransactionTypeMeta(tx.type).label }}
                 </span>
+                <span v-if="tx.linked_transaction_id" title="Ligado a outro movimento" class="ml-1 inline-flex text-slate-400">
+                  <Link2 class="w-3.5 h-3.5" />
+                </span>
               </td>
               <td class="px-4 py-3 whitespace-nowrap text-right font-semibold" :class="tx.amount >= 0 ? 'text-emerald-600' : 'text-slate-900'">
                 {{ formatCents(tx.amount) }}
               </td>
               <td class="px-4 py-3 whitespace-nowrap text-right">
                 <div class="inline-flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    title="Ligar a outro movimento (Transferência / Reembolso)"
+                    class="p-1.5 rounded-md text-sky-600 hover:bg-sky-50"
+                    @click="openLinkModal(tx)"
+                  >
+                    <Link2 class="w-4 h-4" />
+                  </button>
                   <button
                     type="button"
                     title="Dividir com pessoas"
@@ -354,6 +385,12 @@ onMounted(async () => {
       :people="people"
       @close="showSplitModal = false"
       @save="handleSaveSplit"
+    />
+    <LinkTransactionsModal
+      :open="showLinkModal"
+      :transaction="linkingTx"
+      @close="showLinkModal = false"
+      @save="handleSaveLink"
     />
   </div>
 </template>
