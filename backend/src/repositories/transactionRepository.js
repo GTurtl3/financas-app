@@ -190,3 +190,31 @@ export function remove(id) {
   const db = getDatabase();
   return db.prepare('DELETE FROM transactions WHERE id = ?').run(id);
 }
+
+export function findByExternalHash(accountId, externalHash) {
+  const db = getDatabase();
+  return db.prepare(`
+    SELECT * FROM transactions
+    WHERE account_id = ? AND external_hash = ?
+    LIMIT 1
+  `).get(accountId, externalHash);
+}
+
+export function findSimilarMovement(accountId, amount, date, maxExistingId) {
+  const db = getDatabase();
+  return db.prepare(`
+    SELECT * FROM transactions
+    WHERE id <= ?
+      AND account_id = ?
+      AND amount = ?
+      AND date BETWEEN date(?, '-2 days') AND date(?, '+2 days')
+    ORDER BY ABS(julianday(date) - julianday(?)) ASC
+    LIMIT 1
+  `).get(maxExistingId, accountId, amount, date, date, date);
+}
+
+export function getMaxTransactionId() {
+  const db = getDatabase();
+  const row = db.prepare('SELECT COALESCE(MAX(id), 0) AS maxId FROM transactions').get();
+  return row.maxId;
+}
