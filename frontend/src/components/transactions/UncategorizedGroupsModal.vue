@@ -4,6 +4,7 @@ import { ref, watch } from 'vue';
 import { Layers, Check } from 'lucide-vue-next';
 import { transactionService } from '../../services/transactionService.js';
 import { ruleService } from '../../services/ruleService.js';
+import { personService } from '../../services/personService.js';
 import { formatCents } from '../../utils/formatters.js';
 
 // Props & Emits
@@ -21,11 +22,21 @@ const totalUncategorized = ref(0);
 const groups = ref([]);
 
 // Helper Methods
+function toEntityTitleCase(text) {
+  return String(text || '')
+    .toLowerCase()
+    .split(' ')
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
 function decorateGroup(group) {
   return {
     ...group,
     selectedCategoryId: '',
     createRule: true,
+    createEntity: false,
     applying: false
   };
 }
@@ -66,9 +77,21 @@ async function handleApplyGroup(group) {
       });
     }
 
+    if (group.createEntity) {
+      await personService.bulkCreate([
+        { name: toEntityTitleCase(group.entityKey), type: 'ENTITY' }
+      ]);
+    }
+
     groups.value = groups.value.filter((g) => g.entityKey !== group.entityKey);
     totalUncategorized.value = Math.max(0, totalUncategorized.value - group.count);
-    feedbackMessage.value = `"${group.entityKey}" (${group.count} mov.) categorizado${group.createRule ? ' com regra criada' : ''}.`;
+
+    const extras = [];
+    if (group.createRule) extras.push('regra criada');
+    if (group.createEntity) extras.push('entidade criada');
+    const suffix = extras.length > 0 ? ` (${extras.join(', ')})` : '';
+    feedbackMessage.value = `"${group.entityKey}" (${group.count} mov.) categorizado${suffix}.`;
+
     emit('applied');
   } catch (error) {
     errorMessage.value = error.message;
@@ -126,6 +149,7 @@ watch(() => props.open, (isOpen) => {
               <th class="px-4 py-2.5 text-right">Total</th>
               <th class="px-4 py-2.5">Categoria</th>
               <th class="px-4 py-2.5 text-center">Regra Auto</th>
+              <th class="px-4 py-2.5 text-center">Criar Entidade</th>
               <th class="px-4 py-2.5 text-right">Ação</th>
             </tr>
           </thead>
@@ -163,6 +187,14 @@ watch(() => props.open, (isOpen) => {
                   type="checkbox"
                   title="Criar regra automática para esta palavra-chave"
                   class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                />
+              </td>
+              <td class="px-4 py-3 text-center">
+                <input
+                  v-model="group.createEntity"
+                  type="checkbox"
+                  title="Criar perfil de Entidade em Pessoas & Entidades"
+                  class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                 />
               </td>
               <td class="px-4 py-3 text-right">

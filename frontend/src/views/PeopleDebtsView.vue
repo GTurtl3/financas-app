@@ -1,7 +1,7 @@
 <script setup>
 // Imports
 import { computed, onMounted, ref } from 'vue';
-import { UserPlus } from 'lucide-vue-next';
+import { UserPlus, Sparkles } from 'lucide-vue-next';
 import { personService } from '../services/personService.js';
 import { debtService } from '../services/debtService.js';
 import { formatCents } from '../utils/formatters.js';
@@ -9,33 +9,47 @@ import PersonFormModal from '../components/people/PersonFormModal.vue';
 import AvulsaDebtModal from '../components/people/AvulsaDebtModal.vue';
 import SettlementFormModal from '../components/people/SettlementFormModal.vue';
 import PersonDetailPanel from '../components/people/PersonDetailPanel.vue';
+import DiscoverProfilesModal from '../components/people/DiscoverProfilesModal.vue';
 
 // Variables
 const people = ref([]);
+const typeFilter = ref('ALL'); // 'ALL' | 'PERSON' | 'ENTITY'
 const selectedPersonId = ref(null);
 const selectedPersonDetail = ref(null);
 const loadingList = ref(false);
 const errorMessage = ref('');
+const feedbackMessage = ref('');
 
 const showPersonModal = ref(false);
 const editingPerson = ref(null);
 const showDebtModal = ref(false);
 const showSettlementModal = ref(false);
+const showDiscoverModal = ref(false);
 const preselectedTx = ref(null);
 const preselectedDebtId = ref(null);
+
+const filteredPeople = computed(() => {
+  if (typeFilter.value === 'ALL') return people.value;
+  return people.value.filter((p) => (p.type || 'PERSON') === typeFilter.value);
+});
 
 const openDebtsForSelected = computed(() =>
   (selectedPersonDetail.value?.debts || []).filter((d) => d.status !== 'SETTLED')
 );
 
 // Helper Methods
+function showTemporaryFeedback(message) {
+  feedbackMessage.value = message;
+  setTimeout(() => { feedbackMessage.value = ''; }, 5000);
+}
+
 async function loadPeople(keepSelection = true) {
   loadingList.value = true;
   errorMessage.value = '';
   try {
     people.value = await personService.getAll();
     if (!keepSelection || !selectedPersonId.value) {
-      selectedPersonId.value = people.value[0]?.id || null;
+      selectedPersonId.value = filteredPeople.value[0]?.id || people.value[0]?.id || null;
     }
     if (selectedPersonId.value) {
       await loadPersonDetail(selectedPersonId.value);
@@ -140,6 +154,12 @@ async function handleDeleteSettlement(settlement) {
   }
 }
 
+async function handleProfilesDiscovered(createdCount) {
+  showDiscoverModal.value = false;
+  await loadPeople(true);
+  showTemporaryFeedback(`Criado(s) ${createdCount} novo(s) perfil(is) a partir dos movimentos.`);
+}
+
 // Lifecycle
 onMounted(() => loadPeople(false));
 </script>
@@ -148,18 +168,33 @@ onMounted(() => loadPeople(false));
   <div class="space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Pessoas & Dívidas</h1>
-        <p class="text-sm text-slate-500">Saldos por pessoa, acertos em dinheiro/banco e sugestões automáticas</p>
+        <h1 class="text-2xl font-bold text-slate-900">Pessoas & Entidades</h1>
+        <p class="text-sm text-slate-500">Saldos, acertos dinheiro/banco e deteção automática nos extratos</p>
       </div>
 
-      <button
-        type="button"
-        class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
-        @click="openCreatePerson"
-      >
-        <UserPlus class="w-4 h-4" />
-        Nova Pessoa
-      </button>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-100"
+          @click="showDiscoverModal = true"
+        >
+          <Sparkles class="w-4 h-4" />
+          Detetar nos Movimentos
+        </button>
+
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+          @click="openCreatePerson"
+        >
+          <UserPlus class="w-4 h-4" />
+          Novo Perfil
+        </button>
+      </div>
+    </div>
+
+    <div v-if="feedbackMessage" class="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800">
+      {{ feedbackMessage }}
     </div>
 
     <div v-if="errorMessage" class="rounded-lg bg-rose-50 border border-rose-200 p-3 text-sm text-rose-700">
@@ -167,20 +202,48 @@ onMounted(() => loadPeople(false));
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <!-- Lista Lateral de Pessoas -->
+      <!-- Lista Lateral de Perfis -->
       <div class="lg:col-span-4 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="px-4 py-3 border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
-          Contactos ({{ people.length }})
+        <div class="px-4 py-3 border-b border-slate-200 space-y-2">
+          <div class="text-xs font-semibold uppercase text-slate-500">
+            Perfis ({{ filteredPeople.length }})
+          </div>
+          <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-lg text-xs font-medium">
+            <button
+              type="button"
+              class="py-1 rounded-md transition-colors"
+              :class="typeFilter === 'ALL' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'"
+              @click="typeFilter = 'ALL'"
+            >
+              Todos
+            </button>
+            <button
+              type="button"
+              class="py-1 rounded-md transition-colors"
+              :class="typeFilter === 'PERSON' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'"
+              @click="typeFilter = 'PERSON'"
+            >
+              Pessoas
+            </button>
+            <button
+              type="button"
+              class="py-1 rounded-md transition-colors"
+              :class="typeFilter === 'ENTITY' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'"
+              @click="typeFilter = 'ENTITY'"
+            >
+              Entidades
+            </button>
+          </div>
         </div>
 
         <div v-if="loadingList && people.length === 0" class="p-4 text-sm text-slate-500">A carregar...</div>
-        <div v-else-if="people.length === 0" class="p-5 text-sm text-slate-500 text-center">
-          Cria a primeira pessoa para começar a gerir dívidas e sugestões.
+        <div v-else-if="filteredPeople.length === 0" class="p-5 text-sm text-slate-500 text-center">
+          Nenhum perfil neste filtro. Usa "Detetar nos Movimentos" ou cria manualmente.
         </div>
 
-        <div v-else class="divide-y divide-slate-100">
+        <div v-else class="divide-y divide-slate-100 max-h-[65vh] overflow-y-auto">
           <button
-            v-for="p in people"
+            v-for="p in filteredPeople"
             :key="p.id"
             type="button"
             class="w-full px-4 py-3 text-left flex items-center justify-between gap-2 transition-colors"
@@ -188,8 +251,16 @@ onMounted(() => loadPeople(false));
             @click="loadPersonDetail(p.id)"
           >
             <div class="min-w-0">
-              <p class="text-sm font-semibold text-slate-900 truncate">{{ p.name }}</p>
-              <p v-if="p.match_keywords" class="text-[11px] text-slate-400 truncate">{{ p.match_keywords }}</p>
+              <div class="flex items-center gap-1.5">
+                <p class="text-sm font-semibold text-slate-900 truncate">{{ p.name }}</p>
+                <span
+                  class="px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0"
+                  :class="p.type === 'ENTITY' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-700'"
+                >
+                  {{ p.type === 'ENTITY' ? 'Entidade' : 'Pessoa' }}
+                </span>
+              </div>
+              <p v-if="p.match_keywords" class="text-[11px] text-slate-400 truncate mt-0.5">{{ p.match_keywords }}</p>
             </div>
             <span
               class="text-xs font-bold whitespace-nowrap"
@@ -216,7 +287,7 @@ onMounted(() => loadPeople(false));
           @delete-settlement="handleDeleteSettlement"
         />
         <div v-else class="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
-          Seleciona uma pessoa à esquerda para ver o detalhe, histórico e sugestões automáticas.
+          Seleciona um perfil à esquerda para ver o detalhe, histórico e sugestões automáticas.
         </div>
       </div>
     </div>
@@ -243,6 +314,12 @@ onMounted(() => loadPeople(false));
       :preselected-debt-id="preselectedDebtId"
       @close="showSettlementModal = false"
       @save="handleSaveSettlement"
+    />
+
+    <DiscoverProfilesModal
+      :open="showDiscoverModal"
+      @close="showDiscoverModal = false"
+      @created="handleProfilesDiscovered"
     />
   </div>
 </template>

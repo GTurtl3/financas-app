@@ -4,6 +4,7 @@ import * as accountRepo from '../repositories/accountRepository.js';
 import * as transactionRepo from '../repositories/transactionRepository.js';
 import * as quarantineRepo from '../repositories/quarantineRepository.js';
 import { matchRuleForMovement } from './ruleService.js';
+import { autoOrganize } from './automationService.js';
 import { readRowsFromBuffer } from '../utils/fileReader.js';
 import { parseSantanderRows } from '../utils/parsers/santanderParser.js';
 import { parseRevolutRows } from '../utils/parsers/revolutParser.js';
@@ -14,20 +15,6 @@ import { createHttpError, requireEnum } from '../utils/validation.js';
 const RESOLVE_ACTIONS = ['IMPORT', 'IGNORE'];
 
 // Helper Methods
-function getNextOccurrenceIndex(occurrenceMap, movement) {
-  const key = [
-    movement.date,
-    movement.amount,
-    normalizeText(movement.description).toLowerCase(),
-    movement.balance ?? '',
-    normalizeText(movement.timestamp)
-  ].join('|');
-
-  const nextIndex = (occurrenceMap.get(key) || 0) + 1;
-  occurrenceMap.set(key, nextIndex);
-  return nextIndex;
-}
-
 function parseByAccountType(parserType, rawRows) {
   if (parserType === 'SANTANDER') return parseSantanderRows(rawRows);
   if (parserType === 'REVOLUT') return parseRevolutRows(rawRows);
@@ -44,6 +31,20 @@ function resolveSuggestions(movement, accountId) {
   };
 }
 
+function getNextOccurrenceIndex(occurrenceMap, movement) {
+  const key = [
+    movement.date,
+    movement.amount,
+    normalizeText(movement.description).toLowerCase(),
+    movement.balance ?? '',
+    normalizeText(movement.timestamp)
+  ].join('|');
+
+  const nextIndex = (occurrenceMap.get(key) || 0) + 1;
+  occurrenceMap.set(key, nextIndex);
+  return nextIndex;
+}
+
 function processSingleMovement(movement, accountId, counters, { maxExistingId, occurrenceMap }) {
   const occurrenceIndex = getNextOccurrenceIndex(occurrenceMap, movement);
   const externalHash = buildExternalHash({
@@ -56,7 +57,6 @@ function processSingleMovement(movement, accountId, counters, { maxExistingId, o
     occurrenceIndex
   });
 
-  // Ajuste #3: evitar duplicados na própria Quarentena (PENDING ou IGNORED)
   const existingInQuarantine = quarantineRepo.findByHashInPendingOrIgnored(externalHash);
   if (existingInQuarantine) {
     counters.skippedAlreadyInQuarantine += 1;
@@ -149,7 +149,9 @@ export function importStatementFile({ accountId, fileBuffer, originalName, parse
   });
 
   runBatch();
-  return counters;
+
+  const automation = autoOrganize();
+  return { ...counters, automation };
 }
 
 export function listQuarantine(accountId = null) {

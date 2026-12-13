@@ -11,6 +11,7 @@ import {
   Link2,
   Wand2,
   Layers,
+  Sparkles,
   ArrowUp,
   ArrowDown,
   ArrowUpDown
@@ -21,6 +22,7 @@ import { categoryService } from '../services/categoryService.js';
 import { personService } from '../services/personService.js';
 import { debtService } from '../services/debtService.js';
 import { ruleService } from '../services/ruleService.js';
+import { automationService } from '../services/automationService.js';
 import { formatCents, formatDatePt, getTransactionTypeMeta } from '../utils/formatters.js';
 import TransactionFiltersBar from '../components/transactions/TransactionFiltersBar.vue';
 import TransactionBulkBar from '../components/transactions/TransactionBulkBar.vue';
@@ -60,6 +62,7 @@ const selectedIds = ref([]);
 const ruleSuggestion = ref(null);
 const savingRule = ref(false);
 const autoLinking = ref(false);
+const autoOrganizing = ref(false);
 
 const showTxModal = ref(false);
 const editingTx = ref(null);
@@ -88,7 +91,7 @@ function buildApiFilters() {
 
 function showTemporaryFeedback(message) {
   feedbackMessage.value = message;
-  setTimeout(() => { feedbackMessage.value = ''; }, 5000);
+  setTimeout(() => { feedbackMessage.value = ''; }, 6000);
 }
 
 function extractSuggestedKeyword(description) {
@@ -336,6 +339,23 @@ async function handleAutoLinkTransfers() {
   }
 }
 
+async function handleAutoOrganizeAll() {
+  autoOrganizing.value = true;
+  errorMessage.value = '';
+  try {
+    const res = await automationService.autoOrganize();
+    await Promise.all([loadReferenceData(), loadTransactions()]);
+    const totalCat = res.rulesApplied + res.autoCategorized;
+    showTemporaryFeedback(
+      `Auto-organização concluída: ${totalCat} movimento(s) categorizados (${res.rulesApplied} por regras, ${res.autoCategorized} entidades conhecidas), ${res.profilesCreated} perfil(is) criados e ${res.transfersLinked} transferência(s) ligadas.`
+    );
+  } catch (error) {
+    errorMessage.value = error.message;
+  } finally {
+    autoOrganizing.value = false;
+  }
+}
+
 async function handleDeleteTransaction(tx) {
   if (!window.confirm(`Eliminar "${tx.description}" (${formatCents(tx.amount)})?`)) return;
   try {
@@ -355,13 +375,23 @@ onMounted(async () => {
 
 <template>
   <div class="space-y-5">
-    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+    <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
       <div>
         <h1 class="text-2xl font-bold text-slate-900">Movimentos</h1>
         <p class="text-sm text-slate-500">Consulta, categoriza e divide despesas ou transferências</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          :disabled="autoOrganizing"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          @click="handleAutoOrganizeAll"
+        >
+          <Sparkles class="w-4 h-4 text-emerald-400" />
+          {{ autoOrganizing ? 'A organizar...' : 'Auto-Organizar Tudo' }}
+        </button>
+
         <button
           type="button"
           class="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-sm font-medium text-amber-800 hover:bg-amber-100"

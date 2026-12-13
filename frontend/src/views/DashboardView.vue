@@ -2,8 +2,9 @@
 // Imports
 import { onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import { AlertTriangle, Tag } from 'lucide-vue-next';
+import { AlertTriangle, Tag, Sparkles } from 'lucide-vue-next';
 import { statsService } from '../services/statsService.js';
+import { automationService } from '../services/automationService.js';
 import { formatCents, getCurrentYearMonth } from '../utils/formatters.js';
 import SummaryStatCard from '../components/dashboard/SummaryStatCard.vue';
 import AccountBalanceCard from '../components/dashboard/AccountBalanceCard.vue';
@@ -12,7 +13,9 @@ import RecentTransactionsList from '../components/dashboard/RecentTransactionsLi
 // Variables
 const selectedMonth = ref(getCurrentYearMonth());
 const loading = ref(false);
+const autoOrganizing = ref(false);
 const errorMessage = ref('');
+const feedbackMessage = ref('');
 const dashboard = ref(null);
 
 // Main Logic
@@ -28,6 +31,24 @@ async function loadDashboard() {
   }
 }
 
+async function handleAutoOrganize() {
+  autoOrganizing.value = true;
+  errorMessage.value = '';
+  feedbackMessage.value = '';
+  try {
+    const res = await automationService.autoOrganize();
+    await loadDashboard();
+    const totalCat = res.rulesApplied + res.autoCategorized;
+    feedbackMessage.value =
+      `Auto-organização concluída: ${totalCat} movimento(s) categorizados, ${res.profilesCreated} perfil(is) criados e ${res.transfersLinked} transferência(s) ligadas.`;
+  } catch (error) {
+    errorMessage.value = error.message;
+  } finally {
+    autoOrganizing.value = false;
+  }
+}
+
+// Lifecycle
 onMounted(loadDashboard);
 </script>
 
@@ -39,16 +60,32 @@ onMounted(loadDashboard);
         <p class="text-sm text-slate-500">Resumo atual das tuas finanças (Custo Real)</p>
       </div>
 
-      <div class="flex items-center gap-2">
-        <label for="month-picker" class="text-xs font-medium text-slate-600">Mês:</label>
-        <input
-          id="month-picker"
-          v-model="selectedMonth"
-          type="month"
-          class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm shadow-sm focus:border-emerald-500 focus:outline-none"
-          @change="loadDashboard"
-        />
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          :disabled="autoOrganizing"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+          @click="handleAutoOrganize"
+        >
+          <Sparkles class="w-4 h-4 text-emerald-400" />
+          {{ autoOrganizing ? 'A organizar...' : 'Auto-Organizar Tudo' }}
+        </button>
+
+        <div class="flex items-center gap-2">
+          <label for="month-picker" class="text-xs font-medium text-slate-600">Mês:</label>
+          <input
+            id="month-picker"
+            v-model="selectedMonth"
+            type="month"
+            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm shadow-sm focus:border-emerald-500 focus:outline-none"
+            @change="loadDashboard"
+          />
+        </div>
       </div>
+    </div>
+
+    <div v-if="feedbackMessage" class="rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800">
+      {{ feedbackMessage }}
     </div>
 
     <div v-if="errorMessage" class="rounded-lg bg-rose-50 border border-rose-200 p-4 text-sm text-rose-700">
@@ -74,7 +111,7 @@ onMounted(loadDashboard);
 
         <RouterLink
           v-if="dashboard.uncategorized_count > 0"
-          to="/movimentos"
+          to="/movimentos?uncategorized=true"
           class="flex items-center justify-between rounded-xl bg-sky-50 border border-sky-200 px-4 py-3 text-sm text-sky-900 hover:bg-sky-100 transition-colors"
         >
           <span class="flex items-center gap-2 font-medium">
