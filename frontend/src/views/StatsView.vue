@@ -35,8 +35,9 @@ function applyQuickPreset(preset) {
   const month = String(now.getMonth() + 1).padStart(2, '0');
 
   if (preset === 'THIS_MONTH') {
+    const lastDay = String(new Date(year, now.getMonth() + 1, 0).getDate()).padStart(2, '0');
     filters.startDate = `${year}-${month}-01`;
-    filters.endDate = `${year}-${month}-31`;
+    filters.endDate = `${year}-${month}-${lastDay}`;
   } else if (preset === 'THIS_YEAR') {
     filters.startDate = `${year}-01-01`;
     filters.endDate = `${year}-12-31`;
