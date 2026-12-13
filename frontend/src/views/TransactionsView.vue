@@ -1,6 +1,359 @@
+<script setup>
+// Imports
+import { onMounted, reactive, ref } from 'vue';
+import { useRoute } from 'vue-router';
+import { Plus, ArrowLeftRight, Pencil, Users, Trash2 } from 'lucide-vue-next';
+import { transactionService } from '../services/transactionService.js';
+import { accountService } from '../services/accountService.js';
+import { categoryService } from '../services/categoryService.js';
+import { personService } from '../services/personService.js';
+import { debtService } from '../services/debtService.js';
+import { formatCents, formatDatePt, getTransactionTypeMeta } from '../utils/formatters.js';
+import TransactionFiltersBar from '../components/transactions/TransactionFiltersBar.vue';
+import TransactionFormModal from '../components/transactions/TransactionFormModal.vue';
+import InternalTransferModal from '../components/transactions/InternalTransferModal.vue';
+import SplitTransactionModal from '../components/transactions/SplitTransactionModal.vue';
+
+// Variables
+const route = useRoute();
+const transactions = ref([]);
+const totalCount = ref(0);
+const accounts = ref([]);
+const categories = ref([]);
+const people = ref([]);
+const loading = ref(false);
+const feedbackMessage = ref('');
+const errorMessage = ref('');
+
+const pagination = reactive({ limit: 40, offset: 0 });
+const filters = reactive({
+  search: '',
+  accountId: '',
+  categoryId: '',
+  type: '',
+  startDate: '',
+  endDate: '',
+  uncategorized: route.query.uncategorized === 'true'
+});
+
+const showTxModal = ref(false);
+const editingTx = ref(null);
+const showTransferModal = ref(false);
+const showSplitModal = ref(false);
+const splittingTx = ref(null);
+
+// Helper Methods
+function buildApiFilters() {
+  return {
+    ...filters,
+    uncategorized: filters.uncategorized ? 'true' : undefined,
+    limit: pagination.limit,
+    offset: pagination.offset
+  };
+}
+
+async function loadReferenceData() {
+  const [accList, catList, pplList] = await Promise.all([
+    accountService.getAll(),
+    categoryService.getAll(),
+    personService.getAll()
+  ]);
+  accounts.value = accList;
+  categories.value = catList;
+  people.value = pplList;
+}
+
+async function loadTransactions() {
+  loading.value = true;
+  errorMessage.value = '';
+  try {
+    const res = await transactionService.getAll(buildApiFilters());
+    transactions.value = res.items;
+    totalCount.value = res.total;
+  } catch (error) {
+    errorMessage.value = error.message;
+  } finally {
+    loading.value = false;
+  }
+}
+
+function applyFilters() {
+  pagination.offset = 0;
+  loadTransactions();
+}
+
+function resetFilters() {
+  filters.search = '';
+  filters.accountId = '';
+  filters.categoryId = '';
+  filters.type = '';
+  filters.startDate = '';
+  filters.endDate = '';
+  filters.uncategorized = false;
+  applyFilters();
+}
+
+function nextPage() {
+  if (pagination.offset + pagination.limit < totalCount.value) {
+    pagination.offset += pagination.limit;
+    loadTransactions();
+  }
+}
+
+function prevPage() {
+  if (pagination.offset > 0) {
+    pagination.offset = Math.max(0, pagination.offset - pagination.limit);
+    loadTransactions();
+  }
+}
+
+// Main Logic
+function openCreateModal() {
+  editingTx.value = null;
+  showTxModal.value = true;
+}
+
+function openEditModal(tx) {
+  editingTx.value = tx;
+  showTxModal.value = true;
+}
+
+function openSplitModal(tx) {
+  splittingTx.value = tx;
+  showSplitModal.value = true;
+}
+
+async function handleSaveTransaction({ id, payload }) {
+  try {
+    if (id) {
+      await transactionService.update(id, payload);
+    } else {
+      await transactionService.create(payload);
+    }
+    showTxModal.value = false;
+    await loadTransactions();
+  } catch (error) {
+    errorMessage.value = error.message;
+  }
+}
+
+async function handleSaveTransfer(payload) {
+  try {
+    await transactionService.createTransfer(payload);
+    showTransferModal.value = false;
+    await loadTransactions();
+  } catch (error) {
+    errorMessage.value = error.message;
+  }
+}
+
+async function handleSaveSplit(payload) {
+  try {
+    await debtService.splitTransaction(payload);
+    showSplitModal.value = false;
+    feedbackMessage.value = 'Divisão registada nas dívidas da(s) pessoa(s).';
+    setTimeout(() => { feedbackMessage.value = ''; }, 4000);
+  } catch (error) {
+    errorMessage.value = error.message;
+  }
+}
+
+async function handleQuickCategoryChange(tx, event) {
+  const newCategoryId = event.target.value ? Number(event.target.value) : null;
+  try {
+    await transactionService.update(tx.id, { category_id: newCategoryId });
+    await loadTransactions();
+  } catch (error) {
+    errorMessage.value = error.message;
+  }
+}
+
+async function handleDeleteTransaction(tx) {
+  if (!window.confirm(`Eliminar "${tx.description}" (${formatCents(tx.amount)})?`)) return;
+  try {
+    await transactionService.remove(tx.id);
+    await loadTransactions();
+  } catch (error) {
+    errorMessage.value = error.message;
+  }
+}
+
+// Lifecycle
+onMounted(async () => {
+  await loadReferenceData();
+  await loadTransactions();
+});
+</script>
+
 <template>
-  <div class="bg-white rounded-xl border border-slate-200 p-6">
-    <h1 class="text-xl font-bold text-slate-900">Movimentos</h1>
-    <p class="text-sm text-slate-500 mt-1">Em construção no próximo bloco.</p>
+  <div class="space-y-5">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">Movimentos</h1>
+        <p class="text-sm text-slate-500">Consulta, categoriza e divide despesas ou transferências</p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          @click="showTransferModal = true"
+        >
+          <ArrowLeftRight class="w-4 h-4" />
+          Transferência Interna
+        </button>
+
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+          @click="openCreateModal"
+        >
+          <Plus class="w-4 h-4" />
+          Novo Movimento
+        </button>
+      </div>
+    </div>
+
+    <TransactionFiltersBar
+      :filters="filters"
+      :accounts="accounts"
+      :categories="categories"
+      @apply="applyFilters"
+      @reset="resetFilters"
+    />
+
+    <div v-if="feedbackMessage" class="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800">
+      {{ feedbackMessage }}
+    </div>
+
+    <div v-if="errorMessage" class="rounded-lg bg-rose-50 border border-rose-200 p-3 text-sm text-rose-700">
+      {{ errorMessage }}
+    </div>
+
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+            <tr>
+              <th class="px-4 py-3">Data</th>
+              <th class="px-4 py-3">Descrição</th>
+              <th class="px-4 py-3">Conta</th>
+              <th class="px-4 py-3">Categoria</th>
+              <th class="px-4 py-3">Tipo</th>
+              <th class="px-4 py-3 text-right">Valor</th>
+              <th class="px-4 py-3 text-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr v-if="loading">
+              <td colspan="7" class="px-4 py-8 text-center text-slate-500">A carregar movimentos...</td>
+            </tr>
+            <tr v-else-if="transactions.length === 0">
+              <td colspan="7" class="px-4 py-8 text-center text-slate-500">Nenhum movimento encontrado com estes filtros.</td>
+            </tr>
+            <tr v-for="tx in transactions" :key="tx.id" class="hover:bg-slate-50">
+              <td class="px-4 py-3 whitespace-nowrap text-slate-600">{{ formatDatePt(tx.date) }}</td>
+              <td class="px-4 py-3 max-w-xs">
+                <p class="font-medium text-slate-900 truncate" :title="tx.description">{{ tx.description }}</p>
+                <p v-if="tx.notes" class="text-xs text-slate-400 truncate">{{ tx.notes }}</p>
+              </td>
+              <td class="px-4 py-3 whitespace-nowrap text-slate-600">{{ tx.account_name }}</td>
+              <td class="px-4 py-3">
+                <select
+                  :value="tx.category_id || ''"
+                  class="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:border-emerald-500 focus:outline-none"
+                  @change="handleQuickCategoryChange(tx, $event)"
+                >
+                  <option value="">Sem categoria</option>
+                  <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+                </select>
+              </td>
+              <td class="px-4 py-3 whitespace-nowrap">
+                <span class="px-2 py-0.5 rounded-full text-xs font-medium border" :class="getTransactionTypeMeta(tx.type).badgeClass">
+                  {{ getTransactionTypeMeta(tx.type).label }}
+                </span>
+              </td>
+              <td class="px-4 py-3 whitespace-nowrap text-right font-semibold" :class="tx.amount >= 0 ? 'text-emerald-600' : 'text-slate-900'">
+                {{ formatCents(tx.amount) }}
+              </td>
+              <td class="px-4 py-3 whitespace-nowrap text-right">
+                <div class="inline-flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    title="Dividir com pessoas"
+                    class="p-1.5 rounded-md text-indigo-600 hover:bg-indigo-50"
+                    @click="openSplitModal(tx)"
+                  >
+                    <Users class="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    title="Editar movimento"
+                    class="p-1.5 rounded-md text-slate-600 hover:bg-slate-100"
+                    @click="openEditModal(tx)"
+                  >
+                    <Pencil class="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    title="Eliminar"
+                    class="p-1.5 rounded-md text-rose-600 hover:bg-rose-50"
+                    @click="handleDeleteTransaction(tx)"
+                  >
+                    <Trash2 class="w-4 h-4" />
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="px-4 py-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
+        <span>A mostrar {{ transactions.length }} de {{ totalCount }} movimentos</span>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            :disabled="pagination.offset === 0"
+            class="rounded-md border border-slate-300 px-3 py-1 disabled:opacity-40"
+            @click="prevPage"
+          >
+            Anterior
+          </button>
+          <button
+            type="button"
+            :disabled="pagination.offset + pagination.limit >= totalCount"
+            class="rounded-md border border-slate-300 px-3 py-1 disabled:opacity-40"
+            @click="nextPage"
+          >
+            Seguinte
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <TransactionFormModal
+      :open="showTxModal"
+      :transaction="editingTx"
+      :accounts="accounts"
+      :categories="categories"
+      @close="showTxModal = false"
+      @save="handleSaveTransaction"
+    />
+
+    <InternalTransferModal
+      :open="showTransferModal"
+      :accounts="accounts"
+      @close="showTransferModal = false"
+      @save="handleSaveTransfer"
+    />
+
+    <SplitTransactionModal
+      :open="showSplitModal"
+      :transaction="splittingTx"
+      :people="people"
+      @close="showSplitModal = false"
+      @save="handleSaveSplit"
+    />
   </div>
 </template>

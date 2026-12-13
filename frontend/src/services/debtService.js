@@ -1,0 +1,27 @@
+// Imports
+import { apiClient } from './apiClient.js';
+
+// Main Logic
+export const debtService = {
+  getAll(filters = {}) {
+    return apiClient.get('/debts', filters);
+  },
+  createAvulsa(payload) {
+    return apiClient.post('/debts', payload);
+  },
+  splitTransaction(payload) {
+    return apiClient.post('/debts/split', payload);
+  },
+  update(id, payload) {
+    return apiClient.put(`/debts/${id}`, payload);
+  },
+  remove(id) {
+    return apiClient.delete(`/debts/${id}`);
+  },
+  createSettlement(payload) {
+    return apiClient.post('/debts/settlements', payload);
+  },
+  removeSettlement(id) {
+    return apiClient.delete(`/debts/settlements/${id}`);
+  }
+};

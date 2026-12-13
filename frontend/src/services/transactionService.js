@@ -1,0 +1,27 @@
+// Imports
+import { apiClient } from './apiClient.js';
+
+// Main Logic
+export const transactionService = {
+  getAll(filters = {}) {
+    return apiClient.get('/transactions', filters);
+  },
+  getOne(id) {
+    return apiClient.get(`/transactions/${id}`);
+  },
+  create(payload) {
+    return apiClient.post('/transactions', payload);
+  },
+  createTransfer(payload) {
+    return apiClient.post('/transactions/transfer', payload);
+  },
+  linkPair(payload) {
+    return apiClient.post('/transactions/link', payload);
+  },
+  update(id, payload) {
+    return apiClient.put(`/transactions/${id}`, payload);
+  },
+  remove(id) {
+    return apiClient.delete(`/transactions/${id}`);
+  }
+};

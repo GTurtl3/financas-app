@@ -1,6 +1,6 @@
 <script setup>
 // Imports
-import { onMounted, ref, watch } from 'vue';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import AppSidebar from './AppSidebar.vue';
 import { importService } from '../../services/importService.js';
@@ -20,7 +20,15 @@ async function refreshQuarantineCount() {
 }
 
 // Lifecycle
-onMounted(refreshQuarantineCount);
+onMounted(() => {
+  refreshQuarantineCount();
+  window.addEventListener('quarantine-updated', refreshQuarantineCount);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('quarantine-updated', refreshQuarantineCount);
+});
+
 watch(() => route.fullPath, refreshQuarantineCount);
 </script>
 
