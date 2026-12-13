@@ -218,3 +218,24 @@ export function getMaxTransactionId() {
   const row = db.prepare('SELECT COALESCE(MAX(id), 0) AS maxId FROM transactions').get();
   return row.maxId;
 }
+
+export function updateType(id, type) {
+  const db = getDatabase();
+  db.prepare('UPDATE transactions SET type = ? WHERE id = ?').run(type, id);
+  return findById(id);
+}
+
+export function findUnlinkedSettlementCandidates(limit = 300) {
+  const db = getDatabase();
+  return db.prepare(`
+    SELECT t.*, a.name AS account_name
+    FROM transactions t
+    JOIN accounts a ON a.id = t.account_id
+    WHERE t.type != 'TRANSFER'
+      AND t.id NOT IN (
+        SELECT transaction_id FROM debt_settlements WHERE transaction_id IS NOT NULL
+      )
+    ORDER BY t.date DESC, t.id DESC
+    LIMIT ?
+  `).all(limit);
+}

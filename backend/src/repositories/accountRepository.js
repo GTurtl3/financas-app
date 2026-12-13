@@ -64,3 +64,13 @@ export function remove(id) {
   const db = getDatabase();
   return db.prepare('DELETE FROM accounts WHERE id = ?').run(id);
 }
+
+export function findActiveCashAccount() {
+  const db = getDatabase();
+  return db.prepare(`
+    SELECT * FROM accounts
+    WHERE type = 'CASH' AND is_active = 1
+    ORDER BY id ASC
+    LIMIT 1
+  `).get();
+}

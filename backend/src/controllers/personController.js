@@ -1,0 +1,52 @@
+// Imports
+import * as personService from '../services/personService.js';
+
+// Main Logic
+export function getAll(req, res, next) {
+  try {
+    res.json(personService.listPeople());
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function getOne(req, res, next) {
+  try {
+    res.json(personService.getPersonDetails(Number(req.params.id)));
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function getSuggestions(req, res, next) {
+  try {
+    res.json(personService.getSuggestedTransactionsForPerson(Number(req.params.id)));
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function create(req, res, next) {
+  try {
+    res.status(201).json(personService.createPerson(req.body));
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function update(req, res, next) {
+  try {
+    res.json(personService.updatePerson(Number(req.params.id), req.body));
+  } catch (error) {
+    next(error);
+  }
+}
+
+export function remove(req, res, next) {
+  try {
+    personService.deletePerson(Number(req.params.id));
+    res.status(204).send();
+  } catch (error) {
+    next(error);
+  }
+}

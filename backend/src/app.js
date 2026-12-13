@@ -7,6 +7,8 @@ import categoryRoutes from './routes/categoryRoutes.js';
 import ruleRoutes from './routes/ruleRoutes.js';
 import transactionRoutes from './routes/transactionRoutes.js';
 import importRoutes from './routes/importRoutes.js';
+import personRoutes from './routes/personRoutes.js';
+import debtRoutes from './routes/debtRoutes.js';
 
 // Helper Methods
 function configureMiddleware(app) {
@@ -22,6 +24,8 @@ function registerRoutes(app) {
   app.use('/api/rules', ruleRoutes);
   app.use('/api/transactions', transactionRoutes);
   app.use('/api/imports', importRoutes);
+  app.use('/api/people', personRoutes);
+  app.use('/api/debts', debtRoutes);
 }
 
 function registerErrorHandlers(app) {

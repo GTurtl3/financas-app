@@ -55,10 +55,11 @@ function isPocketOrVaultMovement(row, colMap, description) {
   const descLower = description.toLowerCase();
   const typeLower = colMap.typeIdx >= 0 ? normalizeText(row[colMap.typeIdx]).toLowerCase() : '';
   return (
+    typeLower === 'topup' ||
     descLower.includes('pocket') ||
     descLower.includes('vault') ||
     descLower.includes('cofre') ||
-    typeLower === 'transfer' && (descLower.includes('poupanca') || descLower.includes('savings'))
+    (typeLower === 'transfer' && (descLower.includes('poupanca') || descLower.includes('savings')))
   );
 }
 
