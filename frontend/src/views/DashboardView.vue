@@ -40,7 +40,8 @@ async function handleAutoOrganize() {
     await loadDashboard();
     const totalCat = res.rulesApplied + res.autoCategorized;
     feedbackMessage.value =
-      `Auto-organização concluída: ${totalCat} movimento(s) categorizados, ${res.profilesCreated} perfil(is) criados, ${res.transactionsLinkedToProfiles} movimento(s) associados a perfis e ${res.transfersLinked} transferência(s) ligadas.`;
+      `Auto-organização concluída: ${totalCat} movimento(s) categorizados, ${res.profilesCreated} perfil(is) criados, 
+      ${res.transactionsLinkedToProfiles} movimento(s) associados a perfis e ${res.transfersLinked} transferência(s) ligadas.`;
   } catch (error) {
     errorMessage.value = error.message;
   } finally {

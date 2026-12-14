@@ -76,6 +76,7 @@ async function handleDelete(cat) {
         <select v-model="form.type" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
           <option value="EXPENSE">Despesa</option>
           <option value="INCOME">Receita</option>
+          <option value="BOTH">Ambos (Misto)</option>
         </select>
       </div>
       <div>
@@ -98,7 +99,9 @@ async function handleDelete(cat) {
           <span class="w-3.5 h-3.5 rounded-full shrink-0" :style="{ backgroundColor: cat.color }"></span>
           <div>
             <p class="text-sm font-semibold text-slate-900">{{ cat.name }}</p>
-            <p class="text-[11px] text-slate-500">{{ cat.type === 'EXPENSE' ? 'Despesa' : 'Receita' }}</p>
+            <p class="text-[11px] text-slate-500">
+              {{ cat.type === 'EXPENSE' ? 'Despesa' : cat.type === 'INCOME' ? 'Receita' : 'Ambos (Misto)' }}
+            </p>
           </div>
         </div>
         <div class="flex items-center gap-1">
