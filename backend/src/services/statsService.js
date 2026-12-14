@@ -82,7 +82,8 @@ function resolveCategoryMetadata(tx, mode) {
     return {
       categoryId: tx.linked_category_id,
       categoryName: tx.linked_category_name,
-      categoryColor: tx.linked_category_color
+      categoryColor: tx.linked_category_color,
+      categoryType: tx.linked_category_type || 'EXPENSE'
     };
   }
 
@@ -90,14 +91,16 @@ function resolveCategoryMetadata(tx, mode) {
     return {
       categoryId: 'DEBT_SETTLEMENT',
       categoryName: 'Acertos de Dívida',
-      categoryColor: '#6366F1'
+      categoryColor: '#6366F1',
+      categoryType: 'BOTH'
     };
   }
 
   return {
     categoryId: tx.category_id ?? null,
     categoryName: tx.category_name || 'Sem Categoria',
-    categoryColor: tx.category_color || '#94A3B8'
+    categoryColor: tx.category_color || '#94A3B8',
+    categoryType: tx.category_type || null
   };
 }
 
@@ -105,26 +108,52 @@ function calculateMovementEffect(tx, mode) {
   if (mode === 'CASH_FLOW') {
     const incomeEffect = tx.amount > 0 ? tx.amount : 0;
     const expenseEffect = tx.amount < 0 ? Math.abs(tx.amount) : 0;
-    return { incomeEffect, expenseEffect, countsAsExpenseCategory: expenseEffect > 0 };
+    return {
+      incomeEffect,
+      expenseEffect,
+      countsAsExpenseCategory: expenseEffect > 0,
+      countsAsIncomeCategory: incomeEffect > 0
+    };
   }
 
-  // Modo REAL_COST (padrão)
+  // Modo REAL_COST (padrão) — categorias BOTH entram separadamente em Despesas e Receitas
   if (tx.type === 'INCOME') {
-    return { incomeEffect: Math.max(0, tx.amount), expenseEffect: 0, countsAsExpenseCategory: false };
+    const incomeEffect = Math.max(0, tx.amount);
+    return {
+      incomeEffect,
+      expenseEffect: 0,
+      countsAsExpenseCategory: false,
+      countsAsIncomeCategory: incomeEffect > 0
+    };
   }
 
   if (tx.type === 'EXPENSE') {
     const realExpense = Math.max(0, Math.abs(tx.amount) - tx.owed_to_me_split);
-    return { incomeEffect: 0, expenseEffect: realExpense, countsAsExpenseCategory: realExpense > 0 };
+    return {
+      incomeEffect: 0,
+      expenseEffect: realExpense,
+      countsAsExpenseCategory: realExpense > 0,
+      countsAsIncomeCategory: false
+    };
   }
 
   if (tx.type === 'REFUND') {
     const refundAmount = Math.abs(tx.amount);
-    return { incomeEffect: 0, expenseEffect: -refundAmount, countsAsExpenseCategory: true };
+    return {
+      incomeEffect: 0,
+      expenseEffect: -refundAmount,
+      countsAsExpenseCategory: true,
+      countsAsIncomeCategory: false
+    };
   }
 
   // DEBT_SETTLEMENT não conta como receita nem despesa no Custo Real
-  return { incomeEffect: 0, expenseEffect: 0, countsAsExpenseCategory: false };
+  return {
+    incomeEffect: 0,
+    expenseEffect: 0,
+    countsAsExpenseCategory: false,
+    countsAsIncomeCategory: false
+  };
 }
 
 function aggregateTotals(rows, mode) {
@@ -158,6 +187,7 @@ function aggregateByCategory(rows, mode) {
         category_id: meta.categoryId,
         category_name: meta.categoryName,
         category_color: meta.categoryColor,
+        category_type: meta.categoryType,
         total_amount: 0,
         transaction_count: 0
       });
@@ -180,6 +210,111 @@ function aggregateByCategory(rows, mode) {
       ? Number(((item.total_amount / totalPositiveExpense) * 100).toFixed(1))
       : 0
   }));
+}
+
+function aggregateIncomeByCategory(rows, mode) {
+  const categoryMap = new Map();
+
+  for (const tx of rows) {
+    const { incomeEffect, countsAsIncomeCategory } = calculateMovementEffect(tx, mode);
+    if (!countsAsIncomeCategory || incomeEffect <= 0) continue;
+
+    const meta = resolveCategoryMetadata(tx, mode);
+    const key = meta.categoryId === null ? 'UNCATEGORIZED' : String(meta.categoryId);
+
+    if (!categoryMap.has(key)) {
+      categoryMap.set(key, {
+        category_id: meta.categoryId,
+        category_name: meta.categoryName,
+        category_color: meta.categoryColor,
+        category_type: meta.categoryType,
+        total_amount: 0,
+        transaction_count: 0
+      });
+    }
+
+    const entry = categoryMap.get(key);
+    entry.total_amount += incomeEffect;
+    entry.transaction_count += 1;
+  }
+
+  const sorted = Array.from(categoryMap.values()).sort((a, b) => b.total_amount - a.total_amount);
+  const totalIncome = sorted.reduce((acc, item) => acc + item.total_amount, 0);
+
+  return sorted.map((item) => ({
+    ...item,
+    percentage: totalIncome > 0
+      ? Number(((item.total_amount / totalIncome) * 100).toFixed(1))
+      : 0
+  }));
+}
+
+function aggregateByProfile(rows, mode) {
+  const profileMap = new Map();
+
+  for (const tx of rows) {
+    if (!tx.person_id) continue;
+    const { incomeEffect, expenseEffect } = calculateMovementEffect(tx, mode);
+    if (incomeEffect === 0 && expenseEffect === 0) continue;
+
+    if (!profileMap.has(tx.person_id)) {
+      profileMap.set(tx.person_id, {
+        person_id: tx.person_id,
+        name: tx.person_name || `Perfil #${tx.person_id}`,
+        type: tx.person_type || 'PERSON',
+        total_spent: 0,
+        total_received: 0,
+        net_flow: 0,
+        transaction_count: 0
+      });
+    }
+
+    const entry = profileMap.get(tx.person_id);
+    entry.total_spent += expenseEffect;
+    entry.total_received += incomeEffect;
+    entry.net_flow = entry.total_received - entry.total_spent;
+    entry.transaction_count += 1;
+  }
+
+  return Array.from(profileMap.values()).sort((a, b) => {
+    const volA = Math.abs(a.total_spent) + Math.abs(a.total_received);
+    const volB = Math.abs(b.total_spent) + Math.abs(b.total_received);
+    return volB - volA;
+  });
+}
+
+function aggregateByTag(rows, mode) {
+  const tagMap = new Map();
+
+  for (const tx of rows) {
+    if (!Array.isArray(tx.tags) || tx.tags.length === 0) continue;
+    const { incomeEffect, expenseEffect } = calculateMovementEffect(tx, mode);
+    if (incomeEffect === 0 && expenseEffect === 0) continue;
+
+    for (const tag of tx.tags) {
+      if (!tagMap.has(tag.id)) {
+        tagMap.set(tag.id, {
+          tag_id: tag.id,
+          name: tag.name,
+          color: tag.color,
+          total_spent: 0,
+          total_received: 0,
+          transaction_count: 0
+        });
+      }
+
+      const entry = tagMap.get(tag.id);
+      entry.total_spent += expenseEffect;
+      entry.total_received += incomeEffect;
+      entry.transaction_count += 1;
+    }
+  }
+
+  return Array.from(tagMap.values()).sort((a, b) => {
+    const volA = Math.abs(a.total_spent) + Math.abs(a.total_received);
+    const volB = Math.abs(b.total_spent) + Math.abs(b.total_received);
+    return volB - volA;
+  });
 }
 
 function aggregateMonthlyEvolution(rows, mode) {
@@ -261,6 +396,8 @@ export function getDashboardSummary(query = {}) {
       ...monthTotals,
       transaction_count: monthRows.length
     },
+    top_categories: aggregateByCategory(monthRows, 'REAL_COST').slice(0, 5),
+    top_profiles: aggregateByProfile(monthRows, 'REAL_COST').slice(0, 5),
     quarantine_pending: quarantineRepo.countPending(),
     uncategorized_count: statsRepo.countUncategorizedTransactions(),
     people_summary: peopleSummary,
@@ -282,6 +419,9 @@ export function getStatsOverview(query = {}) {
     available_years: statsRepo.findAvailableYears(),
     totals: aggregateTotals(rows, mode),
     by_category: aggregateByCategory(rows, mode),
+    income_by_category: aggregateIncomeByCategory(rows, mode),
+    by_profile: aggregateByProfile(rows, mode),
+    by_tag: aggregateByTag(rows, mode),
     monthly_evolution: aggregateMonthlyEvolution(rows, mode),
     people_breakdown: people
   };
