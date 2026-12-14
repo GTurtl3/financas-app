@@ -47,6 +47,72 @@ function ensureTransactionPersonIdColumn(db) {
   db.exec('CREATE INDEX IF NOT EXISTS idx_transactions_person ON transactions(person_id)');
 }
 
+function ensureCategoriesSupportBothType(db) {
+  const tableDef = db
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'categories'")
+    .get();
+
+  if (!tableDef || tableDef.sql.includes("'BOTH'")) {
+    return;
+  }
+
+  // No SQLite, PRAGMA foreign_keys tem de ser alterado FORA da transação
+  db.pragma('foreign_keys = OFF');
+  try {
+    const migrateCategories = db.transaction(() => {
+      db.exec(`
+        CREATE TABLE categories_v3 (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL UNIQUE,
+          type TEXT NOT NULL CHECK (type IN ('EXPENSE', 'INCOME', 'BOTH')),
+          color TEXT NOT NULL DEFAULT '#64748B',
+          icon TEXT NOT NULL DEFAULT 'tag',
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+      `);
+
+      db.exec(`
+        INSERT INTO categories_v3 (id, name, type, color, icon, created_at)
+        SELECT id, name, type, color, icon, created_at FROM categories
+      `);
+
+      db.exec('DROP TABLE categories');
+      db.exec('ALTER TABLE categories_v3 RENAME TO categories');
+    });
+
+    migrateCategories();
+  } finally {
+    db.pragma('foreign_keys = ON');
+  }
+
+  const fkErrors = db.pragma('foreign_key_check');
+  if (fkErrors.length > 0) {
+    throw new Error('Falha de integridade referencial após migração de categories.');
+  }
+}
+
+function ensureRulePersonIdColumn(db) {
+  const columns = db.prepare('PRAGMA table_info(categorization_rules)').all();
+  const hasPersonId = columns.some((col) => col.name === 'person_id');
+  if (!hasPersonId) {
+    db.exec('ALTER TABLE categorization_rules ADD COLUMN person_id INTEGER REFERENCES people(id) ON DELETE SET NULL');
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS idx_rules_person ON categorization_rules(person_id)');
+}
+
+function ensureDefaultTagsSeeded(db) {
+  const row = db.prepare('SELECT COUNT(*) AS total FROM tags').get();
+  if (row.total > 0) return;
+
+  db.exec(`
+    INSERT OR IGNORE INTO tags (name, color) VALUES
+      ('MBWAY', '#EF4444'),
+      ('Fixo', '#3B82F6'),
+      ('Férias', '#14B8A6'),
+      ('Reembolsável', '#F59E0B')
+  `);
+}
+
 function isDatabaseSeeded(db) {
   const row = db.prepare('SELECT COUNT(*) AS total FROM accounts').get();
   return row.total > 0;
@@ -68,10 +134,14 @@ export function initDatabase() {
   runSqlFile(db, 'schema.sql');
   ensurePeopleTypeColumn(db);
   ensureTransactionPersonIdColumn(db);
+  ensureCategoriesSupportBothType(db);
+  ensureRulePersonIdColumn(db);
 
   if (!isDatabaseSeeded(db)) {
     runSqlFile(db, 'seed.sql');
   }
+
+  ensureDefaultTagsSeeded(db);
 
   dbInstance = db;
   return dbInstance;
