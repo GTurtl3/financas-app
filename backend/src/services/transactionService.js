@@ -5,6 +5,8 @@ import * as accountRepo from '../repositories/accountRepository.js';
 import * as categoryRepo from '../repositories/categoryRepository.js';
 import * as personRepo from '../repositories/personRepository.js';
 import { matchRuleForMovement } from './ruleService.js';
+import * as tagRepo from '../repositories/tagRepository.js';
+import * as tagService from './tagService.js';
 import {
   createHttpError,
   requireEnum,
@@ -41,6 +43,7 @@ function parseQueryFilters(query) {
     accountId: query.accountId ? Number(query.accountId) : null,
     categoryId: query.categoryId ? Number(query.categoryId) : null,
     personId: query.personId ? Number(query.personId) : null,
+    tagId: query.tagId ? Number(query.tagId) : null,
     type: query.type || null,
     startDate: query.startDate || null,
     endDate: query.endDate || null,
@@ -135,27 +138,30 @@ function validateCreatePayload(payload) {
   const personId = parseOptionalId(payload.person_id, 'person_id');
 
   let categoryId = parseOptionalId(payload.category_id, 'category_id');
+  let resolvedPersonId = personId;
   let type = payload.type ? requireEnum(payload.type, TRANSACTION_TYPES, 'type') : null;
+  const explicitTagIds = payload.tag_ids !== undefined ? tagService.assertTagIdsExist(payload.tag_ids) : [];
 
-  if (categoryId === null || type === null) {
-    const ruleMatch = matchRuleForMovement(description, accountId);
-    if (categoryId === null) categoryId = ruleMatch.category_id;
-    if (type === null) type = ruleMatch.auto_type || inferDefaultType(amount);
-  }
+  const ruleMatch = matchRuleForMovement(description, accountId);
+  if (categoryId === null) categoryId = ruleMatch.category_id;
+  if (resolvedPersonId === null) resolvedPersonId = ruleMatch.person_id;
+  if (type === null) type = ruleMatch.auto_type || inferDefaultType(amount);
 
-  assertRelationsExist(accountId, categoryId, personId);
+  const mergedTagIds = [...new Set([...explicitTagIds, ...ruleMatch.tag_ids])];
+  assertRelationsExist(accountId, categoryId, resolvedPersonId);
 
   return {
     account_id: accountId,
     category_id: categoryId,
-    person_id: personId,
+    person_id: resolvedPersonId,
     date,
     amount,
     description,
     notes: payload.notes ? String(payload.notes).trim() : null,
     type,
     linked_transaction_id: payload.linked_transaction_id ?? null,
-    source: 'MANUAL'
+    source: 'MANUAL',
+    tag_ids: mergedTagIds
   };
 }
 
@@ -221,8 +227,13 @@ export function getTransactionById(id) {
 }
 
 export function createTransaction(payload) {
-  const validData = validateCreatePayload(payload);
-  return transactionRepo.create(validData);
+  const { tag_ids, ...validData } = validateCreatePayload(payload);
+  const created = transactionRepo.create(validData);
+  if (tag_ids.length > 0) {
+    tagRepo.setTagsForTransaction(created.id, tag_ids);
+    return transactionRepo.findById(created.id);
+  }
+  return created;
 }
 
 export function createInternalTransfer(payload) {
@@ -271,7 +282,14 @@ export function linkTransactions(idA, idB, mode = 'TRANSFER') {
 export function updateTransaction(id, payload) {
   const existing = getTransactionById(id);
   const validData = validateUpdatePayload(existing, payload);
-  return transactionRepo.update(id, validData);
+  const hasTagIds = Object.hasOwn(payload, 'tag_ids');
+  const validTagIds = hasTagIds ? tagService.assertTagIdsExist(payload.tag_ids) : null;
+
+  transactionRepo.update(id, validData);
+  if (hasTagIds) {
+    tagRepo.setTagsForTransaction(id, validTagIds);
+  }
+  return transactionRepo.findById(id);
 }
 
 export function bulkUpdateTransactions(payload) {
@@ -286,9 +304,11 @@ export function bulkUpdateTransactions(payload) {
   const hasCategory = Object.hasOwn(payload, 'category_id');
   const hasType = Object.hasOwn(payload, 'type');
   const hasPersonId = Object.hasOwn(payload, 'person_id');
+  const hasAddTags = Object.hasOwn(payload, 'add_tag_ids');
+  const hasRemoveTags = Object.hasOwn(payload, 'remove_tag_ids');
 
-  if (!hasCategory && !hasType && !hasPersonId) {
-    throw createHttpError(400, 'Indica pelo menos "category_id", "type" ou "person_id" para atualizar.');
+  if (!hasCategory && !hasType && !hasPersonId && !hasAddTags && !hasRemoveTags) {
+    throw createHttpError(400, 'Indica pelo menos um campo ou tag para atualizar.');
   }
 
   const fields = {};
@@ -312,7 +332,26 @@ export function bulkUpdateTransactions(payload) {
     fields.person_id = personId;
   }
 
-  return transactionRepo.bulkUpdate(uniqueIds, fields);
+  const addTagIds = hasAddTags ? tagService.assertTagIdsExist(payload.add_tag_ids) : [];
+  const removeTagIds = hasRemoveTags ? tagService.assertTagIdsExist(payload.remove_tag_ids) : [];
+
+  let updatedCount = 0;
+  if (Object.keys(fields).length > 0) {
+    updatedCount = transactionRepo.bulkUpdate(uniqueIds, fields).updatedCount;
+  }
+
+  const tagsAdded = addTagIds.length > 0
+    ? tagRepo.addTagsToTransactionsBulk(uniqueIds, addTagIds)
+    : 0;
+  const tagsRemoved = removeTagIds.length > 0
+    ? tagRepo.removeTagsFromTransactionsBulk(uniqueIds, removeTagIds)
+    : 0;
+
+  return {
+    updatedCount: updatedCount || (tagsAdded > 0 || tagsRemoved > 0 ? uniqueIds.length : 0),
+    tagsAdded,
+    tagsRemoved
+  };
 }
 
 export function autoLinkTransferPairs() {

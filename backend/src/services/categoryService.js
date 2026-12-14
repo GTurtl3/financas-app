@@ -8,7 +8,7 @@ import {
 } from '../utils/validation.js';
 
 // Variables
-const CATEGORY_TYPES = ['EXPENSE', 'INCOME'];
+const CATEGORY_TYPES = ['EXPENSE', 'INCOME', 'BOTH'];
 
 // Validation
 function validateCreatePayload(payload) {
