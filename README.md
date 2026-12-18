@@ -34,8 +34,7 @@ O instalador cria a pasta `FinancasApp`, descarrega a imagem publicada
 no volume Docker `financas-data` e nunca são apagados pelo instalador.
 Telemóvel: guia passo a passo em [`docs/telemovel.md`](docs/telemovel.md).
 
-> Enquanto a imagem GHCR for privada, o download pede
-> `docker login ghcr.io`. Com a imagem pública, instala sem login.
+> A imagem GHCR é pública: instala sem login nem conta GitHub.
 
 ## Funcionalidades
 
@@ -161,19 +160,17 @@ cd financas-app
 docker compose up -d --build
 ```
 
-**Sem compilar (imagem publicada):** quando a publicação GHCR estiver ativa
-(ver [`packaging/ghcr/publish-image.yml`](packaging/ghcr/publish-image.yml)),
-basta o ficheiro `compose.release.yml` — sem clone nem build:
+**Sem compilar (imagem publicada):** a imagem é publicada no GHCR a cada
+push para `main` (ver [`.github/workflows/publish-image.yml`](.github/workflows/publish-image.yml))
+e é pública — basta o ficheiro `compose.release.yml`, sem clone, build nem login:
 
 ```powershell
 docker compose -f compose.release.yml up -d
 docker compose -f compose.release.yml pull   # atualizar (dados ficam)
 ```
 
-> Nota de visibilidade: o repositório é privado, logo a imagem GHCR nasce
-> privada e o `pull` pede `docker login ghcr.io`. Tornar a imagem pública
-> (Packages → financas-app → Package settings) permite instalar sem login;
-> a imagem contém só código, nunca dados. Decisão do dono do repo.
+> O repositório e a imagem GHCR são públicos (open source, MIT); a imagem
+> contém só código, nunca dados — os teus dados ficam sempre no teu PC.
 
 Abre **http://localhost:3001**. A base de dados e os backups vivem no volume
 Docker `financas-data` (sobrevivem a updates e a apagar o contentor).
