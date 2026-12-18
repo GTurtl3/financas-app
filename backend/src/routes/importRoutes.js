@@ -40,6 +40,7 @@ function handleStatementUpload(req, res, next) {
 
 // Routes
 router.post('/upload', handleStatementUpload, importController.uploadStatement);
+router.get('/rule-suggestions', importController.getRuleSuggestions);
 router.get('/quarantine', importController.getQuarantine);
 router.get('/quarantine/count', importController.getQuarantineCount);
 router.post('/quarantine/bulk-resolve', importController.bulkResolve);
