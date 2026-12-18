@@ -1,6 +1,6 @@
 // Imports
 import path from 'node:path';
-import XLSX from 'xlsx';
+import XLSX from '@e965/xlsx';
 import { parse as parseCsv } from 'csv-parse/sync';
 import { createHttpError } from './validation.js';
 

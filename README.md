@@ -62,6 +62,11 @@ financas-app/
 * **Navegação v3 & Centro de Manutenção:**
   * 4 destinos diários (Início, Movimentos, Perfis, Análise) + **Manutenção** (Importar & Quarentena, Limpeza & Automação, Estrutura, Backup); rotas antigas `/importar` e `/configuracoes` redirecionam para lá.
   * Barra inferior mobile com botão rápido **+** para registar movimento e cartões de movimento em ecrãs pequenos.
+* **Planeamento (Fase 2):** subscrições/pagamentos recorrentes (periodicidade, conta/categoria/tag/perfil), faturas por pagar com prazo/estado, previsão de tesouraria 30/90 dias com saldo mínimo e alertas, e reconciliação sugerida com movimentos importados (confirmação manual, ambiguidade assinalada).
+* **Orçamentos (Fase 3):** limite mensal por categoria ou tag, progresso com alertas a 80%/100%, "podes gastar X/dia até ao fim do mês" e rollover opcional do mês anterior (separador Orçamentos no Planeamento).
+* **Importação robusta (Fase 4):** reconciliação do saldo do extrato com o saldo da conta após importar, duplicados por similaridade de descrição (menos falsos positivos), sugestões de regras a partir de movimentos repetidos sem categoria (só aplicadas com confirmação) e substituição de `xlsx@0.18.5` por `@e965/xlsx` (mantém .xls/.xlsx; `npm audit` backend a 0).
+* **Segurança/confiança (Fase 5):** backup automático agendável (intervalo configurável, corre com o servidor ligado, mantém 10; encriptado se `BACKUP_PASSPHRASE` estiver no ambiente — nunca guardada na BD), restauro pela UI com confirmação e backup pré-restauro automático, registo de auditoria local e desfazer eliminação de movimentos.
+* **Insights (Fase 6):** deteção de subida de preço em recorrentes (último pagamento vs mediana anterior), despesa anómala por categoria vs mediana de 6 meses, relatório anual + exportação CSV local (genérica, não é documento fiscal oficial) e custo por pessoa/entidade ao longo do tempo — secção Insights na Análise.
 * **Backup em 1 Clique:**
   * Exportação consistente a quente da base de dados SQLite (`financas-backup-YYYY-MM-DD.sqlite`) no **Centro de Manutenção**, opcionalmente **encriptada com passphrase** (`.sqlite.enc`, AES-256-GCM + scrypt).
 
