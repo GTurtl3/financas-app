@@ -9,10 +9,15 @@ import {
 } from '../utils/validation.js';
 
 // Variables
-const ACCOUNT_TYPES = ['BANK', 'REVOLUT', 'CASH'];
-const PARSER_TYPES = ['SANTANDER', 'REVOLUT', 'MANUAL'];
+const ACCOUNT_TYPES = ['BANK', 'REVOLUT', 'CASH', 'CARD', 'OTHER'];
+const PARSER_TYPES = ['SANTANDER', 'REVOLUT', 'MANUAL', 'GENERIC'];
 
 // Validation
+function validateCurrency(value) {
+  const currency = String(value || '').trim().toUpperCase();
+  if (!/^[A-Z]{3}$/.test(currency)) throw createHttpError(400, 'Moeda inválida (usa código ISO, ex.: EUR).');
+  return currency;
+}
 function validateCreatePayload(payload) {
   return {
     name: requireNonEmptyString(payload.name, 'name'),
@@ -20,7 +25,8 @@ function validateCreatePayload(payload) {
     parser_type: requireEnum(payload.parser_type || 'MANUAL', PARSER_TYPES, 'parser_type'),
     initial_balance: payload.initial_balance !== undefined
       ? requireInteger(payload.initial_balance, 'initial_balance')
-      : 0
+      : 0,
+    currency: validateCurrency(payload.currency || 'EUR')
   };
 }
 
@@ -34,7 +40,8 @@ function validateUpdatePayload(existing, payload) {
     initial_balance: payload.initial_balance !== undefined
       ? requireInteger(payload.initial_balance, 'initial_balance')
       : existing.initial_balance,
-    is_active: payload.is_active !== undefined ? (payload.is_active ? 1 : 0) : existing.is_active
+    is_active: payload.is_active !== undefined ? (payload.is_active ? 1 : 0) : existing.is_active,
+    currency: payload.currency !== undefined ? validateCurrency(payload.currency) : (existing.currency || 'EUR')
   };
 }
 

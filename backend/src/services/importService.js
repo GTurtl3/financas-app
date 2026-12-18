@@ -10,7 +10,8 @@ import { readRowsFromBuffer } from '../utils/fileReader.js';
 import { parseSantanderRows } from '../utils/parsers/santanderParser.js';
 import { parseRevolutRows } from '../utils/parsers/revolutParser.js';
 import { buildExternalHash, normalizeText } from '../utils/numberAndDate.js';
-import { createHttpError, requireEnum } from '../utils/validation.js';
+import { createHttpError, requireEnum, requireNonEmptyString } from '../utils/validation.js';
+import { analyzeStatement, previewFromAnalysis, BUILTIN_PROFILES } from '../utils/universalImport.js';
 
 // Variables
 const RESOLVE_ACTIONS = ['IMPORT', 'IGNORE'];
@@ -182,15 +183,71 @@ function processSingleMovement(movement, accountId, counters, { maxExistingId, o
 }
 
 // Main Logic
-export function importStatementFile({ accountId, fileBuffer, originalName, parserOverride = null }) {
+export function listImportProfiles() {
+  const db = getDatabase();
+  const saved = db.prepare('SELECT * FROM import_profiles ORDER BY name').all()
+    .map((row) => ({ ...row, builtin: false, mapping: JSON.parse(row.mapping || '{}') }));
+  return [...BUILTIN_PROFILES, ...saved];
+}
+
+export function saveImportProfile({ name, format = 'delimited', mapping = {} }) {
+  const db = getDatabase();
+  const validName = requireNonEmptyString(name, 'name');
+  db.prepare(`INSERT INTO import_profiles (name, format, mapping) VALUES (?, ?, ?)
+    ON CONFLICT(name) DO UPDATE SET format = excluded.format, mapping = excluded.mapping`)
+    .run(validName, format, JSON.stringify(mapping || {}));
+  return listImportProfiles().find((profile) => profile.name === validName);
+}
+
+export function deleteImportProfile(id) {
+  const db = getDatabase();
+  const result = db.prepare('DELETE FROM import_profiles WHERE id = ?').run(Number(id));
+  if (result.changes === 0) throw createHttpError(404, 'Perfil de importação não encontrado.');
+  return { deleted: true };
+}
+
+function resolveProfileMapping(profileId) {
+  if (!profileId) return null;
+  const profile = listImportProfiles().find((p) => String(p.id) === String(profileId));
+  if (!profile) throw createHttpError(404, 'Perfil de importação não encontrado.');
+  return profile.mapping || {};
+}
+
+export function previewStatementFile({ fileBuffer, originalName, mapping = null, profileId = null }) {
+  const effectiveMapping = mapping || resolveProfileMapping(profileId) || {};
+  return previewFromAnalysis(analyzeStatement(fileBuffer, originalName, effectiveMapping));
+}
+
+export function importStatementFile({
+  accountId, fileBuffer, originalName, parserOverride = null,
+  mapping = null, profileId = null, saveProfileName = null
+}) {
   const account = accountRepo.findById(accountId);
   if (!account) {
     throw createHttpError(404, 'Conta não encontrada.');
   }
 
   const parserType = parserOverride || account.parser_type;
-  const rawRows = readRowsFromBuffer(fileBuffer, originalName);
-  const { movements, ignoredCount } = parseByAccountType(parserType, rawRows);
+  const effectiveMapping = mapping || resolveProfileMapping(profileId);
+  let movements; let ignoredCount; let detection = null; let statementBalance = null;
+
+  const analysis = analyzeStatement(fileBuffer, originalName, effectiveMapping || {});
+  const structured = ['ofx', 'qif', 'mt940'].includes(analysis.format);
+  if (analysis.format === 'pdf') {
+    throw createHttpError(400, analysis.warning);
+  }
+  if (structured || effectiveMapping || parserType === 'GENERIC' || parserType === 'MANUAL') {
+    ({ movements, ignoredCount } = analysis);
+    statementBalance = analysis.statementBalance;
+    detection = { format: analysis.format, encoding: analysis.encoding, delimiter: analysis.delimiter,
+      confidence: analysis.confidence, mapping: analysis.mapping, headers: analysis.headers };
+    if (movements.length === 0) {
+      throw createHttpError(400, 'Não foi possível reconhecer movimentos neste ficheiro. Usa a pré-visualização e ajusta o mapeamento de colunas.');
+    }
+  } else {
+    const rawRows = readRowsFromBuffer(fileBuffer, originalName);
+    ({ movements, ignoredCount } = parseByAccountType(parserType, rawRows));
+  }
 
   const counters = {
     totalParsed: movements.length,
@@ -212,9 +269,35 @@ export function importStatementFile({ accountId, fileBuffer, originalName, parse
 
   runBatch();
 
+  if (saveProfileName && detection) {
+    const headers = detection.headers || [];
+    const nameAt = (idx) => (idx !== undefined && idx >= 0 ? headers[idx] : undefined);
+    saveImportProfile({
+      name: saveProfileName,
+      format: detection.format,
+      mapping: {
+        dateHeader: nameAt(detection.mapping.date),
+        descriptionHeader: nameAt(detection.mapping.description),
+        amountHeader: nameAt(detection.mapping.amount),
+        balanceHeader: nameAt(detection.mapping.balance),
+        debitHeader: nameAt(detection.mapping.debit),
+        creditHeader: nameAt(detection.mapping.credit),
+        dateFormat: detection.mapping.dateFormat,
+        decimalSeparator: detection.mapping.decimalSeparator,
+        invertSign: detection.mapping.invertSign
+      }
+    });
+  }
+
   const automation = autoOrganize();
-  const balanceCheck = checkStatementBalance(movements, accountId);
-  return { ...counters, automation, balance_check: balanceCheck };
+  let balanceCheck = checkStatementBalance(movements, accountId);
+  if (!balanceCheck && statementBalance !== null && statementBalance !== undefined) {
+    const accountBalance = transactionRepo.accountBalance(accountId);
+    balanceCheck = { statement_balance: statementBalance, account_balance: accountBalance,
+      difference: accountBalance - statementBalance, matches: accountBalance === statementBalance,
+      internal_mismatches: 0 };
+  }
+  return { ...counters, automation, balance_check: balanceCheck, detection };
 }
 
 export function listQuarantine(accountId = null) {

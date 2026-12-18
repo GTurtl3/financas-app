@@ -2,7 +2,37 @@
 import * as importService from '../services/importService.js';
 import { createHttpError, requirePositiveInteger } from '../utils/validation.js';
 
+// Helper Methods
+function parseMapping(raw) {
+  if (!raw) return null;
+  try { return typeof raw === 'string' ? JSON.parse(raw) : raw; }
+  catch { throw createHttpError(400, 'Mapeamento de colunas inválido.'); }
+}
+
 // Main Logic
+export function previewStatement(req, res, next) {
+  try {
+    if (!req.file) throw createHttpError(400, 'Nenhum ficheiro foi enviado.');
+    res.json(importService.previewStatementFile({
+      fileBuffer: req.file.buffer,
+      originalName: req.file.originalname,
+      mapping: parseMapping(req.body.mapping),
+      profileId: req.body.profile_id || null
+    }));
+  } catch (error) { next(error); }
+}
+
+export function getProfiles(req, res, next) {
+  try { res.json(importService.listImportProfiles()); } catch (error) { next(error); }
+}
+
+export function createProfile(req, res, next) {
+  try { res.status(201).json(importService.saveImportProfile(req.body || {})); } catch (error) { next(error); }
+}
+
+export function removeProfile(req, res, next) {
+  try { res.json(importService.deleteImportProfile(req.params.id)); } catch (error) { next(error); }
+}
 export function uploadStatement(req, res, next) {
   try {
     if (!req.file) {
@@ -14,7 +44,10 @@ export function uploadStatement(req, res, next) {
       accountId,
       fileBuffer: req.file.buffer,
       originalName: req.file.originalname,
-      parserOverride: req.body.parser_type || null
+      parserOverride: req.body.parser_type || null,
+      mapping: parseMapping(req.body.mapping),
+      profileId: req.body.profile_id || null,
+      saveProfileName: req.body.save_profile_name || null
     });
 
     res.status(201).json(summary);
