@@ -28,7 +28,8 @@ export const modules = [
       { mount: '/tags', router: 'tagRoutes' },
       { mount: '/planning', router: 'planningRoutes' },
       { mount: '/budgets', router: 'budgetRoutes' },
-      { mount: '/net-worth', router: 'netWorthRoutes' }
+      { mount: '/net-worth', router: 'netWorthRoutes' },
+      { mount: '/goals', router: 'goalRoutes' }
     ]
   },
   {

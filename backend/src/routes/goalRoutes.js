@@ -1,0 +1,12 @@
+import { Router } from 'express';
+import * as goalService from '../services/goalService.js';
+const router = Router();
+const wrap = (fn) => (req, res, next) => { try { res.json(fn(req)); } catch (e) { next(e); } };
+const created = (fn) => (req, res, next) => { try { res.status(201).json(fn(req)); } catch (e) { next(e); } };
+router.get('/', wrap(() => goalService.listGoals()));
+router.post('/', created((req) => goalService.createGoal(req.body || {})));
+router.put('/:id', wrap((req) => goalService.updateGoal(Number(req.params.id), req.body || {})));
+router.delete('/:id', wrap((req) => goalService.deleteGoal(Number(req.params.id))));
+router.post('/:id/contributions', created((req) => goalService.addContribution(Number(req.params.id), req.body || {})));
+router.delete('/contributions/:id', wrap((req) => goalService.deleteContribution(Number(req.params.id))));
+export default router;
