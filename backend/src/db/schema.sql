@@ -180,3 +180,17 @@ CREATE TABLE IF NOT EXISTS bills (
 
 CREATE INDEX IF NOT EXISTS idx_recurring_next_due ON recurring_payments(next_due_date);
 CREATE INDEX IF NOT EXISTS idx_bills_due_status ON bills(due_date, status);
+
+-- 14. Orçamentos mensais por categoria ou tag (Fase 3)
+CREATE TABLE IF NOT EXISTS budgets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  category_id INTEGER REFERENCES categories(id) ON DELETE CASCADE,
+  tag_id INTEGER REFERENCES tags(id) ON DELETE CASCADE,
+  monthly_limit INTEGER NOT NULL CHECK (monthly_limit > 0),
+  rollover_enabled INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  CHECK ((category_id IS NOT NULL) <> (tag_id IS NOT NULL))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_budgets_category ON budgets(category_id) WHERE category_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_budgets_tag ON budgets(tag_id) WHERE tag_id IS NOT NULL;
