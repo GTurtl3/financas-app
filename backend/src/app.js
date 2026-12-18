@@ -20,6 +20,7 @@ import planningRoutes from './routes/planningRoutes.js';
 import budgetRoutes from './routes/budgetRoutes.js';
 import netWorthRoutes from './routes/netWorthRoutes.js';
 import goalRoutes from './routes/goalRoutes.js';
+import investmentRoutes from './routes/investmentRoutes.js';
 import { createLocalAccessGuard } from './middleware/localAccessGuard.js';
 import { modules, listModules, API_VERSION } from './modules/registry.js';
 
@@ -47,7 +48,7 @@ const routersByName = {
   healthRoutes, accountRoutes, categoryRoutes, ruleRoutes, transactionRoutes,
   importRoutes, personRoutes, debtRoutes, statsRoutes, backupRoutes,
   auditRoutes, insightsRoutes, automationRoutes, tagRoutes, planningRoutes,
-  budgetRoutes, netWorthRoutes, goalRoutes
+  budgetRoutes, netWorthRoutes, goalRoutes, investmentRoutes
 };
 
 function registerRoutes(app) {
