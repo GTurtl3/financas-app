@@ -2,21 +2,25 @@
 node_modules/
 .env
 .env.local
+!.env.example
 
 # Bases de Dados SQLite Locais (Privacidade)
+# Ancorado à raiz: uma regra "data/" sem barra apanharia também pastas de código.
 *.db
 *.sqlite
 *.sqlite3
 *.sqlite-wal
 *.sqlite-shm
-data/
+/data/
 
 # Extratos Bancários e Ficheiros Importados (Privacidade)
+# Ancorado à raiz: "imports/" sem barra escondia frontend/src/components/imports/
+# (código-fonte) do Git. Extratos soltos continuam bloqueados pelas extensões.
 *.csv
 *.xlsx
 *.xls
-uploads/
-imports/
+/uploads/
+/imports/
 
 # Builds e Logs
 dist/
