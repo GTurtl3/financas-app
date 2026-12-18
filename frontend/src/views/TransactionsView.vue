@@ -23,11 +23,13 @@ import { personService } from '../services/personService.js';
 import { debtService } from '../services/debtService.js';
 import { ruleService } from '../services/ruleService.js';
 import { automationService } from '../services/automationService.js';
+import { tagService } from '../services/tagService.js';
 import { formatCents, formatSignedCents, formatDatePt, getTransactionTypeMeta } from '../utils/formatters.js';
 import TransactionFiltersBar from '../components/transactions/TransactionFiltersBar.vue';
 import TransactionBulkBar from '../components/transactions/TransactionBulkBar.vue';
 import RuleSuggestionBanner from '../components/transactions/RuleSuggestionBanner.vue';
 import TransactionFormModal from '../components/transactions/TransactionFormModal.vue';
+import TransactionMobileCard from '../components/transactions/TransactionMobileCard.vue';
 import InternalTransferModal from '../components/transactions/InternalTransferModal.vue';
 import SplitTransactionModal from '../components/transactions/SplitTransactionModal.vue';
 import LinkTransactionsModal from '../components/transactions/LinkTransactionsModal.vue';
@@ -40,6 +42,7 @@ const totalCount = ref(0);
 const accounts = ref([]);
 const categories = ref([]);
 const people = ref([]);
+const tags = ref([]);
 const loading = ref(false);
 const feedbackMessage = ref('');
 const errorMessage = ref('');
@@ -53,6 +56,8 @@ const filters = reactive({
   accountId: '',
   categoryId: '',
   type: '',
+  personId: '',
+  tagId: '',
   startDate: '',
   endDate: '',
   uncategorized: route.query.uncategorized === 'true'
@@ -138,14 +143,16 @@ function toggleSort(column) {
 }
 
 async function loadReferenceData() {
-  const [accList, catList, pplList] = await Promise.all([
+  const [accList, catList, pplList, tagList] = await Promise.all([
     accountService.getAll(),
     categoryService.getAll(),
-    personService.getAll()
+    personService.getAll(),
+    tagService.getAll()
   ]);
   accounts.value = accList;
   categories.value = catList;
   people.value = pplList;
+  tags.value = tagList;
 }
 
 async function loadTransactions() {
@@ -173,6 +180,8 @@ function resetFilters() {
   filters.accountId = '';
   filters.categoryId = '';
   filters.type = '';
+  filters.personId = '';
+  filters.tagId = '';
   filters.startDate = '';
   filters.endDate = '';
   filters.uncategorized = false;
@@ -321,6 +330,17 @@ async function handleBulkType(type) {
   }
 }
 
+async function handleBulkTag(tagId) {
+  errorMessage.value = '';
+  try {
+    const res = await transactionService.bulkUpdate({ ids: selectedIds.value, add_tag_ids: [tagId] });
+    await loadTransactions();
+    showTemporaryFeedback(`Tag adicionada a ${res.updatedCount} movimento(s).`);
+  } catch (error) {
+    errorMessage.value = error.message;
+  }
+}
+
 async function handleAutoLinkTransfers() {
   autoLinking.value = true;
   errorMessage.value = '';
@@ -437,6 +457,8 @@ onMounted(async () => {
       :filters="filters"
       :accounts="accounts"
       :categories="categories"
+      :people="people"
+      :tags="tags"
       @apply="applyFilters"
       @reset="resetFilters"
     />
@@ -451,8 +473,10 @@ onMounted(async () => {
     <TransactionBulkBar
       :selected-count="selectedIds.length"
       :categories="categories"
+      :tags="tags"
       @apply-category="handleBulkCategory"
       @apply-type="handleBulkType"
+      @apply-tag="handleBulkTag"
       @clear="selectedIds = []"
     />
 
@@ -464,7 +488,49 @@ onMounted(async () => {
       {{ errorMessage }}
     </div>
 
-    <div class="bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
+    <!-- Cartões em ecrãs pequenos -->
+    <div class="space-y-3 md:hidden">
+      <p v-if="loading" class="py-8 text-center text-sm text-muted">A carregar movimentos...</p>
+      <p v-else-if="transactions.length === 0" class="py-8 text-center text-sm text-muted">
+        Nenhum movimento encontrado com estes filtros.
+      </p>
+      <TransactionMobileCard
+        v-for="tx in transactions"
+        :key="tx.id"
+        :tx="tx"
+        :categories="categories"
+        :selected="selectedIds.includes(tx.id)"
+        @toggle-select="toggleRowSelection"
+        @change-category="handleQuickCategoryChange"
+        @link="openLinkModal"
+        @split="openSplitModal"
+        @edit="openEditModal"
+        @delete="handleDeleteTransaction"
+      />
+      <div class="flex items-center justify-between text-xs text-ink-2">
+        <span>{{ transactions.length }} de {{ totalCount }} movimentos</span>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            :disabled="pagination.offset === 0"
+            class="min-h-[40px] rounded-md border border-line-strong px-3 disabled:opacity-40"
+            @click="prevPage"
+          >
+            Anterior
+          </button>
+          <button
+            type="button"
+            :disabled="pagination.offset + pagination.limit >= totalCount"
+            class="min-h-[40px] rounded-md border border-line-strong px-3 disabled:opacity-40"
+            @click="nextPage"
+          >
+            Seguinte
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="hidden bg-surface rounded-xl border border-line shadow-sm overflow-hidden md:block">
       <div class="overflow-x-auto">
         <table class="w-full text-left text-sm">
           <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted">
@@ -527,6 +593,19 @@ onMounted(async () => {
               <td class="px-4 py-3 max-w-xs">
                 <p class="font-medium text-ink truncate" :title="tx.description">{{ tx.description }}</p>
                 <p v-if="tx.notes" class="text-xs text-muted truncate">{{ tx.notes }}</p>
+                <div v-if="tx.person_name || (tx.tags && tx.tags.length)" class="mt-1 flex flex-wrap gap-1">
+                  <span v-if="tx.person_name" class="px-2 py-0.5 rounded-full bg-accent-soft text-accent text-xs font-medium">
+                    {{ tx.person_name }}
+                  </span>
+                  <span
+                    v-for="tag in (tx.tags || [])"
+                    :key="tag.id"
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-2 text-ink-2 border border-line text-xs font-semibold"
+                  >
+                    <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: tag.color }" aria-hidden="true"></span>
+                    #{{ tag.name }}
+                  </span>
+                </div>
               </td>
               <td class="px-4 py-3 whitespace-nowrap text-ink-2">{{ tx.account_name }}</td>
               <td class="px-4 py-3">
@@ -619,6 +698,8 @@ onMounted(async () => {
       :transaction="editingTx"
       :accounts="accounts"
       :categories="categories"
+      :people="people"
+      :tags="tags"
       @close="showTxModal = false"
       @save="handleSaveTransaction"
     />
