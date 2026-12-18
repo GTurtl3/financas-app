@@ -1,21 +1,19 @@
 <script setup>
 // Imports
-import { onMounted, ref } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import { AlertTriangle, Tag, Sparkles } from 'lucide-vue-next';
+import { AlertTriangle, Tag } from 'lucide-vue-next';
 import { statsService } from '../services/statsService.js';
-import { automationService } from '../services/automationService.js';
 import { formatCents, getCurrentYearMonth } from '../utils/formatters.js';
 import SummaryStatCard from '../components/dashboard/SummaryStatCard.vue';
 import AccountBalanceCard from '../components/dashboard/AccountBalanceCard.vue';
+import TopRankingsPanel from '../components/dashboard/TopRankingsPanel.vue';
 import RecentTransactionsList from '../components/dashboard/RecentTransactionsList.vue';
 
 // Variables
 const selectedMonth = ref(getCurrentYearMonth());
 const loading = ref(false);
-const autoOrganizing = ref(false);
 const errorMessage = ref('');
-const feedbackMessage = ref('');
 const dashboard = ref(null);
 
 // Main Logic
@@ -31,62 +29,35 @@ async function loadDashboard() {
   }
 }
 
-async function handleAutoOrganize() {
-  autoOrganizing.value = true;
-  errorMessage.value = '';
-  feedbackMessage.value = '';
-  try {
-    const res = await automationService.autoOrganize();
-    await loadDashboard();
-    const totalCat = res.rulesApplied + res.autoCategorized;
-    feedbackMessage.value =
-      `Auto-organização concluída: ${totalCat} movimento(s) categorizados, ${res.profilesCreated} perfil(is) criados, 
-      ${res.transactionsLinkedToProfiles} movimento(s) associados a perfis e ${res.transfersLinked} transferência(s) ligadas.`;
-  } catch (error) {
-    errorMessage.value = error.message;
-  } finally {
-    autoOrganizing.value = false;
-  }
-}
-
 // Lifecycle
-onMounted(loadDashboard);
+onMounted(() => {
+  loadDashboard();
+  window.addEventListener('transactions-updated', loadDashboard);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('transactions-updated', loadDashboard);
+});
 </script>
 
 <template>
   <div class="space-y-6">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Dashboard</h1>
-        <p class="text-sm text-slate-500">Resumo atual das tuas finanças (Custo Real)</p>
+        <h1 class="text-2xl font-bold text-slate-900">Início</h1>
+        <p class="text-sm text-slate-600">Resumo atual das tuas finanças (Custo Real)</p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          :disabled="autoOrganizing"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
-          @click="handleAutoOrganize"
-        >
-          <Sparkles class="w-4 h-4 text-emerald-400" />
-          {{ autoOrganizing ? 'A organizar...' : 'Auto-Organizar Tudo' }}
-        </button>
-
-        <div class="flex items-center gap-2">
-          <label for="month-picker" class="text-xs font-medium text-slate-600">Mês:</label>
-          <input
-            id="month-picker"
-            v-model="selectedMonth"
-            type="month"
-            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm shadow-sm focus:border-emerald-500 focus:outline-none"
-            @change="loadDashboard"
-          />
-        </div>
+      <div class="flex items-center gap-2">
+        <label for="month-picker" class="text-xs font-semibold text-slate-700">Mês:</label>
+        <input
+          id="month-picker"
+          v-model="selectedMonth"
+          type="month"
+          class="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm shadow-sm focus:border-emerald-500 focus:outline-none"
+          @change="loadDashboard"
+        />
       </div>
-    </div>
-
-    <div v-if="feedbackMessage" class="rounded-lg bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800">
-      {{ feedbackMessage }}
     </div>
 
     <div v-if="errorMessage" class="rounded-lg bg-rose-50 border border-rose-200 p-4 text-sm text-rose-700">
@@ -162,6 +133,12 @@ onMounted(loadDashboard);
           />
         </div>
       </div>
+
+      <!-- Top 5 Categorias e Top 5 Perfis do Mês -->
+      <TopRankingsPanel
+        :top-categories="dashboard.top_categories || []"
+        :top-profiles="dashboard.top_profiles || []"
+      />
 
       <!-- Últimos Movimentos -->
       <RecentTransactionsList :transactions="dashboard.recent_transactions" />

@@ -6,13 +6,15 @@ import { CheckSquare, X } from 'lucide-vue-next';
 // Props & Emits
 defineProps({
   selectedCount: { type: Number, required: true },
-  categories: { type: Array, default: () => [] }
+  categories: { type: Array, default: () => [] },
+  tags: { type: Array, default: () => [] }
 });
-const emit = defineEmits(['apply-category', 'apply-type', 'clear']);
+const emit = defineEmits(['apply-category', 'apply-type', 'apply-tag', 'clear']);
 
 // Variables
 const bulkCategoryId = ref('');
 const bulkType = ref('');
+const bulkTagId = ref('');
 
 // Main Logic
 function submitCategory() {
@@ -27,6 +29,13 @@ function submitType() {
   emit('apply-type', bulkType.value);
   bulkType.value = '';
 }
+
+function submitTag() {
+  if (!bulkTagId.value) return;
+  emit('apply-tag', Number(bulkTagId.value));
+  bulkTagId.value = '';
+}
+
 </script>
 
 <template>
@@ -78,6 +87,24 @@ function submitType() {
           @click="submitType"
         >
           Aplicar Tipo
+        </button>
+      </div>
+
+      <div v-if="tags.length > 0" class="flex items-center gap-1.5">
+        <select
+          v-model="bulkTagId"
+          class="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs text-white focus:outline-none"
+        >
+          <option value="">Adicionar tag...</option>
+          <option v-for="t in tags" :key="t.id" :value="t.id">#{{ t.name }}</option>
+        </select>
+        <button
+          type="button"
+          :disabled="!bulkTagId"
+          class="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-40"
+          @click="submitTag"
+        >
+          + Tag
         </button>
       </div>
 

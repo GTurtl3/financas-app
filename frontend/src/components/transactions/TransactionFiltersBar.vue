@@ -3,7 +3,9 @@
 const props = defineProps({
   filters: { type: Object, required: true },
   accounts: { type: Array, default: () => [] },
-  categories: { type: Array, default: () => [] }
+  categories: { type: Array, default: () => [] },
+  people: { type: Array, default: () => [] },
+  tags: { type: Array, default: () => [] }
 });
 
 const emit = defineEmits(['apply', 'reset']);
@@ -78,28 +80,48 @@ function triggerReset() {
       </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-4 pt-1 text-sm">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+      <select
+        v-model="props.filters.personId"
+        class="min-h-[40px] rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white focus:border-emerald-500 focus:outline-none"
+        @change="triggerApply"
+      >
+        <option value="">Todos os perfis</option>
+        <option v-for="p in people" :key="p.id" :value="p.id">{{ p.name }}</option>
+      </select>
+
+      <select
+        v-model="props.filters.tagId"
+        class="min-h-[40px] rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white focus:border-emerald-500 focus:outline-none"
+        @change="triggerApply"
+      >
+        <option value="">Todas as tags</option>
+        <option v-for="t in tags" :key="t.id" :value="t.id">#{{ t.name }}</option>
+      </select>
+
       <div class="flex items-center gap-2">
-        <span class="text-xs text-slate-500">De:</span>
+        <span class="text-xs text-slate-600 shrink-0">De:</span>
         <input
           v-model="props.filters.startDate"
           type="date"
-          class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs focus:border-emerald-500 focus:outline-none"
+          class="flex-1 min-h-[40px] rounded-lg border border-slate-300 px-2.5 py-1 text-xs focus:border-emerald-500 focus:outline-none"
           @change="triggerApply"
         />
       </div>
 
       <div class="flex items-center gap-2">
-        <span class="text-xs text-slate-500">Até:</span>
+        <span class="text-xs text-slate-600 shrink-0">Até:</span>
         <input
           v-model="props.filters.endDate"
           type="date"
-          class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs focus:border-emerald-500 focus:outline-none"
+          class="flex-1 min-h-[40px] rounded-lg border border-slate-300 px-2.5 py-1 text-xs focus:border-emerald-500 focus:outline-none"
           @change="triggerApply"
         />
       </div>
+    </div>
 
-      <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+    <div class="flex items-center pt-1">
+      <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer min-h-[32px]">
         <input
           v-model="props.filters.uncategorized"
           type="checkbox"
