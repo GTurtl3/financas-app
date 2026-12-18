@@ -28,3 +28,4 @@ build/
 logs/
 *.log
 .DS_Store
+frontend/public/icons/*.png
