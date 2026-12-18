@@ -10,6 +10,8 @@ export const importService = {
     return apiClient.uploadFormData('/imports/upload', formData);
   },
 
+  getRuleSuggestions() { return apiClient.get('/imports/rule-suggestions'); },
+
   getQuarantine(accountId = null) {
     return apiClient.get('/imports/quarantine', { accountId });
   },

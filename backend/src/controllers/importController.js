@@ -63,3 +63,6 @@ export function bulkResolve(req, res, next) {
     next(error);
   }
 }
+export function getRuleSuggestions(req, res, next) {
+  try { res.json(importService.suggestRules()); } catch (error) { next(error); }
+}

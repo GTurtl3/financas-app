@@ -118,6 +118,16 @@ watch(
       {{ lastSummary.skippedAlreadyInQuarantine }} já conhecidos,
       {{ lastSummary.ignoredLinesInFile }} linhas ignoradas
       ({{ lastSummary.totalParsed }} movimentos lidos).
+      <p v-if="lastSummary.balance_check" class="mt-1">
+        <template v-if="lastSummary.balance_check.matches">
+          Saldo do extrato confere com o saldo da conta.
+        </template>
+        <template v-else>
+          Atenção: saldo do extrato difere do saldo da conta em
+          {{ (lastSummary.balance_check.difference / 100).toFixed(2) }} €
+          (pode faltar histórico ou saldo inicial).
+        </template>
+      </p>
     </div>
   </div>
 </template>
