@@ -3,8 +3,11 @@ import { createApp } from 'vue';
 import App from './App.vue';
 import router from './router/index.js';
 import './style.css';
+import { locale, setLocale, t } from './i18n/index.js';
 
 // Main Logic
+setLocale(locale.value);
+document.title = t('Finanças Pessoais');
 createApp(App).use(router).mount('#app');
 // PWA: service worker só em produção (Docker/instalador), nunca em dev.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

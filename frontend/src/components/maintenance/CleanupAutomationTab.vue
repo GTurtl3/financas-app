@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t } = useI18n();
 import { ref } from 'vue';
 import { Sparkles, Layers, Wand2, UserSearch } from 'lucide-vue-next';
 import { automationService } from '../../services/automationService.js';
@@ -27,7 +29,7 @@ async function handleAutoOrganize() {
     const totalCat = res.rulesApplied + res.autoCategorized;
     emit(
       'success',
-      `Auto-organização concluída: ${totalCat} categorizados, ${res.tagsAdded || 0} tag(s), ${res.profilesCreated} perfil(is) criados, ${res.transactionsLinkedToProfiles} movimento(s) associados e ${res.transfersLinked} transferência(s) ligadas.`
+      t('Auto-organização concluída: {0} categorizados, {1} tag(s), {2} perfil(is) criados, {3} movimento(s) associados e {4} transferência(s) ligadas.', [totalCat, res.tagsAdded || 0, res.profilesCreated, res.transactionsLinkedToProfiles, res.transfersLinked])
     );
     emit('refresh');
   } catch (error) {
@@ -44,8 +46,8 @@ async function handleAutoLinkTransfers() {
     emit(
       'success',
       res.linkedPairsCount > 0
-        ? `Foram emparelhados ${res.linkedPairsCount} par(es) de transferências internas.`
-        : 'Nenhum novo par de transferências internas encontrado.'
+        ? t('Foram emparelhados {0} par(es) de transferências internas.', [res.linkedPairsCount])
+        : t('Nenhum novo par de transferências internas encontrado.')
     );
     emit('refresh');
   } catch (error) {
@@ -57,7 +59,7 @@ async function handleAutoLinkTransfers() {
 
 function handleProfilesCreated(count) {
   showDiscoverModal.value = false;
-  emit('success', `Criado(s) ${count} novo(s) perfil(is) a partir dos extratos.`);
+  emit('success', t('Criado(s) {0} novo(s) perfil(is) a partir dos extratos.', [count]));
   emit('refresh');
 }
 </script>
@@ -70,10 +72,9 @@ function handleProfilesCreated(count) {
           <Sparkles class="w-5 h-5" />
         </div>
         <div>
-          <h3 class="text-sm font-bold text-ink">Auto-Organizar Tudo (1 Clique)</h3>
+          <h3 class="text-sm font-bold text-ink">{{ t('Auto-Organizar Tudo (1 Clique)') }}</h3>
           <p class="text-xs text-muted mt-1">
-            Aplica Regras 2.0 (não-destrutivo), categoriza entidades PT conhecidas, adiciona #MBWAY, deteta pessoas, associa movimentos e liga transferências internas.
-          </p>
+{{ t('Aplica Regras 2.0 (não-destrutivo), categoriza entidades PT conhecidas, adiciona #MBWAY, deteta pessoas, associa movimentos e liga transferências internas.') }} </p>
         </div>
       </div>
       <button
@@ -92,10 +93,9 @@ function handleProfilesCreated(count) {
           <Layers class="w-5 h-5" />
         </div>
         <div>
-          <h3 class="text-sm font-bold text-ink">Categorizar Backlog por Grupos</h3>
+          <h3 class="text-sm font-bold text-ink">{{ t('Categorizar Backlog por Grupos') }}</h3>
           <p class="text-xs text-muted mt-1">
-            Agrupa movimentos sem categoria por entidade para limpar centenas de registos em poucos cliques com criação de regra e entidade.
-          </p>
+{{ t('Agrupa movimentos sem categoria por entidade para limpar centenas de registos em poucos cliques com criação de regra e entidade.') }} </p>
         </div>
       </div>
       <button
@@ -103,8 +103,7 @@ function handleProfilesCreated(count) {
         class="w-full min-h-[44px] rounded-lg border border-warning-line bg-warning-soft text-warning-ink text-sm font-semibold hover:bg-warning-soft"
         @click="showGroupsModal = true"
       >
-        Abrir Categorização por Grupos
-      </button>
+{{ t('Abrir Categorização por Grupos') }} </button>
     </div>
 
     <div class="bg-surface rounded-xl border border-line p-5 shadow-sm flex flex-col justify-between gap-4">
@@ -113,10 +112,9 @@ function handleProfilesCreated(count) {
           <Wand2 class="w-5 h-5" />
         </div>
         <div>
-          <h3 class="text-sm font-bold text-ink">Auto-ligar Transferências Internas</h3>
+          <h3 class="text-sm font-bold text-ink">{{ t('Auto-ligar Transferências Internas') }}</h3>
           <p class="text-xs text-muted mt-1">
-            Procura movimentos em contas diferentes (Santander ↔ Revolut) com o mesmo valor, sinais opostos e ±2 dias de diferença.
-          </p>
+{{ t('Procura movimentos em contas diferentes (Santander ↔ Revolut) com o mesmo valor, sinais opostos e ±2 dias de diferença.') }} </p>
         </div>
       </div>
       <button
@@ -125,7 +123,7 @@ function handleProfilesCreated(count) {
         class="w-full min-h-[44px] rounded-lg border border-accent-line bg-accent-soft text-accent text-sm font-semibold hover:bg-accent-soft disabled:opacity-50"
         @click="handleAutoLinkTransfers"
       >
-        {{ runningAutoLink ? 'A procurar pares...' : 'Procurar e Ligar Pares' }}
+        {{ runningAutoLink ? 'A procurar pares...' : t('Procurar e Ligar Pares') }}
       </button>
     </div>
 
@@ -135,10 +133,9 @@ function handleProfilesCreated(count) {
           <UserSearch class="w-5 h-5" />
         </div>
         <div>
-          <h3 class="text-sm font-bold text-ink">Detetar Perfis nos Movimentos</h3>
+          <h3 class="text-sm font-bold text-ink">{{ t('Detetar Perfis nos Movimentos') }}</h3>
           <p class="text-xs text-muted mt-1">
-            Analisa descrições dos extratos para sugerir novas Pessoas e Entidades comerciais em lote.
-          </p>
+{{ t('Analisa descrições dos extratos para sugerir novas Pessoas e Entidades comerciais em lote.') }} </p>
         </div>
       </div>
       <button
@@ -146,8 +143,7 @@ function handleProfilesCreated(count) {
         class="w-full min-h-[44px] rounded-lg border border-info-line bg-info-soft text-info-ink text-sm font-semibold hover:bg-info-soft"
         @click="showDiscoverModal = true"
       >
-        Abrir Detetor de Perfis
-      </button>
+{{ t('Abrir Detetor de Perfis') }} </button>
     </div>
 
     <UncategorizedGroupsModal

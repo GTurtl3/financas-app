@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t, intlLocale, locale } = useI18n();
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Chart, registerables } from 'chart.js';
 import { applyChartTheme, tokenColor } from '../../utils/chartTheme.js';
@@ -16,19 +18,18 @@ const props = defineProps({
 // Variables
 const canvasRef = ref(null);
 let chartInstance = null;
-const MONTH_NAMES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
 // Helper Methods
 function formatPeriodLabel(period) {
   if (props.granularity === 'MONTH' && period.includes('-')) {
     const monthIndex = Number(period.split('-')[1]) - 1;
-    return MONTH_NAMES[monthIndex] || period;
+    return new Intl.DateTimeFormat(intlLocale.value, { month: 'short' }).format(new Date(2000, monthIndex, 1));
   }
   return period;
 }
 
 function formatEuroTooltip(value) {
-  return new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' }).format(value);
+  return new Intl.NumberFormat(intlLocale.value, { style: 'currency', currency: 'EUR' }).format(value);
 }
 
 function destroyChart() {
@@ -49,7 +50,7 @@ async function renderChart() {
       labels: props.periods.map((p) => formatPeriodLabel(p.period)),
       datasets: [
         {
-          label: 'Poupança Líquida',
+          label: t('Poupança Líquida'),
           type: 'line',
           data: props.periods.map((p) => Number((p.net / 100).toFixed(2))),
           borderColor: '#6366F1',
@@ -95,15 +96,14 @@ async function renderChart() {
 
 // Lifecycle
 onMounted(renderChart);
-watch(() => [props.periods, props.granularity], renderChart, { deep: true });
+watch(() => [props.periods, props.granularity, locale.value], renderChart, { deep: true });
 onBeforeUnmount(destroyChart);
 </script>
 
 <template>
   <div class="h-80 relative">
     <p v-if="periods.length === 0" class="text-sm text-muted text-center pt-28">
-      Sem dados para este período.
-    </p>
-    <canvas role="img" aria-label="Gráfico de evolução por período" v-show="periods.length > 0" ref="canvasRef" />
+{{ t('Sem dados para este período.') }} </p>
+    <canvas role="img" :aria-label="t('Gráfico de evolução por período')" v-show="periods.length > 0" ref="canvasRef" />
   </div>
 </template>

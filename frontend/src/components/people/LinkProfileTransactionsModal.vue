@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t } = useI18n();
 import { useEscapeClose } from '../../composables/useEscapeClose.js';
 import { computed, ref, watch } from 'vue';
 import { Link2, Search } from 'lucide-vue-next';
@@ -94,19 +96,18 @@ watch(() => props.open, (isOpen) => {
     <div class="w-full max-w-4xl rounded-2xl bg-surface p-6 shadow-xl space-y-4 max-h-[90vh] flex flex-col">
       <div class="flex items-center justify-between gap-4">
         <div>
-          <h2 class="text-lg font-bold text-ink">Associar Movimentos a {{ person.name }}</h2>
+          <h2 class="text-lg font-bold text-ink">{{ t('Associar Movimentos a') }} {{ person.name }}</h2>
           <p class="text-xs text-muted mt-0.5">
-            Associa pagamentos, salários ou movimentos normais diretamente a este perfil (sem criar dívidas).
-          </p>
+{{ t('Associa pagamentos, salários ou movimentos normais diretamente a este perfil (sem criar dívidas).') }} </p>
         </div>
-        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" aria-label="Fechar" @click="emit('close')">✕</button>
+        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" @click="emit('close')">✕</button>
       </div>
 
       <div class="flex gap-2">
-        <input aria-label="Pesquisar por descrição (ou deixa vazio para ver todos os não associados)"
+        <input :aria-label="t('Pesquisar por descrição (ou deixa vazio para ver todos os não associados)')"
           v-model="searchTerm"
           type="text"
-          placeholder="Pesquisar por descrição (ou deixa vazio para ver todos os não associados)..."
+          :placeholder="t('Pesquisar por descrição (ou deixa vazio para ver todos os não associados)...')"
           class="flex-1 rounded-lg border border-line-strong px-3 py-2 text-sm focus:border-primary focus:outline-none"
           @keyup.enter="fetchCandidates"
         />
@@ -116,8 +117,7 @@ watch(() => props.open, (isOpen) => {
           @click="fetchCandidates"
         >
           <Search class="w-3.5 h-3.5" />
-          Procurar
-        </button>
+{{ t('Procurar') }} </button>
       </div>
 
       <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
@@ -125,17 +125,16 @@ watch(() => props.open, (isOpen) => {
       </div>
 
       <div v-if="candidates.length > 0" class="flex items-center justify-between text-xs text-ink-2">
-        <span>{{ candidates.length }} movimento(s) disponível(is) · Selecionados: <strong>{{ selectedIds.length }}</strong></span>
+        <span>{{ candidates.length }} {{ t('movimento(s) disponível(is) · Selecionados:') }} <strong>{{ selectedIds.length }}</strong></span>
         <button type="button" class="font-medium text-accent hover:underline" @click="toggleSelectAll">
-          {{ allSelected ? 'Limpar Seleção' : 'Selecionar Todos' }}
+          {{ allSelected ? t('Limpar Seleção') : t('Selecionar Todos') }}
         </button>
       </div>
 
       <div class="flex-1 overflow-y-auto border border-line rounded-xl">
-        <div v-if="loading" class="p-8 text-sm text-muted text-center">A procurar movimentos...</div>
+        <div v-if="loading" class="p-8 text-sm text-muted text-center">{{ t('A procurar movimentos...') }}</div>
         <div v-else-if="candidates.length === 0" class="p-8 text-sm text-muted text-center">
-          Nenhum movimento livre encontrado para esta pesquisa. Experimenta limpar a pesquisa.
-        </div>
+{{ t('Nenhum movimento livre encontrado para esta pesquisa. Experimenta limpar a pesquisa.') }} </div>
 
         <table v-else class="w-full text-left text-sm">
           <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted sticky top-0">
@@ -143,11 +142,11 @@ watch(() => props.open, (isOpen) => {
               <th class="px-3 py-2.5 w-10">
                 <input type="checkbox" :checked="allSelected" class="rounded border-line-strong" @change="toggleSelectAll" />
               </th>
-              <th class="px-3 py-2.5">Data</th>
-              <th class="px-3 py-2.5">Descrição</th>
-              <th class="px-3 py-2.5">Conta</th>
-              <th class="px-3 py-2.5">Tipo</th>
-              <th class="px-3 py-2.5 text-right">Valor</th>
+              <th class="px-3 py-2.5">{{ t('Data') }}</th>
+              <th class="px-3 py-2.5">{{ t('Descrição') }}</th>
+              <th class="px-3 py-2.5">{{ t('Conta') }}</th>
+              <th class="px-3 py-2.5">{{ t('Tipo') }}</th>
+              <th class="px-3 py-2.5 text-right">{{ t('Valor') }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
@@ -172,7 +171,7 @@ watch(() => props.open, (isOpen) => {
               <td class="px-3 py-2.5 text-xs text-muted">{{ tx.account_name }}</td>
               <td class="px-3 py-2.5">
                 <span class="px-2 py-0.5 rounded-full text-xs font-medium border" :class="getTransactionTypeMeta(tx.type).badgeClass">
-                  {{ getTransactionTypeMeta(tx.type).label }}
+                  {{ t(getTransactionTypeMeta(tx.type).label) }}
                 </span>
               </td>
               <td class="px-3 py-2.5 text-right text-xs font-bold whitespace-nowrap" :class="tx.amount >= 0 ? 'text-positive' : 'text-ink'">
@@ -185,8 +184,7 @@ watch(() => props.open, (isOpen) => {
 
       <div class="flex justify-end gap-2">
         <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" @click="emit('close')">
-          Cancelar
-        </button>
+{{ t('Cancelar') }} </button>
         <button
           type="button"
           :disabled="saving || selectedIds.length === 0"
@@ -194,7 +192,7 @@ watch(() => props.open, (isOpen) => {
           @click="handleLinkSelected"
         >
           <Link2 class="w-4 h-4" />
-          {{ saving ? 'A associar...' : `Associar Selecionados (${selectedIds.length})` }}
+          {{ saving ? t('A associar...') : t('Associar Selecionados ({0})', [selectedIds.length]) }}
         </button>
       </div>
     </div>

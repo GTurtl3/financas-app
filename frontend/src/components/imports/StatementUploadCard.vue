@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t } = useI18n();
 import { computed, onMounted, ref, watch } from 'vue';
 import { importService } from '../../services/importService.js';
 import { formatSignedCents } from '../../utils/formatters.js';
@@ -43,7 +45,7 @@ function onFileChange(event) {
   const file = event.target.files?.[0] || null;
   if (file && file.size > MAX_FILE_SIZE_BYTES) {
     selectedFile.value = null;
-    localError.value = 'O ficheiro excede o limite máximo de 5 MB.';
+    localError.value = t('O ficheiro excede o limite máximo de 5 MB.');
     event.target.value = '';
     return;
   }
@@ -92,11 +94,9 @@ onMounted(async () => {
 <template>
   <div class="bg-surface rounded-xl border border-line shadow-sm p-5 space-y-4">
     <div>
-      <h2 class="text-base font-semibold text-ink">Carregar extrato (qualquer banco)</h2>
+      <h2 class="text-base font-semibold text-ink">{{ t('Carregar extrato (qualquer banco)') }}</h2>
       <p class="text-xs text-muted mt-1">
-        CSV/TSV, XLS/XLSX, OFX/QFX, QIF ou MT940 até 5 MB, processado apenas neste computador.
-        PDF é só pré-visualização assistida. Movimentos suspeitos de duplicação vão para a quarentena.
-      </p>
+{{ t('CSV/TSV, XLS/XLSX, OFX/QFX, QIF ou MT940 até 5 MB, processado apenas neste computador. PDF é só pré-visualização assistida. Movimentos suspeitos de duplicação vão para a quarentena.') }} </p>
     </div>
 
     <div v-if="localError" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative" role="alert">
@@ -105,63 +105,57 @@ onMounted(async () => {
 
     <div class="flex flex-col sm:flex-row gap-3 sm:items-end">
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">
-        Conta
-        <select v-model="selectedAccountId" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" :disabled="uploading || importableAccounts.length === 0">
+{{ t('Conta') }} <select v-model="selectedAccountId" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" :disabled="uploading || importableAccounts.length === 0">
           <option v-for="acc in importableAccounts" :key="acc.id" :value="acc.id">{{ acc.name }} ({{ acc.currency || 'EUR' }})</option>
         </select>
       </label>
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">
-        Perfil de importação
-        <select v-model="selectedProfileId" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" :disabled="uploading">
-          <option value="">Deteção automática</option>
+{{ t('Perfil de importação') }} <select v-model="selectedProfileId" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" :disabled="uploading">
+          <option value="">{{ t('Deteção automática') }}</option>
           <option v-for="profile in profiles" :key="profile.id" :value="profile.id">{{ profile.name }}</option>
         </select>
       </label>
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2 flex-1">
-        Ficheiro do extrato
-        <input type="file" accept=".csv,.tsv,.txt,.xls,.xlsx,.ofx,.qfx,.qif,.mt940,.sta,.pdf" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink file:mr-3 file:rounded-md file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-xs file:font-medium file:text-ink-2" :disabled="uploading" @change="onFileChange" />
+{{ t('Ficheiro do extrato') }} <input type="file" accept=".csv,.tsv,.txt,.xls,.xlsx,.ofx,.qfx,.qif,.mt940,.sta,.pdf" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink file:mr-3 file:rounded-md file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-xs file:font-medium file:text-ink-2" :disabled="uploading" @change="onFileChange" />
       </label>
       <button type="button" class="min-h-10 rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink-2 disabled:opacity-50" :disabled="!selectedFile || previewing" @click="runPreview(false)">
-        {{ previewing ? 'A analisar…' : 'Pré-visualizar' }}
+        {{ previewing ? 'A analisar…' : t('Pré-visualizar') }}
       </button>
       <button type="button" class="min-h-10 rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink hover:bg-inkbtn-hover disabled:opacity-50 disabled:cursor-not-allowed" :disabled="!canUpload" @click="submitUpload">
-        {{ uploading ? 'A importar…' : 'Importar' }}
+        {{ uploading ? t('A importar…') : t('Importar') }}
       </button>
     </div>
 
     <section v-if="preview" class="rounded-lg border border-line bg-surface-2 p-4 space-y-3" aria-labelledby="preview-title">
       <h3 id="preview-title" class="text-sm font-semibold text-ink">
-        Deteção: {{ preview.format }}<span v-if="preview.encoding"> · {{ preview.encoding }}</span>
-        · confiança {{ Math.round((preview.confidence || 0) * 100) }}% · {{ preview.totalMovements }} movimentos
+{{ t('Deteção:') }} {{ preview.format }}<span v-if="preview.encoding"> · {{ preview.encoding }}</span>
+{{ t('· confiança') }} {{ Math.round((preview.confidence || 0) * 100) }}% · {{ preview.totalMovements }} movimentos
       </h3>
       <p v-if="preview.warning" class="text-sm text-warning-ink" role="status">{{ preview.warning }}</p>
       <div v-if="preview.headers && preview.headers.length" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <label v-for="field in mappingFields" :key="field.key" class="flex flex-col gap-1 text-xs font-medium text-ink-2">
-          {{ field.label }}
+          {{ t(field.label) }}
           <select v-model.number="mapping[field.key]" class="min-h-10 rounded-lg border border-line-strong bg-surface px-2 py-1.5 text-sm text-ink">
-            <option :value="undefined">— nenhuma —</option>
+            <option :value="undefined">{{ t('— nenhuma —') }}</option>
             <option v-for="(header, idx) in preview.headers" :key="idx" :value="idx">{{ header || `Coluna ${idx + 1}` }}</option>
           </select>
         </label>
         <label class="flex items-center gap-2 text-sm text-ink-2">
-          <input v-model="mapping.invertSign" type="checkbox" class="h-4 w-4" /> Inverter sinal dos valores
-        </label>
+          <input v-model="mapping.invertSign" type="checkbox" class="h-4 w-4" /> {{ t('Inverter sinal dos valores') }} </label>
         <button type="button" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm font-medium text-ink-2" :disabled="previewing" @click="runPreview(true)">
-          Reanalisar com este mapeamento
-        </button>
+{{ t('Reanalisar com este mapeamento') }} </button>
         <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">
-          Guardar mapeamento como perfil (opcional)
-          <input v-model="saveProfileName" type="text" placeholder="Ex.: Banco Exemplo CSV" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink" />
+{{ t('Guardar mapeamento como perfil (opcional)') }} <input v-model="saveProfileName" type="text" :placeholder="t('Ex.: Banco Exemplo CSV')" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink" />
         </label>
       </div>
       <div v-if="preview.preview && preview.preview.length" class="overflow-x-auto">
         <table class="w-full text-sm">
-          <caption class="sr-only">Primeiros movimentos detetados</caption>
+          <caption class="sr-only">{{ t('Primeiros movimentos detetados') }}</caption>
           <thead>
             <tr class="text-left text-xs text-muted">
-              <th scope="col" class="py-1 pr-3">Data</th>
-              <th scope="col" class="py-1 pr-3">Descrição</th>
-              <th scope="col" class="py-1 text-right">Valor</th>
+              <th scope="col" class="py-1 pr-3">{{ t('Data') }}</th>
+              <th scope="col" class="py-1 pr-3">{{ t('Descrição') }}</th>
+              <th scope="col" class="py-1 text-right">{{ t('Valor') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -176,18 +170,10 @@ onMounted(async () => {
     </section>
 
     <div v-if="lastSummary" class="rounded-lg bg-positive-soft border border-positive-line p-3 text-sm text-positive-strong" role="status">
-      Importação concluída: {{ lastSummary.importedCount }} importados,
-      {{ lastSummary.quarantinedCount }} em quarentena,
-      {{ lastSummary.skippedAlreadyInQuarantine }} já conhecidos,
-      {{ lastSummary.ignoredLinesInFile }} linhas ignoradas
-      ({{ lastSummary.totalParsed }} movimentos lidos).
-      <p v-if="lastSummary.balance_check" class="mt-1">
-        <template v-if="lastSummary.balance_check.matches">Saldo do extrato confere com o saldo da conta.</template>
+{{ t('Importação concluída:') }} {{ lastSummary.importedCount }} {{ t('importados,') }} {{ lastSummary.quarantinedCount }} {{ t('em quarentena,') }} {{ lastSummary.skippedAlreadyInQuarantine }} {{ t('já conhecidos,') }} {{ lastSummary.ignoredLinesInFile }} {{ t('linhas ignoradas (') }}{{ lastSummary.totalParsed }} {{ t('movimentos lidos).') }} <p v-if="lastSummary.balance_check" class="mt-1">
+        <template v-if="lastSummary.balance_check.matches">{{ t('Saldo do extrato confere com o saldo da conta.') }}</template>
         <template v-else>
-          Atenção: saldo do extrato difere do saldo da conta em
-          {{ (lastSummary.balance_check.difference / 100).toFixed(2) }} €
-          (pode faltar histórico ou saldo inicial).
-        </template>
+{{ t('Atenção: saldo do extrato difere do saldo da conta em') }} {{ (lastSummary.balance_check.difference / 100).toFixed(2) }} {{ t('€ (pode faltar histórico ou saldo inicial).') }} </template>
       </p>
     </div>
   </div>

@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t } = useI18n();
 import { computed, ref, watch } from 'vue';
 import { Sparkles, Link2, CheckCheck } from 'lucide-vue-next';
 import { formatCents, formatDatePt } from '../../utils/formatters.js';
@@ -51,7 +53,7 @@ watch(() => props.suggestions, () => {
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2 text-sm font-semibold text-accent">
         <Sparkles class="w-4 h-4 text-accent" />
-        Sugestões Automáticas nos Extratos ({{ suggestions.length }})
+{{ t('Sugestões Automáticas nos Extratos (') }}{{ suggestions.length }})
       </div>
 
       <div class="flex items-center gap-2">
@@ -60,7 +62,7 @@ watch(() => props.suggestions, () => {
           class="rounded-lg border border-accent-line bg-surface px-2.5 py-1 text-xs font-medium text-accent hover:bg-accent-soft"
           @click="toggleSelectAll"
         >
-          {{ allSelected ? 'Limpar Seleção' : 'Selecionar Todos' }}
+          {{ allSelected ? t('Limpar Seleção') : t('Selecionar Todos') }}
         </button>
 
         <button
@@ -70,7 +72,7 @@ watch(() => props.suggestions, () => {
           @click="handleBulkAccept"
         >
           <CheckCheck class="w-3.5 h-3.5" />
-          Associar Selecionados ({{ selectedIds.length }})
+{{ t('Associar Selecionados (') }}{{ selectedIds.length }})
         </button>
       </div>
     </div>
@@ -107,8 +109,7 @@ watch(() => props.suggestions, () => {
           @click="emit('accept', tx)"
         >
           <Link2 class="w-3.5 h-3.5" />
-          Associar Acerto
-        </button>
+{{ t('Associar Acerto') }} </button>
       </div>
     </div>
   </div>

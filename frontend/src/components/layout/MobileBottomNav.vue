@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t } = useI18n();
 import { RouterLink, useRoute } from 'vue-router';
 import { Home, ArrowLeftRight, Users, BarChart3, Plus } from 'lucide-vue-next';
 
@@ -27,7 +29,7 @@ function isActive(path) {
 
 <template>
   <nav
-    aria-label="Navegação principal"
+    :aria-label="t('Navegação principal')"
     class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface border-t border-line px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_10px_rgba(15,23,42,0.06)]"
   >
     <div class="flex items-center justify-around h-16 max-w-lg mx-auto">
@@ -40,12 +42,12 @@ function isActive(path) {
         :class="isActive(item.to) ? 'text-positive' : 'text-muted'"
       >
         <component :is="item.icon" class="w-5 h-5" aria-hidden="true" />
-        <span>{{ item.label }}</span>
+        <span>{{ t(item.label) }}</span>
       </RouterLink>
 
       <button
         type="button"
-        aria-label="Novo movimento rápido"
+        :aria-label="t('Novo movimento rápido')"
         class="mx-2 -mt-5 w-14 h-14 rounded-full bg-primary text-primary-ink shadow-lg flex items-center justify-center hover:bg-primary-hover active:scale-95 transition-transform shrink-0"
         @click="emit('quick-add')"
       >
@@ -61,7 +63,7 @@ function isActive(path) {
         :class="isActive(item.to) ? 'text-positive' : 'text-muted'"
       >
         <component :is="item.icon" class="w-5 h-5" aria-hidden="true" />
-        <span>{{ item.label }}</span>
+        <span>{{ t(item.label) }}</span>
       </RouterLink>
     </div>
   </nav>

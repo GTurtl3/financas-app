@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t } = useI18n();
 import { useEscapeClose } from '../../composables/useEscapeClose.js';
 import { computed, ref, watch } from 'vue';
 import { Link2, Search } from 'lucide-vue-next';
@@ -74,13 +76,13 @@ function resetModal() {
 function handleSubmit() {
   errorMessage.value = '';
   if (!props.transaction || !selectedTargetId.value) {
-    errorMessage.value = 'Seleciona o segundo movimento para ligar.';
+    errorMessage.value = t('Seleciona o segundo movimento para ligar.');
     return;
   }
 
   const target = candidates.value.find((c) => c.id === selectedTargetId.value);
   if (mode.value === 'REFUND' && target && Math.sign(target.amount) === Math.sign(props.transaction.amount)) {
-    errorMessage.value = 'Para ligar um reembolso, um movimento deve ser negativo (despesa) e o outro positivo (reembolso).';
+    errorMessage.value = t('Para ligar um reembolso, um movimento deve ser negativo (despesa) e o outro positivo (reembolso).');
     return;
   }
 
@@ -102,18 +104,17 @@ watch(() => props.open, (isOpen) => {
     <div class="w-full max-w-xl rounded-2xl bg-surface p-6 shadow-xl space-y-4 max-h-[90vh] flex flex-col">
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-lg font-bold text-ink">Ligar Par de Movimentos</h2>
+          <h2 class="text-lg font-bold text-ink">{{ t('Ligar Par de Movimentos') }}</h2>
           <p class="text-xs text-muted mt-0.5">
-            Associa dois movimentos existentes como Transferência Interna ou Despesa ↔ Reembolso.
-          </p>
+{{ t('Associa dois movimentos existentes como Transferência Interna ou Despesa ↔ Reembolso.') }} </p>
         </div>
-        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" aria-label="Fechar" @click="emit('close')">✕</button>
+        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" @click="emit('close')">✕</button>
       </div>
 
       <!-- Movimento Principal -->
       <div class="rounded-xl bg-surface-2 border border-line p-3 text-sm flex items-center justify-between gap-3">
         <div class="min-w-0">
-          <p class="text-xs font-semibold uppercase text-muted">Movimento Selecionado</p>
+          <p class="text-xs font-semibold uppercase text-muted">{{ t('Movimento Selecionado') }}</p>
           <p class="font-medium text-ink truncate">{{ transaction.description }}</p>
           <p class="text-xs text-muted">{{ formatDatePt(transaction.date) }} · {{ transaction.account_name }}</p>
         </div>
@@ -132,8 +133,7 @@ watch(() => props.open, (isOpen) => {
             : 'bg-surface text-ink-2 border-line-strong'"
           @click="mode = 'TRANSFER'"
         >
-          Transferência Interna (Santander ↔ Revolut)
-        </button>
+{{ t('Transferência Interna (Santander ↔ Revolut)') }} </button>
         <button
           type="button"
           class="rounded-lg border px-3 py-2 text-xs font-semibold transition-colors"
@@ -142,8 +142,7 @@ watch(() => props.open, (isOpen) => {
             : 'bg-surface text-ink-2 border-line-strong'"
           @click="mode = 'REFUND'"
         >
-          Despesa ↔ Reembolso
-        </button>
+{{ t('Despesa ↔ Reembolso') }} </button>
       </div>
 
       <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
@@ -152,10 +151,10 @@ watch(() => props.open, (isOpen) => {
 
       <!-- Pesquisa do Segundo Movimento -->
       <div class="flex gap-2">
-        <input aria-label="Pesquisar segundo movimento"
+        <input :aria-label="t('Pesquisar segundo movimento')"
           v-model="searchTerm"
           type="text"
-          placeholder="Pesquisar segundo movimento..."
+          :placeholder="t('Pesquisar segundo movimento...')"
           class="flex-1 rounded-lg border border-line-strong px-3 py-2 text-sm focus:border-primary focus:outline-none"
           @keyup.enter="fetchCandidates"
         />
@@ -165,16 +164,14 @@ watch(() => props.open, (isOpen) => {
           @click="fetchCandidates"
         >
           <Search class="w-3.5 h-3.5" />
-          Procurar
-        </button>
+{{ t('Procurar') }} </button>
       </div>
 
       <!-- Lista de Candidatos -->
       <div class="flex-1 min-h-[180px] max-h-60 overflow-y-auto border border-line rounded-xl divide-y divide-line">
-        <div v-if="loading" class="p-4 text-xs text-muted text-center">A carregar movimentos...</div>
+        <div v-if="loading" class="p-4 text-xs text-muted text-center">{{ t('A carregar movimentos...') }}</div>
         <div v-else-if="sortedCandidates.length === 0" class="p-4 text-xs text-muted text-center">
-          Nenhum movimento encontrado.
-        </div>
+{{ t('Nenhum movimento encontrado.') }} </div>
 
         <button
           v-for="cand in sortedCandidates"
@@ -191,8 +188,7 @@ watch(() => props.open, (isOpen) => {
                 v-if="isExactOppositeMatch(cand)"
                 class="px-1.5 py-0.5 rounded bg-positive-soft text-positive-strong text-xs font-semibold shrink-0"
               >
-                Valor exato
-              </span>
+{{ t('Valor exato') }} </span>
             </div>
             <p class="text-muted mt-0.5">{{ formatDatePt(cand.date) }} · {{ cand.account_name }}</p>
           </div>
@@ -205,8 +201,7 @@ watch(() => props.open, (isOpen) => {
 
       <div class="flex justify-end gap-2 pt-1">
         <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" @click="emit('close')">
-          Cancelar
-        </button>
+{{ t('Cancelar') }} </button>
         <button
           type="button"
           :disabled="!selectedTargetId"
@@ -214,8 +209,7 @@ watch(() => props.open, (isOpen) => {
           @click="handleSubmit"
         >
           <Link2 class="w-4 h-4" />
-          Confirmar Ligação
-        </button>
+{{ t('Confirmar Ligação') }} </button>
       </div>
     </div>
   </div>

@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t } = useI18n();
 import { reactive, ref } from 'vue';
 import { Hash, Pencil, Trash2 } from 'lucide-vue-next';
 import { tagService } from '../../services/tagService.js';
@@ -47,7 +49,7 @@ async function handleSubmit() {
 }
 
 async function handleDelete(tag) {
-  if (!window.confirm(`Eliminar a tag "#${tag.name}"?`)) return;
+  if (!window.confirm(t('Eliminar a tag "#{0}"?', [tag.name]))) return;
   try {
     await tagService.remove(tag.id);
     emit('refresh');
@@ -61,27 +63,26 @@ async function handleDelete(tag) {
   <div class="space-y-5">
     <form class="bg-surface-2 rounded-xl border border-line p-4 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end" @submit.prevent="handleSubmit">
       <div class="sm:col-span-3">
-        <label for="tag-name" class="block text-xs font-medium text-ink-2 mb-1">Nome da Tag (sem #)</label>
+        <label for="tag-name" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Nome da Tag (sem #)') }}</label>
         <input
           id="tag-name"
           v-model="form.name"
           type="text"
           required
-          placeholder="Ex.: MBWAY, Fixo, Férias, Reembolsável"
+          :placeholder="t('Ex.: MBWAY, Fixo, Férias, Reembolsável')"
           class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm min-h-[44px]"
         />
       </div>
       <div>
-        <label for="tag-color" class="block text-xs font-medium text-ink-2 mb-1">Cor</label>
+        <label for="tag-color" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Cor') }}</label>
         <input id="tag-color" v-model="form.color" type="color" class="h-[44px] w-full rounded-lg border border-line-strong bg-surface p-1" />
       </div>
       <div class="flex gap-2">
         <button type="submit" class="flex-1 min-h-[44px] rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
-          {{ editingId ? 'Atualizar' : 'Criar Tag' }}
+          {{ editingId ? t('Atualizar') : t('Criar Tag') }}
         </button>
         <button v-if="editingId" type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 text-xs text-ink-2" @click="resetForm">
-          Cancelar
-        </button>
+{{ t('Cancelar') }} </button>
       </div>
     </form>
 
@@ -96,14 +97,14 @@ async function handleDelete(tag) {
           </span>
           <div class="min-w-0">
             <p class="text-sm font-semibold text-ink truncate">#{{ tag.name }}</p>
-            <p class="text-xs text-muted">{{ tag.usage_count || 0 }} movimento(s)</p>
+            <p class="text-xs text-muted">{{ tag.usage_count || 0 }} {{ t('movimento(s)') }}</p>
           </div>
         </div>
         <div class="flex items-center gap-1">
-          <button type="button" :aria-label="`Editar tag ${tag.name}`" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-muted hover:text-ink" @click="startEdit(tag)">
+          <button type="button" :aria-label="t('Editar tag {0}', [tag.name])" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-muted hover:text-ink" @click="startEdit(tag)">
             <Pencil class="w-4 h-4" />
           </button>
-          <button type="button" :aria-label="`Eliminar tag ${tag.name}`" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-muted hover:text-negative" @click="handleDelete(tag)">
+          <button type="button" :aria-label="t('Eliminar tag {0}', [tag.name])" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-muted hover:text-negative" @click="handleDelete(tag)">
             <Trash2 class="w-4 h-4" />
           </button>
         </div>

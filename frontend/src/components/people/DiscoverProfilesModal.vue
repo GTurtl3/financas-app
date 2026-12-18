@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t } = useI18n();
 import { useEscapeClose } from '../../composables/useEscapeClose.js';
 import { computed, ref, watch } from 'vue';
 import { Sparkles, UserCheck } from 'lucide-vue-next';
@@ -90,13 +92,12 @@ watch(() => props.open, (isOpen) => {
             <Sparkles class="w-5 h-5" />
           </div>
           <div>
-            <h2 class="text-lg font-bold text-ink">Detetar Pessoas & Entidades nos Movimentos</h2>
+            <h2 class="text-lg font-bold text-ink">{{ t('Detetar Pessoas & Entidades nos Movimentos') }}</h2>
             <p class="text-xs text-muted">
-              Perfis extraídos automaticamente dos extratos (nomes já existentes são ignorados).
-            </p>
+{{ t('Perfis extraídos automaticamente dos extratos (nomes já existentes são ignorados).') }} </p>
           </div>
         </div>
-        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" aria-label="Fechar" @click="emit('close')">✕</button>
+        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" @click="emit('close')">✕</button>
       </div>
 
       <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
@@ -105,39 +106,34 @@ watch(() => props.open, (isOpen) => {
 
       <div v-if="!loading && candidates.length > 0" class="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span class="text-ink-2">
-          Encontrados <strong>{{ candidates.length }}</strong> candidatos · Selecionados: <strong>{{ selectedItems.length }}</strong>
+{{ t('Encontrados') }} <strong>{{ candidates.length }}</strong> {{ t('candidatos · Selecionados:') }} <strong>{{ selectedItems.length }}</strong>
         </span>
         <div class="flex gap-2">
           <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-ink-2 hover:bg-surface-2" @click="selectOnlyPeople">
-            Só Pessoas
-          </button>
+{{ t('Só Pessoas') }} </button>
           <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-ink-2 hover:bg-surface-2" @click="selectAll">
-            Selecionar Todos
-          </button>
+{{ t('Selecionar Todos') }} </button>
           <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-ink-2 hover:bg-surface-2" @click="clearAll">
-            Limpar
-          </button>
+{{ t('Limpar') }} </button>
         </div>
       </div>
 
       <div class="flex-1 overflow-y-auto border border-line rounded-xl">
         <div v-if="loading" class="p-8 text-sm text-muted text-center">
-          A analisar descrições dos movimentos...
-        </div>
+{{ t('A analisar descrições dos movimentos...') }} </div>
 
         <div v-else-if="candidates.length === 0" class="p-8 text-sm text-muted text-center">
-          Nenhum novo perfil detetado (todos os candidatos já existem ou não há repetições suficientes).
-        </div>
+{{ t('Nenhum novo perfil detetado (todos os candidatos já existem ou não há repetições suficientes).') }} </div>
 
         <table v-else class="w-full text-left text-sm">
           <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted sticky top-0">
             <tr>
               <th class="px-3 py-2.5 w-10"></th>
-              <th class="px-3 py-2.5">Nome do Perfil</th>
-              <th class="px-3 py-2.5">Tipo</th>
-              <th class="px-3 py-2.5 text-center">Mov.</th>
-              <th class="px-3 py-2.5 text-right">Total</th>
-              <th class="px-3 py-2.5">Exemplo no Extrato</th>
+              <th class="px-3 py-2.5">{{ t('Nome do Perfil') }}</th>
+              <th class="px-3 py-2.5">{{ t('Tipo') }}</th>
+              <th class="px-3 py-2.5 text-center">{{ t('Mov.') }}</th>
+              <th class="px-3 py-2.5 text-right">{{ t('Total') }}</th>
+              <th class="px-3 py-2.5">{{ t('Exemplo no Extrato') }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
@@ -154,8 +150,8 @@ watch(() => props.open, (isOpen) => {
               </td>
               <td class="px-3 py-2.5">
                 <select v-model="cand.type" class="rounded-md border border-line-strong bg-surface px-2 py-1 text-xs">
-                  <option value="PERSON">Pessoa</option>
-                  <option value="ENTITY">Entidade</option>
+                  <option value="PERSON">{{ t('Pessoa') }}</option>
+                  <option value="ENTITY">{{ t('Entidade') }}</option>
                 </select>
               </td>
               <td class="px-3 py-2.5 text-center text-xs font-semibold text-ink-2">
@@ -174,8 +170,7 @@ watch(() => props.open, (isOpen) => {
 
       <div class="flex justify-end gap-2">
         <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" @click="emit('close')">
-          Cancelar
-        </button>
+{{ t('Cancelar') }} </button>
         <button
           type="button"
           :disabled="saving || selectedItems.length === 0"
@@ -183,7 +178,7 @@ watch(() => props.open, (isOpen) => {
           @click="handleCreateSelected"
         >
           <UserCheck class="w-4 h-4" />
-          {{ saving ? 'A criar...' : `Criar Perfis Selecionados (${selectedItems.length})` }}
+          {{ saving ? t('A criar...') : t('Criar Perfis Selecionados ({0})', [selectedItems.length]) }}
         </button>
       </div>
     </div>

@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t, intlLocale, locale } = useI18n();
 import { formatCents } from '../../utils/formatters.js';
 
 // Props & Emits
@@ -11,19 +13,15 @@ const props = defineProps({
 const emit = defineEmits(['select-period']);
 
 // Variables
-const MONTH_FULL_NAMES = [
-  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
-  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'
-];
 
 // Helper Methods
 function formatPeriodDisplay(period) {
   if (props.granularity === 'MONTH' && period.includes('-')) {
     const [year, monthStr] = period.split('-');
-    const monthName = MONTH_FULL_NAMES[Number(monthStr) - 1] || monthStr;
+    const monthName = new Intl.DateTimeFormat(intlLocale.value, { month: 'long' }).format(new Date(Number(year), Number(monthStr) - 1, 1));
     return `${monthName} ${year}`;
   }
-  return `Ano ${period}`;
+  return t('Ano {0}', [period]);
 }
 
 function handleRowClick(item) {
@@ -37,28 +35,26 @@ function handleRowClick(item) {
     <div class="px-5 py-4 border-b border-line flex items-center justify-between">
       <div>
         <h2 class="text-base font-semibold text-ink">
-          Comparação {{ granularity === 'MONTH' ? 'Mensal' : 'Anual' }}
+{{ t('Comparação') }} {{ granularity === 'MONTH' ? t('Mensal') : t('Anual') }}
         </h2>
         <p class="text-xs text-muted">
-          Clica numa linha com movimentos para filtrar as Despesas por Categoria.
-        </p>
+{{ t('Clica numa linha com movimentos para filtrar as Despesas por Categoria.') }} </p>
       </div>
     </div>
 
     <div v-if="periods.length === 0" class="p-6 text-sm text-muted text-center">
-      Sem períodos com movimentos registados.
-    </div>
+{{ t('Sem períodos com movimentos registados.') }} </div>
 
     <div v-else class="overflow-x-auto">
       <table class="w-full text-left text-sm">
         <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted">
           <tr>
-            <th class="px-4 py-2.5">Período</th>
-            <th class="px-4 py-2.5 text-right">Receitas</th>
-            <th class="px-4 py-2.5 text-right">Despesas</th>
-            <th class="px-4 py-2.5 text-right">Saldo Líquido</th>
-            <th class="px-4 py-2.5 text-right">Poupança</th>
-            <th class="px-4 py-2.5 text-right">Mov.</th>
+            <th class="px-4 py-2.5">{{ t('Período') }}</th>
+            <th class="px-4 py-2.5 text-right">{{ t('Receitas') }}</th>
+            <th class="px-4 py-2.5 text-right">{{ t('Despesas') }}</th>
+            <th class="px-4 py-2.5 text-right">{{ t('Saldo Líquido') }}</th>
+            <th class="px-4 py-2.5 text-right">{{ t('Poupança') }}</th>
+            <th class="px-4 py-2.5 text-right">{{ t('Mov.') }}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-line">

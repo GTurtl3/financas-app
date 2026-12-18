@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../i18n/index.js';
+const { t } = useI18n();
 import { computed, onMounted, ref } from 'vue';
 import { UserPlus, Sparkles } from 'lucide-vue-next';
 import { personService } from '../services/personService.js';
@@ -122,7 +124,7 @@ async function handleSavePerson({ id, payload }) {
 }
 
 async function handleDeletePerson(person) {
-  if (!window.confirm(`Eliminar "${person.name}" e todo o histórico de dívidas associado?`)) return;
+  if (!window.confirm(t('Eliminar "{0}" e todo o histórico de dívidas associado?', [person.name]))) return;
   try {
     await personService.remove(person.id);
     selectedPersonId.value = null;
@@ -135,7 +137,7 @@ async function handleDeletePerson(person) {
 async function handleTransactionsLinked(linkedCount) {
   showLinkTxModal.value = false;
   await loadPeople(true);
-  showTemporaryFeedback(`Associado(s) ${linkedCount} movimento(s) diretamente a ${selectedPersonDetail.value?.name}.`);
+  showTemporaryFeedback(t('Associado(s) {0} movimento(s) diretamente a {1}.', [linkedCount, selectedPersonDetail.value?.name]));
 }
 
 function openEditLinkedTransaction(tx) {
@@ -149,19 +151,19 @@ async function handleSaveEditedTransaction({ id, payload }) {
     await transactionService.update(id, payload);
     showEditTxModal.value = false;
     await loadPeople(true);
-    showTemporaryFeedback('Movimento atualizado com sucesso.');
+    showTemporaryFeedback(t('Movimento atualizado com sucesso.'));
   } catch (error) {
     errorMessage.value = error.message;
   }
 }
 
 async function handleUnlinkTransaction(tx) {
-  if (!window.confirm(`Desassociar "${tx.description}" deste perfil? (O movimento não será apagado.)`)) return;
+  if (!window.confirm(t('Desassociar "{0}" deste perfil? (O movimento não será apagado.)', [tx.description]))) return;
   errorMessage.value = '';
   try {
     await transactionService.bulkUpdate({ ids: [tx.id], person_id: null });
     await loadPeople(true);
-    showTemporaryFeedback('Movimento desassociado do perfil.');
+    showTemporaryFeedback(t('Movimento desassociado do perfil.'));
   } catch (error) {
     errorMessage.value = error.message;
   }
@@ -201,14 +203,14 @@ async function handleBulkAcceptSuggestions(transactionIds) {
   try {
     const res = await debtService.createBulkSettlements(selectedPersonDetail.value.id, transactionIds);
     await loadPeople(true);
-    showTemporaryFeedback(`Registado(s) ${res.createdCount} acerto(s) em lote para ${selectedPersonDetail.value.name}.`);
+    showTemporaryFeedback(t('Registado(s) {0} acerto(s) em lote para {1}.', [res.createdCount, selectedPersonDetail.value.name]));
   } catch (error) {
     errorMessage.value = error.message;
   }
 }
 
 async function handleDeleteDebt(debt) {
-  if (!window.confirm(`Eliminar a dívida "${debt.description}"?`)) return;
+  if (!window.confirm(t('Eliminar a dívida "{0}"?', [debt.description]))) return;
   try {
     await debtService.remove(debt.id);
     await loadPeople(true);
@@ -218,7 +220,7 @@ async function handleDeleteDebt(debt) {
 }
 
 async function handleDeleteSettlement(settlement) {
-  if (!window.confirm('Desfazer este acerto de contas?')) return;
+  if (!window.confirm(t('Desfazer este acerto de contas?'))) return;
   try {
     await debtService.removeSettlement(settlement.id);
     await loadPeople(true);
@@ -230,7 +232,7 @@ async function handleDeleteSettlement(settlement) {
 async function handleProfilesDiscovered(createdCount) {
   showDiscoverModal.value = false;
   await loadPeople(true);
-  showTemporaryFeedback(`Criado(s) ${createdCount} novo(s) perfil(is) a partir dos movimentos.`);
+  showTemporaryFeedback(t('Criado(s) {0} novo(s) perfil(is) a partir dos movimentos.', [createdCount]));
 }
 
 // Lifecycle
@@ -243,8 +245,8 @@ onMounted(async () => {
   <div class="space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-bold text-ink">Pessoas & Entidades</h1>
-        <p class="text-sm text-muted">Saldos, acertos de dívidas e movimentos associados diretamente</p>
+        <h1 class="text-2xl font-bold text-ink">{{ t('Pessoas & Entidades') }}</h1>
+        <p class="text-sm text-muted">{{ t('Saldos, acertos de dívidas e movimentos associados diretamente') }}</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
@@ -254,8 +256,7 @@ onMounted(async () => {
           @click="showDiscoverModal = true"
         >
           <Sparkles class="w-4 h-4" />
-          Detetar nos Movimentos
-        </button>
+{{ t('Detetar nos Movimentos') }} </button>
 
         <button
           type="button"
@@ -263,8 +264,7 @@ onMounted(async () => {
           @click="openCreatePerson"
         >
           <UserPlus class="w-4 h-4" />
-          Novo Perfil
-        </button>
+{{ t('Novo Perfil') }} </button>
       </div>
     </div>
 
@@ -281,7 +281,7 @@ onMounted(async () => {
       <div class="lg:col-span-4 bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
         <div class="px-4 py-3 border-b border-line space-y-2">
           <div class="text-xs font-semibold uppercase text-muted">
-            Perfis ({{ filteredPeople.length }})
+{{ t('Perfis (') }}{{ filteredPeople.length }})
           </div>
           <div class="grid grid-cols-3 gap-1 bg-surface-2 p-1 rounded-lg text-xs font-medium">
             <button
@@ -290,31 +290,27 @@ onMounted(async () => {
               :class="typeFilter === 'ALL' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2'"
               @click="typeFilter = 'ALL'"
             >
-              Todos
-            </button>
+{{ t('Todos') }} </button>
             <button
               type="button"
               class="py-1 rounded-md transition-colors"
               :class="typeFilter === 'PERSON' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2'"
               @click="typeFilter = 'PERSON'"
             >
-              Pessoas
-            </button>
+{{ t('Pessoas') }} </button>
             <button
               type="button"
               class="py-1 rounded-md transition-colors"
               :class="typeFilter === 'ENTITY' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2'"
               @click="typeFilter = 'ENTITY'"
             >
-              Entidades
-            </button>
+{{ t('Entidades') }} </button>
           </div>
         </div>
 
-        <div v-if="loadingList && people.length === 0" class="p-4 text-sm text-muted">A carregar...</div>
+        <div v-if="loadingList && people.length === 0" class="p-4 text-sm text-muted">{{ t('A carregar...') }}</div>
         <div v-else-if="filteredPeople.length === 0" class="p-5 text-sm text-muted text-center">
-          Nenhum perfil neste filtro. Usa "Detetar nos Movimentos" ou cria manualmente.
-        </div>
+{{ t('Nenhum perfil neste filtro. Usa "Detetar nos Movimentos" ou cria manualmente.') }} </div>
 
         <div v-else class="divide-y divide-line max-h-[65vh] overflow-y-auto">
           <button
@@ -332,11 +328,11 @@ onMounted(async () => {
                   class="px-1.5 py-0.5 rounded text-xs font-semibold shrink-0"
                   :class="p.type === 'ENTITY' ? 'bg-warning-soft text-warning-ink' : 'bg-info-soft text-info-ink'"
                 >
-                  {{ p.type === 'ENTITY' ? 'Entidade' : 'Pessoa' }}
+                  {{ p.type === 'ENTITY' ? t('Entidade') : t('Pessoa') }}
                 </span>
               </div>
               <p class="text-xs text-muted truncate mt-0.5">
-                {{ p.linked_count > 0 ? `${p.linked_count} mov. associado(s)` : (p.match_keywords || 'Sem palavras-chave') }}
+                {{ p.linked_count > 0 ? `${p.linked_count} mov. associado(s)` : (p.match_keywords || t('Sem palavras-chave')) }}
               </p>
             </div>
             <span
@@ -368,8 +364,7 @@ onMounted(async () => {
           @delete-settlement="handleDeleteSettlement"
         />
         <div v-else class="bg-surface rounded-xl border border-line p-8 text-center text-sm text-muted">
-          Seleciona um perfil à esquerda para ver o detalhe, movimentos associados e histórico.
-        </div>
+{{ t('Seleciona um perfil à esquerda para ver o detalhe, movimentos associados e histórico.') }} </div>
       </div>
     </div>
 

@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t } = useI18n();
 import { Link2, Users, Pencil, Trash2 } from 'lucide-vue-next';
 import { formatCents, formatDatePt, getTransactionTypeMeta } from '../../utils/formatters.js';
 
@@ -23,7 +25,7 @@ const emit = defineEmits(['toggle-select', 'change-category', 'link', 'split', '
         <input
           type="checkbox"
           :checked="selected"
-          aria-label="Selecionar movimento"
+          :aria-label="t('Selecionar movimento')"
           class="mt-1 w-4 h-4 rounded border-line-strong text-positive"
           @change="emit('toggle-select', tx.id)"
         />
@@ -45,11 +47,10 @@ const emit = defineEmits(['toggle-select', 'change-category', 'link', 'split', '
 
     <div class="flex flex-wrap items-center gap-1.5">
       <span class="px-2 py-0.5 rounded-full text-xs font-medium border" :class="getTransactionTypeMeta(tx.type).badgeClass">
-        {{ getTransactionTypeMeta(tx.type).label }}
+        {{ t(getTransactionTypeMeta(tx.type).label) }}
       </span>
       <span v-if="tx.linked_transaction_id" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-2 text-muted text-xs">
-        <Link2 class="w-3 h-3" /> Ligado
-      </span>
+        <Link2 class="w-3 h-3" /> {{ t('Ligado') }} </span>
       <span v-if="tx.person_name" class="px-2 py-0.5 rounded-full bg-accent-soft text-accent text-xs font-semibold">
         {{ tx.person_name }}
       </span>
@@ -66,19 +67,19 @@ const emit = defineEmits(['toggle-select', 'change-category', 'link', 'split', '
     <div class="pt-2 border-t border-line flex items-center justify-between gap-2">
       <select
         :value="tx.category_id || ''"
-        aria-label="Categoria do movimento"
+        :aria-label="t('Categoria do movimento')"
         class="flex-1 min-h-[40px] rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-xs text-ink-2 focus:border-primary focus:outline-none"
         @change="emit('change-category', tx, $event)"
       >
-        <option value="">Sem categoria</option>
+        <option value="">{{ t('Sem categoria') }}</option>
         <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
       </select>
 
       <div class="flex items-center gap-1 shrink-0">
         <button
           type="button"
-          title="Ligar par"
-          aria-label="Ligar par"
+          :title="t('Ligar par')"
+          :aria-label="t('Ligar par')"
           class="min-w-[40px] min-h-[40px] rounded-lg flex items-center justify-center text-info hover:bg-info-soft"
           @click="emit('link', tx)"
         >
@@ -86,8 +87,8 @@ const emit = defineEmits(['toggle-select', 'change-category', 'link', 'split', '
         </button>
         <button
           type="button"
-          title="Dividir"
-          aria-label="Dividir"
+          :title="t('Dividir')"
+          :aria-label="t('Dividir')"
           class="min-w-[40px] min-h-[40px] rounded-lg flex items-center justify-center text-accent hover:bg-accent-soft"
           @click="emit('split', tx)"
         >
@@ -95,8 +96,8 @@ const emit = defineEmits(['toggle-select', 'change-category', 'link', 'split', '
         </button>
         <button
           type="button"
-          title="Editar"
-          aria-label="Editar"
+          :title="t('Editar')"
+          :aria-label="t('Editar')"
           class="min-w-[40px] min-h-[40px] rounded-lg flex items-center justify-center text-ink-2 hover:bg-surface-2"
           @click="emit('edit', tx)"
         >
@@ -104,8 +105,8 @@ const emit = defineEmits(['toggle-select', 'change-category', 'link', 'split', '
         </button>
         <button
           type="button"
-          title="Eliminar"
-          aria-label="Eliminar"
+          :title="t('Eliminar')"
+          :aria-label="t('Eliminar')"
           class="min-w-[40px] min-h-[40px] rounded-lg flex items-center justify-center text-negative hover:bg-negative-soft"
           @click="emit('delete', tx)"
         >

@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t } = useI18n();
 import { useEscapeClose } from '../../composables/useEscapeClose.js';
 import { ref, watch } from 'vue';
 import { Layers, Check } from 'lucide-vue-next';
@@ -89,8 +91,8 @@ async function handleApplyGroup(group) {
     totalUncategorized.value = Math.max(0, totalUncategorized.value - group.count);
 
     const extras = [];
-    if (group.createRule) extras.push('regra criada');
-    if (group.createEntity) extras.push('entidade criada');
+    if (group.createRule) extras.push(t('regra criada'));
+    if (group.createEntity) extras.push(t('entidade criada'));
     const suffix = extras.length > 0 ? ` (${extras.join(', ')})` : '';
     feedbackMessage.value = `"${group.entityKey}" (${group.count} mov.) categorizado${suffix}.`;
 
@@ -117,13 +119,12 @@ watch(() => props.open, (isOpen) => {
             <Layers class="w-5 h-5" />
           </div>
           <div>
-            <h2 class="text-lg font-bold text-ink">Categorizar Backlog por Entidade</h2>
+            <h2 class="text-lg font-bold text-ink">{{ t('Categorizar Backlog por Entidade') }}</h2>
             <p class="text-xs text-muted">
-              {{ totalUncategorized }} movimento(s) sem categoria agrupados em {{ groups.length }} entidade(s)
-            </p>
+              {{ totalUncategorized }} {{ t('movimento(s) sem categoria agrupados em') }} {{ groups.length }} {{ t('entidade(s)') }} </p>
           </div>
         </div>
-        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" aria-label="Fechar" @click="emit('close')">✕</button>
+        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" @click="emit('close')">✕</button>
       </div>
 
       <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
@@ -136,23 +137,21 @@ watch(() => props.open, (isOpen) => {
 
       <div class="flex-1 overflow-y-auto border border-line rounded-xl">
         <div v-if="loading" class="p-8 text-sm text-muted text-center">
-          A agrupar movimentos sem categoria...
-        </div>
+{{ t('A agrupar movimentos sem categoria...') }} </div>
 
         <div v-else-if="groups.length === 0" class="p-8 text-sm text-muted text-center">
-          Todos os movimentos elegíveis já estão categorizados!
-        </div>
+{{ t('Todos os movimentos elegíveis já estão categorizados!') }} </div>
 
         <table v-else class="w-full text-left text-sm">
           <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted sticky top-0">
             <tr>
-              <th class="px-4 py-2.5">Entidade</th>
-              <th class="px-4 py-2.5 text-center">Qtd.</th>
-              <th class="px-4 py-2.5 text-right">Total</th>
-              <th class="px-4 py-2.5">Categoria</th>
-              <th class="px-4 py-2.5 text-center">Regra Auto</th>
-              <th class="px-4 py-2.5 text-center">Criar Entidade</th>
-              <th class="px-4 py-2.5 text-right">Ação</th>
+              <th class="px-4 py-2.5">{{ t('Entidade') }}</th>
+              <th class="px-4 py-2.5 text-center">{{ t('Qtd.') }}</th>
+              <th class="px-4 py-2.5 text-right">{{ t('Total') }}</th>
+              <th class="px-4 py-2.5">{{ t('Categoria') }}</th>
+              <th class="px-4 py-2.5 text-center">{{ t('Regra Auto') }}</th>
+              <th class="px-4 py-2.5 text-center">{{ t('Criar Entidade') }}</th>
+              <th class="px-4 py-2.5 text-right">{{ t('Ação') }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
@@ -160,7 +159,7 @@ watch(() => props.open, (isOpen) => {
               <td class="px-4 py-3 max-w-xs">
                 <p class="font-semibold text-ink">{{ group.entityKey }}</p>
                 <p class="text-xs text-muted truncate" :title="group.sampleDescription">
-                  Ex.: {{ group.sampleDescription }}
+{{ t('Ex.:') }} {{ group.sampleDescription }}
                 </p>
               </td>
               <td class="px-4 py-3 text-center">
@@ -179,7 +178,7 @@ watch(() => props.open, (isOpen) => {
                   v-model="group.selectedCategoryId"
                   class="w-full min-w-[160px] rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-xs focus:border-primary focus:outline-none"
                 >
-                  <option value="">Selecionar categoria...</option>
+                  <option value="">{{ t('Selecionar categoria...') }}</option>
                   <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
                 </select>
               </td>
@@ -187,7 +186,7 @@ watch(() => props.open, (isOpen) => {
                 <input
                   v-model="group.createRule"
                   type="checkbox"
-                  title="Criar regra automática para esta palavra-chave"
+                  :title="t('Criar regra automática para esta palavra-chave')"
                   class="rounded border-line-strong text-positive focus:ring-focus"
                 />
               </td>
@@ -195,7 +194,7 @@ watch(() => props.open, (isOpen) => {
                 <input
                   v-model="group.createEntity"
                   type="checkbox"
-                  title="Criar perfil de Entidade em Pessoas & Entidades"
+                  :title="t('Criar perfil de Entidade em Pessoas & Entidades')"
                   class="rounded border-line-strong text-accent focus:ring-accent"
                 />
               </td>
@@ -217,8 +216,7 @@ watch(() => props.open, (isOpen) => {
 
       <div class="flex justify-end">
         <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2 hover:bg-surface-2" @click="emit('close')">
-          Fechar
-        </button>
+{{ t('Fechar') }} </button>
       </div>
     </div>
   </div>
