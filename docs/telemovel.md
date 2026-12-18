@@ -1,5 +1,7 @@
 # FinançasApp no telemóvel (PWA via Tailscale)
 
+🌐 [English](phone.md) · **Português (PT-PT)**
+
 Os dados vivem no teu PC/servidor de casa. O telemóvel acede-lhes por uma
 rede privada (Tailscale) — **nunca** exponhas a app à internet aberta nem
 faças port-forwarding no router.

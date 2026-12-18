@@ -33,8 +33,7 @@ The installer creates a `FinancasApp` folder, downloads the published image
 (`ghcr.io/gturtl3/financas-app`), starts the app and opens
 **http://localhost:3001**. Running it again **updates** — your data lives
 in the Docker volume `financas-data` and is never deleted by the installer.
-Phone: step-by-step guide in [`docs/telemovel.md`](docs/telemovel.md)
-(Portuguese).
+Phone: step-by-step guide in [`docs/phone.md`](docs/phone.md).
 
 > The GHCR image is public: install without a GitHub login.
 
@@ -254,7 +253,7 @@ Do not port-forward this app on your router.
 `dist-windows/FinancasApp/` (Node runtime + app + `Financas.bat`, data in
 `%APPDATA%\FinancasApp`). Full assessment — Smart App Control, signing,
 Tauri/Electron and the `node:sqlite` path — in
-[`docs/instalador-windows.md`](docs/instalador-windows.md) (Portuguese).
+[`docs/windows-installer.md`](docs/windows-installer.md).
 If Smart App Control blocks startup, Docker remains the guaranteed route;
 do not disable Smart App Control.
 

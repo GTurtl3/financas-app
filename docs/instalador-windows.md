@@ -1,5 +1,7 @@
 # Instalador Windows — avaliação e caminho
 
+🌐 [English](windows-installer.md) · **Português (PT-PT)**
+
 Objetivo: duplo clique, sem Node/npm, dados em `%APPDATA%\FinancasApp`,
 updates sem perder dados. Restrição real no PC do David: **Smart App
 Control (SAC)** bloqueia binários não assinados e não tem exceção por app.

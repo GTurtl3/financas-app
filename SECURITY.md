@@ -1,28 +1,30 @@
-# Segurança
+# Security
 
-A FinançasApp guarda dados financeiros pessoais **localmente**. O modelo de
-ameaças assume: a app corre em loopback (ou atrás de uma rede privada como
-Tailscale), sem contas de utilizador, e o sistema operativo/disco do
-utilizador é a fronteira de confiança.
+🌐 **English** · [Português (PT-PT)](SECURITY.pt.md)
 
-## Reportar uma vulnerabilidade
+FinançasApp stores personal financial data **locally**. The threat model
+assumes: the app runs on loopback (or behind a private network such as
+Tailscale), with no user accounts, and the user's operating system/disk is
+the trust boundary.
 
-Não abras uma issue pública com detalhes exploráveis. Usa **GitHub →
-Security → Report a vulnerability** (private vulnerability reporting) neste
-repositório. Resposta best-effort de um projeto pessoal.
+## Reporting a vulnerability
 
-## O que já está mitigado
+Do not open a public issue with exploitable details. Use **GitHub →
+Security → Report a vulnerability** (private vulnerability reporting) in
+this repository. Best-effort response from a personal project.
 
-- Guard local: Host loopback/`ALLOWED_HOSTS` exato, Origin validada,
-  `Sec-Fetch-Site: cross-site` rejeitado, `API_TOKEN` opcional (≥16 chars)
-  exigido para bind fora de loopback.
-- Porta Docker publicada só em `127.0.0.1`; contentor não-root.
-- SQL parametrizado, uploads limitados (5 MB), Helmet, CORS estrito.
-- Backups podem ser encriptados (AES-256-GCM + scrypt) com passphrase.
-- Service worker da PWA nunca guarda respostas da API/dados.
+## Already mitigated
 
-## Limites conhecidos
+- Local guard: loopback Host/exact `ALLOWED_HOSTS`, validated Origin,
+  `Sec-Fetch-Site: cross-site` rejected, optional `API_TOKEN` (≥16 chars)
+  required for non-loopback binds.
+- Docker port published on `127.0.0.1` only; non-root container.
+- Parameterised SQL, capped uploads (5 MB), Helmet, strict CORS.
+- Backups can be encrypted (AES-256-GCM + scrypt) with a passphrase.
+- The PWA service worker never caches API responses/data.
 
-- A BD SQLite não é encriptada em repouso: usa encriptação de disco do SO.
-- Sem login: quem tem acesso ao PC/tailnet tem acesso à app. Não exponhas
-  à internet aberta nem faças port-forwarding.
+## Known limits
+
+- The SQLite DB is not encrypted at rest: use OS disk encryption.
+- No login: whoever has access to the PC/tailnet has access to the app.
+  Do not expose it to the open internet or port-forward it.
