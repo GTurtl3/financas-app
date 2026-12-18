@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# FinançasApp — instalador 1 clique (Linux/macOS)
+# Uso: ./install.sh   (idempotente; correr outra vez atualiza, dados ficam)
+set -euo pipefail
+DRY_RUN="${1:-}"
+INSTALL_DIR="${FINANCAS_DIR:-$HOME/FinancasApp}"
+echo "FinançasApp — a instalar/atualizar em $INSTALL_DIR"
+
+if ! command -v docker >/dev/null 2>&1; then
+  echo "Docker não encontrado."
+  if [ "$(uname)" = "Darwin" ]; then
+    echo "Instala o Docker Desktop: https://www.docker.com/products/docker-desktop/"
+  else
+    echo "Instala o Docker Engine: https://docs.docker.com/engine/install/"
+    echo "(Debian/Ubuntu: curl -fsSL https://get.docker.com | sh)"
+  fi
+  echo "Depois corre este instalador outra vez."
+  exit 1
+fi
+if ! docker info >/dev/null 2>&1; then
+  echo "O Docker não está a correr. Arranca o Docker Desktop/serviço e repete."
+  echo "Se o download falhar, verifica firewall/VPN (Docker Hub)."
+  exit 1
+fi
+
+mkdir -p "$INSTALL_DIR"
+cat > "$INSTALL_DIR/compose.release.yml" <<'COMPOSE'
+services:
+  financas:
+    image: ghcr.io/gturtl3/financas-app:${FINANCAS_TAG:-latest}
+    container_name: financas-app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - financas-data:/data
+    environment:
+      API_TOKEN: "${API_TOKEN:-}"
+      BACKUP_PASSPHRASE: "${BACKUP_PASSPHRASE:-}"
+      ALLOWED_HOSTS: "${ALLOWED_HOSTS:-}"
+      CORS_ORIGIN: "${CORS_ORIGIN:-http://localhost:3001}"
+volumes:
+  financas-data:
+COMPOSE
+if [ "$DRY_RUN" = "--dry-run" ]; then echo "[dry-run] compose escrito em $INSTALL_DIR"; cat "$INSTALL_DIR/compose.release.yml"; exit 0; fi
+
+cd "$INSTALL_DIR"
+echo "A descarregar a imagem (primeira vez demora)..."
+if ! docker compose -f compose.release.yml pull; then
+  echo "Download falhou. Causas comuns: firewall/VPN a bloquear o Docker Hub,"
+  echo "ou imagem ainda privada (nesse caso: docker login ghcr.io)."
+  exit 1
+fi
+docker compose -f compose.release.yml up -d
+echo "A esperar a app ficar pronta..."
+for i in $(seq 1 45); do
+  if curl -fsS http://localhost:3001/api/health >/dev/null 2>&1; then
+    echo "Pronto! http://localhost:3001"
+    (command -v xdg-open >/dev/null && xdg-open http://localhost:3001) || (command -v open >/dev/null && open http://localhost:3001) || true
+    echo "Atualizar no futuro: corre este instalador outra vez (dados ficam)."
+    exit 0
+  fi
+  sleep 2
+done
+echo "A app demorou a responder. Logs: docker compose -f compose.release.yml logs"
+exit 1
