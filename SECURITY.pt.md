@@ -28,3 +28,16 @@ repositório. Resposta best-effort de um projeto pessoal.
 - A BD SQLite não é encriptada em repouso: usa encriptação de disco do SO.
 - Sem login: quem tem acesso ao PC/tailnet tem acesso à app. Não exponhas
   à internet aberta nem faças port-forwarding.
+
+## Supply chain e atualizações
+
+- Node 24 LTS; imagem base Docker pinada por digest; contentor não-root,
+  `cap_drop: [ALL]`, `no-new-privileges`, rootfs read-only (escrita só
+  no volume `/data` e tmpfs `/tmp`).
+- GitHub Actions pinadas por SHA; Dependabot agrupado (npm, Docker,
+  Actions); CodeQL; imagem GHCR com attestation de provenance e
+  assinatura Cosign keyless (verificar com `cosign verify`).
+- Atualizar: correr o instalador outra vez / `docker compose pull`; o
+  volume de dados nunca é apagado. Verificar `SHA256SUMS.txt` nos bundles.
+- Branch protection recomendada para `main` (definição do dono, repo
+  solo): exigir PR + check CI, bloquear force-push/apagar, sem 2.º reviewer.

@@ -30,6 +30,10 @@ services:
     image: ghcr.io/gturtl3/financas-app:${FINANCAS_TAG:-latest}
     container_name: financas-app
     restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp"]
     ports:
       - "127.0.0.1:3001:3001"
     volumes:

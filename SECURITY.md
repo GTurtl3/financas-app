@@ -28,3 +28,18 @@ this repository. Best-effort response from a personal project.
 - The SQLite DB is not encrypted at rest: use OS disk encryption.
 - No login: whoever has access to the PC/tailnet has access to the app.
   Do not expose it to the open internet or port-forward it.
+
+## Supply chain & updates
+
+- Node 24 LTS; Docker base image pinned by digest; container non-root,
+  `cap_drop: [ALL]`, `no-new-privileges`, read-only rootfs (writes only
+  to the `/data` volume and `/tmp` tmpfs).
+- GitHub Actions pinned by commit SHA; Dependabot grouped updates
+  (npm, Docker, Actions); CodeQL; GHCR image with build-provenance
+  attestation and Cosign keyless signature (verify with
+  `cosign verify ghcr.io/gturtl3/financas-app --certificate-identity-regexp 'https://github.com/GTurtl3/financas-app/.*' --certificate-oidc-issuer https://token.actions.githubusercontent.com`).
+- Update by re-running the installer / `docker compose pull`; data
+  volume is never deleted. Check `SHA256SUMS.txt` for release bundles.
+- Recommended branch protection for `main` (owner setting, solo repo):
+  require pull request + CI status check, block force-push/deletion,
+  no second reviewer required.
