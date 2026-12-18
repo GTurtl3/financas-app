@@ -19,19 +19,19 @@ function triggerReset() {
 </script>
 
 <template>
-  <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+  <div class="bg-surface rounded-xl border border-line p-4 shadow-sm space-y-3">
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-      <input
+      <input aria-label="Pesquisar descrição"
         v-model="props.filters.search"
         type="text"
         placeholder="Pesquisar descrição..."
-        class="lg:col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+        class="lg:col-span-2 rounded-lg border border-line-strong px-3 py-2 text-sm focus:border-primary focus:outline-none"
         @keyup.enter="triggerApply"
       />
 
       <select
         v-model="props.filters.accountId"
-        class="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-emerald-500 focus:outline-none"
+        class="rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface focus:border-primary focus:outline-none"
         @change="triggerApply"
       >
         <option value="">Todas as contas</option>
@@ -40,7 +40,7 @@ function triggerReset() {
 
       <select
         v-model="props.filters.categoryId"
-        class="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-emerald-500 focus:outline-none"
+        class="rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface focus:border-primary focus:outline-none"
         @change="triggerApply"
       >
         <option value="">Todas as categorias</option>
@@ -49,7 +49,7 @@ function triggerReset() {
 
       <select
         v-model="props.filters.type"
-        class="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:border-emerald-500 focus:outline-none"
+        class="rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface focus:border-primary focus:outline-none"
         @change="triggerApply"
       >
         <option value="">Todos os tipos</option>
@@ -63,14 +63,14 @@ function triggerReset() {
       <div class="flex gap-2">
         <button
           type="button"
-          class="flex-1 rounded-lg bg-slate-900 text-white px-3 py-2 text-sm font-medium hover:bg-slate-800"
+          class="flex-1 rounded-lg bg-inkbtn text-inkbtn-ink px-3 py-2 text-sm font-medium hover:bg-inkbtn-hover"
           @click="triggerApply"
         >
           Filtrar
         </button>
         <button
           type="button"
-          class="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-600 hover:bg-slate-100"
+          class="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink-2 hover:bg-surface-2"
           @click="triggerReset"
         >
           Limpar
@@ -80,30 +80,30 @@ function triggerReset() {
 
     <div class="flex flex-wrap items-center gap-4 pt-1 text-sm">
       <div class="flex items-center gap-2">
-        <span class="text-xs text-slate-500">De:</span>
+        <span class="text-xs text-muted">De:</span>
         <input
           v-model="props.filters.startDate"
           type="date"
-          class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs focus:border-emerald-500 focus:outline-none"
+          class="rounded-lg border border-line-strong px-2.5 py-1 text-xs focus:border-primary focus:outline-none"
           @change="triggerApply"
         />
       </div>
 
       <div class="flex items-center gap-2">
-        <span class="text-xs text-slate-500">Até:</span>
+        <span class="text-xs text-muted">Até:</span>
         <input
           v-model="props.filters.endDate"
           type="date"
-          class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs focus:border-emerald-500 focus:outline-none"
+          class="rounded-lg border border-line-strong px-2.5 py-1 text-xs focus:border-primary focus:outline-none"
           @change="triggerApply"
         />
       </div>
 
-      <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+      <label class="inline-flex items-center gap-2 text-xs font-medium text-ink-2 cursor-pointer">
         <input
           v-model="props.filters.uncategorized"
           type="checkbox"
-          class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+          class="rounded border-line-strong text-positive focus:ring-focus"
           @change="triggerApply"
         />
         Apenas sem categoria

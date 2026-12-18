@@ -1,3 +1,252 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * Design tokens — tema claro profissional + tema escuro automático
+ * (prefers-color-scheme). Valores em tripletos RGB para suportar
+ * opacidade nas utilities (ex.: bg-overlay/50).
+ * Contrastes verificados para WCAG 2.2 AA (texto normal >= 4.5:1).
+ */
+:root {
+  color-scheme: light;
+
+  --color-app: 248 250 252;
+  --color-surface: 255 255 255;
+  --color-surface-2: 241 245 249;
+  --color-surface-3: 226 232 240;
+  --color-ink: 15 23 42;
+  --color-ink-2: 51 65 85;
+  --color-muted: 71 85 105;
+  --color-faint: 100 116 139;
+  --color-line: 226 232 240;
+  --color-line-strong: 100 116 139;
+
+  --color-primary: 4 120 87;
+  --color-primary-hover: 6 95 70;
+  --color-primary-ink: 255 255 255;
+  --color-primary-soft: 236 253 245;
+  --color-primary-line: 167 243 208;
+  --color-primary-bright: 52 211 153;
+
+  --color-positive: 4 120 87;
+  --color-positive-strong: 6 95 70;
+  --color-positive-soft: 236 253 245;
+  --color-positive-line: 167 243 208;
+
+  --color-negative: 190 18 60;
+  --color-negative-solid: 190 18 60;
+  --color-negative-soft: 255 241 242;
+  --color-negative-line: 254 205 211;
+
+  --color-warning: 180 83 9;
+  --color-warning-ink: 120 53 15;
+  --color-warning-solid: 251 191 36;
+  --color-warning-solid-ink: 15 23 42;
+  --color-warning-soft: 255 251 235;
+  --color-warning-line: 253 230 138;
+
+  --color-info: 3 105 161;
+  --color-info-solid-ink: 255 255 255;
+  --color-info-ink: 12 74 110;
+  --color-info-soft: 240 249 255;
+  --color-info-line: 186 230 253;
+
+  --color-accent: 79 70 229;
+  --color-accent-hover: 67 56 202;
+  --color-accent-ink: 255 255 255;
+  --color-accent-soft: 238 242 255;
+  --color-accent-line: 199 210 254;
+
+  --color-inkbtn: 15 23 42;
+  --color-inkbtn-hover: 30 41 59;
+  --color-inkbtn-ink: 255 255 255;
+
+  --color-sidebar: 15 23 42;
+  --color-sidebar-hover: 30 41 59;
+  --color-sidebar-ink: 241 245 249;
+  --color-sidebar-muted: 148 163 184;
+  --color-sidebar-line: 30 41 59;
+
+  --color-overlay: 15 23 42;
+  --color-focus: 4 120 87;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --color-app: 2 6 23;
+    --color-surface: 15 23 42;
+    --color-surface-2: 30 41 59;
+    --color-surface-3: 51 65 85;
+    --color-ink: 241 245 249;
+    --color-ink-2: 203 213 225;
+    --color-muted: 148 163 184;
+    --color-faint: 148 163 184;
+    --color-line: 30 41 59;
+    --color-line-strong: 100 116 139;
+
+    --color-primary: 16 185 129;
+    --color-primary-hover: 52 211 153;
+    --color-primary-ink: 2 44 34;
+    --color-primary-soft: 6 40 30;
+    --color-primary-line: 6 95 70;
+    --color-primary-bright: 4 120 87;
+
+    --color-positive: 52 211 153;
+    --color-positive-strong: 110 231 183;
+    --color-positive-soft: 6 40 30;
+    --color-positive-line: 6 95 70;
+
+    --color-negative: 251 113 133;
+    --color-negative-solid: 225 29 72;
+    --color-negative-soft: 45 10 20;
+    --color-negative-line: 136 19 55;
+
+    --color-warning: 251 191 36;
+    --color-warning-ink: 253 230 138;
+    --color-warning-solid: 251 191 36;
+    --color-warning-solid-ink: 15 23 42;
+    --color-warning-soft: 45 32 5;
+    --color-warning-line: 146 64 14;
+
+    --color-info: 56 189 248;
+    --color-info-solid-ink: 15 23 42;
+    --color-info-ink: 186 230 253;
+    --color-info-soft: 8 47 73;
+    --color-info-line: 12 74 110;
+
+    --color-accent: 129 140 248;
+    --color-accent-hover: 165 180 252;
+    --color-accent-ink: 15 23 42;
+    --color-accent-soft: 30 27 75;
+    --color-accent-line: 55 48 163;
+
+    --color-inkbtn: 241 245 249;
+    --color-inkbtn-hover: 226 232 240;
+    --color-inkbtn-ink: 15 23 42;
+
+    --color-sidebar: 2 6 23;
+    --color-sidebar-hover: 30 41 59;
+    --color-sidebar-ink: 241 245 249;
+    --color-sidebar-muted: 148 163 184;
+    --color-sidebar-line: 30 41 59;
+
+    --color-overlay: 0 0 0;
+    --color-focus: 52 211 153;
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-app text-ink font-sans antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Valores monetários e tabelas: dígitos tabulares alinhados. */
+  table,
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Foco visível consistente para navegação por teclado (WCAG 2.4.7). */
+  :focus-visible {
+    outline: 2px solid rgb(var(--color-focus));
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* Alvos de toque mínimos de 40px em controlos. */
+  button,
+  [role='button'],
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    min-height: 2.5rem;
+  }
+
+  /* Botões só com ícone: alvo mínimo de 40x40px. */
+  button:has(> svg:only-child) {
+    min-width: 2.5rem;
+  }
+
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    @apply h-4 w-4 shrink-0 accent-emerald-700;
+    accent-color: rgb(var(--color-primary));
+  }
+
+  ::placeholder {
+    color: rgb(var(--color-faint));
+    opacity: 1;
+  }
+
+  ::selection {
+    background: rgb(var(--color-primary) / 0.25);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /* Botões — usar em markup novo; o existente mantém utilities equivalentes. */
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-primary text-primary-ink hover:bg-primary-hover;
+  }
+  .btn-secondary {
+    @apply btn border border-line-strong bg-surface text-ink-2 hover:bg-surface-2;
+  }
+  .btn-danger {
+    @apply btn bg-negative-solid text-white hover:opacity-90;
+  }
+  .btn-icon {
+    @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink;
+  }
+
+  .input {
+    @apply w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink shadow-sm transition-colors focus:border-primary;
+  }
+  .label {
+    @apply mb-1 block text-sm font-medium text-ink-2;
+  }
+
+  .card {
+    @apply rounded-xl border border-line bg-surface shadow-sm;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium;
+  }
+
+  /* Link "saltar para o conteúdo" visível apenas com foco. */
+  .skip-link {
+    @apply sr-only;
+  }
+  .skip-link:focus-visible {
+    @apply not-sr-only fixed left-4 top-4 z-[60] rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-ink shadow-lg;
+  }
+}
