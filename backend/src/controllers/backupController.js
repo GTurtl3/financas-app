@@ -1,29 +1,23 @@
 // Imports
-import fs from 'node:fs/promises';
 import * as backupService from '../services/backupService.js';
 import { createHttpError } from '../utils/validation.js';
 
 // Main Logic
 export async function downloadBackup(req, res, next) {
-  let createdPath = null;
   try {
-    const { tempPath, downloadFilename } = await backupService.createConsistentBackupFile();
-    createdPath = tempPath;
-
     const passphrase = req.body?.passphrase || '';
     if (passphrase && String(passphrase).length < 8) {
       throw createHttpError(400, 'A passphrase do backup deve ter pelo menos 8 caracteres.');
     }
     // Encriptado por omissão (v2): chave local e, se indicada, passphrase.
-    const plain = await fs.readFile(tempPath);
+    // Sem ficheiro temporário em claro (modo Cofre).
+    const plain = backupService.createConsistentBackupBuffer();
     const encrypted = backupService.encryptCurrentBackup(plain, passphrase);
-    await backupService.removeTempFile(createdPath);
-    createdPath = null;
+    const downloadFilename = `financas-backup-${new Date().toISOString().slice(0, 10)}.sqlite`;
     res.setHeader('Content-Type', 'application/octet-stream');
     res.setHeader('Content-Disposition', `attachment; filename="${downloadFilename}.enc"`);
     return res.send(encrypted);
   } catch (error) {
-    await backupService.removeTempFile(createdPath);
     next(error);
   }
 }

@@ -28,7 +28,12 @@ this repository. Best-effort response from a personal project.
 
 ## Known limits
 
-- The SQLite DB is not encrypted at rest: use OS disk encryption.
+- The SQLite DB is encrypted at rest only with the opt-in Vault enabled
+  (AES-256-GCM + scrypt, KEK/DEK envelope, mandatory Recovery Key shown
+  once, in-memory DB while unlocked, atomic persistence with a previous
+  generation for corruption fallback). Without the Vault, use OS disk
+  encryption. Forgetting both the Vault passphrase and Recovery Key is
+  unrecoverable by design.
 - Per-device local sessions (HttpOnly cookie, single-use pairing code,
   revocable, optional PIN). Whoever can read the disk/volume can mint a
   startup code — the OS remains the trust boundary.

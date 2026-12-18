@@ -1,5 +1,6 @@
 // Imports
 import { Router } from 'express';
+import { getVaultStatus } from '../services/vaultService.js';
 
 // --- Public API ---
 export function createAuthRouter(auth) {
@@ -20,12 +21,18 @@ export function createAuthRouter(auth) {
   });
 
   router.get('/status', (req, res) => {
-    if (auth.disabled) return res.json({ authenticated: true, locked: false, pin_set: false, auth_disabled: true });
+    const vault = getVaultStatus();
+    if (auth.disabled) {
+      return res.json({
+        authenticated: true, locked: false, pin_set: false, auth_disabled: true, vault
+      });
+    }
     const session = auth.sessionFromRequest(req);
     return res.json({
       authenticated: Boolean(session),
       locked: Boolean(session?.locked),
-      pin_set: auth.pinSet()
+      pin_set: auth.pinSet(),
+      vault
     });
   });
 

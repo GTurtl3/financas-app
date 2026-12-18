@@ -30,6 +30,8 @@ import { createRateLimiter } from './middleware/rateLimit.js';
 import { createLocalAuth } from './auth/localAuth.js';
 import { createAuthRouter } from './routes/authRoutes.js';
 import { createSecurityRouter } from './routes/securityRoutes.js';
+import { createVaultRouter } from './routes/vaultRoutes.js';
+import { createVaultGate, flushVault } from './services/vaultService.js';
 import { resolveDatabasePath } from './db/database.js';
 import { modules, listModules, API_VERSION } from './modules/registry.js';
 
@@ -72,7 +74,36 @@ function configureMiddleware(app, auth) {
   const authRouter = createAuthRouter(auth);
   app.use('/api/auth', authRouter);
   app.use(`/api/${API_VERSION}/auth`, authRouter);
+  const vaultRouter = createVaultRouter(auth);
+  app.use('/api/vault', vaultRouter);
+  app.use(`/api/${API_VERSION}/vault`, vaultRouter);
   app.use('/api', auth.requireAuth);
+  app.use('/api', createVaultGate());
+  // Escrita em modo Cofre só é durável depois de persistir o .vault:
+  // flush antes de responder a pedidos que alteram estado.
+  app.use('/api', (req, res, next) => {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+    const originalEnd = res.end.bind(res);
+    let flushed = false;
+    res.end = (...args) => {
+      if (!flushed) {
+        flushed = true;
+        try {
+          flushVault();
+        } catch (error) {
+          if (!res.headersSent) {
+            res.statusCode = 500;
+            res.setHeader('Content-Type', 'application/json');
+            return originalEnd(JSON.stringify({
+              error: `Falha ao persistir o Cofre: ${error.message}`
+            }));
+          }
+        }
+      }
+      return originalEnd(...args);
+    };
+    return next();
+  });
   const securityRouter = createSecurityRouter(auth);
   app.use('/api/security', securityRouter);
   app.use(`/api/${API_VERSION}/security`, securityRouter);

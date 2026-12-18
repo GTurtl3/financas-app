@@ -26,6 +26,9 @@ export function sensitivePaths(databasePath) {
     { name: 'backup_key', path: path.join(dir, 'backup.key'), expected: FILE_MODE },
     { name: 'instance_secret', path: path.join(dir, 'instance.secret'), expected: FILE_MODE },
     { name: 'auth_settings', path: path.join(dir, 'auth-settings.json'), expected: FILE_MODE },
+    { name: 'vault', path: `${databasePath}.vault`, expected: FILE_MODE },
+    { name: 'vault_previous', path: `${databasePath}.vault.prev`, expected: FILE_MODE },
+    { name: 'pre_vault_backup', path: `${databasePath}.pre-vault.bak`, expected: FILE_MODE },
     { name: 'backups_dir', path: path.join(dir, 'backups'), expected: DIR_MODE }
   ];
 }

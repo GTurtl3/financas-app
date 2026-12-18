@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
-import { getDatabase } from '../db/database.js';
+import { getDatabase, serializeDatabase, validateDatabaseBuffer } from '../db/database.js';
 
 // Helper Methods
 function buildTempBackupPath() {
@@ -17,14 +17,17 @@ function buildDownloadFilename() {
 }
 
 // Main Logic
+// Buffer consistente sem escrever a BD em claro em disco (importante em
+// modo Cofre, onde a BD só existe em memória e no .vault encriptado).
+export function createConsistentBackupBuffer() {
+  return serializeDatabase();
+}
+
 export async function createConsistentBackupFile() {
-  const db = getDatabase();
   const tempPath = buildTempBackupPath();
   const downloadFilename = buildDownloadFilename();
-
-  await db.backup(tempPath);
+  await fs.writeFile(tempPath, createConsistentBackupBuffer(), { mode: 0o600 });
   try { fsSync.chmodSync(tempPath, 0o600); } catch { /* Windows */ }
-
   return { tempPath, downloadFilename };
 }
 
@@ -43,6 +46,7 @@ import { decryptAnyBackupBuffer, encryptBackupBufferV2, isEncryptedBackup } from
 import { ensureBackupKey, exportRecoveryKit, importRecoveryKit, readBackupKey } from '../utils/backupKey.js';
 import { createHttpError } from '../utils/validation.js';
 import { logAudit } from './auditService.js';
+import { flushVault, isVaultEnabled, replaceVaultDatabase } from './vaultService.js';
 
 function getSetting(key, fallback = null) {
   const row = getDatabase().prepare('SELECT value FROM app_settings WHERE key = ?').get(key);
@@ -120,9 +124,8 @@ export async function runAutoBackup({ force = false } = {}) {
     if (elapsedHours < settings.interval_hours) return { skipped: true, reason: 'not_due' };
   }
 
-  const { tempPath } = await createConsistentBackupFile();
   try {
-    const plain = await fs.readFile(tempPath);
+    const plain = createConsistentBackupBuffer();
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const filename = `financas-auto-${stamp}.sqlite.enc`;
     const target = path.join(backupsDirectory(), filename);
@@ -138,9 +141,10 @@ export async function runAutoBackup({ force = false } = {}) {
 
     setSetting('auto_backup_last_run_at', new Date().toISOString());
     logAudit('AUTO_BACKUP', 'backup', null, { filename, encrypted: true });
+    flushVault();
     return { skipped: false, filename, encrypted: true };
-  } finally {
-    await removeTempFile(tempPath);
+  } catch (error) {
+    throw error;
   }
 }
 
@@ -163,18 +167,26 @@ export async function restoreBackup(buffer, passphrase = '') {
       throw createHttpError(400, 'Não foi possível desencriptar: passphrase errada, chave local diferente ou ficheiro inválido. Importa o Kit de Recuperação ou indica a passphrase.');
     }
   }
-  if (!plain.subarray(0, 16).toString('utf-8').startsWith('SQLite format 3')) {
+  try {
+    validateDatabaseBuffer(plain);
+  } catch {
     throw createHttpError(400, 'O ficheiro não é uma base de dados SQLite válida.');
   }
 
-  // Backup pré-restauro da BD atual
-  const { tempPath } = await createConsistentBackupFile();
+  // Backup pré-restauro da BD atual (encriptado, sem ficheiro em claro)
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const preRestore = path.join(backupsDirectory(), `pre-restore-${stamp}.sqlite.enc`);
-  const currentPlain = await fs.readFile(tempPath);
-  await fs.writeFile(preRestore, encryptCurrentBackup(currentPlain), { mode: 0o600 });
+  await fs.writeFile(preRestore, encryptCurrentBackup(createConsistentBackupBuffer()), { mode: 0o600 });
   try { fsSync.chmodSync(preRestore, 0o600); } catch { /* Windows */ }
-  await removeTempFile(tempPath);
+
+  if (isVaultEnabled()) {
+    // Modo Cofre: trocar a BD em memória e persistir o .vault. Se a
+    // persistência falhar, replaceVaultDatabase volta ao estado anterior.
+    replaceVaultDatabase(plain);
+    logAudit('RESTORE', 'backup', null, { pre_restore_backup: path.basename(preRestore), vault: true });
+    flushVault();
+    return { restored: true, pre_restore_backup: path.basename(preRestore), vault: true };
+  }
 
   const dbPath = resolveDatabasePath();
   const staging = `${dbPath}.restore-tmp`;

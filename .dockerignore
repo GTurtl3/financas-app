@@ -21,3 +21,6 @@ backup.key
 financas-kit-recuperacao.json
 instance.secret
 auth-settings.json
+*.vault
+*.vault.prev
+*.pre-vault.bak
