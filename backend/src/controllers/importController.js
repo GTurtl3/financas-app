@@ -10,10 +10,10 @@ function parseMapping(raw) {
 }
 
 // Main Logic
-export function previewStatement(req, res, next) {
+export async function previewStatement(req, res, next) {
   try {
     if (!req.file) throw createHttpError(400, 'Nenhum ficheiro foi enviado.');
-    res.json(importService.previewStatementFile({
+    res.json(await importService.previewStatementFileAsync({
       fileBuffer: req.file.buffer,
       originalName: req.file.originalname,
       mapping: parseMapping(req.body.mapping),
@@ -33,14 +33,14 @@ export function createProfile(req, res, next) {
 export function removeProfile(req, res, next) {
   try { res.json(importService.deleteImportProfile(req.params.id)); } catch (error) { next(error); }
 }
-export function uploadStatement(req, res, next) {
+export async function uploadStatement(req, res, next) {
   try {
     if (!req.file) {
       throw createHttpError(400, 'Nenhum ficheiro foi enviado.');
     }
 
     const accountId = requirePositiveInteger(Number(req.body.account_id), 'account_id');
-    const summary = importService.importStatementFile({
+    const summary = await importService.importStatementFileAsync({
       accountId,
       fileBuffer: req.file.buffer,
       originalName: req.file.originalname,

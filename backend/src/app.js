@@ -26,6 +26,7 @@ import investmentRoutes from './routes/investmentRoutes.js';
 import loanRoutes from './routes/loanRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
 import { createLocalAccessGuard, parseAllowedHosts } from './middleware/localAccessGuard.js';
+import { createRateLimiter } from './middleware/rateLimit.js';
 import { modules, listModules, API_VERSION } from './modules/registry.js';
 
 // Helper Methods
@@ -47,6 +48,10 @@ function configureMiddleware(app) {
   }));
   app.use(cors({ origin: allowedOrigin }));
   app.use(express.json({ limit: '1mb' }));
+  // Preparado para a autenticação local (PR4): /auth nasce já com limite estrito.
+  const authLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 20 });
+  app.use('/api/auth', authLimiter);
+  app.use('/api/v1/auth', authLimiter);
 }
 
 const routersByName = {

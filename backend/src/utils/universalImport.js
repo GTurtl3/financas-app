@@ -6,6 +6,7 @@ import { parse as parseCsv } from 'csv-parse/sync';
 import XLSX from '@e965/xlsx';
 import { createHttpError } from './validation.js';
 import { normalizeHeader, normalizeText } from './numberAndDate.js';
+import { validateFileMagic, validateMovements } from './importSecurity.js';
 
 export const SUPPORTED_EXTENSIONS = ['.csv', '.tsv', '.txt', '.xls', '.xlsx', '.ofx', '.qfx', '.qif', '.mt940', '.sta', '.pdf'];
 
@@ -309,7 +310,8 @@ function parseMt940(text) {
     statementBalance: bal ? (bal[1] === 'D' ? -1 : 1) * Math.abs(parseAmountUniversal(bal[2], ',') || 0) : null };
 }
 
-export function analyzeStatement(buffer, originalName = '', mapping = {}) {
+function analyzeStatementInner(buffer, originalName = '', mapping = {}) {
+  validateFileMagic(buffer, originalName);
   const format = detectFormat(buffer, originalName);
   if (format === 'pdf') {
     return { format, encoding: null, delimiter: null, headers: [], headerRow: null, mapping: {},
@@ -339,4 +341,10 @@ export function analyzeStatement(buffer, originalName = '', mapping = {}) {
 export function previewFromAnalysis(analysis) {
   const { movements, ...rest } = analysis;
   return { ...rest, totalMovements: movements.length, preview: movements.slice(0, 10) };
+}
+
+export function analyzeStatement(buffer, originalName = '', mapping = {}) {
+  const analysis = analyzeStatementInner(buffer, originalName, mapping);
+  validateMovements(analysis.movements);
+  return analysis;
 }

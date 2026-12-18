@@ -2,6 +2,7 @@
 // fiscal oficial) e simuladores (juros compostos, poupança, subscrições).
 import { getDatabase } from '../db/database.js';
 import { createHttpError } from '../utils/validation.js';
+import { csvTextCell } from '../utils/importSecurity.js';
 
 function periodFilter(year, month = null) {
   const y = Number(year);
@@ -73,11 +74,11 @@ export function reportCsv(year, month = null) {
     '',
     'Categoria;Tipo;Movimentos;Total (€)',
     ...report.by_category.map((row) =>
-      `"${String(row.category).replace(/"/g, '""')}";${row.type};${row.count};${eur(row.total_cents)}`),
+      `${csvTextCell(row.category)};${row.type};${row.count};${eur(row.total_cents)}`),
     '',
     'Conta;Movimentos;Total (€)',
     ...report.by_account.map((row) =>
-      `"${String(row.account).replace(/"/g, '""')}";${row.count};${eur(row.total_cents)}`)
+      `${csvTextCell(row.account)};${row.count};${eur(row.total_cents)}`)
   ];
   return lines.join('\n');
 }

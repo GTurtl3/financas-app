@@ -1,6 +1,7 @@
 // Imports
 import { getDatabase } from '../db/database.js';
 import { normalizeText } from '../utils/numberAndDate.js';
+import { csvTextCell } from '../utils/importSecurity.js';
 
 // Helper Methods
 function median(values) {
@@ -126,7 +127,7 @@ export function annualCsv(year) {
     WHERE substr(t.date, 1, 4) = ?
     ORDER BY t.date, t.id
   `).all(String(year));
-  const escape = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+  const escape = csvTextCell;
   const lines = ['Data;Descrição;Tipo;Valor (EUR);Conta;Categoria;Pessoa/Entidade'];
   for (const row of rows) {
     lines.push([

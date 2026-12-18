@@ -12,6 +12,8 @@ import { parseRevolutRows } from '../utils/parsers/revolutParser.js';
 import { buildExternalHash, normalizeText } from '../utils/numberAndDate.js';
 import { createHttpError, requireEnum, requireNonEmptyString } from '../utils/validation.js';
 import { analyzeStatement, previewFromAnalysis, BUILTIN_PROFILES } from '../utils/universalImport.js';
+import { analyzeStatementInWorker, readRowsInWorker } from '../utils/parseInWorker.js';
+import { validateMovements, validateUploadBatch } from '../utils/importSecurity.js';
 
 // Variables
 const RESOLVE_ACTIONS = ['IMPORT', 'IGNORE'];
@@ -218,20 +220,21 @@ export function previewStatementFile({ fileBuffer, originalName, mapping = null,
   return previewFromAnalysis(analyzeStatement(fileBuffer, originalName, effectiveMapping));
 }
 
-export function importStatementFile({
-  accountId, fileBuffer, originalName, parserOverride = null,
-  mapping = null, profileId = null, saveProfileName = null
-}) {
+export async function previewStatementFileAsync({ fileBuffer, originalName, mapping = null, profileId = null }) {
+  validateUploadBatch([{ buffer: fileBuffer }]);
+  const effectiveMapping = mapping || resolveProfileMapping(profileId) || {};
+  return previewFromAnalysis(await analyzeStatementInWorker(fileBuffer, originalName, effectiveMapping));
+}
+
+function importParsed({ accountId, parserOverride, effectiveMapping, saveProfileName, analysis, rawRows }) {
   const account = accountRepo.findById(accountId);
   if (!account) {
     throw createHttpError(404, 'Conta não encontrada.');
   }
 
   const parserType = parserOverride || account.parser_type;
-  const effectiveMapping = mapping || resolveProfileMapping(profileId);
   let movements; let ignoredCount; let detection = null; let statementBalance = null;
 
-  const analysis = analyzeStatement(fileBuffer, originalName, effectiveMapping || {});
   const structured = ['ofx', 'qif', 'mt940'].includes(analysis.format);
   if (analysis.format === 'pdf') {
     throw createHttpError(400, analysis.warning);
@@ -245,9 +248,9 @@ export function importStatementFile({
       throw createHttpError(400, 'Não foi possível reconhecer movimentos neste ficheiro. Usa a pré-visualização e ajusta o mapeamento de colunas.');
     }
   } else {
-    const rawRows = readRowsFromBuffer(fileBuffer, originalName);
     ({ movements, ignoredCount } = parseByAccountType(parserType, rawRows));
   }
+  validateMovements(movements);
 
   const counters = {
     totalParsed: movements.length,
@@ -298,6 +301,31 @@ export function importStatementFile({
       internal_mismatches: 0 };
   }
   return { ...counters, automation, balance_check: balanceCheck, detection };
+}
+
+export function importStatementFile({
+  accountId, fileBuffer, originalName, parserOverride = null,
+  mapping = null, profileId = null, saveProfileName = null
+}) {
+  validateUploadBatch([{ buffer: fileBuffer }]);
+  const effectiveMapping = mapping || resolveProfileMapping(profileId);
+  const analysis = analyzeStatement(fileBuffer, originalName, effectiveMapping || {});
+  const needsRows = ['delimited', 'tsv', 'excel'].includes(analysis.format) && !effectiveMapping && /\.(csv|xls|xlsx)$/i.test(originalName || '');
+  return importParsed({ accountId, parserOverride, effectiveMapping, saveProfileName, analysis,
+    rawRows: needsRows ? readRowsFromBuffer(fileBuffer, originalName) : null });
+}
+
+// Via HTTP: parsers correm em worker isolado (timeout/limites/fila).
+export async function importStatementFileAsync({
+  accountId, fileBuffer, originalName, parserOverride = null,
+  mapping = null, profileId = null, saveProfileName = null
+}) {
+  validateUploadBatch([{ buffer: fileBuffer }]);
+  const effectiveMapping = mapping || resolveProfileMapping(profileId);
+  const analysis = await analyzeStatementInWorker(fileBuffer, originalName, effectiveMapping || {});
+  const needsRows = ['delimited', 'tsv', 'excel'].includes(analysis.format) && !effectiveMapping && /\.(csv|xls|xlsx)$/i.test(originalName || '');
+  return importParsed({ accountId, parserOverride, effectiveMapping, saveProfileName, analysis,
+    rawRows: needsRows ? await readRowsInWorker(fileBuffer, originalName) : null });
 }
 
 export function listQuarantine(accountId = null) {
