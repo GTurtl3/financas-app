@@ -14,6 +14,7 @@ import statsRoutes from './routes/statsRoutes.js';
 import backupRoutes from './routes/backupRoutes.js';
 import automationRoutes from './routes/automationRoutes.js';
 import tagRoutes from './routes/tagRoutes.js';
+import planningRoutes from './routes/planningRoutes.js';
 import { createLocalAccessGuard } from './middleware/localAccessGuard.js';
 
 // Helper Methods
@@ -49,6 +50,7 @@ function registerRoutes(app) {
   app.use('/api/backup', backupRoutes);
   app.use('/api/automation', automationRoutes);
   app.use('/api/tags', tagRoutes);
+  app.use('/api/planning', planningRoutes);
 }
 
 function registerErrorHandlers(app) {

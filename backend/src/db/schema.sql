@@ -143,3 +143,40 @@ CREATE TABLE IF NOT EXISTS categorization_rule_tags (
 
 CREATE INDEX IF NOT EXISTS idx_transaction_tags_tag ON transaction_tags(tag_id);
 CREATE INDEX IF NOT EXISTS idx_rule_tags_tag ON categorization_rule_tags(tag_id);
+-- 12. Pagamentos recorrentes / subscrições (Fase 2)
+CREATE TABLE IF NOT EXISTS recurring_payments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  periodicity TEXT NOT NULL DEFAULT 'MONTHLY' CHECK (periodicity IN ('WEEKLY', 'MONTHLY', 'QUARTERLY', 'YEARLY')),
+  interval_count INTEGER NOT NULL DEFAULT 1 CHECK (interval_count >= 1),
+  next_due_date TEXT NOT NULL,
+  account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+  category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+  tag_id INTEGER REFERENCES tags(id) ON DELETE SET NULL,
+  person_id INTEGER REFERENCES people(id) ON DELETE SET NULL,
+  match_keywords TEXT,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  last_transaction_id INTEGER REFERENCES transactions(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 13. Faturas / contas por pagar (Fase 2)
+CREATE TABLE IF NOT EXISTS bills (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  due_date TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'PAID', 'CANCELLED')),
+  account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+  category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+  tag_id INTEGER REFERENCES tags(id) ON DELETE SET NULL,
+  person_id INTEGER REFERENCES people(id) ON DELETE SET NULL,
+  recurring_id INTEGER REFERENCES recurring_payments(id) ON DELETE SET NULL,
+  paid_transaction_id INTEGER REFERENCES transactions(id) ON DELETE SET NULL,
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_recurring_next_due ON recurring_payments(next_due_date);
+CREATE INDEX IF NOT EXISTS idx_bills_due_status ON bills(due_date, status);

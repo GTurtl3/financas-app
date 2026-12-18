@@ -62,6 +62,7 @@ financas-app/
 * **Navegação v3 & Centro de Manutenção:**
   * 4 destinos diários (Início, Movimentos, Perfis, Análise) + **Manutenção** (Importar & Quarentena, Limpeza & Automação, Estrutura, Backup); rotas antigas `/importar` e `/configuracoes` redirecionam para lá.
   * Barra inferior mobile com botão rápido **+** para registar movimento e cartões de movimento em ecrãs pequenos.
+* **Planeamento (Fase 2):** subscrições/pagamentos recorrentes (periodicidade, conta/categoria/tag/perfil), faturas por pagar com prazo/estado, previsão de tesouraria 30/90 dias com saldo mínimo e alertas, e reconciliação sugerida com movimentos importados (confirmação manual, ambiguidade assinalada).
 * **Backup em 1 Clique:**
   * Exportação consistente a quente da base de dados SQLite (`financas-backup-YYYY-MM-DD.sqlite`) no **Centro de Manutenção**, opcionalmente **encriptada com passphrase** (`.sqlite.enc`, AES-256-GCM + scrypt).
 
