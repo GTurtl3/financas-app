@@ -7,5 +7,6 @@ const router = Router();
 
 // Routes
 router.get('/download', backupController.downloadBackup);
+router.post('/download', backupController.downloadBackup);
 
 export default router;
