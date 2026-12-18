@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
+import { ensurePrivateDirectory, hardenSensitivePaths } from '../utils/permissions.js';
 
 // Variables
 const __filename = fileURLToPath(import.meta.url);
@@ -27,10 +28,7 @@ function restrictPermissions(filePath, mode) {
 }
 
 function ensureDirectoryExists(filePath) {
-  const directory = path.dirname(filePath);
-  if (!fs.existsSync(directory)) {
-    fs.mkdirSync(directory, { recursive: true });
-  }
+  ensurePrivateDirectory(path.dirname(filePath));
 }
 
 function runSqlFile(db, fileName) {
@@ -178,6 +176,8 @@ export function initDatabase() {
   restrictPermissions(dbPath, 0o600);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
+  // WAL/SHM nascem com o journal: restringir depois de existirem.
+  hardenSensitivePaths(dbPath);
 
   runSqlFile(db, 'schema.sql');
   ensurePeopleTypeColumn(db);

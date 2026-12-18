@@ -40,6 +40,7 @@ export const backupService = {
     return headerName || fallbackName;
   },
   getSettings() { return apiClient.get('/backup/settings'); },
+  getSecurityStatus() { return apiClient.get('/security/status'); },
   updateSettings(payload) { return apiClient.put('/backup/settings', payload); },
   runNow() { return apiClient.post('/backup/run-now', {}); },
   restore(file, passphrase) {

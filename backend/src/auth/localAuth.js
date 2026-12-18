@@ -27,6 +27,8 @@ export function instanceSecretPath(databasePath) {
 export function ensureInstanceSecret(databasePath) {
   const secretPath = instanceSecretPath(databasePath);
   if (fs.existsSync(secretPath)) {
+    restrict(path.dirname(secretPath), 0o700);
+    restrict(secretPath, 0o600);
     const existing = Buffer.from(fs.readFileSync(secretPath, 'utf-8').trim(), 'base64');
     if (existing.length === 32) return existing;
     throw new Error('instance.secret inválido.');
@@ -74,6 +76,7 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
   function saveSettings(settings) {
     if (!settingsPath) return;
     fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
+    restrict(path.dirname(settingsPath), 0o700);
     const staging = `${settingsPath}.tmp-${crypto.randomUUID()}`;
     fs.writeFileSync(staging, JSON.stringify(settings), { mode: 0o600 });
     restrict(staging, 0o600);

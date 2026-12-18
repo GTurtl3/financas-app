@@ -29,6 +29,7 @@ import { createLocalAccessGuard, parseAllowedHosts } from './middleware/localAcc
 import { createRateLimiter } from './middleware/rateLimit.js';
 import { createLocalAuth } from './auth/localAuth.js';
 import { createAuthRouter } from './routes/authRoutes.js';
+import { createSecurityRouter } from './routes/securityRoutes.js';
 import { resolveDatabasePath } from './db/database.js';
 import { modules, listModules, API_VERSION } from './modules/registry.js';
 
@@ -72,6 +73,9 @@ function configureMiddleware(app, auth) {
   app.use('/api/auth', authRouter);
   app.use(`/api/${API_VERSION}/auth`, authRouter);
   app.use('/api', auth.requireAuth);
+  const securityRouter = createSecurityRouter(auth);
+  app.use('/api/security', securityRouter);
+  app.use(`/api/${API_VERSION}/security`, securityRouter);
 }
 
 const routersByName = {

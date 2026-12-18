@@ -26,6 +26,7 @@ export function backupKeyPath(databasePath) {
 export function readBackupKey(databasePath) {
   const keyPath = backupKeyPath(databasePath);
   if (!fs.existsSync(keyPath)) return null;
+  restrict(keyPath, 0o600);
   return decodeKey(fs.readFileSync(keyPath, 'utf-8'));
 }
 

@@ -36,6 +36,8 @@ fs.writeFileSync(path.join(out, 'Financas.bat'), [
   'setlocal',
   'set "APPDATA_DIR=%APPDATA%\\FinancasApp"',
   'if not exist "%APPDATA_DIR%" mkdir "%APPDATA_DIR%"',
+  'rem ACL: só o utilizador atual (equivalente Windows a 0700/0600)',
+  'icacls "%APPDATA_DIR%" /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F" >nul 2>&1',
   'set "HOST=127.0.0.1"',
   'set "PORT=3001"',
   'set "DB_PATH=%APPDATA_DIR%\\financas.sqlite"',
