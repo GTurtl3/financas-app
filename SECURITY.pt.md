@@ -28,7 +28,12 @@ repositório. Resposta best-effort de um projeto pessoal.
 
 ## Limites conhecidos
 
-- A BD SQLite não é encriptada em repouso: usa encriptação de disco do SO.
+- A BD SQLite só é encriptada em repouso com o Cofre opt-in ativo
+  (AES-256-GCM + scrypt, envelope KEK/DEK, Recovery Key obrigatória
+  mostrada uma vez, BD em memória enquanto desbloqueado, persistência
+  atómica com geração anterior para corrupção). Sem o Cofre, usa
+  encriptação de disco do SO. Esquecer a passphrase do Cofre e a Recovery
+  Key é irrecuperável por desenho.
 - Sessões locais por dispositivo (cookie HttpOnly, emparelhamento por
   código de uso único, revogáveis, PIN opcional). Quem tem acesso ao
   disco/volume consegue gerar um código de arranque — o SO continua a ser

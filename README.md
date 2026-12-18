@@ -139,6 +139,15 @@ Phone: step-by-step guide in [`docs/phone.md`](docs/phone.md).
   Do not copy the whole data folder to unencrypted cloud storage (the key
   would go with it).
 - UI restore with confirmation and an automatic pre-restore backup.
+- **Vault (opt-in):** encrypts the database at rest (`.vault`,
+  AES-256-GCM + scrypt, KEK/DEK envelope). The app starts locked and asks
+  for the Vault passphrase (or the one-time-shown Recovery Key, which you
+  must re-enter to enable it); the DB then lives in memory and is persisted
+  atomically on every change. Enabling migrates the current DB with a
+  verified pre-Vault backup (`.pre-vault.bak`, removed after the first
+  successful unlock). Disable/export-to-plain are available in the
+  Maintenance Centre with credential + typed confirmation. Backups stay
+  encrypted separately and restore works in Vault mode.
 - Local audit log and undo for transaction deletion.
 
 ### Interface
@@ -374,9 +383,11 @@ remains your safety net.
 - **Injection:** `better-sqlite3` queries with prepared statements (`?`),
   dynamic sorting via allowlist, and no `v-html` in the frontend.
 - **Data at rest:** the `data/` folder and DB file get restricted
-  permissions (`0700`/`0600` on POSIX). The DB itself is **not encrypted**:
-  enable OS disk encryption (BitLocker/FileVault/LUKS) and use a passphrase
-  on backups that leave this computer.
+  permissions (`0700`/`0600` on POSIX). By default the DB itself is **not
+  encrypted**: enable OS disk encryption (BitLocker/FileVault/LUKS), or turn
+  on the opt-in **Vault** (above) to encrypt it with a passphrase +
+  Recovery Key. While the app is running unlocked, the DB is in memory —
+  malware under the same OS user is out of scope either way.
 - **Git:** `.gitignore` blocks databases (`*.sqlite`, `/data/`), statements
   (`*.csv`, `*.xlsx`, `*.xls`, `/uploads/`, `/imports/`) and `.env`, with
   folder rules anchored at the root so they never hide source code.
@@ -442,7 +453,7 @@ financas-app/
 - The IRS-style summary is generic and does not replace official tax
   documents.
 - Only Santander statement PDFs are parsed automatically; other banks' PDFs are refused (use CSV/OFX).
-- The SQLite database is not encrypted at rest (see Security).
+- The SQLite database is encrypted at rest only with the opt-in Vault enabled (see Security); forgetting both the Vault passphrase and the Recovery Key means the data is unrecoverable.
 - Automatic backup only runs while the server is on.
 - Forecast balance is the total across all accounts, not per account.
 

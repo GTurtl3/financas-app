@@ -140,6 +140,15 @@ Telemóvel: guia passo a passo em [`docs/telemovel.md`](docs/telemovel.md).
   é recuperável. Não copies a pasta de dados inteira para cloud sem
   encriptação (a chave iria junto).
 - Restauro pela UI com confirmação e backup pré-restauro automático.
+- **Cofre (opt-in):** encripta a base de dados em repouso (`.vault`,
+  AES-256-GCM + scrypt, envelope KEK/DEK). A app arranca bloqueada e pede a
+  passphrase do Cofre (ou a Recovery Key, mostrada uma única vez e
+  reintroduzida para ativar); a BD vive depois em memória e é persistida
+  atomicamente a cada alteração. A ativação migra a BD atual com um backup
+  pré-Cofre verificado (`.pre-vault.bak`, removido após o primeiro
+  desbloqueio com sucesso). Desativar/exportar em claro estão no Centro de
+  Manutenção com credencial + confirmação escrita. Os backups continuam
+  encriptados à parte e o restauro funciona em modo Cofre.
 - Registo de auditoria local e desfazer eliminação de movimentos.
 
 ### Interface
@@ -372,9 +381,11 @@ prévio continua a ser a rede de segurança.
 - **Injeção:** queries `better-sqlite3` com prepared statements (`?`),
   ordenação dinâmica por allowlist e sem `v-html` no frontend.
 - **Dados em repouso:** pasta `data/` e ficheiro da BD com permissões
-  restritas (`0700`/`0600` em POSIX). A BD em si **não é encriptada**:
-  ativa a encriptação de disco do sistema (BitLocker/FileVault/LUKS) e usa
-  passphrase nos backups que saírem deste computador.
+  restritas (`0700`/`0600` em POSIX). Por omissão a BD em si **não é
+  encriptada**: ativa a encriptação de disco do sistema
+  (BitLocker/FileVault/LUKS) ou o **Cofre** opt-in (acima) para a encriptar
+  com passphrase + Recovery Key. Com a app aberta e desbloqueada, a BD está
+  em memória — malware sob o mesmo utilizador do SO fica fora do âmbito.
 - **Git:** o `.gitignore` bloqueia BDs (`*.sqlite`, `/data/`), extratos
   (`*.csv`, `*.xlsx`, `*.xls`, `/uploads/`, `/imports/`) e `.env`, com
   regras de pastas ancoradas à raiz para nunca esconderem código-fonte.
@@ -436,7 +447,7 @@ financas-app/
   automáticas (a app não faz chamadas externas).
 - O resumo tipo IRS é genérico e não substitui documentos fiscais oficiais.
 - Só PDF de extrato Santander é lido automaticamente; PDF de outros bancos é recusado (usa CSV/OFX).
-- A base de dados SQLite não é encriptada em repouso (ver Segurança).
+- A base de dados SQLite só é encriptada em repouso com o Cofre opt-in ativo (ver Segurança); esquecer a passphrase do Cofre e a Recovery Key torna os dados irrecuperáveis.
 - Backup automático só corre com o servidor ligado.
 - Saldo previsto é o total de todas as contas, não por conta.
 

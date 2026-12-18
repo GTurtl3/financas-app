@@ -9,6 +9,9 @@ import { ensurePrivateDirectory, hardenSensitivePaths } from '../utils/permissio
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 let dbInstance = null;
+let memoryMode = false;
+let writeHook = null;
+let suppressWriteHook = false;
 
 // Helper Methods
 const BACKEND_DIR = path.resolve(__dirname, '..', '..');
@@ -17,6 +20,22 @@ export function resolveDatabasePath(configuredPath = process.env.DB_PATH || '../
   // Relativo à pasta backend/, nunca ao cwd: arrancar o servidor de outra
   // pasta não pode criar uma base de dados nova noutro sítio.
   return path.resolve(BACKEND_DIR, configuredPath);
+}
+
+export function vaultPathFor(databasePath = resolveDatabasePath()) {
+  return `${databasePath}.vault`;
+}
+
+export function isVaultPresent(databasePath = resolveDatabasePath()) {
+  return fs.existsSync(vaultPathFor(databasePath))
+    || fs.existsSync(`${vaultPathFor(databasePath)}.prev`);
+}
+
+export function vaultLockedError() {
+  const error = new Error('Cofre bloqueado. Desbloqueia o Cofre para continuar.');
+  error.status = 423;
+  error.code = 'VAULT_LOCKED';
+  return error;
 }
 
 function restrictPermissions(filePath, mode) {
@@ -162,6 +181,63 @@ function isDatabaseSeeded(db) {
   return row.total > 0;
 }
 
+function notifyDatabaseWrite() {
+  if (!suppressWriteHook && writeHook) writeHook();
+}
+
+// No modo Cofre a BD vive em memória: cada escrita marca o estado como
+// sujo e o vaultService persiste (debounce + flush antes da resposta).
+function wrapDatabaseWrites(db) {
+  const originalPrepare = db.prepare.bind(db);
+  db.prepare = (...args) => {
+    const statement = originalPrepare(...args);
+    if (!statement.__vaultWrapped) {
+      const originalRun = statement.run.bind(statement);
+      statement.run = (...runArgs) => {
+        const result = originalRun(...runArgs);
+        notifyDatabaseWrite();
+        return result;
+      };
+      statement.__vaultWrapped = true;
+    }
+    return statement;
+  };
+  const originalExec = db.exec.bind(db);
+  db.exec = (...args) => {
+    const result = originalExec(...args);
+    notifyDatabaseWrite();
+    return result;
+  };
+  const originalTransaction = db.transaction.bind(db);
+  db.transaction = (fn) => {
+    const transaction = originalTransaction(fn);
+    return (...args) => {
+      const result = transaction(...args);
+      notifyDatabaseWrite();
+      return result;
+    };
+  };
+  return db;
+}
+
+function applySchemaAndSeed(db) {
+  suppressWriteHook = true;
+  try {
+    runSqlFile(db, 'schema.sql');
+    ensurePeopleTypeColumn(db);
+    ensureTransactionPersonIdColumn(db);
+    ensureCategoriesSupportBothType(db);
+    ensureRulePersonIdColumn(db);
+    ensureGenericAccounts(db);
+    if (!isDatabaseSeeded(db)) {
+      runSqlFile(db, 'seed.sql');
+    }
+    ensureDefaultTagsSeeded(db);
+  } finally {
+    suppressWriteHook = false;
+  }
+}
+
 // Main Logic
 export function initDatabase() {
   if (dbInstance) {
@@ -169,29 +245,20 @@ export function initDatabase() {
   }
 
   const dbPath = resolveDatabasePath();
+  // Cofre presente e BD fechada: nunca abrir/criar a BD em claro.
+  if (isVaultPresent(dbPath)) throw vaultLockedError();
   ensureDirectoryExists(dbPath);
   restrictPermissions(path.dirname(dbPath), 0o700);
 
-  const db = new Database(dbPath);
+  const db = wrapDatabaseWrites(new Database(dbPath));
   restrictPermissions(dbPath, 0o600);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
   // WAL/SHM nascem com o journal: restringir depois de existirem.
   hardenSensitivePaths(dbPath);
+  applySchemaAndSeed(db);
 
-  runSqlFile(db, 'schema.sql');
-  ensurePeopleTypeColumn(db);
-  ensureTransactionPersonIdColumn(db);
-  ensureCategoriesSupportBothType(db);
-  ensureRulePersonIdColumn(db);
-  ensureGenericAccounts(db);
-
-  if (!isDatabaseSeeded(db)) {
-    runSqlFile(db, 'seed.sql');
-  }
-
-  ensureDefaultTagsSeeded(db);
-
+  memoryMode = false;
   dbInstance = db;
   return dbInstance;
 }
@@ -206,5 +273,85 @@ export function closeDatabase() {
   if (dbInstance) {
     dbInstance.close();
     dbInstance = null;
+  }
+  memoryMode = false;
+}
+
+export function isDatabaseOpen() {
+  return Boolean(dbInstance);
+}
+
+export function isMemoryDatabase() {
+  return Boolean(dbInstance) && memoryMode;
+}
+
+export function registerDatabaseWriteHook(hook) {
+  writeHook = hook;
+}
+
+// Snapshot autónomo da BD. Os bytes 18/19 do cabeçalho SQLite indicam o
+// formato de journal (2 = WAL); um buffer solto não tem ficheiro -wal, por
+// isso normaliza para 1 (rollback) — o conteúdo serializado já inclui
+// tudo o que estava no WAL.
+export function normalizeDatabaseBuffer(buffer) {
+  const copy = Buffer.from(buffer);
+  if (copy.length > 19 && copy[18] === 2) copy[18] = 1;
+  if (copy.length > 19 && copy[19] === 2) copy[19] = 1;
+  return copy;
+}
+
+export function serializeDatabase() {
+  return normalizeDatabaseBuffer(getDatabase().serialize());
+}
+
+export function checkpointDatabase() {
+  if (dbInstance && !memoryMode) {
+    try { dbInstance.pragma('wal_checkpoint(TRUNCATE)'); } catch { /* sem WAL */ }
+  }
+}
+
+// Abre a BD desencriptada só em memória (modo Cofre). Migrações e seed
+// correm como no modo ficheiro; quem chama persiste depois do unlock.
+export function initMemoryDatabase(buffer) {
+  closeDatabase();
+  const db = wrapDatabaseWrites(new Database(normalizeDatabaseBuffer(buffer)));
+  try {
+    db.pragma('foreign_keys = ON');
+    applySchemaAndSeed(db);
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+  memoryMode = true;
+  dbInstance = db;
+  return dbInstance;
+}
+
+// Valida um buffer SQLite sem tocar na BD viva: integridade + tabelas base.
+export function validateDatabaseBuffer(buffer) {
+  if (!Buffer.isBuffer(buffer)
+    || !buffer.subarray(0, 16).toString('utf-8').startsWith('SQLite format 3')) {
+    throw new Error('O ficheiro não é uma base de dados SQLite válida.');
+  }
+  const db = new Database(normalizeDatabaseBuffer(buffer));
+  try {
+    const integrity = db.pragma('integrity_check');
+    if (!integrity.length || integrity[0].integrity_check !== 'ok') {
+      throw new Error('A base de dados falhou a verificação de integridade.');
+    }
+    const tables = new Set(
+      db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name)
+    );
+    for (const required of ['accounts', 'transactions']) {
+      if (!tables.has(required)) {
+        throw new Error('A base de dados não tem a estrutura esperada da app.');
+      }
+    }
+    return {
+      accounts: db.prepare('SELECT COUNT(*) AS n FROM accounts').get().n,
+      transactions: db.prepare('SELECT COUNT(*) AS n FROM transactions').get().n
+    };
+  } finally {
+    db.close();
   }
 }

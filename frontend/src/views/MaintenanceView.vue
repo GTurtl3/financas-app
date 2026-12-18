@@ -14,6 +14,7 @@ import { backupService } from '../services/backupService.js';
 import { authService } from '../services/authService.js';
 import ImportQuarantineView from './ImportQuarantineView.vue';
 import CleanupAutomationTab from '../components/maintenance/CleanupAutomationTab.vue';
+import VaultSettingsSection from '../components/maintenance/VaultSettingsSection.vue';
 import RulesSettingsTab from '../components/settings/RulesSettingsTab.vue';
 import CategoriesSettingsTab from '../components/settings/CategoriesSettingsTab.vue';
 import TagsSettingsTab from '../components/settings/TagsSettingsTab.vue';
@@ -460,6 +461,8 @@ watch(() => route.query.tab, (nextTab) => {
         </div>
       </section>
 
+      <VaultSettingsSection @success="showSuccess" @error="showError" />
+
       <section v-if="securityStatus" class="border-t border-line pt-4" aria-labelledby="seguranca-titulo">
         <h3 id="seguranca-titulo" class="text-sm font-bold text-ink">{{ t('Painel de segurança') }}</h3>
         <ul class="mt-2 space-y-1 text-sm text-muted">
@@ -467,7 +470,8 @@ watch(() => route.query.tab, (nextTab) => {
           <li>{{ t('Backups encriptados:') }} {{ securityStatus.backups.encrypted ? t('sim') : t('não') }} · {{ t('Chave local:') }} {{ securityStatus.backups.key_present ? t('presente') : t('em falta') }} · {{ t('Guardados:') }} {{ securityStatus.backups.stored_count }}</li>
           <li>{{ t('Permissões dos ficheiros (0700/0600):') }} {{ securityStatus.permissions_ok ? t('corretas') : t('verificar') }}</li>
           <li v-for="entry in securityStatus.permissions.filter((e) => e.exists)" :key="entry.name" class="text-xs">{{ entry.name }}: {{ entry.mode }} / {{ entry.expected }}</li>
-          <li>{{ t('A base de dados não está encriptada em repouso. Ativa a encriptação de disco do sistema (BitLocker, FileVault ou LUKS).') }}</li>
+          <li v-if="securityStatus.database_encrypted_at_rest">{{ t('Cofre ativo: a base de dados está encriptada em repouso.') }}</li>
+          <li v-else>{{ t('A base de dados não está encriptada em repouso. Ativa o Cofre acima ou a encriptação de disco do sistema (BitLocker, FileVault ou LUKS).') }}</li>
         </ul>
       </section>
       <section class="border-t border-line pt-4" aria-labelledby="auditoria-titulo">

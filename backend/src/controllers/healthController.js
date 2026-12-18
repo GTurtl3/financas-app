@@ -1,5 +1,6 @@
 // Imports
 import { getDatabase } from '../db/database.js';
+import { getVaultStatus } from '../services/vaultService.js';
 
 // Helper Methods
 function checkDatabaseConnection() {
@@ -10,6 +11,16 @@ function checkDatabaseConnection() {
 
 // Main Logic
 export function getHealthStatus(req, res) {
+  const vault = getVaultStatus();
+  if (vault.locked) {
+    // Healthcheck dos instaladores tem de passar com o Cofre bloqueado.
+    return res.status(200).json({
+      status: 'locked',
+      database: 'vault_locked',
+      vault,
+      timestamp: new Date().toISOString()
+    });
+  }
   try {
     const isDbAlive = checkDatabaseConnection();
 

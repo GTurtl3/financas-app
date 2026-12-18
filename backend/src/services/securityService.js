@@ -4,6 +4,7 @@ import path from 'node:path';
 import { resolveDatabasePath } from '../db/database.js';
 import { auditSensitivePaths, hardenSensitivePaths } from '../utils/permissions.js';
 import { getAutoBackupSettings } from './backupService.js';
+import { getVaultStatus } from './vaultService.js';
 
 // --- Helpers ---
 function diskEncryptionHint() {
@@ -16,12 +17,13 @@ function backupsSummary(databasePath) {
   const dir = path.join(path.dirname(databasePath), 'backups');
   let files = [];
   try { files = fs.readdirSync(dir).filter((name) => name.endsWith('.enc')); } catch { /* sem backups */ }
-  const settings = getAutoBackupSettings();
+  let settings = null;
+  try { settings = getAutoBackupSettings(); } catch { /* Cofre bloqueado */ }
   return {
     encrypted: true,
-    key_present: settings.key_present,
-    auto_enabled: settings.enabled,
-    last_run_at: settings.last_run_at,
+    key_present: settings?.key_present ?? null,
+    auto_enabled: settings?.enabled ?? null,
+    last_run_at: settings?.last_run_at ?? null,
     stored_count: files.length
   };
 }
@@ -42,6 +44,7 @@ export function getSecurityStatus(auth) {
     permissions,
     permissions_ok: permissions.every((entry) => entry.ok !== false),
     disk: diskEncryptionHint(),
-    database_encrypted_at_rest: false
+    vault: getVaultStatus(),
+    database_encrypted_at_rest: getVaultStatus().enabled
   };
 }

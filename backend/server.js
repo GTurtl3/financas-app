@@ -1,7 +1,8 @@
 // Imports
 import 'dotenv/config';
 import { createApp } from './src/app.js';
-import { initDatabase } from './src/db/database.js';
+import { initDatabase, isVaultPresent } from './src/db/database.js';
+import { flushVault, lockVault } from './src/services/vaultService.js';
 import { assertSafeBindConfiguration } from './src/middleware/localAccessGuard.js';
 import { startAutoBackupScheduler } from './src/services/backupService.js';
 import { ensureInstanceSecret } from './src/auth/localAuth.js';
@@ -20,9 +21,21 @@ function startServer() {
     authDisabled: process.env.AUTH_DISABLED === '1'
   });
   ensureInstanceSecret(resolveDatabasePath());
-  initDatabase();
+  if (isVaultPresent(resolveDatabasePath())) {
+    // Cofre ativo: arrancar bloqueado, sem abrir/criar BD em claro.
+    console.log('Cofre ativo e bloqueado. Desbloqueia na app.');
+  } else {
+    initDatabase();
+  }
   startAutoBackupScheduler();
   const app = createApp();
+
+  const shutdown = () => {
+    try { flushVault(); lockVault(); } catch { /* sair na mesma */ }
+    process.exit(0);
+  };
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
 
   app.listen(PORT, HOST, () => {
     console.log(`Servidor API a correr localmente em http://${HOST}:${PORT}`);
