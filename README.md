@@ -1,5 +1,7 @@
 # FinançasApp — Gestão Financeira Pessoal Local
 
+[![Licença: MIT](https://img.shields.io/badge/licença-MIT-blue.svg)](LICENSE)
+
 Aplicação web pessoal e **estritamente local** para gerir finanças e
 economia doméstica: contas e movimentos, importação de extratos de qualquer
 banco sem duplicados silenciosos, pessoas/dívidas/acertos, planeamento,
@@ -433,3 +435,12 @@ financas-app/
 - Backup automático só corre com o servidor ligado e, sem
   `BACKUP_PASSPHRASE`, sai em claro.
 - Saldo previsto é o total de todas as contas, não por conta.
+
+---
+
+## Licença e contribuições
+
+Open source sob licença [MIT](LICENSE) © David Freitas. Contribuições
+bem-vindas — ver [`CONTRIBUTING.md`](CONTRIBUTING.md),
+[`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) e [`SECURITY.md`](SECURITY.md).
+Nunca partilhes dados financeiros reais em issues/PRs; usa dados sintéticos.
