@@ -1,0 +1,59 @@
+// Imports
+import { getDatabase } from '../db/database.js';
+import { createHttpError } from '../utils/validation.js';
+
+// Main Logic
+// Registo de auditoria local. Nunca guardar segredos/passphrases em details.
+export function logAudit(action, entity = null, entityId = null, details = null) {
+  try {
+    getDatabase().prepare(
+      'INSERT INTO audit_log (action, entity, entity_id, details) VALUES (?, ?, ?, ?)'
+    ).run(action, entity, entityId, details ? JSON.stringify(details) : null);
+  } catch {
+    // Auditoria nunca deve bloquear a ação principal
+  }
+}
+
+export function listAudit(limit = 50) {
+  return getDatabase().prepare(
+    'SELECT * FROM audit_log ORDER BY id DESC LIMIT ?'
+  ).all(Math.min(Math.max(limit, 1), 200)).map((row) => ({
+    ...row,
+    details: row.details ? JSON.parse(row.details) : null,
+    undoable: row.action === 'TRANSACTION_DELETE' && !row.undone_at
+  }));
+}
+
+export function undoAuditEntry(id) {
+  const db = getDatabase();
+  const entry = db.prepare('SELECT * FROM audit_log WHERE id = ?').get(id);
+  if (!entry) throw createHttpError(404, 'Registo de auditoria não encontrado.');
+  if (entry.action !== 'TRANSACTION_DELETE' || entry.undone_at) {
+    throw createHttpError(400, 'Esta ação não pode ser desfeita.');
+  }
+  const snapshot = JSON.parse(entry.details || '{}').snapshot;
+  if (!snapshot) throw createHttpError(400, 'Sem snapshot para desfazer.');
+
+  const restore = db.transaction(() => {
+    const result = db.prepare(`
+      INSERT INTO transactions (
+        account_id, category_id, person_id, date, amount, description,
+        notes, type, external_hash, source
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      snapshot.account_id, snapshot.category_id ?? null, snapshot.person_id ?? null,
+      snapshot.date, snapshot.amount, snapshot.description, snapshot.notes ?? null,
+      snapshot.type, snapshot.external_hash ?? null, snapshot.source || 'MANUAL'
+    );
+    const newId = Number(result.lastInsertRowid);
+    for (const tagId of snapshot.tag_ids || []) {
+      db.prepare('INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) VALUES (?, ?)')
+        .run(newId, tagId);
+    }
+    db.prepare("UPDATE audit_log SET undone_at = datetime('now') WHERE id = ?").run(id);
+    return newId;
+  });
+  const newId = restore();
+  logAudit('TRANSACTION_DELETE_UNDONE', 'transaction', newId, { audit_id: id });
+  return { restored_transaction_id: newId };
+}

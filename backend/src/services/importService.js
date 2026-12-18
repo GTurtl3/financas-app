@@ -48,6 +48,65 @@ function getNextOccurrenceIndex(occurrenceMap, movement) {
   return nextIndex;
 }
 
+function descriptionTokens(description) {
+  return new Set(
+    normalizeText(description).toLowerCase()
+      .replace(/[^a-z0-9 ]/g, ' ')
+      .split(/\s+/)
+      .filter((t) => t.length >= 3)
+  );
+}
+
+export function descriptionSimilarity(a, b) {
+  const tokensA = descriptionTokens(a);
+  const tokensB = descriptionTokens(b);
+  if (tokensA.size === 0 || tokensB.size === 0) return 0;
+  const intersection = [...tokensA].filter((t) => tokensB.has(t)).length;
+  const union = new Set([...tokensA, ...tokensB]).size;
+  return intersection / union;
+}
+
+// Duplicado provável: mesmo valor e (mesma data OU descrição muito semelhante
+// em ±2 dias). Evita quarentena por coincidência de valor em dias próximos.
+function findSmartSimilar(movement, accountId, maxExistingId) {
+  const candidates = transactionRepo.findSimilarCandidates(
+    accountId, movement.amount, movement.date, maxExistingId
+  );
+  let best = null;
+  for (const candidate of candidates) {
+    const similarity = descriptionSimilarity(movement.description, candidate.description);
+    const sameDate = candidate.date === movement.date;
+    if (!sameDate && similarity < 0.5) continue;
+    const score = similarity + (sameDate ? 0.5 : 0);
+    if (!best || score > best.score) best = { candidate, score };
+  }
+  return best?.candidate || null;
+}
+
+// Reconciliação de saldo: saldo final do extrato vs saldo da conta na app
+export function checkStatementBalance(movements, accountId) {
+  const withBalance = movements.filter((m) => m.balance !== null && m.balance !== undefined);
+  if (withBalance.length === 0) return null;
+
+  const sorted = [...withBalance].sort((a, b) => a.date.localeCompare(b.date));
+  const statementBalance = sorted.at(-1).balance;
+
+  let internalMismatches = 0;
+  for (let i = 1; i < sorted.length; i += 1) {
+    const expected = sorted[i - 1].balance + sorted[i].amount;
+    if (expected !== sorted[i].balance) internalMismatches += 1;
+  }
+
+  const accountBalance = transactionRepo.accountBalance(accountId);
+  return {
+    statement_balance: statementBalance,
+    account_balance: accountBalance,
+    difference: accountBalance - statementBalance,
+    matches: accountBalance === statementBalance,
+    internal_mismatches: internalMismatches
+  };
+}
+
 function processSingleMovement(movement, accountId, counters, { maxExistingId, occurrenceMap }) {
   const occurrenceIndex = getNextOccurrenceIndex(occurrenceMap, movement);
   const externalHash = buildExternalHash({
@@ -86,12 +145,7 @@ function processSingleMovement(movement, accountId, counters, { maxExistingId, o
     return;
   }
 
-  const similarTx = transactionRepo.findSimilarMovement(
-    accountId,
-    movement.amount,
-    movement.date,
-    maxExistingId
-  );
+  const similarTx = findSmartSimilar(movement, accountId, maxExistingId);
   if (similarTx) {
     quarantineRepo.create({
       account_id: accountId,
@@ -159,7 +213,8 @@ export function importStatementFile({ accountId, fileBuffer, originalName, parse
   runBatch();
 
   const automation = autoOrganize();
-  return { ...counters, automation };
+  const balanceCheck = checkStatementBalance(movements, accountId);
+  return { ...counters, automation, balance_check: balanceCheck };
 }
 
 export function listQuarantine(accountId = null) {
@@ -216,4 +271,60 @@ export function bulkResolveQuarantine(ids, action) {
     results.push(resolveQuarantineItem(Number(id), action));
   }
   return { processed: results.length };
+}
+
+// Sugestões de regras: padrões repetidos sem categoria (sugerir, nunca aplicar)
+export function suggestRules(minCount = 3) {
+  const db = getDatabase();
+  const uncategorized = db.prepare(`
+    SELECT description, COUNT(*) AS total
+    FROM transactions
+    WHERE category_id IS NULL AND type = 'EXPENSE'
+    GROUP BY description
+  `).all();
+  const categorized = db.prepare(`
+    SELECT t.description, t.category_id, c.name AS category_name, COUNT(*) AS total
+    FROM transactions t
+    JOIN categories c ON c.id = t.category_id
+    WHERE t.category_id IS NOT NULL
+    GROUP BY t.description, t.category_id
+  `).all();
+  const existingKeywords = new Set(
+    db.prepare('SELECT keyword FROM categorization_rules').all()
+      .map((r) => normalizeText(r.keyword).toUpperCase())
+  );
+
+  const groups = new Map();
+  for (const row of uncategorized) {
+    const keyword = extractKeyword(row.description);
+    if (!keyword || existingKeywords.has(keyword)) continue;
+    const group = groups.get(keyword) || { keyword, count: 0, examples: [] };
+    group.count += row.total;
+    if (group.examples.length < 3) group.examples.push(row.description);
+    groups.set(keyword, group);
+  }
+
+  return [...groups.values()]
+    .filter((g) => g.count >= minCount)
+    .map((g) => {
+      const match = categorized
+        .filter((c) => extractKeyword(c.description) === g.keyword)
+        .sort((a, b) => b.total - a.total)[0];
+      return {
+        ...g,
+        suggested_category_id: match?.category_id || null,
+        suggested_category_name: match?.category_name || null
+      };
+    })
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 20);
+}
+
+function extractKeyword(description) {
+  const words = normalizeText(description).toUpperCase()
+    .replace(/[^A-Z0-9 ]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !/^\d+$/.test(w));
+  if (words.length === 0) return null;
+  return words.slice(0, 2).join(' ');
 }
