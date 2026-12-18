@@ -31,7 +31,8 @@ export const modules = [
       { mount: '/net-worth', router: 'netWorthRoutes' },
       { mount: '/goals', router: 'goalRoutes' },
       { mount: '/investments', router: 'investmentRoutes' },
-      { mount: '/loans', router: 'loanRoutes' }
+      { mount: '/loans', router: 'loanRoutes' },
+      { mount: '/reports', router: 'reportRoutes' }
     ]
   },
   {

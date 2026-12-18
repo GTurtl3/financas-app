@@ -1,7 +1,7 @@
 // Registo de módulos (frontend). Navegação e rotas são geradas a partir
 // daqui; cada vista é carregada com import() dinâmico (code-splitting por
 // módulo/rota, sem chunk monolítico).
-import { Home, ArrowLeftRight, Users, BarChart3, CalendarClock, Settings, Landmark, Target, TrendingUp, CreditCard } from 'lucide-vue-next';
+import { Home, ArrowLeftRight, Users, BarChart3, CalendarClock, Settings, Landmark, Target, TrendingUp, CreditCard, Calculator } from 'lucide-vue-next';
 
 export const modules = [
   {
@@ -17,7 +17,8 @@ export const modules = [
       { to: '/patrimonio', label: 'Património', icon: Landmark },
       { to: '/objetivos', label: 'Objetivos', icon: Target },
       { to: '/investimentos', label: 'Investimentos', icon: TrendingUp },
-      { to: '/creditos', label: 'Créditos', icon: CreditCard }
+      { to: '/creditos', label: 'Créditos', icon: CreditCard },
+      { to: '/relatorios', label: 'Relatórios', icon: Calculator }
     ],
     routes: [
       { path: '/', name: 'dashboard', title: 'Início', load: () => import('../views/DashboardView.vue') },
@@ -28,7 +29,8 @@ export const modules = [
       { path: '/patrimonio', name: 'net-worth', title: 'Património', load: () => import('../views/NetWorthView.vue') },
       { path: '/objetivos', name: 'goals', title: 'Objetivos', load: () => import('../views/GoalsView.vue') },
       { path: '/investimentos', name: 'investments', title: 'Investimentos', load: () => import('../views/InvestmentsView.vue') },
-      { path: '/creditos', name: 'loans', title: 'Créditos', load: () => import('../views/LoansView.vue') }
+      { path: '/creditos', name: 'loans', title: 'Créditos', load: () => import('../views/LoansView.vue') },
+      { path: '/relatorios', name: 'reports', title: 'Relatórios', load: () => import('../views/ReportsView.vue') }
     ]
   },
   {
