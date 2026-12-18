@@ -41,6 +41,7 @@ const restorePassphrase = ref('');
 const recoveryKitText = ref('');
 const auditEntries = ref([]);
 const authSessions = ref([]);
+const securityStatus = ref(null);
 const pairingCode = ref('');
 const newPin = ref('');
 const autoLockMinutes = ref(15);
@@ -113,6 +114,7 @@ async function removePin() {
 }
 async function loadBackupTab() {
   autoBackup.value = await backupService.getSettings().catch(() => null);
+  securityStatus.value = await backupService.getSecurityStatus().catch(() => null);
   auditEntries.value = await backupService.getAudit().catch(() => []);
 }
 async function saveAutoBackup() {
@@ -456,6 +458,17 @@ watch(() => route.query.tab, (nextTab) => {
           <button type="button" :disabled="!newPin" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2 disabled:opacity-50" @click="savePin">{{ t('Guardar PIN') }}</button>
           <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="removePin">{{ t('Remover PIN') }}</button>
         </div>
+      </section>
+
+      <section v-if="securityStatus" class="border-t border-line pt-4" aria-labelledby="seguranca-titulo">
+        <h3 id="seguranca-titulo" class="text-sm font-bold text-ink">{{ t('Painel de segurança') }}</h3>
+        <ul class="mt-2 space-y-1 text-sm text-muted">
+          <li>{{ t('Autenticação local:') }} {{ securityStatus.auth.enabled ? t('ativa') : t('desativada') }} · {{ t('Sessões:') }} {{ securityStatus.auth.sessions }} · PIN: {{ securityStatus.auth.pin_set ? t('definido') : t('não definido') }}</li>
+          <li>{{ t('Backups encriptados:') }} {{ securityStatus.backups.encrypted ? t('sim') : t('não') }} · {{ t('Chave local:') }} {{ securityStatus.backups.key_present ? t('presente') : t('em falta') }} · {{ t('Guardados:') }} {{ securityStatus.backups.stored_count }}</li>
+          <li>{{ t('Permissões dos ficheiros (0700/0600):') }} {{ securityStatus.permissions_ok ? t('corretas') : t('verificar') }}</li>
+          <li v-for="entry in securityStatus.permissions.filter((e) => e.exists)" :key="entry.name" class="text-xs">{{ entry.name }}: {{ entry.mode }} / {{ entry.expected }}</li>
+          <li>{{ t('A base de dados não está encriptada em repouso. Ativa a encriptação de disco do sistema (BitLocker, FileVault ou LUKS).') }}</li>
+        </ul>
       </section>
       <section class="border-t border-line pt-4" aria-labelledby="auditoria-titulo">
         <h3 id="auditoria-titulo" class="text-sm font-bold text-ink">{{ t('Registo de auditoria local') }}</h3>

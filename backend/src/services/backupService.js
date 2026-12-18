@@ -23,6 +23,7 @@ export async function createConsistentBackupFile() {
   const downloadFilename = buildDownloadFilename();
 
   await db.backup(tempPath);
+  try { fsSync.chmodSync(tempPath, 0o600); } catch { /* Windows */ }
 
   return { tempPath, downloadFilename };
 }
@@ -105,6 +106,9 @@ function backupsDirectory() {
   const dir = path.join(path.dirname(resolveDatabasePath()), 'backups');
   fsSync.mkdirSync(dir, { recursive: true });
   try { fsSync.chmodSync(dir, 0o700); } catch { /* Windows */ }
+  for (const name of fsSync.readdirSync(dir)) {
+    try { fsSync.chmodSync(path.join(dir, name), 0o600); } catch { /* Windows */ }
+  }
   return dir;
 }
 
@@ -123,6 +127,7 @@ export async function runAutoBackup({ force = false } = {}) {
     const filename = `financas-auto-${stamp}.sqlite.enc`;
     const target = path.join(backupsDirectory(), filename);
     await fs.writeFile(target, encryptCurrentBackup(plain), { mode: 0o600 });
+    try { fsSync.chmodSync(target, 0o600); } catch { /* Windows */ }
 
     // Manter os 10 backups automáticos mais recentes
     const files = fsSync.readdirSync(backupsDirectory())
@@ -168,11 +173,13 @@ export async function restoreBackup(buffer, passphrase = '') {
   const preRestore = path.join(backupsDirectory(), `pre-restore-${stamp}.sqlite.enc`);
   const currentPlain = await fs.readFile(tempPath);
   await fs.writeFile(preRestore, encryptCurrentBackup(currentPlain), { mode: 0o600 });
+  try { fsSync.chmodSync(preRestore, 0o600); } catch { /* Windows */ }
   await removeTempFile(tempPath);
 
   const dbPath = resolveDatabasePath();
   const staging = `${dbPath}.restore-tmp`;
   await fs.writeFile(staging, plain, { mode: 0o600 });
+  try { fsSync.chmodSync(staging, 0o600); } catch { /* Windows */ }
   closeDatabase();
   for (const suffix of ['-wal', '-shm']) {
     try { fsSync.unlinkSync(dbPath + suffix); } catch { /* não existe */ }

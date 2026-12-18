@@ -36,6 +36,9 @@ if ($LASTEXITCODE -ne 0) {
 
 # 3. Pasta + compose (imagem publicada, sem compilar)
 if (-not $DryRun) { New-Item -ItemType Directory -Force $InstallDir | Out-Null }
+# ACL: pasta de instalação só para o utilizador atual (dados vivem no
+# volume Docker, mas compose/.env locais também são sensíveis).
+if (-not $DryRun) { icacls $InstallDir /inheritance:r /grant:r "$env:USERNAME`:(OI)(CI)F" | Out-Null }
 $compose = @"
 services:
   financas:
