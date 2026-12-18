@@ -19,7 +19,16 @@ export function isLoopbackHostname(hostname) {
   return LOOPBACK_HOSTNAMES.has(String(hostname || '').trim().toLowerCase());
 }
 
-export function isAllowedOrigin(origin, configuredOrigin) {
+export function parseAllowedHosts(value = '') {
+  return String(value).split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
+}
+
+export function isAllowedHostname(hostname, allowedHosts = []) {
+  const host = String(hostname || '').trim().toLowerCase();
+  return isLoopbackHostname(host) || allowedHosts.includes(host);
+}
+
+export function isAllowedOrigin(origin, configuredOrigin, allowedHosts = []) {
   if (!origin) return true; // Pedidos sem Origin (ex.: curl local) são filtrados por Host/token.
   let parsed;
   try {
@@ -27,6 +36,9 @@ export function isAllowedOrigin(origin, configuredOrigin) {
   } catch {
     return false;
   }
+  // Host explicitamente permitido (ex.: nome Tailscale do próprio PC):
+  // a rede privada autentica o dispositivo; nunca é wildcard.
+  if (allowedHosts.includes(parsed.hostname.toLowerCase())) return true;
   if (!isLoopbackHostname(parsed.hostname)) return false;
   if (origin === configuredOrigin) return true;
   // Aceita a variante loopback equivalente (localhost <-> 127.0.0.1) na mesma porta.
@@ -59,13 +71,13 @@ function forbidden(res, message) {
  * - Se API_TOKEN estiver definido, é exigido em todos os pedidos
  *   (o proxy do Vite injeta-o; nunca vai para o browser).
  */
-export function createLocalAccessGuard({ configuredOrigin, apiToken = '' } = {}) {
+export function createLocalAccessGuard({ configuredOrigin, apiToken = '', allowedHosts = [] } = {}) {
   return function localAccessGuard(req, res, next) {
-    if (!isLoopbackHostname(hostnameFromHostHeader(req.headers.host))) {
+    if (!isAllowedHostname(hostnameFromHostHeader(req.headers.host), allowedHosts)) {
       return forbidden(res, 'Acesso permitido apenas a partir deste computador (loopback).');
     }
 
-    if (!isAllowedOrigin(req.headers.origin, configuredOrigin)) {
+    if (!isAllowedOrigin(req.headers.origin, configuredOrigin, allowedHosts)) {
       return forbidden(res, 'Origem não autorizada para esta API local.');
     }
 
@@ -85,11 +97,11 @@ export function createLocalAccessGuard({ configuredOrigin, apiToken = '' } = {})
   };
 }
 
-export function assertSafeBindConfiguration(host, apiToken = '') {
+export function assertSafeBindConfiguration(host, apiToken = '', { containerLocalOnly = false } = {}) {
   if (apiToken && apiToken.length < 16) {
     throw new Error('Configuração insegura: API_TOKEN deve ter pelo menos 16 caracteres.');
   }
-  if (!isLoopbackHostname(host) && !apiToken) {
+  if (!isLoopbackHostname(host) && !apiToken && !containerLocalOnly) {
     throw new Error(
       'Configuração insegura: HOST fora de loopback exige API_TOKEN definido (a API não tem login).'
     );
