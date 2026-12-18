@@ -4,6 +4,7 @@ import { onMounted, ref } from 'vue';
 import { importService } from '../services/importService.js';
 import { accountService } from '../services/accountService.js';
 import { categoryService } from '../services/categoryService.js';
+import { ruleService } from '../services/ruleService.js';
 import StatementUploadCard from '../components/imports/StatementUploadCard.vue';
 import QuarantineItemCard from '../components/imports/QuarantineItemCard.vue';
 
@@ -16,6 +17,7 @@ const uploading = ref(false);
 const loadingQuarantine = ref(false);
 const lastSummary = ref(null);
 const errorMessage = ref('');
+const ruleSuggestions = ref([]);
 
 // Helper Methods
 function notifySidebarUpdate() {
@@ -41,6 +43,7 @@ async function handleUpload({ accountId, file }) {
   try {
     lastSummary.value = await importService.uploadStatement(accountId, file);
     await loadQuarantine();
+    ruleSuggestions.value = await importService.getRuleSuggestions().catch(() => []);
     notifySidebarUpdate();
   } catch (error) {
     errorMessage.value = error.message;
@@ -75,6 +78,20 @@ async function handleBulkAction(action) {
   }
 }
 
+async function acceptSuggestion(suggestion) {
+  if (!suggestion.suggested_category_id) return;
+  try {
+    await ruleService.create({
+      keyword: suggestion.keyword,
+      category_id: suggestion.suggested_category_id,
+      type: 'EXPENSE'
+    });
+    ruleSuggestions.value = ruleSuggestions.value.filter((s) => s.keyword !== suggestion.keyword);
+  } catch (error) {
+    errorMessage.value = error.message;
+  }
+}
+
 // Lifecycle
 onMounted(async () => {
   const [accList, catList] = await Promise.all([
@@ -84,6 +101,7 @@ onMounted(async () => {
   accounts.value = accList;
   categories.value = catList;
   await loadQuarantine();
+  ruleSuggestions.value = await importService.getRuleSuggestions().catch(() => []);
 });
 </script>
 
@@ -104,6 +122,27 @@ onMounted(async () => {
       :last-summary="lastSummary"
       @upload="handleUpload"
     />
+
+    <section v-if="ruleSuggestions.length" class="rounded-xl border border-line bg-surface p-4" aria-labelledby="sugestoes-regras">
+      <h2 id="sugestoes-regras" class="text-lg font-semibold text-ink">Sugestões de regras</h2>
+      <p class="text-sm text-muted">Padrões repetidos sem categoria. Nada é aplicado sem confirmares.</p>
+      <ul class="mt-3 space-y-2">
+        <li v-for="suggestion in ruleSuggestions" :key="suggestion.keyword" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3">
+          <span class="text-sm text-ink">
+            <strong>{{ suggestion.keyword }}</strong> — {{ suggestion.count }} movimentos
+            <span v-if="suggestion.suggested_category_name" class="text-muted">· categoria sugerida: {{ suggestion.suggested_category_name }}</span>
+          </span>
+          <button
+            v-if="suggestion.suggested_category_id"
+            type="button"
+            class="min-h-10 rounded-lg bg-inkbtn px-3 py-1.5 text-xs font-medium text-inkbtn-ink hover:bg-inkbtn-hover"
+            @click="acceptSuggestion(suggestion)"
+          >
+            Criar regra
+          </button>
+        </li>
+      </ul>
+    </section>
 
     <div class="space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

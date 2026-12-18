@@ -3,6 +3,7 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { statsService } from '../services/statsService.js';
+import { insightsService } from '../services/insightsService.js';
 import { accountService } from '../services/accountService.js';
 import { formatCents } from '../utils/formatters.js';
 import SummaryStatCard from '../components/dashboard/SummaryStatCard.vue';
@@ -21,6 +22,7 @@ const drilldownPeriod = ref(null);
 const periodsData = ref(null);
 const overviewData = ref(null);
 const loading = ref(false);
+const insights = ref(null);
 const errorMessage = ref('');
 
 const filters = reactive({
@@ -151,12 +153,44 @@ async function handleSelectPeriod(period) {
 // Lifecycle
 onMounted(async () => {
   accounts.value = await accountService.getAll();
+insightsService.getInsights().then((data) => { insights.value = data; }).catch(() => {});
   await loadAllStats(true);
 });
 </script>
 
 <template>
   <div class="space-y-6">
+    <section v-if="insights && (insights.price_rises.length || insights.anomalies.length || insights.person_costs.length)" class="rounded-xl border border-line bg-surface p-4" aria-labelledby="insights-titulo">
+      <h2 id="insights-titulo" class="text-lg font-semibold text-ink">Insights</h2>
+      <ul v-if="insights.price_rises.length" class="mt-2 space-y-1 text-sm text-ink">
+        <li v-for="rise in insights.price_rises" :key="rise.recurring_id">
+          Subida de preço: <strong>{{ rise.name }}</strong> passou para {{ formatCents(rise.latest_amount) }}
+          (+{{ rise.increase_percent }}% vs mediana anterior {{ formatCents(rise.previous_median) }}).
+        </li>
+      </ul>
+      <ul v-if="insights.anomalies.length" class="mt-2 space-y-1 text-sm text-ink">
+        <li v-for="item in insights.anomalies" :key="item.category">
+          Despesa anómala em <strong>{{ item.category }}</strong>: {{ formatCents(-item.current_month_spent) }} este mês,
+          {{ item.ratio }}× a mediana dos meses anteriores ({{ formatCents(-item.previous_median) }}).
+        </li>
+      </ul>
+      <div v-if="insights.person_costs.length" class="mt-3">
+        <h3 class="text-sm font-bold text-ink">Custo por pessoa/entidade</h3>
+        <ul class="mt-1 space-y-1 text-sm text-ink">
+          <li v-for="person in insights.person_costs.slice(0, 5)" :key="person.person_id">
+            {{ person.name }}: {{ formatCents(-person.total) }} no total
+            <span class="text-muted">({{ person.months.map((m) => `${m.month}: ${formatCents(-m.cost)}`).join(' · ') }})</span>
+          </li>
+        </ul>
+      </div>
+      <p class="mt-3 text-sm">
+        <a :href="insightsService.annualCsvUrl(selectedYear)" class="font-medium text-accent underline" download>
+          Exportar CSV {{ selectedYear }} (para IRS/contabilidade)
+        </a>
+        <span class="text-muted"> — exportação local genérica, não é documento fiscal oficial.</span>
+      </p>
+    </section>
+
     <!-- Cabeçalho e Alternadores -->
     <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
       <div>

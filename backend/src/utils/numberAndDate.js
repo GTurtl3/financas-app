@@ -1,6 +1,6 @@
 // Imports
 import crypto from 'node:crypto';
-import XLSX from 'xlsx';
+import XLSX from '@e965/xlsx';
 
 // Helper Methods
 function pad2(num) {

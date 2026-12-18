@@ -2,7 +2,7 @@
 // Imports
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { Settings } from 'lucide-vue-next';
+import { Settings, CalendarClock } from 'lucide-vue-next';
 import AppSidebar from './AppSidebar.vue';
 import MobileBottomNav from './MobileBottomNav.vue';
 import TransactionFormModal from '../transactions/TransactionFormModal.vue';
@@ -85,6 +85,14 @@ watch(() => route.fullPath, refreshQuarantineCount);
     <header class="z-30 flex h-14 shrink-0 items-center justify-between border-b border-line bg-surface px-4 lg:hidden">
       <span class="text-base font-bold text-ink">{{ pageTitle }}</span>
 
+      <div class="flex items-center">
+      <RouterLink
+        to="/planeamento"
+        aria-label="Planeamento"
+        class="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-ink-2 hover:bg-surface-2"
+      >
+        <CalendarClock class="h-5 w-5" aria-hidden="true" />
+      </RouterLink>
       <RouterLink
         to="/manutencao"
         aria-label="Centro de Manutenção"
@@ -99,6 +107,7 @@ watch(() => route.fullPath, refreshQuarantineCount);
           {{ quarantineCount }}
         </span>
       </RouterLink>
+      </div>
     </header>
 
     <!-- Sidebar em ecrãs grandes -->

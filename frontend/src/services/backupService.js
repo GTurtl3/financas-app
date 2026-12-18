@@ -1,3 +1,5 @@
+import { apiClient } from './apiClient.js';
+
 // Helper Methods
 function extractFilenameFromHeader(headerValue) {
   if (!headerValue) return null;
@@ -35,5 +37,17 @@ export const backupService = {
     triggerBrowserDownload(blob, headerName || fallbackName);
 
     return headerName || fallbackName;
-  }
+  },
+  getSettings() { return apiClient.get('/backup/settings'); },
+  updateSettings(payload) { return apiClient.put('/backup/settings', payload); },
+  runNow() { return apiClient.post('/backup/run-now', {}); },
+  restore(file, passphrase) {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('confirm', 'RESTAURAR');
+    if (passphrase) formData.append('passphrase', passphrase);
+    return apiClient.uploadFormData('/backup/restore', formData);
+  },
+  getAudit() { return apiClient.get('/audit', { limit: 30 }); },
+  undoAudit(id) { return apiClient.post(`/audit/${id}/undo`, {}); }
 };
