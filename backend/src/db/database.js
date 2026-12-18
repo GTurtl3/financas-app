@@ -10,9 +10,20 @@ const __dirname = path.dirname(__filename);
 let dbInstance = null;
 
 // Helper Methods
-function resolveDatabasePath() {
-  const configuredPath = process.env.DB_PATH || '../data/financas.sqlite';
-  return path.resolve(process.cwd(), configuredPath);
+const BACKEND_DIR = path.resolve(__dirname, '..', '..');
+
+export function resolveDatabasePath(configuredPath = process.env.DB_PATH || '../data/financas.sqlite') {
+  // Relativo à pasta backend/, nunca ao cwd: arrancar o servidor de outra
+  // pasta não pode criar uma base de dados nova noutro sítio.
+  return path.resolve(BACKEND_DIR, configuredPath);
+}
+
+function restrictPermissions(filePath, mode) {
+  try {
+    fs.chmodSync(filePath, mode);
+  } catch {
+    // Windows e alguns filesystems ignoram modos POSIX; não bloquear o arranque.
+  }
 }
 
 function ensureDirectoryExists(filePath) {
@@ -60,8 +71,10 @@ export function initDatabase() {
 
   const dbPath = resolveDatabasePath();
   ensureDirectoryExists(dbPath);
+  restrictPermissions(path.dirname(dbPath), 0o700);
 
   const db = new Database(dbPath);
+  restrictPermissions(dbPath, 0o600);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
 
