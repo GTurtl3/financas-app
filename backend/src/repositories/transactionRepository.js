@@ -231,6 +231,28 @@ export function getMaxTransactionId() {
   return row.maxId;
 }
 
+export function findSimilarCandidates(accountId, amount, date, maxExistingId, limit = 5) {
+  const db = getDatabase();
+  return db.prepare(`
+    SELECT * FROM transactions
+    WHERE id <= ?
+      AND account_id = ?
+      AND amount = ?
+      AND date BETWEEN date(?, '-2 days') AND date(?, '+2 days')
+    ORDER BY ABS(julianday(date) - julianday(?)) ASC
+    LIMIT ?
+  `).all(maxExistingId, accountId, amount, date, date, date, limit);
+}
+
+export function accountBalance(accountId) {
+  const db = getDatabase();
+  const account = db.prepare('SELECT initial_balance FROM accounts WHERE id = ?').get(accountId);
+  const movements = db.prepare(
+    'SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE account_id = ?'
+  ).get(accountId).total;
+  return (account?.initial_balance || 0) + movements;
+}
+
 export function findSimilarMovement(accountId, amount, date, maxExistingId) {
   const db = getDatabase();
   return db.prepare(`
