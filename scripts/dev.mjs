@@ -5,7 +5,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+// Arrancar o Vite diretamente com Node: spawn de npm.cmd sem shell
+// falha com EINVAL no Windows (Node >= 20.12).
+const viteBin = path.join(rootDir, 'frontend', 'node_modules', 'vite', 'bin', 'vite.js');
 
 const children = [
   spawn(process.execPath, ['server.js'], {
@@ -13,7 +15,7 @@ const children = [
     stdio: 'inherit',
     env: process.env
   }),
-  spawn(npmCommand, ['run', 'dev'], {
+  spawn(process.execPath, [viteBin], {
     cwd: path.join(rootDir, 'frontend'),
     stdio: 'inherit',
     env: process.env
