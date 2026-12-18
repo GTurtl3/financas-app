@@ -37,6 +37,7 @@ const backupPassphrase = ref('');
 const autoBackup = ref(null);
 const restoreFile = ref(null);
 const restorePassphrase = ref('');
+const recoveryKitText = ref('');
 const auditEntries = ref([]);
 const errorMessage = ref('');
 const successMessage = ref('');
@@ -126,6 +127,22 @@ async function handleDownloadBackup() {
   } finally {
     downloadingBackup.value = false;
   }
+}
+
+async function handleDownloadKit() {
+  try {
+    await backupService.downloadRecoveryKit();
+    showSuccess(t('Kit de Recuperação descarregado. Guarda-o fora do computador.'));
+  } catch (error) { showError(error.message); }
+}
+async function handleImportKit() {
+  if (!window.confirm(t('Importar o kit substitui a chave de backup local. Continuar?'))) return;
+  try {
+    await backupService.importRecoveryKit(recoveryKitText.value);
+    recoveryKitText.value = '';
+    showSuccess(t('Kit de Recuperação importado.'));
+    await loadBackupTab();
+  } catch (error) { showError(error.message); }
 }
 
 // Lifecycle
@@ -307,7 +324,7 @@ watch(() => route.query.tab, (nextTab) => {
         <div>
           <h2 class="text-base font-bold text-ink">{{ t('Backup & Segurança Local') }}</h2>
           <p class="text-sm text-muted mt-1">
-{{ t('Gera uma cópia consistente a quente da base de dados SQLite local sem interromper o servidor. Com passphrase (mín. 8 caracteres), o backup sai encriptado (.sqlite.enc, AES-256-GCM); sem passphrase sai em claro. Guarda o ficheiro num local seguro — nunca no GitHub.') }} </p>
+{{ t('Gera uma cópia consistente da base de dados SQLite local sem interromper o servidor. O backup sai sempre encriptado (.sqlite.enc, AES-256-GCM) com a chave local; a passphrase opcional (mín. 8 caracteres) permite restaurá-lo noutro computador. Guarda o ficheiro num local seguro — nunca no GitHub.') }} </p>
         </div>
       </div>
 
@@ -320,7 +337,7 @@ watch(() => route.query.tab, (nextTab) => {
             v-model="backupPassphrase"
             type="password"
             autocomplete="new-password"
-            :placeholder="t('Sem passphrase = backup em claro')"
+            :placeholder="t('Opcional: sem passphrase, só a chave local desencripta')"
             class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
           />
         </div>
@@ -331,13 +348,13 @@ watch(() => route.query.tab, (nextTab) => {
           @click="handleDownloadBackup"
         >
           <Download class="w-4 h-4" aria-hidden="true" />
-          {{ downloadingBackup ? t('A gerar backup...') : backupPassphrase ? t('Descarregar Backup Encriptado') : t('Descarregar Backup (.sqlite)') }}
+          {{ downloadingBackup ? t('A gerar backup...') : t('Descarregar Backup Encriptado') }}
         </button>
       </div>
 
       <section v-if="autoBackup" class="border-t border-line pt-4" aria-labelledby="auto-backup-titulo">
         <h3 id="auto-backup-titulo" class="text-sm font-bold text-ink">{{ t('Backup automático') }}</h3>
-        <p class="text-sm text-muted mt-1">{{ autoBackup.note }} {{ t('Corre enquanto o servidor estiver ligado; guarda os 10 mais recentes na pasta backups junto à BD.') }}</p>
+        <p class="text-sm text-muted mt-1">{{ t(autoBackup.note) }} {{ t('Corre enquanto o servidor estiver ligado; guarda os 10 mais recentes na pasta backups junto à BD.') }}</p>
         <div class="mt-3 flex flex-wrap items-end gap-3">
           <label class="flex min-h-[44px] items-center gap-2 text-sm text-ink">
             <input v-model="autoBackup.enabled" type="checkbox" class="h-5 w-5" />
@@ -349,6 +366,19 @@ watch(() => route.query.tab, (nextTab) => {
           <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="saveAutoBackup">{{ t('Guardar') }}</button>
           <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="runBackupNow">{{ t('Fazer backup agora') }}</button>
           <span v-if="autoBackup.last_run_at" class="text-xs text-muted">{{ t('Último:') }} {{ new Date(autoBackup.last_run_at).toLocaleString(intlLocale) }}</span>
+        </div>
+      </section>
+
+      <section class="border-t border-line pt-4" aria-labelledby="kit-titulo">
+        <h3 id="kit-titulo" class="text-sm font-bold text-ink">{{ t('Kit de Recuperação') }}</h3>
+        <p class="text-sm text-muted mt-1">{{ t('Contém a chave que desencripta os backups. Guarda-o fora do computador (por exemplo, numa pen ou cofre de passwords). Quem tiver o kit consegue ler os backups — trata-o como uma password.') }}</p>
+        <div class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
+          <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="handleDownloadKit">{{ t('Descarregar Kit de Recuperação') }}</button>
+          <div class="flex-1">
+            <label for="recovery-kit" class="mb-1 block text-xs font-medium text-ink-2">{{ t('Colar kit para importar (JSON ou chave)') }}</label>
+            <input id="recovery-kit" v-model="recoveryKitText" type="password" autocomplete="off" class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
+          </div>
+          <button type="button" :disabled="!recoveryKitText" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2 disabled:opacity-50" @click="handleImportKit">{{ t('Importar kit') }}</button>
         </div>
       </section>
 

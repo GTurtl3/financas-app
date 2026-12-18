@@ -16,3 +16,6 @@ backups
 .env.*
 !.env.example
 .clinerules
+*.sqlite.enc
+backup.key
+financas-kit-recuperacao.json

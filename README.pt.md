@@ -129,12 +129,16 @@ Telemóvel: guia passo a passo em [`docs/telemovel.md`](docs/telemovel.md).
   pessoa/entidade ao longo do tempo.
 
 ### Backup, restauro e auditoria
-- Backup manual consistente a quente da BD SQLite
-  (`financas-backup-YYYY-MM-DD.sqlite`), opcionalmente **encriptado com
-  passphrase** (`.sqlite.enc`, AES-256-GCM + scrypt).
+- Backup manual consistente a quente da BD SQLite, **sempre encriptado**
+  (`.sqlite.enc`, envelope AES-256-GCM) com uma `backup.key` local guardada
+  fora da pasta `backups/`; uma passphrase opcional (ou `BACKUP_PASSPHRASE`)
+  acrescenta uma segunda forma de desencriptar noutro computador.
 - Backup automático agendável (intervalo configurável, mantém 10, corre com
-  o servidor ligado; encriptado se `BACKUP_PASSPHRASE` estiver no ambiente —
-  a passphrase nunca é guardada na BD; sem ela, sai em claro com aviso).
+  o servidor ligado), encriptado da mesma forma, tal como o pré-restauro.
+- **Kit de Recuperação** exportável/importável no Centro de Manutenção:
+  guarda-o fora deste computador — sem a chave ou a passphrase, o backup não
+  é recuperável. Não copies a pasta de dados inteira para cloud sem
+  encriptação (a chave iria junto).
 - Restauro pela UI com confirmação e backup pré-restauro automático.
 - Registo de auditoria local e desfazer eliminação de movimentos.
 
@@ -433,8 +437,7 @@ financas-app/
 - O resumo tipo IRS é genérico e não substitui documentos fiscais oficiais.
 - PDF de extrato é apenas assistido (aviso, sem importação automática).
 - A base de dados SQLite não é encriptada em repouso (ver Segurança).
-- Backup automático só corre com o servidor ligado e, sem
-  `BACKUP_PASSPHRASE`, sai em claro.
+- Backup automático só corre com o servidor ligado.
 - Saldo previsto é o total de todas as contas, não por conta.
 
 ---

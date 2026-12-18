@@ -128,13 +128,16 @@ Phone: step-by-step guide in [`docs/phone.md`](docs/phone.md).
   person/entity over time.
 
 ### Backup, restore and audit
-- Consistent hot manual backup of the SQLite DB
-  (`financas-backup-YYYY-MM-DD.sqlite`), optionally **passphrase-encrypted**
-  (`.sqlite.enc`, AES-256-GCM + scrypt).
+- Consistent hot manual backup of the SQLite DB, **always encrypted**
+  (`.sqlite.enc`, AES-256-GCM envelope) with a local `backup.key` stored
+  outside the `backups/` folder; an optional passphrase (or
+  `BACKUP_PASSPHRASE`) adds a second way to decrypt on another computer.
 - Schedulable automatic backup (configurable interval, keeps 10, runs while
-  the server is on; encrypted if `BACKUP_PASSPHRASE` is in the environment —
-  the passphrase is never stored in the DB; without it, backups are plain
-  with a warning).
+  the server is on), encrypted the same way, as is the pre-restore backup.
+- **Recovery Kit** export/import in the Maintenance Centre: keep it off this
+  computer — without the key or passphrase, a backup cannot be recovered.
+  Do not copy the whole data folder to unencrypted cloud storage (the key
+  would go with it).
 - UI restore with confirmation and an automatic pre-restore backup.
 - Local audit log and undo for transaction deletion.
 
@@ -440,8 +443,7 @@ financas-app/
   documents.
 - Statement PDFs are assisted only (warning, no automatic import).
 - The SQLite database is not encrypted at rest (see Security).
-- Automatic backup only runs while the server is on and, without
-  `BACKUP_PASSPHRASE`, is written in plain form.
+- Automatic backup only runs while the server is on.
 - Forecast balance is the total across all accounts, not per account.
 
 ---

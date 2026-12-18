@@ -42,11 +42,12 @@ test('auditoria + desfazer eliminação + backup automático + restauro', () => 
     const restoreResult = await backup.restoreBackup(encrypted, 'passphrase-teste');
     const afterRestore = getDatabase().prepare("SELECT COUNT(*) AS n FROM transactions WHERE description = 'TESTE APAGAR'").get().n;
     const backupsDir = path.join(path.dirname(process.env.DB_PATH), 'backups');
-    const preRestoreExists = fs.readdirSync(backupsDir).some((f) => f.startsWith('pre-restore-'));
+    const preRestoreExists = fs.readdirSync(backupsDir).some((f) => f.startsWith('pre-restore-') && f.endsWith('.sqlite.enc'));
+    const keyExists = fs.existsSync(path.join(path.dirname(process.env.DB_PATH), 'backup.key'));
     console.log(JSON.stringify({
       undoable: del.undoable, restoredDesc: restored?.description,
       autoFile: auto.filename, autoEncrypted: auto.encrypted, againSkipped: again.skipped,
-      wrongPass, restored: restoreResult.restored, afterRestore, preRestoreExists
+      wrongPass, restored: restoreResult.restored, afterRestore, preRestoreExists, keyExists
     }));
   `;
   const out = execFileSync(process.execPath, ['--input-type=module', '-e', code], {
@@ -64,4 +65,5 @@ test('auditoria + desfazer eliminação + backup automático + restauro', () => 
   assert.equal(r.restored, true);
   assert.equal(r.afterRestore, 1);
   assert.equal(r.preRestoreExists, true);
+  assert.equal(r.keyExists, true);
 });

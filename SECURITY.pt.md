@@ -20,7 +20,10 @@ repositório. Resposta best-effort de um projeto pessoal.
   exigido para bind fora de loopback.
 - Porta Docker publicada só em `127.0.0.1`; contentor não-root.
 - SQL parametrizado, uploads limitados (5 MB), Helmet, CORS estrito.
-- Backups podem ser encriptados (AES-256-GCM + scrypt) com passphrase.
+- Os backups (manual, automático e pré-restauro) são encriptados por
+  omissão (envelope AES-256-GCM) com uma `backup.key` local fora de
+  `backups/`; uma passphrase opcional acrescenta uma segunda forma de
+  desencriptar. Exporta o Kit de Recuperação e guarda-o fora da máquina.
 - Service worker da PWA nunca guarda respostas da API/dados.
 
 ## Limites conhecidos

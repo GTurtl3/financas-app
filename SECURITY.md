@@ -20,7 +20,10 @@ this repository. Best-effort response from a personal project.
   required for non-loopback binds.
 - Docker port published on `127.0.0.1` only; non-root container.
 - Parameterised SQL, capped uploads (5 MB), Helmet, strict CORS.
-- Backups can be encrypted (AES-256-GCM + scrypt) with a passphrase.
+- Backups (manual, automatic and pre-restore) are encrypted by default
+  (AES-256-GCM envelope) with a local `backup.key` outside `backups/`;
+  an optional passphrase adds a second decryption path. Export the
+  Recovery Kit and keep it off the machine.
 - The PWA service worker never caches API responses/data.
 
 ## Known limits
