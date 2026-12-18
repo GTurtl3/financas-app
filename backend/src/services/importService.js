@@ -4,6 +4,7 @@ import * as accountRepo from '../repositories/accountRepository.js';
 import * as transactionRepo from '../repositories/transactionRepository.js';
 import * as quarantineRepo from '../repositories/quarantineRepository.js';
 import { matchRuleForMovement } from './ruleService.js';
+import * as tagRepo from '../repositories/tagRepository.js';
 import { autoOrganize } from './automationService.js';
 import { readRowsFromBuffer } from '../utils/fileReader.js';
 import { parseSantanderRows } from '../utils/parsers/santanderParser.js';
@@ -27,7 +28,9 @@ function resolveSuggestions(movement, accountId) {
 
   return {
     category_id: ruleMatch.category_id,
-    type: movement.suggestedTypeOverride || ruleMatch.auto_type || defaultType
+    person_id: ruleMatch.person_id,
+    type: movement.suggestedTypeOverride || ruleMatch.auto_type || defaultType,
+    tag_ids: ruleMatch.tag_ids
   };
 }
 
@@ -106,9 +109,10 @@ function processSingleMovement(movement, accountId, counters, { maxExistingId, o
     return;
   }
 
-  transactionRepo.create({
+  const createdTx = transactionRepo.create({
     account_id: accountId,
     category_id: suggestions.category_id,
+    person_id: suggestions.person_id,
     date: movement.date,
     amount: movement.amount,
     description: movement.description,
@@ -116,6 +120,10 @@ function processSingleMovement(movement, accountId, counters, { maxExistingId, o
     external_hash: externalHash,
     source: 'IMPORT'
   });
+
+  if (suggestions.tag_ids.length > 0) {
+    tagRepo.addTagsToTransaction(createdTx.id, suggestions.tag_ids);
+  }
   counters.importedCount += 1;
 }
 

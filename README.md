@@ -55,8 +55,15 @@ financas-app/
 * **Estatísticas Mensais & Anuais (Chart.js):**
   * Toggle entre **Custo Real** (desconta divisões devidas por terceiros, reembolsos e acertos de dívida) e **Fluxo de Caixa**.
   * Vistas **Mensal (12 meses por ano)**, **Anual (comparação entre anos)** e **Personalizada**, com gráfico misto (Receitas, Despesas e Poupança Líquida) e *drill-down* clicável na tabela para filtrar Despesas por Categoria.
+* **Tags & Regras 2.0 (v3):**
+  * Tags transversais (`#MBWAY`, `#Fixo`, `#Férias`, `#Reembolsável` por omissão) ligadas a movimentos e a regras; filtros por perfil/tag, ação em massa para adicionar tags e rankings no dashboard (top perfis/categorias/tags).
+  * Categorias com tipo `BOTH` (despesa e receita, ex.: Viagens) com migração segura e idempotente de bases de dados existentes.
+  * Regras de auto-categorização não-destrutivas que podem atribuir categoria, tipo, perfil e tags.
+* **Navegação v3 & Centro de Manutenção:**
+  * 4 destinos diários (Início, Movimentos, Perfis, Análise) + **Manutenção** (Importar & Quarentena, Limpeza & Automação, Estrutura, Backup); rotas antigas `/importar` e `/configuracoes` redirecionam para lá.
+  * Barra inferior mobile com botão rápido **+** para registar movimento e cartões de movimento em ecrãs pequenos.
 * **Backup em 1 Clique:**
-  * Exportação consistente a quente da base de dados SQLite (`financas-backup-YYYY-MM-DD.sqlite`) diretamente nas **Configurações**, opcionalmente **encriptada com passphrase** (`.sqlite.enc`, AES-256-GCM + scrypt).
+  * Exportação consistente a quente da base de dados SQLite (`financas-backup-YYYY-MM-DD.sqlite`) no **Centro de Manutenção**, opcionalmente **encriptada com passphrase** (`.sqlite.enc`, AES-256-GCM + scrypt).
 
 ---
 
