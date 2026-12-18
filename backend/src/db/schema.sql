@@ -13,22 +13,23 @@ CREATE TABLE IF NOT EXISTS accounts (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- 2. Categorias
+-- 2. Categorias (EXPENSE, INCOME ou BOTH)
 CREATE TABLE IF NOT EXISTS categories (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL UNIQUE,
-  type TEXT NOT NULL CHECK (type IN ('EXPENSE', 'INCOME')),
+  type TEXT NOT NULL CHECK (type IN ('EXPENSE', 'INCOME', 'BOTH')),
   color TEXT NOT NULL DEFAULT '#64748B',
   icon TEXT NOT NULL DEFAULT 'tag',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- 3. Regras de Auto-categorização
+-- 3. Regras de Auto-categorização 2.0 (Categoria + Tipo + Perfil + Tags)
 CREATE TABLE IF NOT EXISTS categorization_rules (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   keyword TEXT NOT NULL,
   match_type TEXT NOT NULL DEFAULT 'CONTAINS' CHECK (match_type IN ('CONTAINS', 'EXACT', 'STARTS_WITH')),
   category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+  person_id INTEGER REFERENCES people(id) ON DELETE SET NULL,
   auto_type TEXT CHECK (auto_type IN ('EXPENSE', 'INCOME', 'TRANSFER', 'REFUND', 'DEBT_SETTLEMENT')),
   account_id INTEGER REFERENCES accounts(id) ON DELETE CASCADE,
   priority INTEGER NOT NULL DEFAULT 10,
@@ -117,3 +118,28 @@ CREATE INDEX IF NOT EXISTS idx_quarantine_hash_status ON import_quarantine(exter
 CREATE INDEX IF NOT EXISTS idx_quarantine_account_status ON import_quarantine(account_id, status);
 CREATE INDEX IF NOT EXISTS idx_debts_person_status ON debts(person_id, status);
 CREATE INDEX IF NOT EXISTS idx_settlements_person ON debt_settlements(person_id);
+
+-- 9. Tags / Etiquetas (Dimensão transversal: #MBWAY, #Fixo, #Férias, etc.)
+CREATE TABLE IF NOT EXISTS tags (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE,
+  color TEXT NOT NULL DEFAULT '#6366F1',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 10. Ligação M:N entre Movimentos e Tags
+CREATE TABLE IF NOT EXISTS transaction_tags (
+  transaction_id INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+  tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+  PRIMARY KEY (transaction_id, tag_id)
+);
+
+-- 11. Ligação M:N entre Regras 2.0 e Tags
+CREATE TABLE IF NOT EXISTS categorization_rule_tags (
+  rule_id INTEGER NOT NULL REFERENCES categorization_rules(id) ON DELETE CASCADE,
+  tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+  PRIMARY KEY (rule_id, tag_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_transaction_tags_tag ON transaction_tags(tag_id);
+CREATE INDEX IF NOT EXISTS idx_rule_tags_tag ON categorization_rule_tags(tag_id);

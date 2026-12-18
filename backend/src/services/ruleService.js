@@ -1,8 +1,12 @@
 // Imports
+import { getDatabase } from '../db/database.js';
 import * as ruleRepo from '../repositories/ruleRepository.js';
 import * as categoryRepo from '../repositories/categoryRepository.js';
 import * as accountRepo from '../repositories/accountRepository.js';
+import * as personRepo from '../repositories/personRepository.js';
 import * as transactionRepo from '../repositories/transactionRepository.js';
+import * as tagRepo from '../repositories/tagRepository.js';
+import * as tagService from './tagService.js';
 import {
   createHttpError,
   requireEnum,
@@ -15,9 +19,12 @@ const MATCH_TYPES = ['CONTAINS', 'EXACT', 'STARTS_WITH'];
 const AUTO_TYPES = ['EXPENSE', 'INCOME', 'TRANSFER', 'REFUND', 'DEBT_SETTLEMENT'];
 
 // Helper Methods
-function assertRelationsExist(categoryId, accountId) {
+function assertRelationsExist(categoryId, personId, accountId) {
   if (categoryId !== null && categoryId !== undefined && !categoryRepo.findById(categoryId)) {
     throw createHttpError(400, 'A categoria indicada não existe.');
+  }
+  if (personId !== null && personId !== undefined && !personRepo.findById(personId)) {
+    throw createHttpError(400, 'O perfil (Pessoa/Entidade) indicado não existe.');
   }
   if (accountId !== null && accountId !== undefined && !accountRepo.findById(accountId)) {
     throw createHttpError(400, 'A conta indicada não existe.');
@@ -35,25 +42,40 @@ function doesTextMatchRule(description, rule) {
 
 // Validation
 function validateCreatePayload(payload) {
-  const categoryId = payload.category_id ?? null;
-  const accountId = payload.account_id ?? null;
-  assertRelationsExist(categoryId, accountId);
+  const categoryId = payload.category_id ? Number(payload.category_id) : null;
+  const personId = payload.person_id ? Number(payload.person_id) : null;
+  const accountId = payload.account_id ? Number(payload.account_id) : null;
+  const tagIds = payload.tag_ids !== undefined ? tagService.assertTagIdsExist(payload.tag_ids) : [];
+  assertRelationsExist(categoryId, personId, accountId);
 
   return {
     keyword: requireNonEmptyString(payload.keyword, 'keyword'),
     match_type: requireEnum(payload.match_type || 'CONTAINS', MATCH_TYPES, 'match_type'),
     category_id: categoryId,
+    person_id: personId,
     auto_type: payload.auto_type ? requireEnum(payload.auto_type, AUTO_TYPES, 'auto_type') : null,
     account_id: accountId,
     priority: payload.priority !== undefined ? requireInteger(payload.priority, 'priority') : 10,
-    is_active: payload.is_active !== undefined ? (payload.is_active ? 1 : 0) : 1
+    is_active: payload.is_active !== undefined ? (payload.is_active ? 1 : 0) : 1,
+    tag_ids: tagIds
   };
 }
 
 function validateUpdatePayload(existing, payload) {
-  const categoryId = payload.category_id !== undefined ? payload.category_id : existing.category_id;
-  const accountId = payload.account_id !== undefined ? payload.account_id : existing.account_id;
-  assertRelationsExist(categoryId, accountId);
+  const categoryId = payload.category_id !== undefined
+    ? (payload.category_id ? Number(payload.category_id) : null)
+    : existing.category_id;
+  const personId = payload.person_id !== undefined
+    ? (payload.person_id ? Number(payload.person_id) : null)
+    : existing.person_id;
+  const accountId = payload.account_id !== undefined
+    ? (payload.account_id ? Number(payload.account_id) : null)
+    : existing.account_id;
+  const tagIds = payload.tag_ids !== undefined
+    ? tagService.assertTagIdsExist(payload.tag_ids)
+    : undefined;
+
+  assertRelationsExist(categoryId, personId, accountId);
 
   return {
     keyword: payload.keyword !== undefined ? requireNonEmptyString(payload.keyword, 'keyword') : existing.keyword,
@@ -61,12 +83,14 @@ function validateUpdatePayload(existing, payload) {
       ? requireEnum(payload.match_type, MATCH_TYPES, 'match_type')
       : existing.match_type,
     category_id: categoryId,
+    person_id: personId,
     auto_type: payload.auto_type !== undefined
       ? (payload.auto_type ? requireEnum(payload.auto_type, AUTO_TYPES, 'auto_type') : null)
       : existing.auto_type,
     account_id: accountId,
     priority: payload.priority !== undefined ? requireInteger(payload.priority, 'priority') : existing.priority,
-    is_active: payload.is_active !== undefined ? (payload.is_active ? 1 : 0) : existing.is_active
+    is_active: payload.is_active !== undefined ? (payload.is_active ? 1 : 0) : existing.is_active,
+    tag_ids: tagIds
   };
 }
 
@@ -100,35 +124,71 @@ export function deleteRule(id) {
 
 export function matchRuleForMovement(description, accountId) {
   const activeRules = ruleRepo.findActive();
+  let categoryId = null;
+  let personId = null;
+  let autoType = null;
+  const tagIdSet = new Set();
 
+  // Regras 2.0: avalia todas as regras por prioridade, preenche o 1.º valor de cada campo e acumula tags
   for (const rule of activeRules) {
     const appliesToAccount = rule.account_id === null || rule.account_id === accountId;
-    if (appliesToAccount && doesTextMatchRule(description, rule)) {
-      return {
-        category_id: rule.category_id,
-        auto_type: rule.auto_type
-      };
+    if (!appliesToAccount || !doesTextMatchRule(description, rule)) continue;
+
+    if (categoryId === null && rule.category_id) categoryId = rule.category_id;
+    if (personId === null && rule.person_id) personId = rule.person_id;
+    if (autoType === null && rule.auto_type) autoType = rule.auto_type;
+
+    for (const tag of rule.tags || []) {
+      tagIdSet.add(tag.id);
     }
   }
 
-  return { category_id: null, auto_type: null };
+  return {
+    category_id: categoryId,
+    person_id: personId,
+    auto_type: autoType,
+    tag_ids: Array.from(tagIdSet)
+  };
 }
 
 export function applyRulesToUncategorized() {
-  const uncategorized = transactionRepo.findUncategorized();
-  let updatedCount = 0;
+  const transactions = transactionRepo.findAllForRulesApplication();
+  const db = getDatabase();
 
-  for (const tx of uncategorized) {
-    const match = matchRuleForMovement(tx.description, tx.account_id);
-    if (match.category_id || match.auto_type) {
-      transactionRepo.updateCategoryAndType(
-        tx.id,
-        match.category_id ?? tx.category_id,
-        match.auto_type ?? tx.type
-      );
-      updatedCount += 1;
+  return db.transaction(() => {
+    let updatedCount = 0;
+    let tagsAdded = 0;
+
+    for (const tx of transactions) {
+      const match = matchRuleForMovement(tx.description, tx.account_id);
+
+      // Modo não-destrutivo: preenche apenas campos vazios e acumula tags novas
+      const nextCategoryId = tx.category_id ?? match.category_id;
+      const nextPersonId = tx.person_id ?? match.person_id;
+      const canOverrideType = tx.type === 'EXPENSE' || tx.type === 'INCOME';
+      const nextType = canOverrideType && match.auto_type ? match.auto_type : tx.type;
+
+      const fieldsChanged =
+        nextCategoryId !== tx.category_id ||
+        nextPersonId !== tx.person_id ||
+        nextType !== tx.type;
+
+      if (fieldsChanged) {
+        transactionRepo.updateRuleTargets(tx.id, {
+          category_id: nextCategoryId,
+          person_id: nextPersonId,
+          type: nextType
+        });
+      }
+
+      const newlyAddedTags = tagRepo.addTagsToTransaction(tx.id, match.tag_ids);
+      tagsAdded += newlyAddedTags;
+
+      if (fieldsChanged || newlyAddedTags > 0) {
+        updatedCount += 1;
+      }
     }
-  }
 
-  return { checked: uncategorized.length, updated: updatedCount };
+    return { checked: transactions.length, updated: updatedCount, tagsAdded };
+  })();
 }

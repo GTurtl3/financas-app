@@ -1,5 +1,6 @@
 // Imports
 import { getDatabase } from '../db/database.js';
+import * as tagRepo from './tagRepository.js';
 
 // Helper Methods
 function buildStatsWhereClause({ startDate, endDate, accountIds }) {
@@ -26,25 +27,46 @@ function buildStatsWhereClause({ startDate, endDate, accountIds }) {
   };
 }
 
+// Helper Methods
+function hydrateTagsInChunks(rows, chunkSize = 500) {
+  if (rows.length === 0) return rows;
+  const fullMap = new Map();
+
+  for (let i = 0; i < rows.length; i += chunkSize) {
+    const ids = rows.slice(i, i + chunkSize).map((r) => r.id);
+    const chunkMap = tagRepo.findTagsForTransactions(ids);
+    for (const [txId, tags] of chunkMap.entries()) {
+      fullMap.set(txId, tags);
+    }
+  }
+
+  return rows.map((row) => ({ ...row, tags: fullMap.get(row.id) || [] }));
+}
+
 // Main Logic
 export function findTransactionsForStats(filters = {}) {
   const db = getDatabase();
   const { whereClause, params } = buildStatsWhereClause(filters);
 
-  return db.prepare(`
+  const rows = db.prepare(`
     SELECT
       t.id,
       t.account_id,
       t.category_id,
+      t.person_id,
       t.date,
       t.amount,
       t.type,
       t.linked_transaction_id,
       c.name AS category_name,
       c.color AS category_color,
+      c.type AS category_type,
+      p.name AS person_name,
+      p.type AS person_type,
       lt.category_id AS linked_category_id,
       lc.name AS linked_category_name,
       lc.color AS linked_category_color,
+      lc.type AS linked_category_type,
       COALESCE((
         SELECT SUM(d.amount)
         FROM debts d
@@ -52,27 +74,34 @@ export function findTransactionsForStats(filters = {}) {
       ), 0) AS owed_to_me_split
     FROM transactions t
     LEFT JOIN categories c ON c.id = t.category_id
+    LEFT JOIN people p ON p.id = t.person_id
     LEFT JOIN transactions lt ON lt.id = t.linked_transaction_id
     LEFT JOIN categories lc ON lc.id = lt.category_id
     ${whereClause}
     ORDER BY t.date ASC, t.id ASC
   `).all(...params);
+
+  return hydrateTagsInChunks(rows);
 }
 
 export function findRecentTransactions(limit = 8) {
   const db = getDatabase();
-  return db.prepare(`
+  const rows = db.prepare(`
     SELECT
       t.*,
       a.name AS account_name,
       c.name AS category_name,
-      c.color AS category_color
+      c.color AS category_color,
+      p.name AS person_name
     FROM transactions t
     JOIN accounts a ON a.id = t.account_id
     LEFT JOIN categories c ON c.id = t.category_id
+    LEFT JOIN people p ON p.id = t.person_id
     ORDER BY t.date DESC, t.id DESC
     LIMIT ?
   `).all(limit);
+
+  return hydrateTagsInChunks(rows);
 }
 
 export function countUncategorizedTransactions() {

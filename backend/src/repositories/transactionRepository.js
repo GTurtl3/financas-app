@@ -1,5 +1,6 @@
 // Imports
 import { getDatabase } from '../db/database.js';
+import * as tagRepo from './tagRepository.js';
 
 // Variables
 const SORT_COLUMN_MAP = {
@@ -33,6 +34,10 @@ function buildFilterClause(filters) {
   if (filters.personId) {
     conditions.push('t.person_id = ?');
     params.push(filters.personId);
+  }
+  if (filters.tagId) {
+    conditions.push('EXISTS (SELECT 1 FROM transaction_tags tt WHERE tt.transaction_id = t.id AND tt.tag_id = ?)');
+    params.push(filters.tagId);
   }
   if (filters.type) {
     conditions.push('t.type = ?');
@@ -87,12 +92,15 @@ export function findAll(filters = {}, { limit = 50, offset = 0, sortBy = 'date',
     ${whereClause}
   `).get(...params);
 
-  return { items, total: countRow.total };
+  const tagMap = tagRepo.findTagsForTransactions(items.map((tx) => tx.id));
+  const hydratedItems = items.map((tx) => ({ ...tx, tags: tagMap.get(tx.id) || [] }));
+
+  return { items: hydratedItems, total: countRow.total };
 }
 
 export function findById(id) {
   const db = getDatabase();
-  return db.prepare(`
+  const tx = db.prepare(`
     SELECT
       t.*,
       a.name AS account_name,
@@ -105,11 +113,15 @@ export function findById(id) {
     LEFT JOIN people p ON p.id = t.person_id
     WHERE t.id = ?
   `).get(id);
+
+  if (!tx) return null;
+  const tagMap = tagRepo.findTagsForTransactions([tx.id]);
+  return { ...tx, tags: tagMap.get(tx.id) || [] };
 }
 
 export function findByPersonId(personId) {
   const db = getDatabase();
-  return db.prepare(`
+  const items = db.prepare(`
     SELECT
       t.*,
       a.name AS account_name,
@@ -121,6 +133,9 @@ export function findByPersonId(personId) {
     WHERE t.person_id = ?
     ORDER BY t.date DESC, t.id DESC
   `).all(personId);
+
+  const tagMap = tagRepo.findTagsForTransactions(items.map((tx) => tx.id));
+  return items.map((tx) => ({ ...tx, tags: tagMap.get(tx.id) || [] }));
 }
 
 export function findTransactionsWithoutPerson() {
@@ -311,6 +326,23 @@ export function updateCategoryAndType(id, categoryId, type) {
   db.prepare(`
     UPDATE transactions SET category_id = ?, type = ? WHERE id = ?
   `).run(categoryId, type, id);
+}
+
+export function findAllForRulesApplication() {
+  const db = getDatabase();
+  return db.prepare(`
+    SELECT id, account_id, category_id, person_id, description, type
+    FROM transactions
+  `).all();
+}
+
+export function updateRuleTargets(id, { category_id, person_id, type }) {
+  const db = getDatabase();
+  db.prepare(`
+    UPDATE transactions
+    SET category_id = ?, person_id = ?, type = ?
+    WHERE id = ?
+  `).run(category_id, person_id, type, id);
 }
 
 export function updateType(id, type) {

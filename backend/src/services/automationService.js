@@ -4,6 +4,7 @@ import * as categoryRepo from '../repositories/categoryRepository.js';
 import * as transactionRepo from '../repositories/transactionRepository.js';
 import * as personRepo from '../repositories/personRepository.js';
 import * as ruleService from './ruleService.js';
+import * as tagRepo from '../repositories/tagRepository.js';
 import * as personService from './personService.js';
 import * as transactionService from './transactionService.js';
 
@@ -218,16 +219,32 @@ function autoLinkTransactionsToProfiles() {
   })();
 }
 
+function autoTagMbWayMovements() {
+  const mbwayTag = tagRepo.findByNameCaseInsensitive('MBWAY');
+  if (!mbwayTag) return 0;
+
+  const db = getDatabase();
+  const mbwayRows = db.prepare(`
+    SELECT id FROM transactions
+    WHERE LOWER(description) LIKE '%mb way%' OR LOWER(description) LIKE '%mbway%'
+  `).all();
+
+  if (mbwayRows.length === 0) return 0;
+  return tagRepo.addTagsToTransactionsBulk(mbwayRows.map((r) => r.id), [mbwayTag.id]);
+}
+
 // Main Logic
 export function autoOrganize() {
   const rulesSummary = ruleService.applyRulesToUncategorized();
   const autoCategorized = autoCategorizeCommonEntities();
   const profilesCreated = autoCreateDetectedPeople();
   const transactionsLinkedToProfiles = autoLinkTransactionsToProfiles();
+  const mbwayTagsAdded = autoTagMbWayMovements();
   const transferResult = transactionService.autoLinkTransferPairs();
 
   return {
     rulesApplied: rulesSummary.updated,
+    tagsAdded: (rulesSummary.tagsAdded || 0) + mbwayTagsAdded,
     autoCategorized,
     profilesCreated,
     transactionsLinkedToProfiles,

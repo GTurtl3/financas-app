@@ -2,19 +2,19 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import DashboardView from '../views/DashboardView.vue';
 import TransactionsView from '../views/TransactionsView.vue';
-import ImportQuarantineView from '../views/ImportQuarantineView.vue';
 import PeopleDebtsView from '../views/PeopleDebtsView.vue';
 import StatsView from '../views/StatsView.vue';
-import SettingsView from '../views/SettingsView.vue';
+import MaintenanceView from '../views/MaintenanceView.vue';
 
 // Variables
 const routes = [
-  { path: '/', name: 'dashboard', component: DashboardView },
-  { path: '/movimentos', name: 'transactions', component: TransactionsView },
-  { path: '/importar', name: 'import', component: ImportQuarantineView },
-  { path: '/pessoas', name: 'people', component: PeopleDebtsView },
-  { path: '/estatisticas', name: 'stats', component: StatsView },
-  { path: '/configuracoes', name: 'settings', component: SettingsView }
+  { path: '/', name: 'dashboard', component: DashboardView, meta: { title: 'Início' } },
+  { path: '/movimentos', name: 'transactions', component: TransactionsView, meta: { title: 'Movimentos' } },
+  { path: '/pessoas', name: 'people', component: PeopleDebtsView, meta: { title: 'Perfis' } },
+  { path: '/estatisticas', name: 'stats', component: StatsView, meta: { title: 'Análise' } },
+  { path: '/manutencao', name: 'maintenance', component: MaintenanceView, meta: { title: 'Manutenção' } },
+  { path: '/importar', redirect: { path: '/manutencao', query: { tab: 'IMPORT' } } },
+  { path: '/configuracoes', redirect: { path: '/manutencao', query: { tab: 'STRUCTURE' } } }
 ];
 
 // Main Logic

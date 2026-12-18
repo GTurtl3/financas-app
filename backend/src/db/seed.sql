@@ -13,7 +13,7 @@ INSERT OR IGNORE INTO categories (name, type, color, icon) VALUES
   ('Saúde', 'EXPENSE', '#EF4444', 'heart-pulse'),
   ('Lazer & Subscrições', 'EXPENSE', '#EC4899', 'film'),
   ('Compras', 'EXPENSE', '#06B6D4', 'shopping-bag'),
-  ('Viagens', 'EXPENSE', '#14B8A6', 'plane'),
+  ('Viagens', 'BOTH', '#14B8A6', 'plane'),
   ('Outros (Despesa)', 'EXPENSE', '#64748B', 'tag');
 
 -- Categorias Base de Receita
@@ -21,3 +21,10 @@ INSERT OR IGNORE INTO categories (name, type, color, icon) VALUES
   ('Salário', 'INCOME', '#22C55E', 'briefcase'),
   ('Rendimentos Extra', 'INCOME', '#84CC16', 'trending-up'),
   ('Outros (Receita)', 'INCOME', '#64748B', 'plus-circle');
+
+-- Tags Iniciais Base (sem '#' guardado na BD)
+INSERT OR IGNORE INTO tags (name, color) VALUES
+  ('MBWAY', '#EF4444'),
+  ('Fixo', '#3B82F6'),
+  ('Férias', '#14B8A6'),
+  ('Reembolsável', '#F59E0B');

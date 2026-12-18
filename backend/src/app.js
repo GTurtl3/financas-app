@@ -13,6 +13,7 @@ import debtRoutes from './routes/debtRoutes.js';
 import statsRoutes from './routes/statsRoutes.js';
 import backupRoutes from './routes/backupRoutes.js';
 import automationRoutes from './routes/automationRoutes.js';
+import tagRoutes from './routes/tagRoutes.js';
 import { createLocalAccessGuard } from './middleware/localAccessGuard.js';
 
 // Helper Methods
@@ -47,6 +48,7 @@ function registerRoutes(app) {
   app.use('/api/stats', statsRoutes);
   app.use('/api/backup', backupRoutes);
   app.use('/api/automation', automationRoutes);
+  app.use('/api/tags', tagRoutes);
 }
 
 function registerErrorHandlers(app) {

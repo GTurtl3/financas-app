@@ -9,7 +9,9 @@ const props = defineProps({
   open: { type: Boolean, default: false },
   transaction: { type: Object, default: null },
   accounts: { type: Array, default: () => [] },
-  categories: { type: Array, default: () => [] }
+  categories: { type: Array, default: () => [] },
+  people: { type: Array, default: () => [] },
+  tags: { type: Array, default: () => [] }
 });
 
 const emit = defineEmits(['close', 'save']);
@@ -20,6 +22,8 @@ const errorMessage = ref('');
 const form = reactive({
   account_id: '',
   category_id: '',
+  person_id: '',
+  tag_ids: [],
   date: `${getCurrentYearMonth()}-01`,
   amountEuros: '',
   direction: 'OUT',
@@ -29,11 +33,21 @@ const form = reactive({
 });
 
 // Helper Methods
+function toggleTagId(tagId) {
+  if (form.tag_ids.includes(tagId)) {
+    form.tag_ids = form.tag_ids.filter((id) => id !== tagId);
+  } else {
+    form.tag_ids = [...form.tag_ids, tagId];
+  }
+}
+
 function resetForm() {
   errorMessage.value = '';
   if (props.transaction) {
     form.account_id = props.transaction.account_id;
     form.category_id = props.transaction.category_id ?? '';
+    form.person_id = props.transaction.person_id ?? '';
+    form.tag_ids = (props.transaction.tags || []).map((t) => t.id);
     form.date = props.transaction.date;
     form.amountEuros = centsToEuroInput(Math.abs(props.transaction.amount));
     form.direction = props.transaction.amount < 0 ? 'OUT' : 'IN';
@@ -43,6 +57,8 @@ function resetForm() {
   } else {
     form.account_id = props.accounts[0]?.id || '';
     form.category_id = '';
+    form.person_id = '';
+    form.tag_ids = [];
     form.date = new Date().toISOString().slice(0, 10);
     form.amountEuros = '';
     form.direction = 'OUT';
@@ -67,17 +83,26 @@ function handleSubmit() {
   }
 
   const signedAmount = form.direction === 'OUT' ? -Math.abs(cents) : Math.abs(cents);
+  const payload = {
+    account_id: Number(form.account_id),
+    category_id: form.category_id ? Number(form.category_id) : null,
+    date: form.date,
+    amount: signedAmount,
+    description: form.description.trim(),
+    type: form.type,
+    notes: form.notes.trim() || null
+  };
+
+  if (props.people.length > 0) {
+    payload.person_id = form.person_id ? Number(form.person_id) : null;
+  }
+  if (props.tags.length > 0) {
+    payload.tag_ids = form.tag_ids;
+  }
+
   emit('save', {
     id: props.transaction?.id || null,
-    payload: {
-      account_id: Number(form.account_id),
-      category_id: form.category_id ? Number(form.category_id) : null,
-      date: form.date,
-      amount: signedAmount,
-      description: form.description.trim(),
-      type: form.type,
-      notes: form.notes.trim() || null
-    }
+    payload
   });
 }
 
@@ -150,6 +175,33 @@ watch(() => props.open, (isOpen) => {
             <option value="">Sem categoria (aplicar regras automáticas ao criar)</option>
             <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
           </select>
+        </div>
+
+        <div v-if="people.length > 0">
+          <label for="tx-person" class="block text-xs font-medium text-muted mb-1">Perfil (Pessoa / Entidade — opcional)</label>
+          <select id="tx-person" v-model="form.person_id" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface">
+            <option value="">Sem perfil associado</option>
+            <option v-for="p in people" :key="p.id" :value="p.id">{{ p.name }}</option>
+          </select>
+        </div>
+
+        <div v-if="tags.length > 0">
+          <span class="block text-xs font-medium text-muted mb-1.5">Tags</span>
+          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Tags do movimento">
+            <button
+              v-for="tag in tags"
+              :key="tag.id"
+              type="button"
+              :aria-pressed="form.tag_ids.includes(tag.id)"
+              class="min-h-[40px] px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors"
+              :class="form.tag_ids.includes(tag.id)
+                ? 'bg-inkbtn text-inkbtn-ink border-inkbtn'
+                : 'bg-surface text-ink-2 border-line-strong hover:bg-surface-2'"
+              @click="toggleTagId(tag.id)"
+            >
+              #{{ tag.name }}
+            </button>
+          </div>
         </div>
 
         <div>
