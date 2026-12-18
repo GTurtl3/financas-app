@@ -34,6 +34,7 @@ test('backend serve frontend compilado e fallback SPA sem engolir /api', async (
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'financas-static-'));
   fs.writeFileSync(path.join(dir, 'index.html'), '<h1>Finanças</h1>');
   process.env.STATIC_DIR = dir;
+  process.env.AUTH_DISABLED = '1';
   const server = createApp().listen(0, '127.0.0.1');
   try {
     await new Promise((resolve) => server.once('listening', resolve));
@@ -48,6 +49,7 @@ test('backend serve frontend compilado e fallback SPA sem engolir /api', async (
     assert.match((await api404.json()).error, /não encontrado/i);
   } finally {
     delete process.env.STATIC_DIR;
+    delete process.env.AUTH_DISABLED;
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });
   }

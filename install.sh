@@ -42,6 +42,8 @@ services:
       API_TOKEN: "${API_TOKEN:-}"
       BACKUP_PASSPHRASE: "${BACKUP_PASSPHRASE:-}"
       ALLOWED_HOSTS: "${ALLOWED_HOSTS:-}"
+      ALLOWED_ORIGIN: "${ALLOWED_ORIGIN:-}"
+      TRUST_PROXY: "${TRUST_PROXY:-}"
       CORS_ORIGIN: "${CORS_ORIGIN:-http://localhost:3001}"
 volumes:
   financas-data:
@@ -60,7 +62,8 @@ echo "A esperar a app ficar pronta..."
 for i in $(seq 1 45); do
   if curl -fsS http://localhost:3001/api/health >/dev/null 2>&1; then
     echo "Pronto! http://localhost:3001"
-    (command -v xdg-open >/dev/null && xdg-open http://localhost:3001) || (command -v open >/dev/null && open http://localhost:3001) || true
+    BOOT_URL="$(docker exec financas-app node scripts/bootstrap-url.mjs 2>/dev/null || echo http://localhost:3001)"
+    (command -v xdg-open >/dev/null && xdg-open "$BOOT_URL") || (command -v open >/dev/null && open "$BOOT_URL") || true
     echo "Atualizar no futuro: corre este instalador outra vez (dados ficam)."
     exit 0
   fi

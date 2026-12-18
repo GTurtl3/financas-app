@@ -27,6 +27,9 @@ import loanRoutes from './routes/loanRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
 import { createLocalAccessGuard, parseAllowedHosts } from './middleware/localAccessGuard.js';
 import { createRateLimiter } from './middleware/rateLimit.js';
+import { createLocalAuth } from './auth/localAuth.js';
+import { createAuthRouter } from './routes/authRoutes.js';
+import { resolveDatabasePath } from './db/database.js';
 import { modules, listModules, API_VERSION } from './modules/registry.js';
 
 // Helper Methods
@@ -38,20 +41,37 @@ function resolveStrictCorsOrigin() {
   return origin;
 }
 
-function configureMiddleware(app) {
+function configureMiddleware(app, auth) {
   const allowedOrigin = resolveStrictCorsOrigin();
+  const extraOrigin = (process.env.ALLOWED_ORIGIN || '').trim();
+  if (extraOrigin === '*') {
+    throw new Error('Configuração insegura: ALLOWED_ORIGIN não pode ser "*".');
+  }
+  const origins = extraOrigin ? [allowedOrigin, extraOrigin] : [allowedOrigin];
+  if (process.env.TRUST_PROXY === 'loopback') app.set('trust proxy', 'loopback');
   app.use(helmet());
   app.use(createLocalAccessGuard({
-    configuredOrigin: allowedOrigin,
+    configuredOrigin: origins,
     apiToken: process.env.API_TOKEN || '',
     allowedHosts: parseAllowedHosts(process.env.ALLOWED_HOSTS || '')
   }));
-  app.use(cors({ origin: allowedOrigin }));
+  app.use(cors({ origin: origins, credentials: true }));
   app.use(express.json({ limit: '1mb' }));
-  // Preparado para a autenticação local (PR4): /auth nasce já com limite estrito.
   const authLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 20 });
   app.use('/api/auth', authLimiter);
   app.use('/api/v1/auth', authLimiter);
+  app.use('/auth/bootstrap', authLimiter);
+  // Bootstrap do launcher: código de uso único (60s) -> cookie de sessão.
+  app.get('/auth/bootstrap', (req, res) => {
+    if (auth.disabled || auth.redeemBootstrap(req, res, req.query.code)) {
+      return res.redirect('/');
+    }
+    return res.status(401).json({ error: 'Código de arranque inválido ou expirado. Abre a app pelo launcher outra vez.' });
+  });
+  const authRouter = createAuthRouter(auth);
+  app.use('/api/auth', authRouter);
+  app.use(`/api/${API_VERSION}/auth`, authRouter);
+  app.use('/api', auth.requireAuth);
 }
 
 const routersByName = {
@@ -105,9 +125,16 @@ function registerErrorHandlers(app) {
 }
 
 // Main Logic
-export function createApp() {
+export function createApp(options = {}) {
   const app = express();
-  configureMiddleware(app);
+  const auth = createLocalAuth({
+    databasePath: resolveDatabasePath(),
+    disabled: process.env.AUTH_DISABLED === '1',
+    apiToken: process.env.API_TOKEN || '',
+    ...options.auth
+  });
+  app.locals.auth = auth;
+  configureMiddleware(app, auth);
   registerRoutes(app);
   registerStaticFrontend(app);
   registerErrorHandlers(app);

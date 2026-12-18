@@ -19,3 +19,5 @@ backups
 *.sqlite.enc
 backup.key
 financas-kit-recuperacao.json
+instance.secret
+auth-settings.json

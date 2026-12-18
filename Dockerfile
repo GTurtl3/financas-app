@@ -10,6 +10,9 @@ COPY frontend/ ./
 RUN npm run build
 
 FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS backend-deps
+# Ferramentas de compilação só neste stage: se faltar prebuild do
+# better-sqlite3 para a arquitetura/Node, compila aqui; runtime fica slim.
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 WORKDIR /build/backend
 COPY backend/package.json backend/package-lock.json ./
 RUN npm ci --omit=dev
