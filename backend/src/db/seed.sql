@@ -1,7 +1,7 @@
--- Contas Iniciais Base
+-- Conta inicial base. Bancos NÃO são pré-criados: a conta é detetada a
+-- partir do extrato importado e criada com confirmação do utilizador.
+-- (BDs existentes nunca são alteradas por este seed.)
 INSERT OR IGNORE INTO accounts (name, type, parser_type, initial_balance) VALUES
-  ('Santander', 'BANK', 'SANTANDER', 0),
-  ('Revolut', 'REVOLUT', 'REVOLUT', 0),
   ('Dinheiro', 'CASH', 'MANUAL', 0);
 
 -- Categorias Base de Despesa

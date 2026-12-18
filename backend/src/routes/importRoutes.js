@@ -16,19 +16,27 @@ const ALLOWED_EXTENSIONS = ['.csv', '.tsv', '.txt', '.xls', '.xlsx', '.ofx', '.q
 function validateUploadedFile(req, file, cb) {
   const ext = path.extname(file.originalname || '').toLowerCase();
   if (!ALLOWED_EXTENSIONS.includes(ext)) {
-    return cb(createHttpError(400, 'Formato de ficheiro inválido. Permitidos: CSV/TSV, XLS/XLSX, OFX/QFX, QIF, MT940 (PDF só pré-visualização assistida).'));
+    return cb(createHttpError(400, 'Formato de ficheiro inválido. Permitidos: CSV/TSV, XLS/XLSX, OFX/QFX, QIF, MT940 e PDF Santander.'));
   }
   return cb(null, true);
 }
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_FILE_SIZE_BYTES, files: 1, fields: 20, fieldSize: 64 * 1024 },
+  limits: { fileSize: MAX_FILE_SIZE_BYTES, files: importLimits().maxFiles, fields: 20, fieldSize: 64 * 1024 },
   fileFilter: validateUploadedFile
 });
+const uploadFields = upload.fields([
+  { name: 'file', maxCount: 1 },
+  { name: 'files', maxCount: importLimits().maxFiles }
+]);
 
 function handleStatementUpload(req, res, next) {
-  upload.single('file')(req, res, (err) => {
+  uploadFields(req, res, (err) => {
+    if (!err) {
+      req.files = [...(req.files?.file || []), ...(req.files?.files || [])];
+      req.file = req.files[0] || null;
+    }
     if (!err) return next();
     if (err instanceof multer.MulterError) {
       if (err.code === 'LIMIT_FILE_SIZE') {
@@ -45,6 +53,8 @@ const uploadLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 30 });
 const previewLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 60 });
 router.post('/upload', uploadLimiter, handleStatementUpload, importController.uploadStatement);
 router.post('/preview', previewLimiter, handleStatementUpload, importController.previewStatement);
+router.post('/upload-batch', uploadLimiter, handleStatementUpload, importController.uploadBatch);
+router.post('/preview-batch', previewLimiter, handleStatementUpload, importController.previewBatch);
 router.get('/profiles', importController.getProfiles);
 router.post('/profiles', importController.createProfile);
 router.delete('/profiles/:id', importController.removeProfile);

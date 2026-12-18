@@ -13,7 +13,7 @@ test('património: resumo, itens, snapshot upsert e migração idempotente', () 
     import { initDatabase } from './src/db/database.js';
     import * as nw from './src/services/netWorthService.js';
     const db = initDatabase();
-    db.prepare("UPDATE accounts SET initial_balance = 100000 WHERE parser_type='SANTANDER'").run();
+    db.prepare("INSERT INTO accounts (name, type, parser_type, initial_balance) VALUES ('Banco Teste', 'BANK', 'GENERIC', 100000)").run();
     nw.createItem({ name: 'Carro exemplo', kind: 'ASSET', category: 'VEHICLE', value_cents: 500000 });
     nw.createItem({ name: 'Divida exemplo', kind: 'LIABILITY', value_cents: 20000 });
     const person = db.prepare("INSERT INTO people (name) VALUES ('Pessoa Exemplo')").run();

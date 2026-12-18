@@ -99,3 +99,33 @@ export function bulkResolve(req, res, next) {
 export function getRuleSuggestions(req, res, next) {
   try { res.json(importService.suggestRules()); } catch (error) { next(error); }
 }
+
+function batchFiles(req) {
+  const files = req.files?.length ? req.files : (req.file ? [req.file] : []);
+  if (!files.length) throw createHttpError(400, 'Nenhum ficheiro foi enviado.');
+  return files.map((f) => ({ fileBuffer: f.buffer, originalName: f.originalname }));
+}
+
+export async function previewBatch(req, res, next) {
+  try {
+    res.json(await importService.previewBatchAsync({
+      files: batchFiles(req),
+      mapping: parseMapping(req.body.mapping),
+      profileId: req.body.profile_id || null
+    }));
+  } catch (error) { next(error); }
+}
+
+export async function uploadBatch(req, res, next) {
+  try {
+    const accountId = req.body.account_id ? requirePositiveInteger(Number(req.body.account_id), 'account_id') : null;
+    const summary = await importService.importBatchAsync({
+      accountId,
+      files: batchFiles(req),
+      mapping: parseMapping(req.body.mapping),
+      profileId: req.body.profile_id || null,
+      createDetectedAccount: req.body.create_detected_account === '1' || req.body.create_detected_account === 'true'
+    });
+    res.status(201).json(summary);
+  } catch (error) { next(error); }
+}
