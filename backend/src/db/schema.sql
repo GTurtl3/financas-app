@@ -292,3 +292,30 @@ CREATE TABLE IF NOT EXISTS investment_dividends (
   notes TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- 20. Empréstimos/créditos + pagamentos (ligáveis a movimentos)
+CREATE TABLE IF NOT EXISTS loans (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  principal_cents INTEGER NOT NULL CHECK (principal_cents > 0),
+  annual_rate_bps INTEGER NOT NULL DEFAULT 0 CHECK (annual_rate_bps >= 0),
+  term_months INTEGER NOT NULL CHECK (term_months > 0),
+  start_date TEXT NOT NULL,
+  account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+  notes TEXT,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS loan_payments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  loan_id INTEGER NOT NULL REFERENCES loans(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+  principal_cents INTEGER NOT NULL DEFAULT 0,
+  interest_cents INTEGER NOT NULL DEFAULT 0,
+  transaction_id INTEGER REFERENCES transactions(id) ON DELETE SET NULL,
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_loan_payments_loan ON loan_payments(loan_id, date);
