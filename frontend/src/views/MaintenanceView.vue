@@ -31,6 +31,10 @@ const tags = ref([]);
 const people = ref([]);
 const downloadingBackup = ref(false);
 const backupPassphrase = ref('');
+const autoBackup = ref(null);
+const restoreFile = ref(null);
+const restorePassphrase = ref('');
+const auditEntries = ref([]);
 const errorMessage = ref('');
 const successMessage = ref('');
 
@@ -71,6 +75,43 @@ async function loadStructureData() {
   }
 }
 
+async function loadBackupTab() {
+  autoBackup.value = await backupService.getSettings().catch(() => null);
+  auditEntries.value = await backupService.getAudit().catch(() => []);
+}
+async function saveAutoBackup() {
+  try {
+    autoBackup.value = await backupService.updateSettings({
+      enabled: autoBackup.value.enabled,
+      interval_hours: autoBackup.value.interval_hours
+    });
+    showSuccess('Definições de backup automático guardadas.');
+  } catch (error) { showError(error.message); }
+}
+async function runBackupNow() {
+  try {
+    const result = await backupService.runNow();
+    showSuccess(`Backup criado: ${result.filename}${result.encrypted ? ' (encriptado)' : ' (em claro)'}.`);
+    await loadBackupTab();
+  } catch (error) { showError(error.message); }
+}
+async function handleRestore() {
+  if (!restoreFile.value) return;
+  if (!window.confirm('Restaurar substitui a base de dados atual (é criado um backup pré-restauro). Continuar?')) return;
+  try {
+    await backupService.restore(restoreFile.value, restorePassphrase.value);
+    restorePassphrase.value = '';
+    showSuccess('Base de dados restaurada. Recarrega a página.');
+    await loadBackupTab();
+  } catch (error) { showError(error.message); }
+}
+async function undoEntry(entry) {
+  try {
+    await backupService.undoAudit(entry.id);
+    showSuccess('Ação desfeita.');
+    await loadBackupTab();
+  } catch (error) { showError(error.message); }
+}
 async function handleDownloadBackup() {
   downloadingBackup.value = true;
   try {
@@ -85,7 +126,7 @@ async function handleDownloadBackup() {
 }
 
 // Lifecycle
-onMounted(loadStructureData);
+onMounted(() => { loadStructureData(); loadBackupTab(); });
 watch(() => route.query.tab, (nextTab) => {
   if (ALLOWED_TABS.includes(nextTab)) {
     activeTab.value = nextTab;
@@ -290,6 +331,51 @@ watch(() => route.query.tab, (nextTab) => {
           {{ downloadingBackup ? 'A gerar backup...' : backupPassphrase ? 'Descarregar Backup Encriptado' : 'Descarregar Backup (.sqlite)' }}
         </button>
       </div>
+
+      <section v-if="autoBackup" class="border-t border-line pt-4" aria-labelledby="auto-backup-titulo">
+        <h3 id="auto-backup-titulo" class="text-sm font-bold text-ink">Backup automático</h3>
+        <p class="text-sm text-muted mt-1">{{ autoBackup.note }} Corre enquanto o servidor estiver ligado; guarda os 10 mais recentes na pasta backups junto à BD.</p>
+        <div class="mt-3 flex flex-wrap items-end gap-3">
+          <label class="flex min-h-[44px] items-center gap-2 text-sm text-ink">
+            <input v-model="autoBackup.enabled" type="checkbox" class="h-5 w-5" />
+            Ativo
+          </label>
+          <div>
+            <label for="auto-backup-interval" class="mb-1 block text-xs font-medium text-ink-2">Intervalo (horas)</label>
+            <input id="auto-backup-interval" v-model.number="autoBackup.interval_hours" type="number" min="1" max="720" class="min-h-[44px] w-28 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
+          </div>
+          <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="saveAutoBackup">Guardar</button>
+          <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="runBackupNow">Fazer backup agora</button>
+          <span v-if="autoBackup.last_run_at" class="text-xs text-muted">Último: {{ new Date(autoBackup.last_run_at).toLocaleString('pt-PT') }}</span>
+        </div>
+      </section>
+
+      <section class="border-t border-line pt-4" aria-labelledby="restauro-titulo">
+        <h3 id="restauro-titulo" class="text-sm font-bold text-ink">Restauro</h3>
+        <p class="text-sm text-muted mt-1">Substitui a base de dados atual pelo ficheiro escolhido (.sqlite ou .sqlite.enc). Antes, é criado automaticamente um backup pré-restauro.</p>
+        <div class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div class="flex-1">
+            <label for="restore-file" class="mb-1 block text-xs font-medium text-ink-2">Ficheiro de backup</label>
+            <input id="restore-file" type="file" accept=".sqlite,.enc" class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" @change="restoreFile = $event.target.files[0] || null" />
+          </div>
+          <div class="flex-1">
+            <label for="restore-passphrase" class="mb-1 block text-xs font-medium text-ink-2">Passphrase (se encriptado)</label>
+            <input id="restore-passphrase" v-model="restorePassphrase" type="password" autocomplete="current-password" class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
+          </div>
+          <button type="button" :disabled="!restoreFile" class="min-h-[44px] rounded-lg bg-negative px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50" @click="handleRestore">Restaurar</button>
+        </div>
+      </section>
+
+      <section class="border-t border-line pt-4" aria-labelledby="auditoria-titulo">
+        <h3 id="auditoria-titulo" class="text-sm font-bold text-ink">Registo de auditoria local</h3>
+        <p v-if="!auditEntries.length" class="text-sm text-muted mt-1">Sem registos ainda.</p>
+        <ul v-else class="mt-2 space-y-2">
+          <li v-for="entry in auditEntries" :key="entry.id" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3 text-sm">
+            <span class="text-ink">{{ entry.action }} <span class="text-muted">· {{ entry.created_at }}</span></span>
+            <button v-if="entry.undoable" type="button" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface-2" @click="undoEntry(entry)">Desfazer eliminação</button>
+          </li>
+        </ul>
+      </section>
     </div>
   </div>
 </template>
