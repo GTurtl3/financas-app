@@ -6,13 +6,15 @@ import { CheckSquare, X } from 'lucide-vue-next';
 // Props & Emits
 defineProps({
   selectedCount: { type: Number, required: true },
-  categories: { type: Array, default: () => [] }
+  categories: { type: Array, default: () => [] },
+  tags: { type: Array, default: () => [] }
 });
-const emit = defineEmits(['apply-category', 'apply-type', 'clear']);
+const emit = defineEmits(['apply-category', 'apply-type', 'apply-tag', 'clear']);
 
 // Variables
 const bulkCategoryId = ref('');
 const bulkType = ref('');
+const bulkTagId = ref('');
 
 // Main Logic
 function submitCategory() {
@@ -27,6 +29,13 @@ function submitType() {
   emit('apply-type', bulkType.value);
   bulkType.value = '';
 }
+
+function submitTag() {
+  if (!bulkTagId.value) return;
+  emit('apply-tag', Number(bulkTagId.value));
+  bulkTagId.value = '';
+}
+
 </script>
 
 <template>
@@ -43,6 +52,7 @@ function submitType() {
       <div class="flex items-center gap-1.5">
         <select
           v-model="bulkCategoryId"
+          aria-label="Categoria a aplicar em massa"
           class="rounded-lg border border-line-strong bg-inkbtn-hover px-2.5 py-1.5 text-xs text-inkbtn-ink focus:outline-none"
         >
           <option value="">Escolher categoria...</option>
@@ -62,6 +72,7 @@ function submitType() {
       <div class="flex items-center gap-1.5">
         <select
           v-model="bulkType"
+          aria-label="Tipo a aplicar em massa"
           class="rounded-lg border border-line-strong bg-inkbtn-hover px-2.5 py-1.5 text-xs text-inkbtn-ink focus:outline-none"
         >
           <option value="">Alterar tipo...</option>
@@ -78,6 +89,25 @@ function submitType() {
           @click="submitType"
         >
           Aplicar Tipo
+        </button>
+      </div>
+
+      <div v-if="tags.length > 0" class="flex items-center gap-1.5">
+        <select
+          v-model="bulkTagId"
+          aria-label="Tag a adicionar em massa"
+          class="rounded-lg border border-sidebar-line bg-sidebar-hover px-2.5 py-1.5 text-xs text-sidebar-ink focus:outline-none"
+        >
+          <option value="">Adicionar tag...</option>
+          <option v-for="t in tags" :key="t.id" :value="t.id">#{{ t.name }}</option>
+        </select>
+        <button
+          type="button"
+          :disabled="!bulkTagId"
+          class="rounded-lg bg-info px-3 py-1.5 text-xs font-semibold text-info-solid-ink hover:opacity-90 disabled:opacity-40"
+          @click="submitTag"
+        >
+          + Tag
         </button>
       </div>
 

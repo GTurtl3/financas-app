@@ -1,14 +1,30 @@
 <script setup>
 // Imports
-import { onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
+import { Settings } from 'lucide-vue-next';
 import AppSidebar from './AppSidebar.vue';
-import { navItems } from './navItems.js';
+import MobileBottomNav from './MobileBottomNav.vue';
+import TransactionFormModal from '../transactions/TransactionFormModal.vue';
 import { importService } from '../../services/importService.js';
+import { accountService } from '../../services/accountService.js';
+import { categoryService } from '../../services/categoryService.js';
+import { transactionService } from '../../services/transactionService.js';
+import { personService } from '../../services/personService.js';
+import { tagService } from '../../services/tagService.js';
 
 // Variables
 const route = useRoute();
 const quarantineCount = ref(0);
+const showQuickAddModal = ref(false);
+const quickAccounts = ref([]);
+const quickCategories = ref([]);
+const quickPeople = ref([]);
+const quickTags = ref([]);
+const quickToast = ref('');
+let quickToastTimer = null;
+
+const pageTitle = computed(() => route.meta?.title || 'FinançasApp');
 
 // Helper Methods
 async function refreshQuarantineCount() {
@@ -20,8 +36,31 @@ async function refreshQuarantineCount() {
   }
 }
 
-function isActive(path) {
-  return route.path === path;
+async function openQuickAdd() {
+  try {
+    const [accs, cats, ppl, tgs] = await Promise.all([
+      accountService.getAll(),
+      categoryService.getAll(),
+      personService.getAll(),
+      tagService.getAll()
+    ]);
+    quickAccounts.value = accs;
+    quickCategories.value = cats;
+    quickPeople.value = ppl;
+    quickTags.value = tgs;
+    showQuickAddModal.value = true;
+  } catch {
+    showQuickAddModal.value = false;
+  }
+}
+
+async function handleSaveQuickTransaction({ payload }) {
+  await transactionService.create(payload);
+  showQuickAddModal.value = false;
+  window.dispatchEvent(new Event('transactions-updated'));
+  quickToast.value = 'Movimento registado com sucesso.';
+  clearTimeout(quickToastTimer);
+  quickToastTimer = setTimeout(() => { quickToast.value = ''; }, 3500);
 }
 
 // Lifecycle
@@ -32,56 +71,66 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener('quarantine-updated', refreshQuarantineCount);
+  clearTimeout(quickToastTimer);
 });
 
 watch(() => route.fullPath, refreshQuarantineCount);
 </script>
 
 <template>
-  <div class="flex h-dvh overflow-hidden bg-app">
+  <div class="flex h-dvh flex-col overflow-hidden bg-app lg:flex-row">
     <a href="#conteudo" class="skip-link">Saltar para o conteúdo</a>
 
+    <!-- Cabeçalho compacto em ecrãs pequenos -->
+    <header class="z-30 flex h-14 shrink-0 items-center justify-between border-b border-line bg-surface px-4 lg:hidden">
+      <span class="text-base font-bold text-ink">{{ pageTitle }}</span>
+
+      <RouterLink
+        to="/manutencao"
+        aria-label="Centro de Manutenção"
+        class="relative flex min-h-11 min-w-11 items-center justify-center rounded-lg text-ink-2 hover:bg-surface-2"
+      >
+        <Settings class="h-5 w-5" aria-hidden="true" />
+        <span
+          v-if="quarantineCount > 0"
+          class="absolute right-1.5 top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-warning-solid px-1 text-xs font-bold text-warning-solid-ink"
+          :aria-label="`${quarantineCount} movimentos em quarentena`"
+        >
+          {{ quarantineCount }}
+        </span>
+      </RouterLink>
+    </header>
+
+    <!-- Sidebar em ecrãs grandes -->
     <AppSidebar :quarantine-count="quarantineCount" />
 
-    <div class="flex min-w-0 flex-1 flex-col">
-      <!-- Barra superior + navegação em ecrãs pequenos -->
-      <header class="shrink-0 bg-sidebar text-sidebar-ink lg:hidden">
-        <div class="flex items-center justify-between px-4 py-3">
-          <p class="text-base font-bold tracking-tight">FinançasApp</p>
-          <p class="text-xs text-sidebar-muted">Dados locais · EUR</p>
-        </div>
-        <nav
-          aria-label="Navegação principal"
-          class="flex gap-1 overflow-x-auto px-3 pb-3 [-webkit-overflow-scrolling:touch]"
+    <!-- Conteúdo principal -->
+    <main id="conteudo" tabindex="-1" class="min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 lg:p-8 lg:pb-8">
+      <div class="mx-auto max-w-7xl">
+        <div
+          v-if="quickToast"
+          role="status"
+          class="mb-4 rounded-xl border border-positive-line bg-positive-soft px-4 py-2.5 text-sm font-medium text-positive-strong shadow-sm"
         >
-          <RouterLink
-            v-for="item in navItems"
-            :key="item.to"
-            :to="item.to"
-            :aria-current="isActive(item.to) ? 'page' : undefined"
-            class="flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
-            :class="isActive(item.to)
-              ? 'bg-primary text-primary-ink'
-              : 'text-sidebar-ink/80 hover:bg-sidebar-hover hover:text-sidebar-ink'"
-          >
-            <component :is="item.icon" class="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span>{{ item.label }}</span>
-            <span
-              v-if="item.showQuarantineBadge && quarantineCount > 0"
-              class="rounded-full bg-warning-solid px-2 py-0.5 text-xs font-semibold text-warning-solid-ink"
-              :aria-label="`${quarantineCount} movimentos em quarentena`"
-            >
-              {{ quarantineCount }}
-            </span>
-          </RouterLink>
-        </nav>
-      </header>
-
-      <main id="conteudo" tabindex="-1" class="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-        <div class="mx-auto max-w-7xl">
-          <slot />
+          {{ quickToast }}
         </div>
-      </main>
-    </div>
+        <slot />
+      </div>
+    </main>
+
+    <!-- Barra inferior em ecrãs pequenos -->
+    <MobileBottomNav @quick-add="openQuickAdd" />
+
+    <!-- Modal rápido do botão '+' -->
+    <TransactionFormModal
+      :open="showQuickAddModal"
+      :transaction="null"
+      :accounts="quickAccounts"
+      :categories="quickCategories"
+      :people="quickPeople"
+      :tags="quickTags"
+      @close="showQuickAddModal = false"
+      @save="handleSaveQuickTransaction"
+    />
   </div>
 </template>
