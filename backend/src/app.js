@@ -12,8 +12,12 @@ import personRoutes from './routes/personRoutes.js';
 import debtRoutes from './routes/debtRoutes.js';
 import statsRoutes from './routes/statsRoutes.js';
 import backupRoutes from './routes/backupRoutes.js';
+import auditRoutes from './routes/auditRoutes.js';
+import insightsRoutes from './routes/insightsRoutes.js';
 import automationRoutes from './routes/automationRoutes.js';
 import tagRoutes from './routes/tagRoutes.js';
+import planningRoutes from './routes/planningRoutes.js';
+import budgetRoutes from './routes/budgetRoutes.js';
 import { createLocalAccessGuard } from './middleware/localAccessGuard.js';
 
 // Helper Methods
@@ -47,8 +51,12 @@ function registerRoutes(app) {
   app.use('/api/debts', debtRoutes);
   app.use('/api/stats', statsRoutes);
   app.use('/api/backup', backupRoutes);
+  app.use('/api/audit', auditRoutes);
+  app.use('/api/insights', insightsRoutes);
   app.use('/api/automation', automationRoutes);
   app.use('/api/tags', tagRoutes);
+  app.use('/api/planning', planningRoutes);
+  app.use('/api/budgets', budgetRoutes);
 }
 
 function registerErrorHandlers(app) {

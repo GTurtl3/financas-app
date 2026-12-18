@@ -36,3 +36,21 @@ export async function downloadBackup(req, res, next) {
     next(error);
   }
 }
+export function getSettings(req, res, next) {
+  try { res.json(backupService.getAutoBackupSettings()); } catch (e) { next(e); }
+}
+export function updateSettings(req, res, next) {
+  try { res.json(backupService.updateAutoBackupSettings(req.body || {})); } catch (e) { next(e); }
+}
+export async function runNow(req, res, next) {
+  try { res.json(await backupService.runAutoBackup({ force: true })); } catch (e) { next(e); }
+}
+export async function restore(req, res, next) {
+  try {
+    if (!req.file) throw createHttpError(400, 'Nenhum ficheiro foi enviado.');
+    if (req.body?.confirm !== 'RESTAURAR') {
+      throw createHttpError(400, 'Confirmação em falta: escreve RESTAURAR para substituir a base de dados atual.');
+    }
+    res.json(await backupService.restoreBackup(req.file.buffer, req.body?.passphrase || ''));
+  } catch (e) { next(e); }
+}
