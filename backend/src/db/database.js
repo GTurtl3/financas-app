@@ -250,6 +250,14 @@ export function initDatabase() {
   ensureDirectoryExists(dbPath);
   restrictPermissions(path.dirname(dbPath), 0o700);
 
+  if (fs.existsSync(dbPath)) {
+    try {
+      fs.accessSync(dbPath, fs.constants.W_OK);
+      fs.accessSync(path.dirname(dbPath), fs.constants.W_OK);
+    } catch {
+      console.error('[Finanças] AVISO: a base de dados não é gravável por este utilizador (permissões do volume). Atualiza a app e recria o contentor para o entrypoint corrigir o ownership. Os dados não foram perdidos.');
+    }
+  }
   const db = wrapDatabaseWrites(new Database(dbPath));
   restrictPermissions(dbPath, 0o600);
   db.pragma('journal_mode = WAL');

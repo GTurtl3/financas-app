@@ -184,6 +184,7 @@ e é pública — basta o ficheiro `compose.release.yml`, sem clone, build nem l
 ```powershell
 docker compose -f compose.release.yml up -d
 docker compose -f compose.release.yml pull   # atualizar (dados ficam)
+docker compose -f compose.release.yml up -d --force-recreate   # aplicar a atualização
 ```
 
 > O repositório e a imagem GHCR são públicos (open source, MIT); a imagem
@@ -200,7 +201,7 @@ Comandos do dia a dia:
 docker compose ps          # estado + healthcheck
 docker compose logs -f     # logs
 docker compose down        # parar (dados ficam no volume)
-docker compose up -d --build   # atualizar depois de git pull
+docker compose up -d --build --force-recreate   # atualizar depois de git pull
 ```
 
 **Trazer a tua BD existente para o volume** (para a app primeiro e faz backup
@@ -220,6 +221,13 @@ Em Linux/macOS troca o caminho por `./data/financas.sqlite`.
 `-shm`) com a app parada — os dados recentes vivem no `-wal`; copiar só o
 `.sqlite` traz uma base quase vazia. Se `-wal`/`-shm` não existirem, os
 dados já estavam consolidados e basta o `.sqlite`.
+**UI antiga ou "readonly database"?** Estás a correr um contentor/imagem
+antigo ou os ficheiros do volume são root-owned (por exemplo copiados com
+`docker cp`). Atualiza e recria — os dados ficam no volume e o entrypoint
+corrige o ownership antes de largar para o utilizador `node`:
+`docker compose pull && docker compose up -d --force-recreate`
+(ou `docker compose up -d --build --force-recreate` no build local),
+depois faz hard-refresh no browser (Ctrl+F5).
 Variáveis opcionais: copia `.env.example` para `.env` (`API_TOKEN`,
 `BACKUP_PASSPHRASE`, `ALLOWED_HOSTS` para Tailscale) — o `.env` real nunca
 vai para o Git. Apagar tudo incluindo dados: `docker compose down -v`

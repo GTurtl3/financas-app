@@ -470,6 +470,7 @@ watch(() => route.query.tab, (nextTab) => {
           <li>{{ t('Backups encriptados:') }} {{ securityStatus.backups.encrypted ? t('sim') : t('não') }} · {{ t('Chave local:') }} {{ securityStatus.backups.key_present ? t('presente') : t('em falta') }} · {{ t('Guardados:') }} {{ securityStatus.backups.stored_count }}</li>
           <li>{{ t('Permissões dos ficheiros (0700/0600):') }} {{ securityStatus.permissions_ok ? t('corretas') : t('verificar') }}</li>
           <li v-for="entry in securityStatus.permissions.filter((e) => e.exists)" :key="entry.name" class="text-xs">{{ entry.name }}: {{ entry.mode }} / {{ entry.expected }}</li>
+          <li v-if="securityStatus.database_writable === false" class="font-semibold text-negative">{{ t('A base de dados está só de leitura (permissões do volume). Atualiza a app e recria o contentor; os dados não foram perdidos.') }}</li>
           <li v-if="securityStatus.database_encrypted_at_rest">{{ t('Cofre ativo: a base de dados está encriptada em repouso.') }}</li>
           <li v-else>{{ t('A base de dados não está encriptada em repouso. Ativa o Cofre acima ou a encriptação de disco do sistema (BitLocker, FileVault ou LUKS).') }}</li>
         </ul>

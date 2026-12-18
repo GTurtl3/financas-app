@@ -1027,5 +1027,7 @@ export default {
   "Desbloqueia o Cofre antes de mudar a passphrase.": "Unlock the Vault before changing the passphrase.",
   "Desbloqueia o Cofre antes de apagar o backup pré-Cofre.": "Unlock the Vault before deleting the pre-Vault backup.",
   "Desbloqueia o Cofre antes de restaurar.": "Unlock the Vault before restoring.",
-  "O ficheiro atual do Cofre estava corrompido: foi recuperada a geração anterior. As últimas alterações podem ter-se perdido.": "The current Vault file was corrupted: the previous generation was recovered. The latest changes may have been lost."
+  "O ficheiro atual do Cofre estava corrompido: foi recuperada a geração anterior. As últimas alterações podem ter-se perdido.": "The current Vault file was corrupted: the previous generation was recovered. The latest changes may have been lost.",
+  "A base de dados está só de leitura (permissões do volume). Os dados não foram perdidos: atualiza a app e recria o contentor (docker compose pull && docker compose up -d --force-recreate).": "The database is read-only (volume permissions). Your data was not lost: update the app and recreate the container (docker compose pull && docker compose up -d --force-recreate).",
+  "A base de dados está só de leitura (permissões do volume). Atualiza a app e recria o contentor; os dados não foram perdidos.": "The database is read-only (volume permissions). Update the app and recreate the container; your data was not lost."
 };

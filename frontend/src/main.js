@@ -12,6 +12,16 @@ createApp(App).use(router).mount('#app');
 // PWA: service worker só em produção (Docker/instalador), nunca em dev.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    // updateViaCache none: o browser vai sempre buscar o sw.js novo, para
+    // uma atualização da app não ficar presa na UI antiga.
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+      .then((registration) => registration.update())
+      .catch(() => {});
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloading) return;
+      reloading = true;
+      window.location.reload();
+    });
   });
 }

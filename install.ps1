@@ -46,6 +46,8 @@ services:
     container_name: financas-app
     restart: unless-stopped
     cap_drop: [ALL]
+    # Só para o entrypoint corrigir ownership do volume e largar para node
+    cap_add: [CHOWN, SETUID, SETGID]
     security_opt: ["no-new-privileges:true"]
     read_only: true
     tmpfs: ["/tmp"]
@@ -73,7 +75,7 @@ try {
     Say "Download falhou. Causas comuns: firewall/VPN a bloquear o Docker Hub, ou imagem ainda privada (nesse caso: docker login ghcr.io)."
     exit 1
   }
-  docker compose -f compose.release.yml up -d
+  docker compose -f compose.release.yml up -d --force-recreate
   Say "A esperar a app ficar pronta..."
   $ready = $false
   foreach ($i in 1..45) {

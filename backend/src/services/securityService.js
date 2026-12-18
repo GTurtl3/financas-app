@@ -29,6 +29,18 @@ function backupsSummary(databasePath) {
 }
 
 // --- Public API ---
+function databaseWritable(databasePath) {
+  try {
+    fs.accessSync(path.dirname(databasePath), fs.constants.W_OK);
+    for (const file of [databasePath, `${databasePath}.vault`]) {
+      if (fs.existsSync(file)) fs.accessSync(file, fs.constants.W_OK);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function getSecurityStatus(auth) {
   const databasePath = resolveDatabasePath();
   hardenSensitivePaths(databasePath);
@@ -45,6 +57,7 @@ export function getSecurityStatus(auth) {
     permissions_ok: permissions.every((entry) => entry.ok !== false),
     disk: diskEncryptionHint(),
     vault: getVaultStatus(),
+    database_writable: databaseWritable(databasePath),
     database_encrypted_at_rest: getVaultStatus().enabled
   };
 }
