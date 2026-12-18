@@ -1,0 +1,28 @@
+# Segurança
+
+A FinançasApp guarda dados financeiros pessoais **localmente**. O modelo de
+ameaças assume: a app corre em loopback (ou atrás de uma rede privada como
+Tailscale), sem contas de utilizador, e o sistema operativo/disco do
+utilizador é a fronteira de confiança.
+
+## Reportar uma vulnerabilidade
+
+Não abras uma issue pública com detalhes exploráveis. Usa **GitHub →
+Security → Report a vulnerability** (private vulnerability reporting) neste
+repositório. Resposta best-effort de um projeto pessoal.
+
+## O que já está mitigado
+
+- Guard local: Host loopback/`ALLOWED_HOSTS` exato, Origin validada,
+  `Sec-Fetch-Site: cross-site` rejeitado, `API_TOKEN` opcional (≥16 chars)
+  exigido para bind fora de loopback.
+- Porta Docker publicada só em `127.0.0.1`; contentor não-root.
+- SQL parametrizado, uploads limitados (5 MB), Helmet, CORS estrito.
+- Backups podem ser encriptados (AES-256-GCM + scrypt) com passphrase.
+- Service worker da PWA nunca guarda respostas da API/dados.
+
+## Limites conhecidos
+
+- A BD SQLite não é encriptada em repouso: usa encriptação de disco do SO.
+- Sem login: quem tem acesso ao PC/tailnet tem acesso à app. Não exponhas
+  à internet aberta nem faças port-forwarding.
