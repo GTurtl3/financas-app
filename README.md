@@ -172,6 +172,36 @@ vai para o Git. Apagar tudo incluindo dados: `docker compose down -v`
 
 ---
 
+## Telemóvel — PWA via Tailscale
+
+A app é uma **PWA instalável** (Android/Chrome: menu ⋮ → "Instalar app";
+iOS/Safari: Partilhar → "Adicionar ao ecrã principal"). O service worker
+guarda **só o shell e estáticos** — nunca respostas da API nem dados
+financeiros; offline vês a interface sem dados, não dados antigos.
+
+Para acederes do telemóvel aos dados que vivem no teu PC/servidor, usa uma
+rede privada — **nunca exponhas a app à internet aberta**:
+
+1. Instala o [Tailscale](https://tailscale.com/) no PC/servidor e no telemóvel,
+   na mesma conta (plano pessoal gratuito chega).
+2. No PC, com a app em Docker, publica a porta na interface Tailscale em vez
+   de só loopback e permite o nome Tailscale do PC no guard. Num `.env`:
+   `ALLOWED_HOSTS=o-teu-pc.tailnet.ts.net` e
+   `CORS_ORIGIN=https://o-teu-pc.tailnet.ts.net`.
+   No `docker-compose.yml`, muda o mapeamento para
+   `"100.x.y.z:3001:3001"` (o IP Tailscale do PC) — ou usa
+   `tailscale serve` para HTTPS com o nome `*.ts.net`.
+3. No telemóvel abre `https://o-teu-pc.tailnet.ts.net` (ou
+   `http://100.x.y.z:3001`) e instala a PWA.
+
+O guard continua ativo: só hosts em `ALLOWED_HOSTS` (lista exata, sem
+wildcard) ou loopback passam; qualquer outro Host/Origin recebe 403.
+Para uma camada extra define `API_TOKEN` — nota que o browser não o envia,
+por isso token + PWA no telemóvel não combinam; a autenticação aí é a tua
+tailnet. Não faças port-forwarding no router para esta app.
+
+---
+
 ## Pré-requisitos (só para desenvolvimento sem Docker)
 
 - **Node.js ≥ 20** (CI corre em Node 20) e **npm**.
