@@ -1,13 +1,15 @@
-# Código de Conduta
+# Code of Conduct
 
-Queremos uma comunidade acolhedora e respeitosa.
+🌐 **English** · [Português (PT-PT)](CODE_OF_CONDUCT.pt.md)
 
-- Sê gentil e construtivo; critica ideias, não pessoas.
-- Sem assédio, discriminação ou linguagem ofensiva.
-- Respeita privacidade: nunca partilhes dados financeiros (teus ou de
-  terceiros) em issues, PRs ou screenshots. Usa dados sintéticos.
-- Divergências resolvem-se com argumentos e, em último caso, decisão do
-  mantenedor.
+We want a welcoming, respectful community.
 
-Comportamento inaceitável pode levar a remoção de conteúdo e bloqueio do
-repositório, a critério do mantenedor. Reporta ao mantenedor via GitHub.
+- Be kind and constructive; criticise ideas, not people.
+- No harassment, discrimination or offensive language.
+- Respect privacy: never share financial data (yours or anyone else's) in
+  issues, PRs or screenshots. Use synthetic data.
+- Disagreements are settled with arguments and, as a last resort, the
+  maintainer's decision.
+
+Unacceptable behaviour may lead to content removal and a repository block,
+at the maintainer's discretion. Report to the maintainer via GitHub.
