@@ -2,6 +2,7 @@
 import 'dotenv/config';
 import { createApp } from './src/app.js';
 import { initDatabase } from './src/db/database.js';
+import { assertSafeBindConfiguration } from './src/middleware/localAccessGuard.js';
 
 // Variables
 const HOST = process.env.HOST || '127.0.0.1';
@@ -9,6 +10,7 @@ const PORT = Number(process.env.PORT) || 3001;
 
 // Main Logic
 function startServer() {
+  assertSafeBindConfiguration(HOST, process.env.API_TOKEN || '');
   initDatabase();
   const app = createApp();
 

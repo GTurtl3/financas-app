@@ -18,6 +18,7 @@ const rules = ref([]);
 const errorMessage = ref('');
 const successMessage = ref('');
 const downloadingBackup = ref(false);
+const backupPassphrase = ref('');
 
 // Helper Methods
 function showSuccess(msg) {
@@ -35,7 +36,8 @@ function showError(msg) {
 async function handleDownloadBackup() {
   downloadingBackup.value = true;
   try {
-    const filename = await backupService.downloadSqliteBackup();
+    const filename = await backupService.downloadSqliteBackup(backupPassphrase.value);
+    backupPassphrase.value = '';
     showSuccess(`Backup "${filename}" descarregado com sucesso.`);
   } catch (error) {
     showError(error.message);
@@ -113,10 +115,19 @@ onMounted(loadAllData);
           <h2 class="text-sm font-semibold text-slate-900">Backup & Segurança Local</h2>
           <p class="text-xs text-slate-500 mt-0.5">
             Gera uma cópia consistente da base de dados SQLite local sem interromper o servidor.
+            Com passphrase (mín. 8 caracteres), o backup sai encriptado (.sqlite.enc, AES-256-GCM);
+            sem passphrase sai em claro — guarda-o num sítio seguro.
           </p>
         </div>
       </div>
 
+      <input
+        v-model="backupPassphrase"
+        type="password"
+        autocomplete="new-password"
+        placeholder="Passphrase (opcional)"
+        class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 shrink-0"
+      />
       <button
         type="button"
         :disabled="downloadingBackup"
@@ -124,7 +135,7 @@ onMounted(loadAllData);
         @click="handleDownloadBackup"
       >
         <Download class="w-4 h-4" />
-        {{ downloadingBackup ? 'A gerar backup...' : 'Descarregar Backup (.sqlite)' }}
+        {{ downloadingBackup ? 'A gerar backup...' : backupPassphrase ? 'Descarregar Backup Encriptado' : 'Descarregar Backup (.sqlite)' }}
       </button>
     </div>
 

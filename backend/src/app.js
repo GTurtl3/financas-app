@@ -13,6 +13,7 @@ import debtRoutes from './routes/debtRoutes.js';
 import statsRoutes from './routes/statsRoutes.js';
 import backupRoutes from './routes/backupRoutes.js';
 import automationRoutes from './routes/automationRoutes.js';
+import { createLocalAccessGuard } from './middleware/localAccessGuard.js';
 
 // Helper Methods
 function resolveStrictCorsOrigin() {
@@ -26,6 +27,10 @@ function resolveStrictCorsOrigin() {
 function configureMiddleware(app) {
   const allowedOrigin = resolveStrictCorsOrigin();
   app.use(helmet());
+  app.use(createLocalAccessGuard({
+    configuredOrigin: allowedOrigin,
+    apiToken: process.env.API_TOKEN || ''
+  }));
   app.use(cors({ origin: allowedOrigin }));
   app.use(express.json({ limit: '1mb' }));
 }
