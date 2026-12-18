@@ -267,3 +267,28 @@ CREATE TABLE IF NOT EXISTS goal_contributions (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_goal_contributions_goal ON goal_contributions(goal_id, date);
+
+-- 19. Investimentos: posições + dividendos (preços manuais/importados, sem rede)
+CREATE TABLE IF NOT EXISTS investment_positions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  symbol TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '',
+  asset_type TEXT NOT NULL DEFAULT 'STOCK',
+  quantity_milli INTEGER NOT NULL DEFAULT 0 CHECK (quantity_milli >= 0),
+  avg_cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (avg_cost_cents >= 0),
+  current_price_cents INTEGER NOT NULL DEFAULT 0 CHECK (current_price_cents >= 0),
+  currency TEXT NOT NULL DEFAULT 'EUR',
+  account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS investment_dividends (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  position_id INTEGER NOT NULL REFERENCES investment_positions(id) ON DELETE CASCADE,
+  amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+  date TEXT NOT NULL,
+  notes TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);

@@ -1,0 +1,12 @@
+import { Router } from 'express';
+import * as investmentService from '../services/investmentService.js';
+const router = Router();
+const wrap = (fn) => (req, res, next) => { try { res.json(fn(req)); } catch (e) { next(e); } };
+const created = (fn) => (req, res, next) => { try { res.status(201).json(fn(req)); } catch (e) { next(e); } };
+router.get('/', wrap(() => investmentService.listPositions()));
+router.post('/', created((req) => investmentService.createPosition(req.body || {})));
+router.put('/:id', wrap((req) => investmentService.updatePosition(Number(req.params.id), req.body || {})));
+router.delete('/:id', wrap((req) => investmentService.deletePosition(Number(req.params.id))));
+router.post('/:id/dividends', created((req) => investmentService.addDividend(Number(req.params.id), req.body || {})));
+router.post('/import-prices', wrap((req) => investmentService.importPrices(req.body?.csv)));
+export default router;
