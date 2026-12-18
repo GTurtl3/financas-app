@@ -184,6 +184,7 @@ or login:
 ```powershell
 docker compose -f compose.release.yml up -d
 docker compose -f compose.release.yml pull   # update (data stays)
+docker compose -f compose.release.yml up -d --force-recreate   # apply the update
 ```
 
 > The repository and the GHCR image are public (open source, MIT); the
@@ -200,7 +201,7 @@ Day-to-day commands:
 docker compose ps          # status + healthcheck
 docker compose logs -f     # logs
 docker compose down        # stop (data stays in the volume)
-docker compose up -d --build   # update after git pull
+docker compose up -d --build --force-recreate   # update after git pull
 ```
 
 **Bringing your existing DB into the volume** (stop the app first and back
@@ -221,6 +222,13 @@ On Linux/macOS use `./data/financas.sqlite` as the path.
 only the `.sqlite` gives you a nearly empty database. If `-wal`/`-shm` do
 not exist, the data was already checkpointed and the `.sqlite` alone is
 enough.
+**Old UI or "readonly database"?** You are running an old container/image
+or the volume files are owned by root (e.g. copied in with `docker cp`).
+Update and recreate — data stays in the volume and the entrypoint fixes
+ownership before dropping to the `node` user:
+`docker compose pull && docker compose up -d --force-recreate`
+(or `docker compose up -d --build --force-recreate` for the local build),
+then hard-refresh the browser (Ctrl+F5).
 Optional variables: copy `.env.example` to `.env` (`API_TOKEN`,
 `BACKUP_PASSPHRASE`, `ALLOWED_HOSTS` for Tailscale) — the real `.env` never
 goes to Git. Delete everything including data: `docker compose down -v`

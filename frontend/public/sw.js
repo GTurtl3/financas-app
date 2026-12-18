@@ -1,6 +1,6 @@
 // Service worker conservador: cache APENAS do shell e estáticos.
 // NUNCA guarda respostas da API nem dados financeiros.
-const CACHE = 'financas-shell-v1';
+const CACHE = 'financas-shell-v2';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {

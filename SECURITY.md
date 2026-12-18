@@ -42,7 +42,7 @@ this repository. Best-effort response from a personal project.
 ## Supply chain & updates
 
 - Node 24 LTS; Docker base image pinned by digest; container non-root,
-  `cap_drop: [ALL]`, `no-new-privileges`, read-only rootfs (writes only
+  `cap_drop: [ALL]` + `cap_add: [CHOWN, SETUID, SETGID]` (entrypoint fixes volume ownership then drops to `node`; the app never runs as root), `no-new-privileges`, read-only rootfs (writes only
   to the `/data` volume and `/tmp` tmpfs).
 - GitHub Actions pinned by commit SHA; Dependabot grouped updates
   (npm, Docker, Actions); CodeQL; GHCR image with build-provenance

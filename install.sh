@@ -31,6 +31,8 @@ services:
     container_name: financas-app
     restart: unless-stopped
     cap_drop: [ALL]
+    # Só para o entrypoint corrigir ownership do volume e largar para node
+    cap_add: [CHOWN, SETUID, SETGID]
     security_opt: ["no-new-privileges:true"]
     read_only: true
     tmpfs: ["/tmp"]
@@ -57,7 +59,7 @@ if ! docker compose -f compose.release.yml pull; then
   echo "ou imagem ainda privada (nesse caso: docker login ghcr.io)."
   exit 1
 fi
-docker compose -f compose.release.yml up -d
+docker compose -f compose.release.yml up -d --force-recreate
 echo "A esperar a app ficar pronta..."
 for i in $(seq 1 45); do
   if curl -fsS http://localhost:3001/api/health >/dev/null 2>&1; then

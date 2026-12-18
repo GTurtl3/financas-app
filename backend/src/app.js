@@ -139,11 +139,33 @@ function registerStaticFrontend(app) {
   if (!staticDir) return;
   const indexFile = path.join(staticDir, 'index.html');
   if (!fs.existsSync(indexFile)) return;
-  app.use(express.static(staticDir, { index: false, maxAge: '1h' }));
+  app.use(express.static(staticDir, {
+    index: false,
+    maxAge: '1h',
+    setHeaders(res, filePath) {
+      // Shell e service worker nunca em cache HTTP: sem isto o browser
+      // pode mostrar a UI antiga depois de atualizar o contentor.
+      if (/\.(?:html)$/.test(filePath) || filePath.endsWith('sw.js')
+        || filePath.endsWith('manifest.webmanifest')) {
+        res.setHeader('Cache-Control', 'no-cache');
+      } else if (/\.(?:js|css|png|svg|woff2?)$/.test(filePath)) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      }
+    }
+  }));
   app.get(/^(?!\/api(?:\/|$)).*/, (req, res, next) => {
     if (req.method !== 'GET') return next();
+    res.setHeader('Cache-Control', 'no-cache');
     return res.sendFile(indexFile);
   });
+}
+
+export function databaseErrorMessage(error) {
+  if (error?.code === 'SQLITE_READONLY'
+    || /readonly database/i.test(error?.message || '')) {
+    return 'A base de dados está só de leitura (permissões do volume). Os dados não foram perdidos: atualiza a app e recria o contentor (docker compose pull && docker compose up -d --force-recreate).';
+  }
+  return null;
 }
 
 function registerErrorHandlers(app) {
@@ -154,7 +176,8 @@ function registerErrorHandlers(app) {
   app.use((err, req, res, next) => {
     console.error('[Erro API]:', err.message);
     res.status(err.status || 500).json({
-      error: err.message || 'Erro interno do servidor.'
+      error: databaseErrorMessage(err) || err.message || 'Erro interno do servidor.',
+      ...(err.code ? { code: err.code } : {})
     });
   });
 }

@@ -10,7 +10,8 @@ import {
   isAllowedOrigin,
   parseAllowedHosts
 } from '../src/middleware/localAccessGuard.js';
-import { createApp } from '../src/app.js';
+import { createApp, databaseErrorMessage } from '../src/app.js';
+import { execFileSync, spawnSync } from 'node:child_process';
 
 // Empacotamento: hosts permitidos explícitos (Tailscale) e bind em contentor
 test('ALLOWED_HOSTS é lista exata, sem wildcard', () => {
@@ -33,6 +34,7 @@ test('bind fora de loopback exige token ou contentor local-only', () => {
 test('backend serve frontend compilado e fallback SPA sem engolir /api', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'financas-static-'));
   fs.writeFileSync(path.join(dir, 'index.html'), '<h1>Finanças</h1>');
+  fs.writeFileSync(path.join(dir, 'sw.js'), '// sw');
   process.env.STATIC_DIR = dir;
   process.env.AUTH_DISABLED = '1';
   const server = createApp().listen(0, '127.0.0.1');
@@ -41,6 +43,9 @@ test('backend serve frontend compilado e fallback SPA sem engolir /api', async (
     const base = `http://127.0.0.1:${server.address().port}`;
     const home = await fetch(`${base}/`);
     assert.equal(home.status, 200);
+    assert.match(home.headers.get('cache-control') || '', /no-cache/);
+    const sw = await fetch(`${base}/sw.js`);
+    assert.match(sw.headers.get('cache-control') || '', /no-cache/);
     assert.match(await home.text(), /Finanças/);
     const spa = await fetch(`${base}/planeamento`);
     assert.equal(spa.status, 200);
@@ -53,4 +58,66 @@ test('backend serve frontend compilado e fallback SPA sem engolir /api', async (
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('erro readonly da BD vira mensagem legível PT-PT (i18n EN)', () => {
+  const message = databaseErrorMessage({ code: 'SQLITE_READONLY', message: 'attempt to write a readonly database' });
+  assert.match(message, /só de leitura/);
+  assert.match(message, /force-recreate/);
+  assert.equal(databaseErrorMessage(new Error('outro')), null);
+});
+
+test('entrypoint corrige volume root-owned e larga para node; falha de chown é clara', () => {
+  const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+  const entrypoint = path.join(repoRoot, 'docker-entrypoint.sh');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'financas-entry-'));
+  const dataDir = path.join(dir, 'data');
+  const binDir = path.join(dir, 'bin');
+  fs.mkdirSync(dataDir);
+  fs.mkdirSync(binDir);
+  fs.writeFileSync(path.join(dataDir, 'financas.sqlite'), 'db');
+  const stub = (name, body) => {
+    const file = path.join(binDir, name);
+    fs.writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+  };
+  stub('id', 'echo 0');
+  stub('chown', 'echo "chown $@" >> "$STUB_LOG"; [ "$CHOWN_FAIL" = "1" ] && exit 1; exit 0');
+  stub('setpriv', 'echo "setpriv $@" >> "$STUB_LOG"; while [ "$1" != "--clear-groups" ]; do shift; done; shift; exec "$@"');
+  const env = {
+    ...process.env,
+    PATH: `${binDir}:${process.env.PATH}`,
+    FINANCAS_DATA_DIR: dataDir,
+    // Ficheiros pertencem ao utilizador atual, não a "nobody": simula
+    // volume root-owned visto pelo utilizador da app.
+    FINANCAS_APP_USER: 'nobody',
+    STUB_LOG: path.join(dir, 'stub.log')
+  };
+  const ok = spawnSync('sh', [entrypoint, 'echo', 'app-arrancou'], { env, encoding: 'utf-8' });
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /app-arrancou/);
+  const log = fs.readFileSync(env.STUB_LOG, 'utf-8');
+  assert.match(log, /chown -R nobody:nobody/);
+  assert.match(log, /setpriv --reuid=nobody --regid=nobody --clear-groups/);
+
+  const fail = spawnSync('sh', [entrypoint, 'echo', 'nao-devia'], {
+    env: { ...env, CHOWN_FAIL: '1' }, encoding: 'utf-8'
+  });
+  assert.notEqual(fail.status, 0);
+  assert.match(fail.stderr, /force-recreate/);
+  assert.match(fail.stderr, /not deleted/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('composes e instaladores trazem caps do entrypoint e force-recreate', () => {
+  const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+  for (const file of ['docker-compose.yml', 'compose.release.yml', 'install.sh', 'install.ps1']) {
+    const content = fs.readFileSync(path.join(repoRoot, file), 'utf-8');
+    assert.match(content, /cap_add: \[CHOWN, SETUID, SETGID\]/, file);
+  }
+  for (const file of ['install.sh', 'install.ps1']) {
+    assert.match(fs.readFileSync(path.join(repoRoot, file), 'utf-8'), /up -d --force-recreate/, file);
+  }
+  const dockerfile = fs.readFileSync(path.join(repoRoot, 'Dockerfile'), 'utf-8');
+  assert.match(dockerfile, /ENTRYPOINT \["\/usr\/local\/bin\/docker-entrypoint\.sh"\]/);
+  assert.doesNotMatch(dockerfile, /^USER node$/m);
 });

@@ -10,6 +10,8 @@ services:
     container_name: financas-app
     restart: unless-stopped
     cap_drop: [ALL]
+    # Só para o entrypoint corrigir ownership do volume e largar para node
+    cap_add: [CHOWN, SETUID, SETGID]
     security_opt: ["no-new-privileges:true"]
     read_only: true
     tmpfs: ["/tmp"]

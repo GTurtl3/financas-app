@@ -30,7 +30,11 @@ COPY --from=backend-deps /build/backend/node_modules ./node_modules
 COPY backend/ ./
 COPY --from=frontend-build /build/frontend/dist /app/frontend-dist
 RUN mkdir -p /data && chown -R node:node /data /app
-USER node
+# Entrypoint root só para corrigir ownership de volumes antigos/root-owned
+# e largar para node (ver docker-entrypoint.sh). A app nunca corre como root.
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 VOLUME ["/data"]
 EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
