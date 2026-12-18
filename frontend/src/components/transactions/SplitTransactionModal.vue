@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t } = useI18n();
 import { useEscapeClose } from '../../composables/useEscapeClose.js';
 import { ref, watch } from 'vue';
 import { centsToEuroInput, formatCents, parseEurosToCents } from '../../utils/formatters.js';
@@ -57,7 +59,7 @@ function handleSubmit() {
   for (const row of splits.value) {
     const cents = parseEurosToCents(row.amountEuros);
     if (!row.person_id || !cents || cents <= 0) {
-      errorMessage.value = 'Seleciona a pessoa e indica um valor positivo em cada linha.';
+      errorMessage.value = t('Seleciona a pessoa e indica um valor positivo em cada linha.');
       return;
     }
     sumCents += cents;
@@ -69,7 +71,7 @@ function handleSubmit() {
   }
 
   if (sumCents > Math.abs(props.transaction.amount)) {
-    errorMessage.value = 'A soma das divisões não pode ultrapassar o valor da transação.';
+    errorMessage.value = t('A soma das divisões não pode ultrapassar o valor da transação.');
     return;
   }
 
@@ -90,17 +92,16 @@ watch(() => props.open, (isOpen) => {
     <div class="w-full max-w-lg rounded-2xl bg-surface p-6 shadow-xl space-y-4">
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-lg font-bold text-ink">Dividir Movimento com Pessoas</h2>
+          <h2 class="text-lg font-bold text-ink">{{ t('Dividir Movimento com Pessoas') }}</h2>
           <p class="text-xs text-muted mt-0.5">
-            {{ transaction.description }} · Total: <strong>{{ formatCents(Math.abs(transaction.amount)) }}</strong>
+            {{ transaction.description }} {{ t('· Total:') }} <strong>{{ formatCents(Math.abs(transaction.amount)) }}</strong>
           </p>
         </div>
-        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" aria-label="Fechar" @click="emit('close')">✕</button>
+        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" @click="emit('close')">✕</button>
       </div>
 
       <div v-if="people.length === 0" class="rounded-lg bg-warning-soft border border-warning-line p-3 text-xs text-warning-ink">
-        Ainda não tens pessoas registadas. Cria primeiro uma pessoa na página "Pessoas & Dívidas".
-      </div>
+{{ t('Ainda não tens pessoas registadas. Cria primeiro uma pessoa na página "Pessoas & Dívidas".') }} </div>
 
       <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
         {{ errorMessage }}
@@ -113,11 +114,9 @@ watch(() => props.open, (isOpen) => {
             class="text-xs font-medium text-accent hover:underline"
             @click="divideEquallyIncludingMe"
           >
-            Dividir em partes iguais (incluindo a minha parte)
-          </button>
+{{ t('Dividir em partes iguais (incluindo a minha parte)') }} </button>
           <button type="button" class="text-xs font-medium text-positive hover:underline" @click="addSplitRow">
-            + Adicionar pessoa
-          </button>
+{{ t('+ Adicionar pessoa') }} </button>
         </div>
 
         <div v-for="(row, idx) in splits" :key="idx" class="grid grid-cols-12 gap-2 items-center">
@@ -129,14 +128,14 @@ watch(() => props.open, (isOpen) => {
             v-model="row.amountEuros"
             type="text"
             required
-            placeholder="Valor (€)"
+            :placeholder="t('Valor (€)')"
             class="col-span-3 rounded-lg border border-line-strong px-2.5 py-2 text-sm"
           />
 
           <input
             v-model="row.description"
             type="text"
-            placeholder="Nota (opcional)"
+            :placeholder="t('Nota (opcional)')"
             class="col-span-3 rounded-lg border border-line-strong px-2.5 py-2 text-sm"
           />
 
@@ -152,11 +151,9 @@ watch(() => props.open, (isOpen) => {
 
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" @click="emit('close')">
-            Cancelar
-          </button>
+{{ t('Cancelar') }} </button>
           <button type="submit" class="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-hover">
-            Guardar Divisão
-          </button>
+{{ t('Guardar Divisão') }} </button>
         </div>
       </form>
     </div>

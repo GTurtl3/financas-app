@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t } = useI18n();
 import { computed, ref } from 'vue';
 import { Pencil, Trash2, PlusCircle, CheckCircle2, Link2, Unlink, ChevronDown, ChevronUp } from 'lucide-vue-next';
 import { formatCents, formatDatePt, getTransactionTypeMeta } from '../../utils/formatters.js';
@@ -51,9 +53,9 @@ const shouldDisplayDebtsBlock = computed(() => {
 });
 
 const balanceLabel = computed(() => {
-  if (props.person.net_balance > 0) return 'Deve-te no total';
-  if (props.person.net_balance < 0) return 'Tu deves no total';
-  return 'Contas liquidadas';
+  if (props.person.net_balance > 0) return t('Deve-te no total');
+  if (props.person.net_balance < 0) return t('Tu deves no total');
+  return t('Contas liquidadas');
 });
 </script>
 
@@ -70,17 +72,17 @@ const balanceLabel = computed(() => {
               ? 'bg-warning-soft text-warning-ink border-warning-line'
               : 'bg-info-soft text-info-ink border-info-line'"
           >
-            {{ isEntity ? 'Entidade' : 'Pessoa' }}
+            {{ isEntity ? t('Entidade') : t('Pessoa') }}
           </span>
-          <button aria-label="Editar" type="button" class="p-1 text-muted hover:text-ink-2" title="Editar" @click="emit('edit-person', person)">
+          <button :aria-label="t('Editar')" type="button" class="p-1 text-muted hover:text-ink-2" :title="t('Editar')" @click="emit('edit-person', person)">
             <Pencil class="w-4 h-4" />
           </button>
-          <button aria-label="Eliminar" type="button" class="p-1 text-muted hover:text-negative" title="Eliminar" @click="emit('delete-person', person)">
+          <button :aria-label="t('Eliminar')" type="button" class="p-1 text-muted hover:text-negative" :title="t('Eliminar')" @click="emit('delete-person', person)">
             <Trash2 class="w-4 h-4" />
           </button>
         </div>
         <p v-if="person.match_keywords" class="text-xs text-muted mt-1">
-          Palavras-chave: <span class="font-medium text-ink-2">{{ person.match_keywords }}</span>
+{{ t('Palavras-chave:') }} <span class="font-medium text-ink-2">{{ person.match_keywords }}</span>
         </p>
       </div>
 
@@ -91,8 +93,7 @@ const balanceLabel = computed(() => {
           @click="emit('open-link-transactions')"
         >
           <Link2 class="w-4 h-4 text-primary-bright" />
-          Associar Movimentos
-        </button>
+{{ t('Associar Movimentos') }} </button>
 
         <button
           v-if="!isEntity"
@@ -101,8 +102,7 @@ const balanceLabel = computed(() => {
           @click="emit('new-debt')"
         >
           <PlusCircle class="w-4 h-4 text-accent" />
-          Dívida Avulsa
-        </button>
+{{ t('Dívida Avulsa') }} </button>
 
         <button
           v-if="!isEntity"
@@ -111,23 +111,22 @@ const balanceLabel = computed(() => {
           @click="emit('new-settlement')"
         >
           <CheckCircle2 class="w-4 h-4" />
-          Registar Acerto
-        </button>
+{{ t('Registar Acerto') }} </button>
       </div>
     </div>
 
     <!-- Cartões de Resumo: ENTIDADE -->
     <div v-if="isEntity && person.activity_summary" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
       <div class="bg-surface rounded-xl border border-line p-3.5">
-        <p class="text-xs uppercase text-muted">Total Gasto</p>
+        <p class="text-xs uppercase text-muted">{{ t('Total Gasto') }}</p>
         <p class="text-lg font-bold text-negative mt-1">{{ formatCents(person.activity_summary.total_spent) }}</p>
       </div>
       <div class="bg-surface rounded-xl border border-line p-3.5">
-        <p class="text-xs uppercase text-muted">Total Recebido</p>
+        <p class="text-xs uppercase text-muted">{{ t('Total Recebido') }}</p>
         <p class="text-lg font-bold text-positive mt-1">{{ formatCents(person.activity_summary.total_received) }}</p>
       </div>
       <div class="bg-surface rounded-xl border border-line p-3.5">
-        <p class="text-xs uppercase text-muted">Balanço Líquido</p>
+        <p class="text-xs uppercase text-muted">{{ t('Balanço Líquido') }}</p>
         <p
           class="text-lg font-bold mt-1"
           :class="person.activity_summary.net_flow >= 0 ? 'text-positive' : 'text-ink'"
@@ -136,7 +135,7 @@ const balanceLabel = computed(() => {
         </p>
       </div>
       <div class="bg-surface rounded-xl border border-line p-3.5">
-        <p class="text-xs uppercase text-muted">N.º de Movimentos</p>
+        <p class="text-xs uppercase text-muted">{{ t('N.º de Movimentos') }}</p>
         <p class="text-lg font-bold text-ink mt-1">{{ person.activity_summary.transaction_count }}</p>
       </div>
     </div>
@@ -154,19 +153,19 @@ const balanceLabel = computed(() => {
           </p>
         </div>
         <div class="bg-surface rounded-xl border border-line p-3.5">
-          <p class="text-xs uppercase text-muted">Devem-me</p>
+          <p class="text-xs uppercase text-muted">{{ t('Devem-me') }}</p>
           <p class="text-base font-semibold text-ink mt-1">{{ formatCents(person.owed_to_me_total) }}</p>
         </div>
         <div class="bg-surface rounded-xl border border-line p-3.5">
-          <p class="text-xs uppercase text-muted">Já me pagaram</p>
+          <p class="text-xs uppercase text-muted">{{ t('Já me pagaram') }}</p>
           <p class="text-base font-semibold text-positive mt-1">{{ formatCents(person.paid_me_total) }}</p>
         </div>
         <div class="bg-surface rounded-xl border border-line p-3.5">
-          <p class="text-xs uppercase text-muted">Eu devo</p>
+          <p class="text-xs uppercase text-muted">{{ t('Eu devo') }}</p>
           <p class="text-base font-semibold text-ink mt-1">{{ formatCents(person.i_owe_total) }}</p>
         </div>
         <div class="bg-surface rounded-xl border border-line p-3.5">
-          <p class="text-xs uppercase text-muted">Já paguei</p>
+          <p class="text-xs uppercase text-muted">{{ t('Já paguei') }}</p>
           <p class="text-base font-semibold text-accent mt-1">{{ formatCents(person.i_paid_total) }}</p>
         </div>
       </div>
@@ -176,11 +175,11 @@ const balanceLabel = computed(() => {
         class="bg-surface-2 rounded-xl border border-line px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-2"
       >
         <span>
-          <strong>Atividade direta ({{ person.activity_summary.transaction_count }} mov.):</strong>
-          Gasto {{ formatCents(person.activity_summary.total_spent) }} · Recebido {{ formatCents(person.activity_summary.total_received) }}
+          <strong>{{ t('Atividade direta (') }}{{ person.activity_summary.transaction_count }} {{ t('mov.):') }}</strong>
+{{ t('Gasto') }} {{ formatCents(person.activity_summary.total_spent) }} {{ t('· Recebido') }} {{ formatCents(person.activity_summary.total_received) }}
         </span>
         <span class="font-semibold text-ink">
-          Fluxo líquido: {{ formatCents(person.activity_summary.net_flow) }}
+{{ t('Fluxo líquido:') }} {{ formatCents(person.activity_summary.net_flow) }}
         </span>
       </div>
     </template>
@@ -189,32 +188,31 @@ const balanceLabel = computed(() => {
     <div class="bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
       <div class="px-5 py-3.5 border-b border-line flex items-center justify-between">
         <h3 class="text-sm font-semibold text-ink">
-          Movimentos Associados ({{ person.linked_transactions?.length || 0 }})
+{{ t('Movimentos Associados (') }}{{ person.linked_transactions?.length || 0 }})
         </h3>
         <button
           type="button"
           class="text-xs font-medium text-positive hover:underline"
           @click="emit('open-link-transactions')"
         >
-          + Associar em lote
-        </button>
+{{ t('+ Associar em lote') }} </button>
       </div>
 
       <div v-if="!person.linked_transactions || person.linked_transactions.length === 0" class="p-5 text-sm text-muted text-center">
-        Ainda não existem movimentos associados diretamente a {{ person.name }}.
+{{ t('Ainda não existem movimentos associados diretamente a') }} {{ person.name }}.
       </div>
 
       <div v-else class="overflow-x-auto">
         <table class="w-full text-left text-sm">
           <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted">
             <tr>
-              <th class="px-4 py-2.5">Data</th>
-              <th class="px-4 py-2.5">Descrição</th>
-              <th class="px-4 py-2.5">Conta</th>
-              <th class="px-4 py-2.5">Categoria</th>
-              <th class="px-4 py-2.5">Tipo</th>
-              <th class="px-4 py-2.5 text-right">Valor</th>
-              <th class="px-4 py-2.5 text-right">Ações</th>
+              <th class="px-4 py-2.5">{{ t('Data') }}</th>
+              <th class="px-4 py-2.5">{{ t('Descrição') }}</th>
+              <th class="px-4 py-2.5">{{ t('Conta') }}</th>
+              <th class="px-4 py-2.5">{{ t('Categoria') }}</th>
+              <th class="px-4 py-2.5">{{ t('Tipo') }}</th>
+              <th class="px-4 py-2.5 text-right">{{ t('Valor') }}</th>
+              <th class="px-4 py-2.5 text-right">{{ t('Ações') }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
@@ -225,11 +223,11 @@ const balanceLabel = computed(() => {
               </td>
               <td class="px-4 py-2.5 whitespace-nowrap text-xs text-ink-2">{{ tx.account_name }}</td>
               <td class="px-4 py-2.5 whitespace-nowrap text-xs text-ink-2">
-                {{ tx.category_name || 'Sem categoria' }}
+                {{ tx.category_name || t('Sem categoria') }}
               </td>
               <td class="px-4 py-2.5 whitespace-nowrap">
                 <span class="px-2 py-0.5 rounded-full text-xs font-medium border" :class="getTransactionTypeMeta(tx.type).badgeClass">
-                  {{ getTransactionTypeMeta(tx.type).label }}
+                  {{ t(getTransactionTypeMeta(tx.type).label) }}
                 </span>
               </td>
               <td class="px-4 py-2.5 whitespace-nowrap text-right text-xs font-bold" :class="tx.amount >= 0 ? 'text-positive' : 'text-ink'">
@@ -237,17 +235,17 @@ const balanceLabel = computed(() => {
               </td>
               <td class="px-4 py-2.5 whitespace-nowrap text-right">
                 <div class="inline-flex items-center gap-1">
-                  <button aria-label="Editar movimento"
+                  <button :aria-label="t('Editar movimento')"
                     type="button"
-                    title="Editar movimento"
+                    :title="t('Editar movimento')"
                     class="p-1 rounded text-muted hover:bg-surface-2 hover:text-ink"
                     @click="emit('edit-transaction', tx)"
                   >
                     <Pencil class="w-3.5 h-3.5" />
                   </button>
-                  <button aria-label="Desassociar deste perfil"
+                  <button :aria-label="t('Desassociar deste perfil')"
                     type="button"
-                    title="Desassociar deste perfil"
+                    :title="t('Desassociar deste perfil')"
                     class="p-1 rounded text-muted hover:bg-negative-soft hover:text-negative"
                     @click="emit('unlink-transaction', tx)"
                   >
@@ -277,7 +275,7 @@ const balanceLabel = computed(() => {
         @click="showEntityDebts = !showEntityDebts"
       >
         <component :is="showEntityDebts ? ChevronUp : ChevronDown" class="w-3.5 h-3.5" />
-        {{ showEntityDebts ? 'Ocultar Dívidas & Acertos' : 'Mostrar Dívidas & Acertos (opcional)' }}
+        {{ showEntityDebts ? t('Ocultar Dívidas & Acertos') : t('Mostrar Dívidas & Acertos (opcional)') }}
       </button>
     </div>
 
@@ -285,19 +283,17 @@ const balanceLabel = computed(() => {
     <template v-if="shouldDisplayDebtsBlock">
       <div class="bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
         <div class="px-5 py-3.5 border-b border-line flex items-center justify-between">
-          <h3 class="text-sm font-semibold text-ink">Dívidas & Divisões ({{ person.debts.length }})</h3>
+          <h3 class="text-sm font-semibold text-ink">{{ t('Dívidas & Divisões (') }}{{ person.debts.length }})</h3>
           <div v-if="isEntity" class="flex gap-2">
             <button type="button" class="text-xs font-medium text-accent hover:underline" @click="emit('new-debt')">
-              + Dívida
-            </button>
+{{ t('+ Dívida') }} </button>
             <button type="button" class="text-xs font-medium text-positive hover:underline" @click="emit('new-settlement')">
-              + Acerto
-            </button>
+{{ t('+ Acerto') }} </button>
           </div>
         </div>
 
         <div v-if="person.debts.length === 0" class="p-5 text-sm text-muted text-center">
-          Sem dívidas registadas com {{ person.name }}.
+{{ t('Sem dívidas registadas com') }} {{ person.name }}.
         </div>
 
         <div v-else class="divide-y divide-line">
@@ -311,9 +307,9 @@ const balanceLabel = computed(() => {
               </div>
               <p class="text-xs text-muted mt-0.5">
                 {{ formatDatePt(debt.date) }} ·
-                {{ debt.direction === 'OWED_TO_ME' ? 'Deve-me' : 'Eu devo' }} ·
-                {{ debt.transaction_id ? 'Divisão bancária' : 'Avulsa' }}
-                <span v-if="debt.settled_amount > 0"> · Acertado: {{ formatCents(debt.settled_amount) }}</span>
+                {{ debt.direction === 'OWED_TO_ME' ? t('Deve-me') : t('Eu devo') }} ·
+                {{ debt.transaction_id ? t('Divisão bancária') : t('Avulsa') }}
+                <span v-if="debt.settled_amount > 0"> {{ t('· Acertado:') }} {{ formatCents(debt.settled_amount) }}</span>
               </p>
             </div>
 
@@ -325,12 +321,11 @@ const balanceLabel = computed(() => {
                 class="rounded-md bg-positive-soft border border-positive-line px-2.5 py-1 text-xs font-medium text-positive hover:bg-positive-soft"
                 @click="emit('settle-debt', debt)"
               >
-                Acertar
-              </button>
-              <button aria-label="Eliminar dívida"
+{{ t('Acertar') }} </button>
+              <button :aria-label="t('Eliminar dívida')"
                 type="button"
                 class="p-1 text-muted hover:text-negative"
-                title="Eliminar dívida"
+                :title="t('Eliminar dívida')"
                 @click="emit('delete-debt', debt)"
               >
                 <Trash2 class="w-4 h-4" />
@@ -342,12 +337,11 @@ const balanceLabel = computed(() => {
 
       <div class="bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
         <div class="px-5 py-3.5 border-b border-line">
-          <h3 class="text-sm font-semibold text-ink">Histórico de Acertos ({{ person.settlements.length }})</h3>
+          <h3 class="text-sm font-semibold text-ink">{{ t('Histórico de Acertos (') }}{{ person.settlements.length }})</h3>
         </div>
 
         <div v-if="person.settlements.length === 0" class="p-5 text-sm text-muted text-center">
-          Ainda não existem acertos registados.
-        </div>
+{{ t('Ainda não existem acertos registados.') }} </div>
 
         <div v-else class="divide-y divide-line">
           <div v-for="st in person.settlements" :key="st.id" class="px-5 py-3 flex items-center justify-between gap-4 text-sm">
@@ -355,13 +349,13 @@ const balanceLabel = computed(() => {
               <p class="font-medium text-ink">
                 {{ st.direction === 'PAID_ME' ? `${person.name} pagou-me` : `Paguei a ${person.name}` }}
                 <span class="text-xs font-normal text-muted">
-                  ({{ st.payment_method === 'BANK_TRANSFER' ? 'Transferência' : 'Dinheiro' }})
+                  ({{ st.payment_method === 'BANK_TRANSFER' ? t('Transferência') : 'Dinheiro' }})
                 </span>
               </p>
               <p class="text-xs text-muted mt-0.5">
                 {{ formatDatePt(st.date) }}
-                <span v-if="st.debt_description"> · Dívida: {{ st.debt_description }}</span>
-                <span v-else> · Saldo global</span>
+                <span v-if="st.debt_description"> {{ t('· Dívida:') }} {{ st.debt_description }}</span>
+                <span v-else> {{ t('· Saldo global') }}</span>
                 <span v-if="st.transaction_description"> · {{ st.account_name }}: {{ st.transaction_description }}</span>
               </p>
             </div>
@@ -370,10 +364,10 @@ const balanceLabel = computed(() => {
               <span class="font-semibold" :class="st.direction === 'PAID_ME' ? 'text-positive' : 'text-accent'">
                 {{ formatCents(st.amount) }}
               </span>
-              <button aria-label="Desfazer acerto"
+              <button :aria-label="t('Desfazer acerto')"
                 type="button"
                 class="p-1 text-muted hover:text-negative"
-                title="Desfazer acerto"
+                :title="t('Desfazer acerto')"
                 @click="emit('delete-settlement', st)"
               >
                 <Trash2 class="w-4 h-4" />

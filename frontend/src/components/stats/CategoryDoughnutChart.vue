@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t, intlLocale, locale } = useI18n();
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Chart, registerables } from 'chart.js';
 import { applyChartTheme, tokenColor } from '../../utils/chartTheme.js';
@@ -18,7 +20,7 @@ let chartInstance = null;
 
 // Helper Methods
 function formatEuroTooltip(value) {
-  return new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' }).format(value);
+  return new Intl.NumberFormat(intlLocale.value, { style: 'currency', currency: 'EUR' }).format(value);
 }
 
 function destroyChart() {
@@ -63,15 +65,14 @@ async function renderChart() {
 
 // Lifecycle
 onMounted(renderChart);
-watch(() => props.categories, renderChart, { deep: true });
+watch(() => [props.categories, locale.value], renderChart, { deep: true });
 onBeforeUnmount(destroyChart);
 </script>
 
 <template>
   <div class="h-72 relative">
     <p v-if="categories.length === 0" class="text-sm text-muted text-center pt-24">
-      Sem despesas registadas para este período.
-    </p>
-    <canvas role="img" aria-label="Gráfico circular de despesas por categoria" v-show="categories.length > 0" ref="canvasRef" />
+{{ t('Sem despesas registadas para este período.') }} </p>
+    <canvas role="img" :aria-label="t('Gráfico circular de despesas por categoria')" v-show="categories.length > 0" ref="canvasRef" />
   </div>
 </template>

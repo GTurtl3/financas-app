@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { apiClient } from './apiClient.js';
 
 // Helper Methods
@@ -28,12 +29,12 @@ export const backupService = {
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
-      throw new Error(data.error || 'Falha ao gerar o backup da base de dados.');
+      throw new Error(data.error || t("Falha ao gerar o backup da base de dados."));
     }
 
     const blob = await response.blob();
     const headerName = extractFilenameFromHeader(response.headers.get('Content-Disposition'));
-    const fallbackName = `financas-backup-${new Date().toISOString().slice(0, 10)}.sqlite`;
+    const fallbackName = t("financas-backup-{0}.sqlite", [new Date().toISOString().slice(0, 10)]);
     triggerBrowserDownload(blob, headerName || fallbackName);
 
     return headerName || fallbackName;

@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t } = useI18n();
 import { RouterLink } from 'vue-router';
 import { formatCents, formatSignedCents, formatDatePt, getTransactionTypeMeta } from '../../utils/formatters.js';
 
@@ -12,15 +14,13 @@ defineProps({
 <template>
   <div class="bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
     <div class="px-5 py-4 border-b border-line flex items-center justify-between">
-      <h2 class="text-base font-semibold text-ink">Últimos Movimentos</h2>
+      <h2 class="text-base font-semibold text-ink">{{ t('Últimos Movimentos') }}</h2>
       <RouterLink to="/movimentos" class="text-xs font-semibold text-positive hover:underline">
-        Ver todos →
-      </RouterLink>
+{{ t('Ver todos →') }} </RouterLink>
     </div>
 
     <div v-if="transactions.length === 0" class="p-6 text-sm text-muted text-center">
-      Ainda não existem movimentos registados.
-    </div>
+{{ t('Ainda não existem movimentos registados.') }} </div>
 
     <div v-else class="divide-y divide-line">
       <div
@@ -44,7 +44,7 @@ defineProps({
               class="px-2 py-0.5 rounded-full text-xs font-medium border"
               :class="getTransactionTypeMeta(tx.type).badgeClass"
             >
-              {{ getTransactionTypeMeta(tx.type).label }}
+              {{ t(getTransactionTypeMeta(tx.type).label) }}
             </span>
             <span
               v-for="tag in (tx.tags || [])"

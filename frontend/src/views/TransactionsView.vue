@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../i18n/index.js';
+const { t } = useI18n();
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import {
@@ -251,7 +253,7 @@ async function handleSaveSplit(payload) {
   try {
     await debtService.splitTransaction(payload);
     showSplitModal.value = false;
-    showTemporaryFeedback('Divisão registada nas dívidas da(s) pessoa(s).');
+    showTemporaryFeedback(t('Divisão registada nas dívidas da(s) pessoa(s).'));
   } catch (error) {
     errorMessage.value = error.message;
   }
@@ -261,7 +263,7 @@ async function handleSaveLink(payload) {
   try {
     await transactionService.linkPair(payload);
     showLinkModal.value = false;
-    showTemporaryFeedback('Movimentos ligados com sucesso.');
+    showTemporaryFeedback(t('Movimentos ligados com sucesso.'));
     await loadTransactions();
   } catch (error) {
     errorMessage.value = error.message;
@@ -300,7 +302,7 @@ async function handleSaveQuickRule({ keyword, categoryId, categoryName }) {
     const summary = await ruleService.applyRetroactively();
     ruleSuggestion.value = null;
     await loadTransactions();
-    showTemporaryFeedback(`Regra "${keyword}" → "${categoryName}" guardada! Atualizados ${summary.updated} movimento(s) semelhantes.`);
+    showTemporaryFeedback(t('Regra "{0}" → "{1}" guardada! Atualizados {2} movimento(s) semelhantes.', [keyword, categoryName, summary.updated]));
   } catch (error) {
     errorMessage.value = error.message;
   } finally {
@@ -313,7 +315,7 @@ async function handleBulkCategory(categoryId) {
   try {
     const res = await transactionService.bulkUpdate({ ids: selectedIds.value, category_id: categoryId });
     await loadTransactions();
-    showTemporaryFeedback(`Categoria atualizada em ${res.updatedCount} movimento(s).`);
+    showTemporaryFeedback(t('Categoria atualizada em {0} movimento(s).', [res.updatedCount]));
   } catch (error) {
     errorMessage.value = error.message;
   }
@@ -324,7 +326,7 @@ async function handleBulkType(type) {
   try {
     const res = await transactionService.bulkUpdate({ ids: selectedIds.value, type });
     await loadTransactions();
-    showTemporaryFeedback(`Tipo atualizado em ${res.updatedCount} movimento(s).`);
+    showTemporaryFeedback(t('Tipo atualizado em {0} movimento(s).', [res.updatedCount]));
   } catch (error) {
     errorMessage.value = error.message;
   }
@@ -335,7 +337,7 @@ async function handleBulkTag(tagId) {
   try {
     const res = await transactionService.bulkUpdate({ ids: selectedIds.value, add_tag_ids: [tagId] });
     await loadTransactions();
-    showTemporaryFeedback(`Tag adicionada a ${res.updatedCount} movimento(s).`);
+    showTemporaryFeedback(t('Tag adicionada a {0} movimento(s).', [res.updatedCount]));
   } catch (error) {
     errorMessage.value = error.message;
   }
@@ -348,9 +350,9 @@ async function handleAutoLinkTransfers() {
     const res = await transactionService.autoLinkTransfers();
     await loadTransactions();
     if (res.linkedPairsCount > 0) {
-      showTemporaryFeedback(`Foram emparelhados ${res.linkedPairsCount} par(es) de transferências internas.`);
+      showTemporaryFeedback(t('Foram emparelhados {0} par(es) de transferências internas.', [res.linkedPairsCount]));
     } else {
-      showTemporaryFeedback('Nenhum novo par de transferências internas encontrado.');
+      showTemporaryFeedback(t('Nenhum novo par de transferências internas encontrado.'));
     }
   } catch (error) {
     errorMessage.value = error.message;
@@ -379,7 +381,7 @@ async function handleAutoOrganizeAll() {
 }
 
 async function handleDeleteTransaction(tx) {
-  if (!window.confirm(`Eliminar "${tx.description}" (${formatCents(tx.amount)})?`)) return;
+  if (!window.confirm(t('Eliminar "{0}" ({1})?', [tx.description, formatCents(tx.amount)]))) return;
   try {
     await transactionService.remove(tx.id);
     await loadTransactions();
@@ -399,8 +401,8 @@ onMounted(async () => {
   <div class="space-y-5">
     <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-bold text-ink">Movimentos</h1>
-        <p class="text-sm text-muted">Consulta, categoriza e divide despesas ou transferências</p>
+        <h1 class="text-2xl font-bold text-ink">{{ t('Movimentos') }}</h1>
+        <p class="text-sm text-muted">{{ t('Consulta, categoriza e divide despesas ou transferências') }}</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
@@ -420,8 +422,7 @@ onMounted(async () => {
           @click="showGroupsModal = true"
         >
           <Layers class="w-4 h-4" />
-          Categorizar por Grupos
-        </button>
+{{ t('Categorizar por Grupos') }} </button>
 
         <button
           type="button"
@@ -430,7 +431,7 @@ onMounted(async () => {
           @click="handleAutoLinkTransfers"
         >
           <Wand2 class="w-4 h-4" />
-          {{ autoLinking ? 'A procurar pares...' : 'Auto-ligar Transferências' }}
+          {{ autoLinking ? 'A procurar pares...' : t('Auto-ligar Transferências') }}
         </button>
 
         <button
@@ -439,8 +440,7 @@ onMounted(async () => {
           @click="showTransferModal = true"
         >
           <ArrowLeftRight class="w-4 h-4" />
-          Transferência Interna
-        </button>
+{{ t('Transferência Interna') }} </button>
 
         <button
           type="button"
@@ -448,8 +448,7 @@ onMounted(async () => {
           @click="openCreateModal"
         >
           <Plus class="w-4 h-4" />
-          Novo Movimento
-        </button>
+{{ t('Novo Movimento') }} </button>
       </div>
     </div>
 
@@ -490,10 +489,9 @@ onMounted(async () => {
 
     <!-- Cartões em ecrãs pequenos -->
     <div class="space-y-3 md:hidden">
-      <p v-if="loading" class="py-8 text-center text-sm text-muted">A carregar movimentos...</p>
+      <p v-if="loading" class="py-8 text-center text-sm text-muted">{{ t('A carregar movimentos...') }}</p>
       <p v-else-if="transactions.length === 0" class="py-8 text-center text-sm text-muted">
-        Nenhum movimento encontrado com estes filtros.
-      </p>
+{{ t('Nenhum movimento encontrado com estes filtros.') }} </p>
       <TransactionMobileCard
         v-for="tx in transactions"
         :key="tx.id"
@@ -516,16 +514,14 @@ onMounted(async () => {
             class="min-h-[40px] rounded-md border border-line-strong px-3 disabled:opacity-40"
             @click="prevPage"
           >
-            Anterior
-          </button>
+{{ t('Anterior') }} </button>
           <button
             type="button"
             :disabled="pagination.offset + pagination.limit >= totalCount"
             class="min-h-[40px] rounded-md border border-line-strong px-3 disabled:opacity-40"
             @click="nextPage"
           >
-            Seguinte
-          </button>
+{{ t('Seguinte') }} </button>
         </div>
       </div>
     </div>
@@ -545,7 +541,7 @@ onMounted(async () => {
               </th>
               <th class="px-4 py-3">
                 <button type="button" class="inline-flex items-center gap-1 hover:text-ink uppercase" @click="toggleSort('date')">
-                  <span>Data</span>
+                  <span>{{ t('Data') }}</span>
                   <ArrowUp v-if="sortBy === 'date' && sortDir === 'asc'" class="w-3.5 h-3.5 text-positive" />
                   <ArrowDown v-else-if="sortBy === 'date' && sortDir === 'desc'" class="w-3.5 h-3.5 text-positive" />
                   <ArrowUpDown v-else class="w-3.5 h-3.5 text-muted" />
@@ -553,32 +549,32 @@ onMounted(async () => {
               </th>
               <th class="px-4 py-3">
                 <button type="button" class="inline-flex items-center gap-1 hover:text-ink uppercase" @click="toggleSort('description')">
-                  <span>Descrição</span>
+                  <span>{{ t('Descrição') }}</span>
                   <ArrowUp v-if="sortBy === 'description' && sortDir === 'asc'" class="w-3.5 h-3.5 text-positive" />
                   <ArrowDown v-else-if="sortBy === 'description' && sortDir === 'desc'" class="w-3.5 h-3.5 text-positive" />
                   <ArrowUpDown v-else class="w-3.5 h-3.5 text-muted" />
                 </button>
               </th>
-              <th class="px-4 py-3">Conta</th>
-              <th class="px-4 py-3">Categoria</th>
-              <th class="px-4 py-3">Tipo</th>
+              <th class="px-4 py-3">{{ t('Conta') }}</th>
+              <th class="px-4 py-3">{{ t('Categoria') }}</th>
+              <th class="px-4 py-3">{{ t('Tipo') }}</th>
               <th class="px-4 py-3 text-right">
                 <button type="button" class="inline-flex items-center justify-end gap-1 hover:text-ink uppercase" @click="toggleSort('amount')">
-                  <span>Valor</span>
+                  <span>{{ t('Valor') }}</span>
                   <ArrowUp v-if="sortBy === 'amount' && sortDir === 'asc'" class="w-3.5 h-3.5 text-positive" />
                   <ArrowDown v-else-if="sortBy === 'amount' && sortDir === 'desc'" class="w-3.5 h-3.5 text-positive" />
                   <ArrowUpDown v-else class="w-3.5 h-3.5 text-muted" />
                 </button>
               </th>
-              <th class="px-4 py-3 text-right">Ações</th>
+              <th class="px-4 py-3 text-right">{{ t('Ações') }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
             <tr v-if="loading">
-              <td colspan="8" class="px-4 py-8 text-center text-muted">A carregar movimentos...</td>
+              <td colspan="8" class="px-4 py-8 text-center text-muted">{{ t('A carregar movimentos...') }}</td>
             </tr>
             <tr v-else-if="transactions.length === 0">
-              <td colspan="8" class="px-4 py-8 text-center text-muted">Nenhum movimento encontrado com estes filtros.</td>
+              <td colspan="8" class="px-4 py-8 text-center text-muted">{{ t('Nenhum movimento encontrado com estes filtros.') }}</td>
             </tr>
             <tr v-for="tx in transactions" :key="tx.id" class="hover:bg-surface-2">
               <td class="px-3 py-3">
@@ -614,15 +610,15 @@ onMounted(async () => {
                   class="rounded-md border border-line bg-surface px-2 py-1 text-xs text-ink-2 focus:border-primary focus:outline-none"
                   @change="handleQuickCategoryChange(tx, $event)"
                 >
-                  <option value="">Sem categoria</option>
+                  <option value="">{{ t('Sem categoria') }}</option>
                   <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
                 </select>
               </td>
               <td class="px-4 py-3 whitespace-nowrap">
                 <span class="px-2 py-0.5 rounded-full text-xs font-medium border" :class="getTransactionTypeMeta(tx.type).badgeClass">
-                  {{ getTransactionTypeMeta(tx.type).label }}
+                  {{ t(getTransactionTypeMeta(tx.type).label) }}
                 </span>
-                <span v-if="tx.linked_transaction_id" title="Ligado a outro movimento" class="ml-1 inline-flex text-muted">
+                <span v-if="tx.linked_transaction_id" :title="t('Ligado a outro movimento')" class="ml-1 inline-flex text-muted">
                   <Link2 class="w-3.5 h-3.5" />
                 </span>
               </td>
@@ -631,33 +627,33 @@ onMounted(async () => {
               </td>
               <td class="px-4 py-3 whitespace-nowrap text-right">
                 <div class="inline-flex items-center gap-1.5">
-                  <button aria-label="Ligar a outro movimento (Transferência / Reembolso)"
+                  <button :aria-label="t('Ligar a outro movimento (Transferência / Reembolso)')"
                     type="button"
-                    title="Ligar a outro movimento (Transferência / Reembolso)"
+                    :title="t('Ligar a outro movimento (Transferência / Reembolso)')"
                     class="p-1.5 rounded-md text-info-ink hover:bg-info-soft"
                     @click="openLinkModal(tx)"
                   >
                     <Link2 class="w-4 h-4" />
                   </button>
-                  <button aria-label="Dividir com pessoas"
+                  <button :aria-label="t('Dividir com pessoas')"
                     type="button"
-                    title="Dividir com pessoas"
+                    :title="t('Dividir com pessoas')"
                     class="p-1.5 rounded-md text-accent hover:bg-accent-soft"
                     @click="openSplitModal(tx)"
                   >
                     <Users class="w-4 h-4" />
                   </button>
-                  <button aria-label="Editar movimento"
+                  <button :aria-label="t('Editar movimento')"
                     type="button"
-                    title="Editar movimento"
+                    :title="t('Editar movimento')"
                     class="p-1.5 rounded-md text-ink-2 hover:bg-surface-2"
                     @click="openEditModal(tx)"
                   >
                     <Pencil class="w-4 h-4" />
                   </button>
-                  <button aria-label="Eliminar"
+                  <button :aria-label="t('Eliminar')"
                     type="button"
-                    title="Eliminar"
+                    :title="t('Eliminar')"
                     class="p-1.5 rounded-md text-negative hover:bg-negative-soft"
                     @click="handleDeleteTransaction(tx)"
                   >
@@ -671,7 +667,7 @@ onMounted(async () => {
       </div>
 
       <div class="px-4 py-3 border-t border-line flex items-center justify-between text-xs text-ink-2">
-        <span>A mostrar {{ transactions.length }} de {{ totalCount }} movimentos</span>
+        <span>{{ t('A mostrar') }} {{ transactions.length }} de {{ totalCount }} movimentos</span>
         <div class="flex gap-2">
           <button
             type="button"
@@ -679,16 +675,14 @@ onMounted(async () => {
             class="rounded-md border border-line-strong px-3 py-1 disabled:opacity-40"
             @click="prevPage"
           >
-            Anterior
-          </button>
+{{ t('Anterior') }} </button>
           <button
             type="button"
             :disabled="pagination.offset + pagination.limit >= totalCount"
             class="rounded-md border border-line-strong px-3 py-1 disabled:opacity-40"
             @click="nextPage"
           >
-            Seguinte
-          </button>
+{{ t('Seguinte') }} </button>
         </div>
       </div>
     </div>

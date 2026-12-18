@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t } = useI18n();
 import { useEscapeClose } from '../../composables/useEscapeClose.js';
 import { computed, reactive, ref, watch } from 'vue';
 import { transactionService } from '../../services/transactionService.js';
@@ -100,12 +102,12 @@ function handleSubmit() {
 
   const cents = parseEurosToCents(form.amountEuros);
   if (!cents || cents <= 0) {
-    errorMessage.value = 'Indica um valor positivo em euros.';
+    errorMessage.value = t('Indica um valor positivo em euros.');
     return;
   }
 
   if (form.payment_method === 'BANK_TRANSFER' && !form.transaction_id) {
-    errorMessage.value = 'Seleciona a transação bancária correspondente ao acerto.';
+    errorMessage.value = t('Seleciona a transação bancária correspondente ao acerto.');
     return;
   }
 
@@ -138,8 +140,8 @@ watch(() => props.open, (isOpen) => {
   <div v-if="open && person" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" role="dialog" aria-modal="true">
     <div class="w-full max-w-lg rounded-2xl bg-surface p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
-        <h2 class="text-lg font-bold text-ink">Registar Acerto ({{ person.name }})</h2>
-        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" aria-label="Fechar" @click="emit('close')">✕</button>
+        <h2 class="text-lg font-bold text-ink">{{ t('Registar Acerto (') }}{{ person.name }})</h2>
+        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" @click="emit('close')">✕</button>
       </div>
 
       <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
@@ -156,8 +158,7 @@ watch(() => props.open, (isOpen) => {
               : 'bg-surface text-ink-2 border-line-strong'"
             @click="form.payment_method = 'CASH'"
           >
-            Em Dinheiro
-          </button>
+{{ t('Em Dinheiro') }} </button>
           <button
             type="button"
             class="rounded-lg border px-3 py-2 text-xs font-semibold transition-colors"
@@ -166,17 +167,16 @@ watch(() => props.open, (isOpen) => {
               : 'bg-surface text-ink-2 border-line-strong'"
             @click="form.payment_method = 'BANK_TRANSFER'"
           >
-            Ligado a Transação Bancária
-          </button>
+{{ t('Ligado a Transação Bancária') }} </button>
         </div>
 
         <!-- Seleção de transação bancária -->
         <div v-if="form.payment_method === 'BANK_TRANSFER'" class="rounded-lg bg-surface-2 border border-line p-3 space-y-2">
           <div class="flex gap-2">
-            <input aria-label="Pesquisar transferência / MB WAY"
+            <input :aria-label="t('Pesquisar transferência / MB WAY')"
               v-model="searchTerm"
               type="text"
-              placeholder="Pesquisar transferência / MB WAY..."
+              :placeholder="t('Pesquisar transferência / MB WAY...')"
               class="flex-1 rounded-md border border-line-strong bg-surface px-2.5 py-1.5 text-xs"
               @keyup.enter="searchBankTransactions"
             />
@@ -185,12 +185,12 @@ watch(() => props.open, (isOpen) => {
               class="rounded-md bg-inkbtn px-3 py-1.5 text-xs font-medium text-inkbtn-ink"
               @click="searchBankTransactions"
             >
-              {{ loadingSearch ? '...' : 'Procurar' }}
+              {{ loadingSearch ? '...' : t('Procurar') }}
             </button>
           </div>
 
           <div v-if="selectedTx" class="rounded-md bg-positive-soft border border-positive-line p-2 text-xs text-positive-strong">
-            <strong>Selecionada:</strong> {{ formatDatePt(selectedTx.date) }} · {{ selectedTx.description }} ({{ formatCents(selectedTx.amount) }})
+            <strong>{{ t('Selecionada:') }}</strong> {{ formatDatePt(selectedTx.date) }} · {{ selectedTx.description }} ({{ formatCents(selectedTx.amount) }})
           </div>
 
           <div v-if="searchedTransactions.length > 0" class="max-h-36 overflow-y-auto divide-y divide-line bg-surface rounded-md border border-line">
@@ -209,56 +209,52 @@ watch(() => props.open, (isOpen) => {
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label for="settlementformmodal-field-1" class="block text-xs font-medium text-ink-2 mb-1">Sentido</label>
+            <label for="settlementformmodal-field-1" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Sentido') }}</label>
             <select id="settlementformmodal-field-1"
               v-model="form.direction"
               :disabled="form.payment_method === 'BANK_TRANSFER' && Boolean(selectedTx)"
               class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface disabled:bg-surface-2"
             >
-              <option value="PAID_ME">Pagou-me (Recebi)</option>
-              <option value="I_PAID">Eu paguei (Enviei)</option>
+              <option value="PAID_ME">{{ t('Pagou-me (Recebi)') }}</option>
+              <option value="I_PAID">{{ t('Eu paguei (Enviei)') }}</option>
             </select>
           </div>
 
           <div>
-            <label for="settlementformmodal-field-2" class="block text-xs font-medium text-ink-2 mb-1">Dívida a Abater</label>
+            <label for="settlementformmodal-field-2" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Dívida a Abater') }}</label>
             <select id="settlementformmodal-field-2" v-model="form.debt_id" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface">
-              <option value="">Saldo global da pessoa</option>
+              <option value="">{{ t('Saldo global da pessoa') }}</option>
               <option v-for="d in openDebts" :key="d.id" :value="d.id">
-                {{ d.description }} ({{ formatCents(d.amount - d.settled_amount) }} em falta)
-              </option>
+                {{ d.description }} ({{ formatCents(d.amount - d.settled_amount) }} {{ t('em falta)') }} </option>
             </select>
           </div>
         </div>
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label for="settlementformmodal-field-3" class="block text-xs font-medium text-ink-2 mb-1">Valor (€)</label>
+            <label for="settlementformmodal-field-3" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Valor (€)') }}</label>
             <input id="settlementformmodal-field-3" v-model="form.amountEuros" type="text" required placeholder="0.00" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
           </div>
           <div>
-            <label for="settlementformmodal-field-4" class="block text-xs font-medium text-ink-2 mb-1">Data</label>
+            <label for="settlementformmodal-field-4" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Data') }}</label>
             <input id="settlementformmodal-field-4" v-model="form.date" type="date" required class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
           </div>
         </div>
 
         <label v-if="form.payment_method === 'CASH'" class="inline-flex items-center gap-2 text-xs font-medium text-ink-2 cursor-pointer">
           <input v-model="form.reflect_in_cash_account" type="checkbox" class="rounded border-line-strong text-positive" />
-          Refletir este movimento na conta "Dinheiro"
-        </label>
+{{ t('Refletir este movimento na conta "Dinheiro"') }} </label>
 
         <div>
-          <label for="settlementformmodal-field-5" class="block text-xs font-medium text-ink-2 mb-1">Notas (opcional)</label>
+          <label for="settlementformmodal-field-5" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Notas (opcional)') }}</label>
           <input id="settlementformmodal-field-5" v-model="form.notes" type="text" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
         </div>
 
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" @click="emit('close')">
-            Cancelar
-          </button>
+{{ t('Cancelar') }} </button>
           <button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
-            Confirmar Acerto
-          </button>
+{{ t('Confirmar Acerto') }} </button>
         </div>
       </form>
     </div>

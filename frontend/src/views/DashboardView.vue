@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../i18n/index.js';
+const { t } = useI18n();
 import { onMounted, onUnmounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { AlertTriangle, Tag } from 'lucide-vue-next';
@@ -44,12 +46,12 @@ onUnmounted(() => {
   <div class="space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-bold text-ink">Início</h1>
-        <p class="text-sm text-muted">Resumo atual das tuas finanças (Custo Real)</p>
+        <h1 class="text-2xl font-bold text-ink">{{ t('Início') }}</h1>
+        <p class="text-sm text-muted">{{ t('Resumo atual das tuas finanças (Custo Real)') }}</p>
       </div>
 
       <div class="flex items-center gap-2">
-        <label for="month-picker" class="text-xs font-semibold text-ink-2">Mês:</label>
+        <label for="month-picker" class="text-xs font-semibold text-ink-2">{{ t('Mês:') }}</label>
         <input
           id="month-picker"
           v-model="selectedMonth"
@@ -64,7 +66,7 @@ onUnmounted(() => {
       {{ errorMessage }}
     </div>
 
-    <div v-if="loading" class="text-sm text-muted">A carregar resumo...</div>
+    <div v-if="loading" class="text-sm text-muted">{{ t('A carregar resumo...') }}</div>
 
     <template v-else-if="dashboard">
       <!-- Alertas Rápidos -->
@@ -76,9 +78,8 @@ onUnmounted(() => {
         >
           <span class="flex items-center gap-2 font-medium">
             <AlertTriangle class="w-4 h-4 text-warning-ink" />
-            Tens {{ dashboard.quarantine_pending }} movimento(s) em Quarentena à espera de confirmação.
-          </span>
-          <span class="text-xs font-semibold underline">Rever agora →</span>
+{{ t('Tens') }} {{ dashboard.quarantine_pending }} {{ t('movimento(s) em Quarentena à espera de confirmação.') }} </span>
+          <span class="text-xs font-semibold underline">{{ t('Rever agora →') }}</span>
         </RouterLink>
 
         <RouterLink
@@ -88,43 +89,42 @@ onUnmounted(() => {
         >
           <span class="flex items-center gap-2 font-medium">
             <Tag class="w-4 h-4 text-info-ink" />
-            Existem {{ dashboard.uncategorized_count }} movimento(s) sem categoria atribuída.
-          </span>
-          <span class="text-xs font-semibold underline">Categorizar →</span>
+{{ t('Existem') }} {{ dashboard.uncategorized_count }} {{ t('movimento(s) sem categoria atribuída.') }} </span>
+          <span class="text-xs font-semibold underline">{{ t('Categorizar →') }}</span>
         </RouterLink>
       </div>
 
       <!-- KPIs Principais -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <SummaryStatCard
-          title="Património Total"
+          :title="t('Património Total')"
           :value="formatCents(dashboard.total_net_worth)"
           :tone="dashboard.total_net_worth >= 0 ? 'neutral' : 'negative'"
-          subtitle="Soma de todas as contas ativas"
+          :subtitle="t('Soma de todas as contas ativas')"
         />
         <SummaryStatCard
-          title="Receitas do Mês"
+          :title="t('Receitas do Mês')"
           :value="formatCents(dashboard.current_month.income)"
           tone="positive"
-          :subtitle="`Mês ${dashboard.current_month.month}`"
+          :subtitle="t('Mês {0}', [dashboard.current_month.month])"
         />
         <SummaryStatCard
-          title="Despesas Reais"
+          :title="t('Despesas Reais')"
           :value="formatCents(dashboard.current_month.expense)"
           tone="negative"
-          subtitle="Já descontando divisões e reembolsos"
+          :subtitle="t('Já descontando divisões e reembolsos')"
         />
         <SummaryStatCard
-          title="Saldo com Pessoas"
+          :title="t('Saldo com Pessoas')"
           :value="formatCents(dashboard.people_summary.net_balance)"
           :tone="dashboard.people_summary.net_balance >= 0 ? 'accent' : 'negative'"
-          :subtitle="`Devem-te ${formatCents(dashboard.people_summary.total_owed_to_me)} · Deves ${formatCents(dashboard.people_summary.total_i_owe)}`"
+          :subtitle="t('Devem-te {0} · Deves {1}', [formatCents(dashboard.people_summary.total_owed_to_me), formatCents(dashboard.people_summary.total_i_owe)])"
         />
       </div>
 
       <!-- Contas -->
       <div>
-        <h2 class="text-base font-semibold text-ink mb-3">Saldos por Conta</h2>
+        <h2 class="text-base font-semibold text-ink mb-3">{{ t('Saldos por Conta') }}</h2>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <AccountBalanceCard
             v-for="account in dashboard.accounts"

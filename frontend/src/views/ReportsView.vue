@@ -1,4 +1,6 @@
 <script setup>
+import { useI18n } from '../i18n/index.js';
+const { t } = useI18n();
 import { onMounted, reactive, ref } from 'vue';
 import { reportService } from '../services/reportService.js';
 import { formatCents, formatSignedCents, parseEurosToCents } from '../utils/formatters.js';
@@ -40,31 +42,27 @@ onMounted(async () => {
 <template>
   <div class="space-y-6">
     <div>
-      <h1 class="text-2xl font-bold text-ink">Relatórios e simuladores</h1>
-      <p class="text-sm text-muted">Relatório mensal/anual, export CSV, resumo tipo IRS e simulações locais.</p>
+      <h1 class="text-2xl font-bold text-ink">{{ t('Relatórios e simuladores') }}</h1>
+      <p class="text-sm text-muted">{{ t('Relatório mensal/anual, export CSV, resumo tipo IRS e simulações locais.') }}</p>
     </div>
     <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative" role="alert">{{ errorMessage }}</div>
     <section class="rounded-xl border border-line bg-surface p-5 space-y-4" aria-labelledby="relatorio-title">
       <div class="flex flex-wrap gap-3 items-end">
-        <h2 id="relatorio-title" class="text-base font-semibold text-ink mr-auto">Relatório</h2>
-        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">Ano
-          <input v-model.number="year" type="number" class="min-h-10 w-24 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
-        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">Mês
-          <input v-model.number="month" type="number" min="1" max="12" class="min-h-10 w-20 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
-        <button type="button" class="min-h-10 rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink" @click="loadMonthly">Mensal</button>
-        <button type="button" class="min-h-10 rounded-lg border border-line-strong px-4 py-2 text-sm font-medium text-ink-2" @click="loadAnnual">Anual + IRS</button>
-        <a :href="reportService.exportCsvUrl(year, month)" download class="inline-flex min-h-10 items-center rounded-lg border border-line-strong px-4 py-2 text-sm font-medium text-ink-2">Exportar CSV</a>
+        <h2 id="relatorio-title" class="text-base font-semibold text-ink mr-auto">{{ t('Relatório') }}</h2>
+        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Ano') }} <input v-model.number="year" type="number" class="min-h-10 w-24 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
+        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Mês') }} <input v-model.number="month" type="number" min="1" max="12" class="min-h-10 w-20 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
+        <button type="button" class="min-h-10 rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink" @click="loadMonthly">{{ t('Mensal') }}</button>
+        <button type="button" class="min-h-10 rounded-lg border border-line-strong px-4 py-2 text-sm font-medium text-ink-2" @click="loadAnnual">{{ t('Anual + IRS') }}</button>
+        <a :href="reportService.exportCsvUrl(year, month)" download class="inline-flex min-h-10 items-center rounded-lg border border-line-strong px-4 py-2 text-sm font-medium text-ink-2">{{ t('Exportar CSV') }}</a>
       </div>
       <div v-if="report" class="space-y-3">
         <p class="text-sm text-ink">
-          <strong>{{ report.period }}</strong> · receitas {{ formatCents(report.income_cents) }} ·
-          despesas {{ formatCents(report.expenses_cents) }} · saldo {{ formatSignedCents(report.net_cents) }} ·
-          taxa de poupança {{ report.savings_rate_percent }}% · {{ report.transactions_count }} movimentos
+          <strong>{{ report.period }}</strong> {{ t('· receitas') }} {{ formatCents(report.income_cents) }} {{ t('· despesas') }} {{ formatCents(report.expenses_cents) }} {{ t('· saldo') }} {{ formatSignedCents(report.net_cents) }} {{ t('· taxa de poupança') }} {{ report.savings_rate_percent }}% · {{ report.transactions_count }} movimentos
         </p>
         <div class="overflow-x-auto">
           <table class="w-full text-sm">
-            <caption class="sr-only">Totais por categoria</caption>
-            <thead><tr class="text-left text-xs text-muted"><th scope="col" class="py-1 pr-3">Categoria</th><th scope="col" class="py-1 pr-3">Tipo</th><th scope="col" class="py-1 text-right">Total</th></tr></thead>
+            <caption class="sr-only">{{ t('Totais por categoria') }}</caption>
+            <thead><tr class="text-left text-xs text-muted"><th scope="col" class="py-1 pr-3">{{ t('Categoria') }}</th><th scope="col" class="py-1 pr-3">{{ t('Tipo') }}</th><th scope="col" class="py-1 text-right">{{ t('Total') }}</th></tr></thead>
             <tbody>
               <tr v-for="(row, idx) in report.by_category" :key="idx" class="border-t border-line">
                 <td class="py-1 pr-3 text-ink">{{ row.category }}</td>
@@ -75,40 +73,34 @@ onMounted(async () => {
           </table>
         </div>
         <p v-if="report.top_expenses.length" class="text-sm text-muted">
-          Top despesas: {{ report.top_expenses.map((t) => `${t.description} (${formatCents(t.total_cents)})`).join(' · ') }}
+{{ t('Top despesas:') }} {{ report.top_expenses.map((t) => `${t.description} (${formatCents(t.total_cents)})`).join(' · ') }}
         </p>
       </div>
       <div v-if="irs" class="rounded-lg bg-surface-2 border border-line p-3 text-sm text-ink-2" role="status">
-        Resumo IRS {{ irs.year }}: receitas {{ formatCents(irs.income_cents) }} · despesas {{ formatCents(irs.expenses_cents) }} · dividendos {{ formatCents(irs.dividends_cents) }}.
+{{ t('Resumo IRS') }} {{ irs.year }}{{ t(': receitas') }} {{ formatCents(irs.income_cents) }} {{ t('· despesas') }} {{ formatCents(irs.expenses_cents) }} {{ t('· dividendos') }} {{ formatCents(irs.dividends_cents) }}.
         <span class="text-muted">{{ irs.disclaimer }}</span>
       </div>
     </section>
     <section class="rounded-xl border border-line bg-surface p-5 space-y-4" aria-labelledby="sim-title">
-      <h2 id="sim-title" class="text-base font-semibold text-ink">Simulador juros compostos / poupança mensal</h2>
+      <h2 id="sim-title" class="text-base font-semibold text-ink">{{ t('Simulador juros compostos / poupança mensal') }}</h2>
       <form class="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end" @submit.prevent="runSimulation">
-        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">Inicial (€)
-          <input v-model="sim.initialEuros" type="text" inputmode="decimal" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
-        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">Poupança/mês (€)
-          <input v-model="sim.monthlyEuros" type="text" inputmode="decimal" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
-        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">Taxa anual (%)
-          <input v-model="sim.ratePercent" type="text" inputmode="decimal" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
-        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">Anos
-          <input v-model="sim.years" type="number" min="1" max="60" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
-        <button type="submit" class="min-h-10 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink">Simular</button>
+        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Inicial (€)') }} <input v-model="sim.initialEuros" type="text" inputmode="decimal" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
+        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Poupança/mês (€)') }} <input v-model="sim.monthlyEuros" type="text" inputmode="decimal" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
+        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Taxa anual (%)') }} <input v-model="sim.ratePercent" type="text" inputmode="decimal" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
+        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Anos') }} <input v-model="sim.years" type="number" min="1" max="60" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
+        <button type="submit" class="min-h-10 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink">{{ t('Simular') }}</button>
       </form>
       <p v-if="simResult" class="text-sm text-ink">
-        Final: <strong>{{ formatCents(simResult.final_cents) }}</strong> ·
-        contribuído {{ formatCents(simResult.contributed_cents) }} ·
-        juros {{ formatCents(simResult.interest_cents) }} em {{ simResult.months }} meses.
+{{ t('Final:') }} <strong>{{ formatCents(simResult.final_cents) }}</strong> {{ t('· contribuído') }} {{ formatCents(simResult.contributed_cents) }} {{ t('· juros') }} {{ formatCents(simResult.interest_cents) }} em {{ simResult.months }} meses.
       </p>
     </section>
     <section v-if="subscriptions" class="rounded-xl border border-line bg-surface p-5 space-y-2" aria-labelledby="subs-title">
-      <h2 id="subs-title" class="text-base font-semibold text-ink">Custo anual das subscrições</h2>
-      <p class="text-sm text-ink">Total: <strong>{{ formatCents(subscriptions.total_annual_cents) }}/ano</strong></p>
+      <h2 id="subs-title" class="text-base font-semibold text-ink">{{ t('Custo anual das subscrições') }}</h2>
+      <p class="text-sm text-ink">{{ t('Total:') }} <strong>{{ formatCents(subscriptions.total_annual_cents) }}/ano</strong></p>
       <ul class="text-sm text-muted space-y-1">
         <li v-for="item in subscriptions.items" :key="item.name">{{ item.name }} · {{ formatCents(item.annual_cents) }}/ano</li>
       </ul>
-      <p v-if="subscriptions.items.length === 0" class="text-sm text-muted">Sem pagamentos recorrentes ativos.</p>
+      <p v-if="subscriptions.items.length === 0" class="text-sm text-muted">{{ t('Sem pagamentos recorrentes ativos.') }}</p>
     </section>
   </div>
 </template>

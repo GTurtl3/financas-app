@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 // Variables
 const BASE_URL = '/api';
 
@@ -9,7 +10,7 @@ async function handleResponse(response) {
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(data.error || `Erro HTTP ${response.status}`);
+    throw new Error((data.error ? t(data.error) : null) || t("Erro HTTP {0}", [response.status]));
   }
 
   return data;

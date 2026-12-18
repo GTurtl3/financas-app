@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t } = useI18n();
 import { reactive, ref } from 'vue';
 import { Play, Pencil, Trash2 } from 'lucide-vue-next';
 import { ruleService } from '../../services/ruleService.js';
@@ -88,7 +90,7 @@ async function handleSubmit() {
 }
 
 async function handleDelete(rule) {
-  if (!window.confirm(`Eliminar a regra "${rule.keyword}"?`)) return;
+  if (!window.confirm(t('Eliminar a regra "{0}"?', [rule.keyword]))) return;
   try {
     await ruleService.remove(rule.id);
     emit('refresh');
@@ -101,7 +103,7 @@ async function handleApplyRetroactively() {
   applying.value = true;
   try {
     const res = await ruleService.applyRetroactively();
-    emit('success', `Regras 2.0 aplicadas: ${res.updated} movimento(s) atualizado(s) e ${res.tagsAdded || 0} tag(s) adicionada(s).`);
+    emit('success', t('Regras 2.0 aplicadas: {0} movimento(s) atualizado(s) e {1} tag(s) adicionada(s).', [res.updated, res.tagsAdded || 0]));
   } catch (error) {
     emit('error', error.message);
   } finally {
@@ -114,8 +116,7 @@ async function handleApplyRetroactively() {
   <div class="space-y-5">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <p class="text-xs text-muted">
-        As regras são avaliadas por prioridade (menor número primeiro) na importação e criação manual.
-      </p>
+{{ t('As regras são avaliadas por prioridade (menor número primeiro) na importação e criação manual.') }} </p>
       <button
         type="button"
         :disabled="applying"
@@ -123,53 +124,53 @@ async function handleApplyRetroactively() {
         @click="handleApplyRetroactively"
       >
         <Play class="w-3.5 h-3.5" />
-        {{ applying ? 'A aplicar...' : 'Aplicar Regras a Movimentos Sem Categoria' }}
+        {{ applying ? 'A aplicar...' : t('Aplicar Regras a Movimentos Sem Categoria') }}
       </button>
     </div>
 
     <form class="bg-surface-2 rounded-xl border border-line p-4 space-y-3" @submit.prevent="handleSubmit">
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
         <div class="lg:col-span-2">
-          <label for="rule-keyword" class="block text-xs font-medium text-ink-2 mb-1">Palavra-chave (Descrição)</label>
-          <input id="rule-keyword" v-model="form.keyword" type="text" required placeholder="Ex.: TRF. MB WAY, CONTINENTE" class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm min-h-[42px]" />
+          <label for="rule-keyword" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Palavra-chave (Descrição)') }}</label>
+          <input id="rule-keyword" v-model="form.keyword" type="text" required :placeholder="t('Ex.: TRF. MB WAY, CONTINENTE')" class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm min-h-[42px]" />
         </div>
         <div>
-          <label for="rule-match-type" class="block text-xs font-medium text-ink-2 mb-1">Correspondência</label>
+          <label for="rule-match-type" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Correspondência') }}</label>
           <select id="rule-match-type" v-model="form.match_type" class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm min-h-[42px]">
-            <option value="CONTAINS">Contém</option>
-            <option value="STARTS_WITH">Começa por</option>
-            <option value="EXACT">Exata</option>
+            <option value="CONTAINS">{{ t('Contém') }}</option>
+            <option value="STARTS_WITH">{{ t('Começa por') }}</option>
+            <option value="EXACT">{{ t('Exata') }}</option>
           </select>
         </div>
         <div>
-          <label for="rule-category" class="block text-xs font-medium text-ink-2 mb-1">Categoria</label>
+          <label for="rule-category" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Categoria') }}</label>
           <select id="rule-category" v-model="form.category_id" class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm min-h-[42px]">
-            <option value="">(Nenhuma)</option>
+            <option value="">{{ t('(Nenhuma)') }}</option>
             <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
           </select>
         </div>
         <div>
-          <label for="rule-person" class="block text-xs font-medium text-ink-2 mb-1">Perfil (Opcional)</label>
+          <label for="rule-person" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Perfil (Opcional)') }}</label>
           <select id="rule-person" v-model="form.person_id" class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm min-h-[42px]">
-            <option value="">(Nenhum)</option>
+            <option value="">{{ t('(Nenhum)') }}</option>
             <option v-for="p in people" :key="p.id" :value="p.id">{{ p.name }}</option>
           </select>
         </div>
         <div>
-          <label for="rule-auto-type" class="block text-xs font-medium text-ink-2 mb-1">Tipo (Opcional)</label>
+          <label for="rule-auto-type" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Tipo (Opcional)') }}</label>
           <select id="rule-auto-type" v-model="form.auto_type" class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm min-h-[42px]">
-            <option value="">Automático</option>
-            <option value="EXPENSE">Despesa</option>
-            <option value="INCOME">Receita</option>
-            <option value="TRANSFER">Transferência</option>
-            <option value="REFUND">Reembolso</option>
+            <option value="">{{ t('Automático') }}</option>
+            <option value="EXPENSE">{{ t('Despesa') }}</option>
+            <option value="INCOME">{{ t('Receita') }}</option>
+            <option value="TRANSFER">{{ t('Transferência') }}</option>
+            <option value="REFUND">{{ t('Reembolso') }}</option>
           </select>
         </div>
       </div>
 
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
         <div class="flex flex-wrap items-center gap-1.5">
-          <span class="text-xs font-medium text-muted mr-1">Tags:</span>
+          <span class="text-xs font-medium text-muted mr-1">{{ t('Tags:') }}</span>
           <button
             v-for="tag in tags"
             :key="tag.id"
@@ -183,15 +184,14 @@ async function handleApplyRetroactively() {
           >
             #{{ tag.name }}
           </button>
-          <span v-if="tags.length === 0" class="text-xs text-faint">Cria tags primeiro na aba Tags.</span>
+          <span v-if="tags.length === 0" class="text-xs text-faint">{{ t('Cria tags primeiro na aba Tags.') }}</span>
         </div>
 
         <div class="flex gap-2 shrink-0">
           <button v-if="editingId" type="button" class="min-h-[40px] rounded-lg border border-line-strong bg-surface px-3 text-xs text-ink-2" @click="resetForm">
-            Cancelar
-          </button>
+{{ t('Cancelar') }} </button>
           <button type="submit" class="min-h-[40px] rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
-            {{ editingId ? 'Atualizar Regra' : 'Criar Regra 2.0' }}
+            {{ editingId ? t('Atualizar Regra') : t('Criar Regra 2.0') }}
           </button>
         </div>
       </div>
@@ -199,8 +199,7 @@ async function handleApplyRetroactively() {
 
     <div class="divide-y divide-line border border-line rounded-xl overflow-hidden bg-surface">
       <div v-if="rules.length === 0" class="p-5 text-sm text-muted text-center">
-        Ainda não existem regras configuradas.
-      </div>
+{{ t('Ainda não existem regras configuradas.') }} </div>
       <div v-for="rule in rules" :key="rule.id" class="px-4 py-3 flex items-center justify-between gap-4 text-sm">
         <div class="space-y-1">
           <p class="font-semibold text-ink">
@@ -208,9 +207,9 @@ async function handleApplyRetroactively() {
             <span class="text-xs font-normal text-muted">({{ rule.match_type }})</span>
           </p>
           <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
-            <span v-if="rule.category_name">Categoria: <strong>{{ rule.category_name }}</strong></span>
-            <span v-if="rule.person_name">· Perfil: <strong>{{ rule.person_name }}</strong></span>
-            <span v-if="rule.auto_type">· Tipo: {{ rule.auto_type }}</span>
+            <span v-if="rule.category_name">{{ t('Categoria:') }} <strong>{{ rule.category_name }}</strong></span>
+            <span v-if="rule.person_name">{{ t('· Perfil:') }} <strong>{{ rule.person_name }}</strong></span>
+            <span v-if="rule.auto_type">{{ t('· Tipo:') }} {{ rule.auto_type }}</span>
             <span
               v-for="t in (rule.tags || [])"
               :key="t.id"

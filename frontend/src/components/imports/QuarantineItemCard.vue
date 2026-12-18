@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t } = useI18n();
 import { computed, ref } from 'vue';
 import { formatCents, formatDatePt, getTransactionTypeMeta } from '../../utils/formatters.js';
 
@@ -19,8 +21,8 @@ const selectedType = ref(props.item.suggested_type || 'EXPENSE');
 // Computed
 const reasonLabel = computed(() =>
   props.item.reason === 'EXACT_HASH'
-    ? 'Duplicado exato de um movimento já importado'
-    : 'Movimento muito semelhante a um já importado (±2 dias)'
+    ? t('Duplicado exato de um movimento já importado')
+    : t('Movimento muito semelhante a um já importado (±2 dias)')
 );
 
 const hasMatch = computed(() => Boolean(props.item.matched_description));
@@ -57,31 +59,29 @@ function resolve(action) {
       v-if="hasMatch"
       class="rounded-lg bg-surface-2 border border-line p-3 text-xs text-ink-2"
     >
-      <span class="font-medium text-ink-2">Já existe:</span>
+      <span class="font-medium text-ink-2">{{ t('Já existe:') }}</span>
       {{ item.matched_description }} · {{ formatDatePt(item.matched_date) }} ·
       {{ formatCents(item.matched_amount) }}
     </div>
 
     <div class="flex flex-col lg:flex-row lg:items-end gap-3">
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">
-        Categoria ao importar
-        <select
+{{ t('Categoria ao importar') }} <select
           v-model="selectedCategoryId"
           class="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
         >
-          <option value="">Sem categoria</option>
+          <option value="">{{ t('Sem categoria') }}</option>
           <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
         </select>
       </label>
 
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">
-        Tipo ao importar
-        <select
+{{ t('Tipo ao importar') }} <select
           v-model="selectedType"
           class="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
         >
           <option v-for="type in TYPES" :key="type" :value="type">
-            {{ getTransactionTypeMeta(type).label }}
+            {{ t(getTransactionTypeMeta(type).label) }}
           </option>
         </select>
       </label>
@@ -92,15 +92,13 @@ function resolve(action) {
           class="rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink-2 hover:bg-surface-2"
           @click="resolve('IGNORE')"
         >
-          Ignorar (duplicado)
-        </button>
+{{ t('Ignorar (duplicado)') }} </button>
         <button
           type="button"
           class="rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink hover:bg-inkbtn-hover"
           @click="resolve('IMPORT')"
         >
-          Importar mesmo assim
-        </button>
+{{ t('Importar mesmo assim') }} </button>
       </div>
     </div>
   </div>

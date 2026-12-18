@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t } = useI18n();
 import { ref, watch } from 'vue';
 import { Sparkles, X } from 'lucide-vue-next';
 
@@ -37,7 +39,7 @@ watch(() => props.suggestion, (nextVal) => {
   >
     <div class="flex flex-wrap items-center gap-2 text-xs text-positive-strong">
       <Sparkles class="w-4 h-4 text-positive shrink-0" />
-      <span>Criar regra automática:</span>
+      <span>{{ t('Criar regra automática:') }}</span>
       <input
         v-model="editableKeyword"
         type="text"
@@ -53,12 +55,12 @@ watch(() => props.suggestion, (nextVal) => {
         class="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-ink hover:bg-primary-hover disabled:opacity-50"
         @click="handleSave"
       >
-        {{ saving ? 'A aplicar...' : 'Guardar regra e aplicar aos semelhantes' }}
+        {{ saving ? 'A aplicar...' : t('Guardar regra e aplicar aos semelhantes') }}
       </button>
-      <button aria-label="Dispensar"
+      <button :aria-label="t('Dispensar')"
         type="button"
         class="p-1 text-positive hover:text-positive-strong"
-        title="Dispensar"
+        :title="t('Dispensar')"
         @click="emit('dismiss')"
       >
         <X class="w-4 h-4" />

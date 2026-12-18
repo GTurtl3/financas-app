@@ -1,9 +1,12 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t } = useI18n();
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { Settings, CalendarClock } from 'lucide-vue-next';
 import AppSidebar from './AppSidebar.vue';
+import LanguageSwitcher from './LanguageSwitcher.vue';
 import MobileBottomNav from './MobileBottomNav.vue';
 import TransactionFormModal from '../transactions/TransactionFormModal.vue';
 import { importService } from '../../services/importService.js';
@@ -24,7 +27,7 @@ const quickTags = ref([]);
 const quickToast = ref('');
 let quickToastTimer = null;
 
-const pageTitle = computed(() => route.meta?.title || 'FinançasApp');
+const pageTitle = computed(() => route.meta?.title || t('FinançasApp'));
 
 // Helper Methods
 async function refreshQuarantineCount() {
@@ -58,7 +61,7 @@ async function handleSaveQuickTransaction({ payload }) {
   await transactionService.create(payload);
   showQuickAddModal.value = false;
   window.dispatchEvent(new Event('transactions-updated'));
-  quickToast.value = 'Movimento registado com sucesso.';
+  quickToast.value = t('Movimento registado com sucesso.');
   clearTimeout(quickToastTimer);
   quickToastTimer = setTimeout(() => { quickToast.value = ''; }, 3500);
 }
@@ -79,30 +82,31 @@ watch(() => route.fullPath, refreshQuarantineCount);
 
 <template>
   <div class="flex h-dvh flex-col overflow-hidden bg-app lg:flex-row">
-    <a href="#conteudo" class="skip-link">Saltar para o conteúdo</a>
+    <a href="#conteudo" class="skip-link">{{ t('Saltar para o conteúdo') }}</a>
 
     <!-- Cabeçalho compacto em ecrãs pequenos -->
     <header class="z-30 flex h-14 shrink-0 items-center justify-between border-b border-line bg-surface px-4 lg:hidden">
-      <span class="text-base font-bold text-ink">{{ pageTitle }}</span>
+      <span class="text-base font-bold text-ink">{{ t(pageTitle) }}</span>
 
       <div class="flex items-center">
+      <LanguageSwitcher />
       <RouterLink
         to="/planeamento"
-        aria-label="Planeamento"
+        :aria-label="t('Planeamento')"
         class="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-ink-2 hover:bg-surface-2"
       >
         <CalendarClock class="h-5 w-5" aria-hidden="true" />
       </RouterLink>
       <RouterLink
         to="/manutencao"
-        aria-label="Centro de Manutenção"
+        :aria-label="t('Centro de Manutenção')"
         class="relative flex min-h-11 min-w-11 items-center justify-center rounded-lg text-ink-2 hover:bg-surface-2"
       >
         <Settings class="h-5 w-5" aria-hidden="true" />
         <span
           v-if="quarantineCount > 0"
           class="absolute right-1.5 top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-warning-solid px-1 text-xs font-bold text-warning-solid-ink"
-          :aria-label="`${quarantineCount} movimentos em quarentena`"
+          :aria-label="t('{0} movimentos em quarentena', [quarantineCount])"
         >
           {{ quarantineCount }}
         </span>

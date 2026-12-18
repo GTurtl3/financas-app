@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../i18n/index.js';
+const { t } = useI18n();
 import { onMounted, ref } from 'vue';
 import { importService } from '../services/importService.js';
 import { accountService } from '../services/accountService.js';
@@ -65,7 +67,7 @@ async function handleResolveItem({ id, action, category_id, type }) {
 
 async function handleBulkAction(action) {
   if (quarantineItems.value.length === 0) return;
-  const label = action === 'IGNORE' ? 'ignorar todos como duplicados' : 'importar todos os pendentes';
+  const label = action === 'IGNORE' ? t('ignorar todos como duplicados') : t('importar todos os pendentes');
   if (!window.confirm(`Confirmas ${label} (${quarantineItems.value.length} itens)?`)) return;
 
   try {
@@ -108,8 +110,8 @@ onMounted(async () => {
 <template>
   <div class="space-y-6">
     <div>
-      <h1 class="text-2xl font-bold text-ink">Importação & Quarentena</h1>
-      <p class="text-sm text-muted">Carrega extratos bancários e revê possíveis movimentos duplicados</p>
+      <h1 class="text-2xl font-bold text-ink">{{ t('Importação & Quarentena') }}</h1>
+      <p class="text-sm text-muted">{{ t('Carrega extratos bancários e revê possíveis movimentos duplicados') }}</p>
     </div>
 
     <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative" role="alert">
@@ -124,13 +126,13 @@ onMounted(async () => {
     />
 
     <section v-if="ruleSuggestions.length" class="rounded-xl border border-line bg-surface p-4" aria-labelledby="sugestoes-regras">
-      <h2 id="sugestoes-regras" class="text-lg font-semibold text-ink">Sugestões de regras</h2>
-      <p class="text-sm text-muted">Padrões repetidos sem categoria. Nada é aplicado sem confirmares.</p>
+      <h2 id="sugestoes-regras" class="text-lg font-semibold text-ink">{{ t('Sugestões de regras') }}</h2>
+      <p class="text-sm text-muted">{{ t('Padrões repetidos sem categoria. Nada é aplicado sem confirmares.') }}</p>
       <ul class="mt-3 space-y-2">
         <li v-for="suggestion in ruleSuggestions" :key="suggestion.keyword" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3">
           <span class="text-sm text-ink">
             <strong>{{ suggestion.keyword }}</strong> — {{ suggestion.count }} movimentos
-            <span v-if="suggestion.suggested_category_name" class="text-muted">· categoria sugerida: {{ suggestion.suggested_category_name }}</span>
+            <span v-if="suggestion.suggested_category_name" class="text-muted">{{ t('· categoria sugerida:') }} {{ suggestion.suggested_category_name }}</span>
           </span>
           <button
             v-if="suggestion.suggested_category_id"
@@ -138,8 +140,7 @@ onMounted(async () => {
             class="min-h-10 rounded-lg bg-inkbtn px-3 py-1.5 text-xs font-medium text-inkbtn-ink hover:bg-inkbtn-hover"
             @click="acceptSuggestion(suggestion)"
           >
-            Criar regra
-          </button>
+{{ t('Criar regra') }} </button>
         </li>
       </ul>
     </section>
@@ -148,7 +149,7 @@ onMounted(async () => {
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div class="flex items-center gap-3">
           <h2 class="text-lg font-semibold text-ink">
-            Quarentena ({{ quarantineItems.length }})
+{{ t('Quarentena (') }}{{ quarantineItems.length }})
           </h2>
 
           <select
@@ -156,7 +157,7 @@ onMounted(async () => {
             class="rounded-lg border border-line-strong bg-surface px-2.5 py-1 text-xs"
             @change="loadQuarantine"
           >
-            <option value="">Todas as contas</option>
+            <option value="">{{ t('Todas as contas') }}</option>
             <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
           </select>
         </div>
@@ -167,26 +168,23 @@ onMounted(async () => {
             class="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink-2 hover:bg-surface-2"
             @click="handleBulkAction('IGNORE')"
           >
-            Ignorar Todos
-          </button>
+{{ t('Ignorar Todos') }} </button>
           <button
             type="button"
             class="rounded-lg bg-inkbtn px-3 py-1.5 text-xs font-medium text-inkbtn-ink hover:bg-inkbtn-hover"
             @click="handleBulkAction('IMPORT')"
           >
-            Importar Todos
-          </button>
+{{ t('Importar Todos') }} </button>
         </div>
       </div>
 
-      <div v-if="loadingQuarantine" class="text-sm text-muted">A carregar quarentena...</div>
+      <div v-if="loadingQuarantine" class="text-sm text-muted">{{ t('A carregar quarentena...') }}</div>
 
       <div
         v-else-if="quarantineItems.length === 0"
         class="bg-surface rounded-xl border border-line p-8 text-center text-sm text-muted"
       >
-        Sem movimentos pendentes em quarentena. Tudo limpo!
-      </div>
+{{ t('Sem movimentos pendentes em quarentena. Tudo limpo!') }} </div>
 
       <div v-else class="space-y-3">
         <QuarantineItemCard

@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t } = useI18n();
 import { useEscapeClose } from '../../composables/useEscapeClose.js';
 import { reactive, ref, watch } from 'vue';
 import { centsToEuroInput, getCurrentYearMonth, parseEurosToCents } from '../../utils/formatters.js';
@@ -78,7 +80,7 @@ function handleSubmit() {
   errorMessage.value = '';
   const cents = parseEurosToCents(form.amountEuros);
   if (!cents || cents <= 0) {
-    errorMessage.value = 'Indica um valor positivo em euros (ex.: 12.50).';
+    errorMessage.value = t('Indica um valor positivo em euros (ex.: 12.50).');
     return;
   }
 
@@ -117,9 +119,9 @@ watch(() => props.open, (isOpen) => {
     <div class="w-full max-w-lg rounded-2xl bg-surface p-6 shadow-xl space-y-4">
       <div class="flex items-center justify-between">
         <h2 class="text-lg font-bold text-ink">
-          {{ transaction ? 'Editar Movimento' : 'Novo Movimento' }}
+          {{ transaction ? t('Editar Movimento') : t('Novo Movimento') }}
         </h2>
-        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" aria-label="Fechar" @click="emit('close')">✕</button>
+        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" @click="emit('close')">✕</button>
       </div>
 
       <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
@@ -129,65 +131,65 @@ watch(() => props.open, (isOpen) => {
       <form class="space-y-3" @submit.prevent="handleSubmit">
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label for="transactionformmodal-field-1" class="block text-xs font-medium text-ink-2 mb-1">Conta</label>
+            <label for="transactionformmodal-field-1" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Conta') }}</label>
             <select id="transactionformmodal-field-1" v-model="form.account_id" required class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface">
               <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
             </select>
           </div>
           <div>
-            <label for="transactionformmodal-field-2" class="block text-xs font-medium text-ink-2 mb-1">Data</label>
+            <label for="transactionformmodal-field-2" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Data') }}</label>
             <input id="transactionformmodal-field-2" v-model="form.date" type="date" required class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
           </div>
         </div>
 
         <div class="grid grid-cols-3 gap-3">
           <div>
-            <label for="transactionformmodal-field-3" class="block text-xs font-medium text-ink-2 mb-1">Tipo</label>
+            <label for="transactionformmodal-field-3" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Tipo') }}</label>
             <select id="transactionformmodal-field-3" v-model="form.type" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface" @change="handleTypeChange">
-              <option value="EXPENSE">Despesa</option>
-              <option value="INCOME">Receita</option>
-              <option value="TRANSFER">Transferência</option>
-              <option value="REFUND">Reembolso</option>
-              <option value="DEBT_SETTLEMENT">Acerto Dívida</option>
+              <option value="EXPENSE">{{ t('Despesa') }}</option>
+              <option value="INCOME">{{ t('Receita') }}</option>
+              <option value="TRANSFER">{{ t('Transferência') }}</option>
+              <option value="REFUND">{{ t('Reembolso') }}</option>
+              <option value="DEBT_SETTLEMENT">{{ t('Acerto Dívida') }}</option>
             </select>
           </div>
           <div>
-            <label for="transactionformmodal-field-4" class="block text-xs font-medium text-ink-2 mb-1">Sentido</label>
+            <label for="transactionformmodal-field-4" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Sentido') }}</label>
             <select id="transactionformmodal-field-4" v-model="form.direction" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface">
-              <option value="OUT">Saída (-)</option>
-              <option value="IN">Entrada (+)</option>
+              <option value="OUT">{{ t('Saída (-)') }}</option>
+              <option value="IN">{{ t('Entrada (+)') }}</option>
             </select>
           </div>
           <div>
-            <label for="transactionformmodal-field-5" class="block text-xs font-medium text-ink-2 mb-1">Valor (€)</label>
+            <label for="transactionformmodal-field-5" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Valor (€)') }}</label>
             <input id="transactionformmodal-field-5" v-model="form.amountEuros" type="text" required placeholder="0.00" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
           </div>
         </div>
 
         <div>
-          <label for="transactionformmodal-field-6" class="block text-xs font-medium text-ink-2 mb-1">Descrição</label>
+          <label for="transactionformmodal-field-6" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Descrição') }}</label>
           <input id="transactionformmodal-field-6" v-model="form.description" type="text" required class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
         </div>
 
         <div>
-          <label for="transactionformmodal-field-7" class="block text-xs font-medium text-ink-2 mb-1">Categoria (opcional)</label>
+          <label for="transactionformmodal-field-7" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Categoria (opcional)') }}</label>
           <select id="transactionformmodal-field-7" v-model="form.category_id" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface">
-            <option value="">Sem categoria (aplicar regras automáticas ao criar)</option>
+            <option value="">{{ t('Sem categoria (aplicar regras automáticas ao criar)') }}</option>
             <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
           </select>
         </div>
 
         <div v-if="people.length > 0">
-          <label for="tx-person" class="block text-xs font-medium text-muted mb-1">Perfil (Pessoa / Entidade — opcional)</label>
+          <label for="tx-person" class="block text-xs font-medium text-muted mb-1">{{ t('Perfil (Pessoa / Entidade — opcional)') }}</label>
           <select id="tx-person" v-model="form.person_id" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface">
-            <option value="">Sem perfil associado</option>
+            <option value="">{{ t('Sem perfil associado') }}</option>
             <option v-for="p in people" :key="p.id" :value="p.id">{{ p.name }}</option>
           </select>
         </div>
 
         <div v-if="tags.length > 0">
-          <span class="block text-xs font-medium text-muted mb-1.5">Tags</span>
-          <div class="flex flex-wrap gap-1.5" role="group" aria-label="Tags do movimento">
+          <span class="block text-xs font-medium text-muted mb-1.5">{{ t('Tags') }}</span>
+          <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('Tags do movimento')">
             <button
               v-for="tag in tags"
               :key="tag.id"
@@ -205,17 +207,15 @@ watch(() => props.open, (isOpen) => {
         </div>
 
         <div>
-          <label for="transactionformmodal-field-8" class="block text-xs font-medium text-ink-2 mb-1">Notas</label>
+          <label for="transactionformmodal-field-8" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Notas') }}</label>
           <input id="transactionformmodal-field-8" v-model="form.notes" type="text" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
         </div>
 
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2 hover:bg-surface-2" @click="emit('close')">
-            Cancelar
-          </button>
+{{ t('Cancelar') }} </button>
           <button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
-            Guardar
-          </button>
+{{ t('Guardar') }} </button>
         </div>
       </form>
     </div>

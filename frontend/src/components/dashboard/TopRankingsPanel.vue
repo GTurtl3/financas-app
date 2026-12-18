@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../../i18n/index.js';
+const { t } = useI18n();
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { formatCents } from '../../utils/formatters.js';
@@ -31,15 +33,13 @@ function getProfileBarPercent(profile) {
     <!-- Top 5 Categorias de Despesa -->
     <div class="bg-surface rounded-xl border border-line p-5 shadow-sm space-y-4">
       <div class="flex items-center justify-between">
-        <h2 class="text-base font-semibold text-ink">Top 5 Categorias (Despesa)</h2>
+        <h2 class="text-base font-semibold text-ink">{{ t('Top 5 Categorias (Despesa)') }}</h2>
         <RouterLink to="/estatisticas" class="text-xs font-semibold text-positive hover:underline">
-          Ver análise →
-        </RouterLink>
+{{ t('Ver análise →') }} </RouterLink>
       </div>
 
       <div v-if="topCategories.length === 0" class="py-6 text-sm text-muted text-center">
-        Sem despesas registadas neste mês.
-      </div>
+{{ t('Sem despesas registadas neste mês.') }} </div>
 
       <div v-else class="space-y-3">
         <div v-for="cat in topCategories" :key="cat.category_name" class="space-y-1">
@@ -66,15 +66,13 @@ function getProfileBarPercent(profile) {
     <!-- Top 5 Perfis & Entidades -->
     <div class="bg-surface rounded-xl border border-line p-5 shadow-sm space-y-4">
       <div class="flex items-center justify-between">
-        <h2 class="text-base font-semibold text-ink">Top 5 Perfis & Entidades</h2>
+        <h2 class="text-base font-semibold text-ink">{{ t('Top 5 Perfis & Entidades') }}</h2>
         <RouterLink to="/pessoas" class="text-xs font-semibold text-positive hover:underline">
-          Ver perfis →
-        </RouterLink>
+{{ t('Ver perfis →') }} </RouterLink>
       </div>
 
       <div v-if="topProfiles.length === 0" class="py-6 text-sm text-muted text-center">
-        Sem movimentos associados a perfis neste mês.
-      </div>
+{{ t('Sem movimentos associados a perfis neste mês.') }} </div>
 
       <div v-else class="space-y-3">
         <div v-for="prof in topProfiles" :key="prof.person_id" class="space-y-1">
@@ -85,12 +83,12 @@ function getProfileBarPercent(profile) {
                 class="px-1.5 py-0.5 rounded text-xs font-semibold"
                 :class="prof.type === 'ENTITY' ? 'bg-warning-soft text-warning-ink' : 'bg-info-soft text-info'"
               >
-                {{ prof.type === 'ENTITY' ? 'Entidade' : 'Pessoa' }}
+                {{ prof.type === 'ENTITY' ? t('Entidade') : t('Pessoa') }}
               </span>
             </span>
             <span class="whitespace-nowrap font-semibold" :class="prof.net_flow >= 0 ? 'text-positive' : 'text-ink'">
               {{ formatCents(prof.net_flow) }}
-              <span class="text-muted font-normal">({{ prof.transaction_count }} mov.)</span>
+              <span class="text-muted font-normal">({{ prof.transaction_count }} {{ t('mov.)') }}</span>
             </span>
           </div>
           <div class="w-full h-2 rounded-full bg-surface-2 overflow-hidden">

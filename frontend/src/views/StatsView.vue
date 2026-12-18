@@ -1,5 +1,7 @@
 <script setup>
 // Imports
+import { useI18n } from '../i18n/index.js';
+const { t } = useI18n();
 import { computed, onMounted, reactive, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { statsService } from '../services/statsService.js';
@@ -37,10 +39,10 @@ const activeTotals = computed(() =>
 );
 
 const categorySubtitle = computed(() => {
-  if (drilldownPeriod.value) return `Filtro ativo: ${drilldownPeriod.value}`;
-  if (viewMode.value === 'MONTH') return `Ano ${selectedYear.value}`;
-  if (viewMode.value === 'YEAR') return 'Todos os anos';
-  return 'Período personalizado';
+  if (drilldownPeriod.value) return t('Filtro ativo: {0}', [drilldownPeriod.value]);
+  if (viewMode.value === 'MONTH') return t('Ano {0}', [selectedYear.value]);
+  if (viewMode.value === 'YEAR') return t('Todos os anos');
+  return t('Período personalizado');
 });
 
 // Helper Methods
@@ -161,44 +163,41 @@ insightsService.getInsights().then((data) => { insights.value = data; }).catch((
 <template>
   <div class="space-y-6">
     <section v-if="insights && (insights.price_rises.length || insights.anomalies.length || insights.person_costs.length)" class="rounded-xl border border-line bg-surface p-4" aria-labelledby="insights-titulo">
-      <h2 id="insights-titulo" class="text-lg font-semibold text-ink">Insights</h2>
+      <h2 id="insights-titulo" class="text-lg font-semibold text-ink">{{ t('Insights') }}</h2>
       <ul v-if="insights.price_rises.length" class="mt-2 space-y-1 text-sm text-ink">
         <li v-for="rise in insights.price_rises" :key="rise.recurring_id">
-          Subida de preço: <strong>{{ rise.name }}</strong> passou para {{ formatCents(rise.latest_amount) }}
-          (+{{ rise.increase_percent }}% vs mediana anterior {{ formatCents(rise.previous_median) }}).
+{{ t('Subida de preço:') }} <strong>{{ rise.name }}</strong> {{ t('passou para') }} {{ formatCents(rise.latest_amount) }}
+          (+{{ rise.increase_percent }}{{ t('% vs mediana anterior') }} {{ formatCents(rise.previous_median) }}).
         </li>
       </ul>
       <ul v-if="insights.anomalies.length" class="mt-2 space-y-1 text-sm text-ink">
         <li v-for="item in insights.anomalies" :key="item.category">
-          Despesa anómala em <strong>{{ item.category }}</strong>: {{ formatCents(-item.current_month_spent) }} este mês,
-          {{ item.ratio }}× a mediana dos meses anteriores ({{ formatCents(-item.previous_median) }}).
+{{ t('Despesa anómala em') }} <strong>{{ item.category }}</strong>: {{ formatCents(-item.current_month_spent) }} {{ t('este mês,') }} {{ item.ratio }}{{ t('× a mediana dos meses anteriores (') }}{{ formatCents(-item.previous_median) }}).
         </li>
       </ul>
       <div v-if="insights.person_costs.length" class="mt-3">
-        <h3 class="text-sm font-bold text-ink">Custo por pessoa/entidade</h3>
+        <h3 class="text-sm font-bold text-ink">{{ t('Custo por pessoa/entidade') }}</h3>
         <ul class="mt-1 space-y-1 text-sm text-ink">
           <li v-for="person in insights.person_costs.slice(0, 5)" :key="person.person_id">
-            {{ person.name }}: {{ formatCents(-person.total) }} no total
-            <span class="text-muted">({{ person.months.map((m) => `${m.month}: ${formatCents(-m.cost)}`).join(' · ') }})</span>
+            {{ person.name }}: {{ formatCents(-person.total) }} {{ t('no total') }} <span class="text-muted">({{ person.months.map((m) => `${m.month}: ${formatCents(-m.cost)}`).join(' · ') }})</span>
           </li>
         </ul>
       </div>
       <p class="mt-3 text-sm">
         <a :href="insightsService.annualCsvUrl(selectedYear)" class="font-medium text-accent underline" download>
-          Exportar CSV {{ selectedYear }} (para IRS/contabilidade)
-        </a>
-        <span class="text-muted"> — exportação local genérica, não é documento fiscal oficial.</span>
+{{ t('Exportar CSV') }} {{ selectedYear }} {{ t('(para IRS/contabilidade)') }} </a>
+        <span class="text-muted"> {{ t('— exportação local genérica, não é documento fiscal oficial.') }}</span>
       </p>
     </section>
 
     <!-- Cabeçalho e Alternadores -->
     <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-bold text-ink">Estatísticas</h1>
+        <h1 class="text-2xl font-bold text-ink">{{ t('Estatísticas') }}</h1>
         <p class="text-sm text-muted">
           {{ filters.mode === 'REAL_COST'
-            ? 'Modo Custo Real: desconta partes devidas por terceiros, acertos de dívida e reembolsos.'
-            : 'Modo Fluxo de Caixa: mostra todas as entradas e saídas reais das contas (exceto transferências internas).' }}
+            ? t('Modo Custo Real: desconta partes devidas por terceiros, acertos de dívida e reembolsos.')
+            : t('Modo Fluxo de Caixa: mostra todas as entradas e saídas reais das contas (exceto transferências internas).') }}
         </p>
       </div>
 
@@ -211,24 +210,21 @@ insightsService.getInsights().then((data) => { insights.value = data; }).catch((
             :class="viewMode === 'MONTH' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'"
             @click="setViewMode('MONTH')"
           >
-            Mensal
-          </button>
+{{ t('Mensal') }} </button>
           <button
             type="button"
             class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
             :class="viewMode === 'YEAR' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'"
             @click="setViewMode('YEAR')"
           >
-            Anual
-          </button>
+{{ t('Anual') }} </button>
           <button
             type="button"
             class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
             :class="viewMode === 'CUSTOM' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'"
             @click="setViewMode('CUSTOM')"
           >
-            Personalizado
-          </button>
+{{ t('Personalizado') }} </button>
         </div>
 
         <!-- Modo Custo Real / Fluxo de Caixa -->
@@ -239,16 +235,14 @@ insightsService.getInsights().then((data) => { insights.value = data; }).catch((
             :class="filters.mode === 'REAL_COST' ? 'bg-inkbtn text-inkbtn-ink shadow-sm' : 'text-ink-2 hover:text-ink'"
             @click="setMode('REAL_COST')"
           >
-            Custo Real
-          </button>
+{{ t('Custo Real') }} </button>
           <button
             type="button"
             class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
             :class="filters.mode === 'CASH_FLOW' ? 'bg-inkbtn text-inkbtn-ink shadow-sm' : 'text-ink-2 hover:text-ink'"
             @click="setMode('CASH_FLOW')"
           >
-            Fluxo de Caixa
-          </button>
+{{ t('Fluxo de Caixa') }} </button>
         </div>
       </div>
     </div>
@@ -257,7 +251,7 @@ insightsService.getInsights().then((data) => { insights.value = data; }).catch((
     <div class="bg-surface rounded-xl border border-line p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-3 text-sm">
         <div v-if="viewMode === 'MONTH'" class="flex items-center gap-2">
-          <span class="text-xs font-medium text-ink-2">Ano:</span>
+          <span class="text-xs font-medium text-ink-2">{{ t('Ano:') }}</span>
           <select
             v-model="selectedYear"
             class="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-semibold"
@@ -270,31 +264,28 @@ insightsService.getInsights().then((data) => { insights.value = data; }).catch((
 
         <template v-if="viewMode === 'CUSTOM'">
           <div class="flex items-center gap-1.5">
-            <span class="text-xs text-muted">De:</span>
+            <span class="text-xs text-muted">{{ t('De:') }}</span>
             <input v-model="filters.startDate" type="date" class="rounded-lg border border-line-strong px-2.5 py-1.5 text-xs" @change="loadAllStats(false)" />
           </div>
           <div class="flex items-center gap-1.5">
-            <span class="text-xs text-muted">Até:</span>
+            <span class="text-xs text-muted">{{ t('Até:') }}</span>
             <input v-model="filters.endDate" type="date" class="rounded-lg border border-line-strong px-2.5 py-1.5 text-xs" @change="loadAllStats(false)" />
           </div>
         </template>
 
         <select v-model="filters.accountId" class="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs" @change="loadAllStats(false)">
-          <option value="">Todas as contas</option>
+          <option value="">{{ t('Todas as contas') }}</option>
           <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
         </select>
       </div>
 
       <div v-if="viewMode === 'CUSTOM'" class="flex items-center gap-1.5">
         <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-xs text-ink-2 hover:bg-surface-2" @click="applyQuickPreset('THIS_MONTH')">
-          Este mês
-        </button>
+{{ t('Este mês') }} </button>
         <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-xs text-ink-2 hover:bg-surface-2" @click="applyQuickPreset('THIS_YEAR')">
-          Este ano
-        </button>
+{{ t('Este ano') }} </button>
         <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-xs text-ink-2 hover:bg-surface-2" @click="applyQuickPreset('ALL')">
-          Tudo
-        </button>
+{{ t('Tudo') }} </button>
       </div>
     </div>
 
@@ -302,20 +293,20 @@ insightsService.getInsights().then((data) => { insights.value = data; }).catch((
       {{ errorMessage }}
     </div>
 
-    <div v-if="loading" class="text-sm text-muted">A calcular estatísticas...</div>
+    <div v-if="loading" class="text-sm text-muted">{{ t('A calcular estatísticas...') }}</div>
 
     <template v-else-if="activeTotals && overviewData">
       <!-- KPIs -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <SummaryStatCard title="Receitas" :value="formatCents(activeTotals.income)" tone="positive" />
-        <SummaryStatCard title="Despesas" :value="formatCents(activeTotals.expense)" tone="negative" />
+        <SummaryStatCard :title="t('Receitas')" :value="formatCents(activeTotals.income)" tone="positive" />
+        <SummaryStatCard :title="t('Despesas')" :value="formatCents(activeTotals.expense)" tone="negative" />
         <SummaryStatCard
-          title="Balanço Líquido"
+          :title="t('Balanço Líquido')"
           :value="formatCents(activeTotals.net)"
           :tone="activeTotals.net >= 0 ? 'positive' : 'negative'"
         />
         <SummaryStatCard
-          title="Taxa de Poupança"
+          :title="t('Taxa de Poupança')"
           :value="activeTotals.savings_rate !== null ? `${activeTotals.savings_rate}%` : '—'"
           tone="accent"
         />
@@ -324,7 +315,7 @@ insightsService.getInsights().then((data) => { insights.value = data; }).catch((
       <!-- Gráfico de Evolução por Período (Mensal ou Anual) -->
       <div v-if="viewMode !== 'CUSTOM' && periodsData" class="bg-surface rounded-xl border border-line p-5 shadow-sm space-y-3">
         <h2 class="text-base font-semibold text-ink">
-          {{ viewMode === 'MONTH' ? `Evolução Mensal (${selectedYear})` : 'Comparação Anual' }}
+          {{ viewMode === 'MONTH' ? t('Evolução Mensal ({0})', [selectedYear]) : t('Comparação Anual') }}
         </h2>
         <PeriodEvolutionChart :periods="periodsData.periods" :granularity="viewMode" />
       </div>
@@ -340,7 +331,7 @@ insightsService.getInsights().then((data) => { insights.value = data; }).catch((
             @select-period="handleSelectPeriod"
           />
           <div v-else class="bg-surface rounded-xl border border-line p-5 shadow-sm space-y-4">
-            <h2 class="text-base font-semibold text-ink">Evolução Mensal (Intervalo Personalizado)</h2>
+            <h2 class="text-base font-semibold text-ink">{{ t('Evolução Mensal (Intervalo Personalizado)') }}</h2>
             <MonthlyEvolutionBarChart :months="overviewData.monthly_evolution" />
           </div>
         </div>
@@ -348,7 +339,7 @@ insightsService.getInsights().then((data) => { insights.value = data; }).catch((
         <div class="lg:col-span-5 bg-surface rounded-xl border border-line p-5 shadow-sm space-y-4">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <h2 class="text-base font-semibold text-ink">Despesas por Categoria</h2>
+              <h2 class="text-base font-semibold text-ink">{{ t('Despesas por Categoria') }}</h2>
               <p class="text-xs text-muted">{{ categorySubtitle }}</p>
             </div>
             <button
@@ -357,8 +348,7 @@ insightsService.getInsights().then((data) => { insights.value = data; }).catch((
               class="text-xs font-medium text-accent hover:underline"
               @click="handleSelectPeriod(drilldownPeriod)"
             >
-              Limpar filtro
-            </button>
+{{ t('Limpar filtro') }} </button>
           </div>
 
           <CategoryDoughnutChart :categories="overviewData.by_category" />
@@ -382,23 +372,22 @@ insightsService.getInsights().then((data) => { insights.value = data; }).catch((
       <!-- Resumo por Pessoa -->
       <div class="bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
         <div class="px-5 py-4 border-b border-line flex items-center justify-between">
-          <h2 class="text-base font-semibold text-ink">Resumo de Dívidas por Pessoa</h2>
-          <RouterLink to="/pessoas" class="text-xs font-medium text-positive hover:underline">Gerir pessoas →</RouterLink>
+          <h2 class="text-base font-semibold text-ink">{{ t('Resumo de Dívidas por Pessoa') }}</h2>
+          <RouterLink to="/pessoas" class="text-xs font-medium text-positive hover:underline">{{ t('Gerir pessoas →') }}</RouterLink>
         </div>
 
         <div v-if="overviewData.people_breakdown.length === 0" class="p-5 text-sm text-muted text-center">
-          Sem pessoas registadas.
-        </div>
+{{ t('Sem pessoas registadas.') }} </div>
 
         <table v-else class="w-full text-left text-sm">
           <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted">
             <tr>
-              <th class="px-4 py-2.5">Pessoa</th>
-              <th class="px-4 py-2.5 text-right">Devem-me</th>
-              <th class="px-4 py-2.5 text-right">Já Pagou</th>
-              <th class="px-4 py-2.5 text-right">Eu Devo</th>
-              <th class="px-4 py-2.5 text-right">Já Paguei</th>
-              <th class="px-4 py-2.5 text-right">Saldo Líquido</th>
+              <th class="px-4 py-2.5">{{ t('Pessoa') }}</th>
+              <th class="px-4 py-2.5 text-right">{{ t('Devem-me') }}</th>
+              <th class="px-4 py-2.5 text-right">{{ t('Já Pagou') }}</th>
+              <th class="px-4 py-2.5 text-right">{{ t('Eu Devo') }}</th>
+              <th class="px-4 py-2.5 text-right">{{ t('Já Paguei') }}</th>
+              <th class="px-4 py-2.5 text-right">{{ t('Saldo Líquido') }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-line">

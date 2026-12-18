@@ -1,3 +1,5 @@
+import { intlLocale } from '../i18n/index.js';
+
 // Variables
 const TYPE_LABELS = {
   EXPENSE: { label: 'Despesa', badgeClass: 'bg-negative-soft text-negative border-negative-line' },
@@ -10,7 +12,7 @@ const TYPE_LABELS = {
 // Main Logic
 export function formatCents(cents) {
   const euros = (Number(cents) || 0) / 100;
-  return new Intl.NumberFormat('pt-PT', {
+  return new Intl.NumberFormat(intlLocale.value, {
     style: 'currency',
     currency: 'EUR'
   }).format(euros);
@@ -19,7 +21,7 @@ export function formatCents(cents) {
 // Com sinal explícito (+/−) para não depender só da cor.
 export function formatSignedCents(cents) {
   const euros = (Number(cents) || 0) / 100;
-  return new Intl.NumberFormat('pt-PT', {
+  return new Intl.NumberFormat(intlLocale.value, {
     style: 'currency',
     currency: 'EUR',
     signDisplay: 'exceptZero'
@@ -42,8 +44,11 @@ export function formatDatePt(isoDate) {
   if (!isoDate) return '-';
   const parts = isoDate.split('-');
   if (parts.length !== 3) return isoDate;
-  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  const date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+  return new Intl.DateTimeFormat(intlLocale.value).format(date);
 }
+
+export const formatDate = formatDatePt;
 
 export function getCurrentYearMonth() {
   return new Date().toISOString().slice(0, 7);
