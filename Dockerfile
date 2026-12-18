@@ -1,0 +1,35 @@
+# syntax=docker/dockerfile:1
+# FinançasApp — imagem única: frontend compilado servido pelo backend.
+# Dados nunca entram na imagem: BD/backups vivem no volume /data.
+
+FROM node:20-bookworm-slim AS frontend-build
+WORKDIR /build/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+FROM node:20-bookworm-slim AS backend-deps
+WORKDIR /build/backend
+COPY backend/package.json backend/package-lock.json ./
+RUN npm ci --omit=dev
+
+FROM node:20-bookworm-slim AS runtime
+ENV NODE_ENV=production \
+    HOST=0.0.0.0 \
+    PORT=3001 \
+    CONTAINER_LOCAL_ONLY=1 \
+    DB_PATH=/data/financas.sqlite \
+    STATIC_DIR=/app/frontend-dist \
+    CORS_ORIGIN=http://localhost:3001
+WORKDIR /app/backend
+COPY --from=backend-deps /build/backend/node_modules ./node_modules
+COPY backend/ ./
+COPY --from=frontend-build /build/frontend/dist /app/frontend-dist
+RUN mkdir -p /data && chown -R node:node /data /app
+USER node
+VOLUME ["/data"]
+EXPOSE 3001
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+CMD ["node", "server.js"]

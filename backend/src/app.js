@@ -1,4 +1,6 @@
 // Imports
+import fs from 'node:fs';
+import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -23,7 +25,7 @@ import goalRoutes from './routes/goalRoutes.js';
 import investmentRoutes from './routes/investmentRoutes.js';
 import loanRoutes from './routes/loanRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
-import { createLocalAccessGuard } from './middleware/localAccessGuard.js';
+import { createLocalAccessGuard, parseAllowedHosts } from './middleware/localAccessGuard.js';
 import { modules, listModules, API_VERSION } from './modules/registry.js';
 
 // Helper Methods
@@ -40,7 +42,8 @@ function configureMiddleware(app) {
   app.use(helmet());
   app.use(createLocalAccessGuard({
     configuredOrigin: allowedOrigin,
-    apiToken: process.env.API_TOKEN || ''
+    apiToken: process.env.API_TOKEN || '',
+    allowedHosts: parseAllowedHosts(process.env.ALLOWED_HOSTS || '')
   }));
   app.use(cors({ origin: allowedOrigin }));
   app.use(express.json({ limit: '1mb' }));
@@ -69,6 +72,20 @@ function registerRoutes(app) {
   }
 }
 
+function registerStaticFrontend(app) {
+  // Empacotamento (Docker/instalador): o backend serve o frontend compilado
+  // na mesma origem — sem Vite, sem CORS, um só processo/porta.
+  const staticDir = process.env.STATIC_DIR || '';
+  if (!staticDir) return;
+  const indexFile = path.join(staticDir, 'index.html');
+  if (!fs.existsSync(indexFile)) return;
+  app.use(express.static(staticDir, { index: false, maxAge: '1h' }));
+  app.get(/^(?!\/api(?:\/|$)).*/, (req, res, next) => {
+    if (req.method !== 'GET') return next();
+    return res.sendFile(indexFile);
+  });
+}
+
 function registerErrorHandlers(app) {
   app.use((req, res) => {
     res.status(404).json({ error: 'Endpoint não encontrado.' });
@@ -87,6 +104,7 @@ export function createApp() {
   const app = express();
   configureMiddleware(app);
   registerRoutes(app);
+  registerStaticFrontend(app);
   registerErrorHandlers(app);
   return app;
 }

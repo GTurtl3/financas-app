@@ -129,7 +129,50 @@ chamadas externas.
 
 ---
 
-## Pré-requisitos
+## Instalar fácil — Docker (recomendado)
+
+Sem Node, sem npm, sem compilar nada no teu PC. Precisas só do
+[Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows/Mac)
+ou Docker Engine (Linux).
+
+```powershell
+git clone https://github.com/GTurtl3/financas-app.git
+cd financas-app
+docker compose up -d --build
+```
+
+Abre **http://localhost:3001**. A base de dados e os backups vivem no volume
+Docker `financas-data` (sobrevivem a updates e a apagar o contentor).
+A porta é publicada **só em loopback** (`127.0.0.1`): a app não fica exposta
+à rede local nem à internet.
+
+Comandos do dia a dia:
+
+```powershell
+docker compose ps          # estado + healthcheck
+docker compose logs -f     # logs
+docker compose down        # parar (dados ficam no volume)
+docker compose up -d --build   # atualizar depois de git pull
+```
+
+**Trazer a tua BD existente para o volume** (para a app primeiro e faz backup
+do ficheiro `.sqlite`):
+
+```powershell
+docker compose up -d --build
+docker compose cp G:\Projetos\financas-app\data\financas.sqlite financas:/data/financas.sqlite
+docker compose restart
+```
+
+Em Linux/macOS troca o caminho por `./data/financas.sqlite`.
+Variáveis opcionais: copia `.env.example` para `.env` (`API_TOKEN`,
+`BACKUP_PASSPHRASE`, `ALLOWED_HOSTS` para Tailscale) — o `.env` real nunca
+vai para o Git. Apagar tudo incluindo dados: `docker compose down -v`
+(irreversível; faz backup antes).
+
+---
+
+## Pré-requisitos (só para desenvolvimento sem Docker)
 
 - **Node.js ≥ 20** (CI corre em Node 20) e **npm**.
 - Windows, Linux ou macOS.
