@@ -38,7 +38,8 @@ export async function removeTempFile(filePath) {
 // --- Fase 5: backup automático agendável + restauro ---
 import fsSync from 'node:fs';
 import { closeDatabase, initDatabase, resolveDatabasePath } from '../db/database.js';
-import { decryptBackupBuffer, encryptBackupBuffer } from '../utils/backupCrypto.js';
+import { decryptAnyBackupBuffer, encryptBackupBufferV2, isEncryptedBackup } from '../utils/backupCrypto.js';
+import { ensureBackupKey, exportRecoveryKit, importRecoveryKit, readBackupKey } from '../utils/backupKey.js';
 import { createHttpError } from '../utils/validation.js';
 import { logAudit } from './auditService.js';
 
@@ -53,15 +54,37 @@ function setSetting(key, value) {
   ).run(key, String(value));
 }
 
+function hasBackupKey() {
+  try { return Boolean(readBackupKey(resolveDatabasePath())); } catch { return false; }
+}
+
+export function encryptCurrentBackup(plain, passphrase = '') {
+  const key = ensureBackupKey(resolveDatabasePath());
+  return encryptBackupBufferV2(plain, {
+    key,
+    passphrase: passphrase || process.env.BACKUP_PASSPHRASE || ''
+  });
+}
+
+export function getRecoveryKit() {
+  return exportRecoveryKit(resolveDatabasePath());
+}
+
+export function setRecoveryKit(kit) {
+  const result = importRecoveryKit(resolveDatabasePath(), kit);
+  logAudit('RECOVERY_KIT_IMPORT', 'backup', null, {});
+  return result;
+}
+
 export function getAutoBackupSettings() {
   return {
     enabled: getSetting('auto_backup_enabled', '0') === '1',
     interval_hours: Number(getSetting('auto_backup_interval_hours', '24')),
     last_run_at: getSetting('auto_backup_last_run_at'),
-    encrypted: Boolean(process.env.BACKUP_PASSPHRASE),
-    note: process.env.BACKUP_PASSPHRASE
-      ? 'Backups automáticos encriptados com BACKUP_PASSPHRASE do ambiente.'
-      : 'Sem BACKUP_PASSPHRASE no ambiente, o backup automático sai em claro. Define a variável para encriptar; a passphrase nunca é guardada na BD.'
+    encrypted: true,
+    encryption: 'v2',
+    key_present: hasBackupKey(),
+    note: 'Backups encriptados por omissão (AES-256-GCM) com a chave local backup.key, guardada fora da pasta backups. Exporta o Kit de Recuperação e guarda-o fora do computador: sem a chave (ou passphrase, se definida), o backup não é recuperável. Não copies a pasta de dados inteira para a cloud sem encriptação — a chave iria junto.'
   };
 }
 
@@ -96,13 +119,10 @@ export async function runAutoBackup({ force = false } = {}) {
   const { tempPath } = await createConsistentBackupFile();
   try {
     const plain = await fs.readFile(tempPath);
-    const passphrase = process.env.BACKUP_PASSPHRASE;
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const filename = passphrase
-      ? `financas-auto-${stamp}.sqlite.enc`
-      : `financas-auto-${stamp}.sqlite`;
+    const filename = `financas-auto-${stamp}.sqlite.enc`;
     const target = path.join(backupsDirectory(), filename);
-    await fs.writeFile(target, passphrase ? encryptBackupBuffer(plain, passphrase) : plain, { mode: 0o600 });
+    await fs.writeFile(target, encryptCurrentBackup(plain), { mode: 0o600 });
 
     // Manter os 10 backups automáticos mais recentes
     const files = fsSync.readdirSync(backupsDirectory())
@@ -112,8 +132,8 @@ export async function runAutoBackup({ force = false } = {}) {
     }
 
     setSetting('auto_backup_last_run_at', new Date().toISOString());
-    logAudit('AUTO_BACKUP', 'backup', null, { filename, encrypted: Boolean(passphrase) });
-    return { skipped: false, filename, encrypted: Boolean(passphrase) };
+    logAudit('AUTO_BACKUP', 'backup', null, { filename, encrypted: true });
+    return { skipped: false, filename, encrypted: true };
   } finally {
     await removeTempFile(tempPath);
   }
@@ -129,13 +149,13 @@ export function startAutoBackupScheduler() {
 
 export async function restoreBackup(buffer, passphrase = '') {
   let plain = buffer;
-  const isEncrypted = buffer.subarray(0, 64).toString('utf-8').includes('FINANCAS-BACKUP-ENC');
-  if (isEncrypted) {
-    if (!passphrase) throw createHttpError(400, 'Este backup está encriptado: indica a passphrase.');
+  if (isEncryptedBackup(buffer)) {
+    let key = null;
+    try { key = readBackupKey(resolveDatabasePath()); } catch { key = null; }
     try {
-      plain = decryptBackupBuffer(buffer, passphrase);
+      plain = decryptAnyBackupBuffer(buffer, { key, passphrase });
     } catch {
-      throw createHttpError(400, 'Passphrase errada ou ficheiro encriptado inválido.');
+      throw createHttpError(400, 'Não foi possível desencriptar: passphrase errada, chave local diferente ou ficheiro inválido. Importa o Kit de Recuperação ou indica a passphrase.');
     }
   }
   if (!plain.subarray(0, 16).toString('utf-8').startsWith('SQLite format 3')) {
@@ -145,8 +165,9 @@ export async function restoreBackup(buffer, passphrase = '') {
   // Backup pré-restauro da BD atual
   const { tempPath } = await createConsistentBackupFile();
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const preRestore = path.join(backupsDirectory(), `pre-restore-${stamp}.sqlite`);
-  await fs.copyFile(tempPath, preRestore);
+  const preRestore = path.join(backupsDirectory(), `pre-restore-${stamp}.sqlite.enc`);
+  const currentPlain = await fs.readFile(tempPath);
+  await fs.writeFile(preRestore, encryptCurrentBackup(currentPlain), { mode: 0o600 });
   await removeTempFile(tempPath);
 
   const dbPath = resolveDatabasePath();

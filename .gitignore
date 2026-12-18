@@ -11,6 +11,9 @@ node_modules/
 *.sqlite3
 *.sqlite-wal
 *.sqlite-shm
+*.sqlite.enc
+backup.key
+financas-kit-recuperacao.json
 /data/
 
 # Extratos Bancários e Ficheiros Importados (Privacidade)

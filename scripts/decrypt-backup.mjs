@@ -1,15 +1,22 @@
-// Desencripta um backup .sqlite.enc gerado nas Configurações.
-// Uso (a passphrase vai por variável de ambiente para não ficar no histórico):
+// Desencripta um backup .sqlite.enc (v1 com passphrase; v2 com chave ou passphrase).
+// Uso (segredos por variável de ambiente para não ficarem no histórico):
 //   BACKUP_PASSPHRASE='...' node scripts/decrypt-backup.mjs backup.sqlite.enc financas.sqlite
+//   BACKUP_KEY_FILE=backup.key node scripts/decrypt-backup.mjs backup.sqlite.enc financas.sqlite
 import fs from 'node:fs';
-import { decryptBackupBuffer } from '../backend/src/utils/backupCrypto.js';
+import { decryptAnyBackupBuffer } from '../backend/src/utils/backupCrypto.js';
 
 const [inputPath, outputPath] = process.argv.slice(2);
-const passphrase = process.env.BACKUP_PASSPHRASE;
+const passphrase = process.env.BACKUP_PASSPHRASE || '';
+let key = null;
+if (process.env.BACKUP_KEY_FILE) {
+  key = Buffer.from(fs.readFileSync(process.env.BACKUP_KEY_FILE, 'utf-8').trim(), 'base64');
+} else if (process.env.BACKUP_KEY) {
+  key = Buffer.from(process.env.BACKUP_KEY.trim(), 'base64');
+}
 
-if (!inputPath || !outputPath || !passphrase) {
+if (!inputPath || !outputPath || (!passphrase && !key)) {
   console.error(
-    "Uso: BACKUP_PASSPHRASE='...' node scripts/decrypt-backup.mjs <backup.sqlite.enc> <saida.sqlite>"
+    "Uso: BACKUP_PASSPHRASE='...' ou BACKUP_KEY_FILE=backup.key node scripts/decrypt-backup.mjs <backup.sqlite.enc> <saida.sqlite>"
   );
   process.exit(1);
 }
@@ -19,10 +26,10 @@ if (fs.existsSync(outputPath)) {
 }
 
 try {
-  const decrypted = decryptBackupBuffer(fs.readFileSync(inputPath), passphrase);
+  const decrypted = decryptAnyBackupBuffer(fs.readFileSync(inputPath), { key, passphrase });
   fs.writeFileSync(outputPath, decrypted, { mode: 0o600 });
   console.log(`Backup desencriptado para ${outputPath}.`);
 } catch {
-  console.error('Falha a desencriptar: passphrase errada ou ficheiro inválido.');
+  console.error('Falha a desencriptar: passphrase/chave errada ou ficheiro inválido.');
   process.exit(1);
 }

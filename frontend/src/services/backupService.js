@@ -49,6 +49,12 @@ export const backupService = {
     if (passphrase) formData.append('passphrase', passphrase);
     return apiClient.uploadFormData('/backup/restore', formData);
   },
+  async downloadRecoveryKit() {
+    const response = await fetch('/api/backup/recovery-kit');
+    if (!response.ok) throw new Error(t("Falha ao gerar o Kit de Recuperação."));
+    triggerBrowserDownload(await response.blob(), 'financas-kit-recuperacao.json');
+  },
+  importRecoveryKit(kit) { return apiClient.post('/backup/recovery-kit/import', { kit, confirm: 'IMPORTAR' }); },
   getAudit() { return apiClient.get('/audit', { limit: 30 }); },
   undoAudit(id) { return apiClient.post(`/audit/${id}/undo`, {}); }
 };
