@@ -56,56 +56,78 @@ financas-app/
   * Toggle entre **Custo Real** (desconta divisões devidas por terceiros, reembolsos e acertos de dívida) e **Fluxo de Caixa**.
   * Vistas **Mensal (12 meses por ano)**, **Anual (comparação entre anos)** e **Personalizada**, com gráfico misto (Receitas, Despesas e Poupança Líquida) e *drill-down* clicável na tabela para filtrar Despesas por Categoria.
 * **Backup em 1 Clique:**
-  * Exportação consistente a quente da base de dados SQLite (`financas-backup-YYYY-MM-DD.sqlite`) diretamente nas **Configurações**.
+  * Exportação consistente a quente da base de dados SQLite (`financas-backup-YYYY-MM-DD.sqlite`) diretamente nas **Configurações**, opcionalmente **encriptada com passphrase** (`.sqlite.enc`, AES-256-GCM + scrypt).
 
 ---
 
 ## Pré-requisitos
 
-* **Node.js** `v18.18+` ou `v20+`
+* **Node.js** `v20+`
 * **npm**
 
 ---
 
 ## Instalação e Arranque Local
 
-### 1. Backend (API REST — `127.0.0.1:3001`)
+Num PC novo, a partir de um clone limpo (o GitHub só tem código; os dados
+nascem e ficam neste computador):
 
 ```bash
-cd backend
-cp .env.example .env
-npm install
-npm run dev
+npm run setup   # instala backend + frontend (npm ci)
+npm run dev     # arranca backend (127.0.0.1:3001) + frontend (5173)
 ```
 
-> Na primeira execução, o servidor cria automaticamente a pasta `data/`, gera `data/financas.sqlite` a partir de `src/db/schema.sql` (aplicando migrações seguras em bases existentes) e popula contas e categorias iniciais via `src/db/seed.sql`.
+Acede no browser a **`http://localhost:5173`**. Na primeira execução o
+servidor cria `data/financas.sqlite` (schema + contas/categorias base);
+`DB_PATH` é resolvido em relação à pasta `backend/`, por isso arrancar de
+outra pasta não cria uma base de dados nova noutro sítio.
 
-Variáveis em `backend/.env`:
+Variáveis opcionais em `backend/.env` (copia de `backend/.env.example`):
 
 ```env
 HOST=127.0.0.1
 PORT=3001
 DB_PATH=../data/financas.sqlite
 CORS_ORIGIN=http://localhost:5173
+# API_TOKEN=...   # recomendado: token local exigido pela API (mín. 16 caracteres)
 ```
 
-### 2. Frontend (Vue 3 + Vite — Porta `5173`)
-
-Num segundo terminal:
+Com `API_TOKEN`, arranca com o mesmo valor no ambiente para o proxy do Vite
+o injetar nos pedidos (o token nunca vai para o browser):
 
 ```bash
-cd frontend
-npm install
-npm run dev
+API_TOKEN='o-teu-token-longo' npm run dev
 ```
 
-Acede no browser a **`http://localhost:5173`** (o Vite encaminha automaticamente os pedidos `/api/*` para `http://127.0.0.1:3001`).
+Testes e build: `npm test` (backend) e `npm run build` (frontend).
+Desencriptar um backup: `BACKUP_PASSPHRASE='...' node scripts/decrypt-backup.mjs backup.sqlite.enc financas.sqlite`.
 
 ---
 
 ## Segurança, Hardening & Privacidade
 
-* **Isolamento Local & Rede:** O servidor Express escuta estritamente em `127.0.0.1` (`HOST`), impedindo exposição da API sem autenticação na rede local/Wi-Fi.
-* **Proteção HTTP & Payloads:** Configurado com `helmet()`, CORS estrito apenas para `CORS_ORIGIN` (sem `*`), limite de `1mb` em payloads JSON e upload limitado a `5 MB` apenas para extensões `.csv`, `.xls` e `.xlsx`.
-* **Prevenção de Injeção (OWASP):** Todas as queries `better-sqlite3` usam *prepared statements* (`?`), a ordenação dinâmica usa uma *allowlist* fixa de colunas SQL e o frontend não utiliza `v-html`.
-* **Privacidade no GitHub:** O `.gitignore` bloqueia o envio de bases de dados SQLite (`*.db`, `*.sqlite`, `*.sqlite3`, `data/`), extratos (`*.csv`, `*.xlsx`, `*.xls`, `uploads/`, `imports/`) e ficheiros `.env`. Antes de qualquer `git push`, confirma com `git status` que apenas o código-fonte, `schema.sql` e `seed.sql` estão rastreados.
+* **Modelo:** o GitHub guarda só código base. A base de dados, os extratos e
+  os backups vivem apenas neste computador; a app não faz chamadas externas.
+* **Isolamento Local & Rede:** o Express escuta em `127.0.0.1` e recusa
+  arrancar com `HOST` fora de loopback sem `API_TOKEN` definido.
+* **Guard de acesso local:** todos os pedidos exigem `Host` loopback
+  (anti DNS-rebinding), `Origin` do frontend local quando presente
+  (sites abertos no browser não conseguem chamar a API) e rejeitam
+  `Sec-Fetch-Site: cross-site`. Com `API_TOKEN` definido, o token é exigido
+  em todos os pedidos.
+* **Proteção HTTP & Payloads:** `helmet()`, CORS estrito para `CORS_ORIGIN`
+  (sem `*`), limite de `1mb` em JSON e upload de `5 MB` só para
+  `.csv`, `.xls` e `.xlsx`.
+* **Prevenção de Injeção (OWASP):** queries `better-sqlite3` com *prepared
+  statements* (`?`), ordenação dinâmica por *allowlist* e sem `v-html` no frontend.
+* **Dados em repouso:** a pasta `data/` e o ficheiro da BD são criados com
+  permissões restritas (`0700`/`0600` em POSIX). A BD em si não é encriptada:
+  ativa a encriptação de disco do sistema (BitLocker/FileVault/LUKS) e usa
+  passphrase nos backups que saírem deste computador.
+* **Privacidade no GitHub:** o `.gitignore` bloqueia BDs (`*.sqlite`, `/data/`),
+  extratos (`*.csv`, `*.xlsx`, `*.xls`, `/uploads/`, `/imports/`) e `.env`.
+  As regras de pastas são ancoradas à raiz para nunca esconderem código-fonte
+  (foi assim que `frontend/src/components/imports/` ficou fora do Git uma vez).
+  O CI falha se algum ficheiro de dados pessoais estiver rastreado.
+* **Risco residual conhecido:** o parser Excel usa `xlsx@0.18.5` (última versão
+  no npm). Só importes extratos exportados por ti dos sites oficiais dos bancos.
