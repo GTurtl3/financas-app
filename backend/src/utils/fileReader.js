@@ -3,6 +3,7 @@ import path from 'node:path';
 import XLSX from '@e965/xlsx';
 import { parse as parseCsv } from 'csv-parse/sync';
 import { createHttpError } from './validation.js';
+import { validateFileMagic } from './importSecurity.js';
 
 // Helper Methods
 function detectCsvDelimiter(csvText) {
@@ -36,6 +37,7 @@ function readExcelBuffer(buffer) {
 
 // Main Logic
 export function readRowsFromBuffer(buffer, originalFilename) {
+  validateFileMagic(buffer, originalFilename);
   const ext = path.extname(originalFilename || '').toLowerCase();
 
   if (ext === '.csv') {

@@ -2,6 +2,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import * as backupController from '../controllers/backupController.js';
+import { createRateLimiter } from '../middleware/rateLimit.js';
 
 // Variables
 const router = Router();
@@ -12,6 +13,6 @@ router.post('/download', backupController.downloadBackup);
 router.get('/settings', backupController.getSettings);
 router.put('/settings', backupController.updateSettings);
 router.post('/run-now', backupController.runNow);
-router.post('/restore', multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } }).single('file'), backupController.restore);
+router.post('/restore', createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 }), multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024, files: 1, fields: 5 } }).single('file'), backupController.restore);
 
 export default router;

@@ -4,10 +4,12 @@ import { Router } from 'express';
 import multer from 'multer';
 import * as importController from '../controllers/importController.js';
 import { createHttpError } from '../utils/validation.js';
+import { createRateLimiter } from '../middleware/rateLimit.js';
+import { importLimits } from '../utils/importSecurity.js';
 
 // Variables
 const router = Router();
-const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+const MAX_FILE_SIZE_BYTES = importLimits().maxFileBytes;
 const ALLOWED_EXTENSIONS = ['.csv', '.tsv', '.txt', '.xls', '.xlsx', '.ofx', '.qfx', '.qif', '.mt940', '.sta', '.pdf'];
 
 // Helper Methods
@@ -21,7 +23,7 @@ function validateUploadedFile(req, file, cb) {
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_FILE_SIZE_BYTES },
+  limits: { fileSize: MAX_FILE_SIZE_BYTES, files: 1, fields: 20, fieldSize: 64 * 1024 },
   fileFilter: validateUploadedFile
 });
 
@@ -30,7 +32,7 @@ function handleStatementUpload(req, res, next) {
     if (!err) return next();
     if (err instanceof multer.MulterError) {
       if (err.code === 'LIMIT_FILE_SIZE') {
-        return next(createHttpError(400, 'O ficheiro excede o limite máximo de 5 MB.'));
+        return next(createHttpError(413, 'O ficheiro excede o limite máximo permitido.'));
       }
       return next(createHttpError(400, `Erro no upload do ficheiro: ${err.message}`));
     }
@@ -39,8 +41,10 @@ function handleStatementUpload(req, res, next) {
 }
 
 // Routes
-router.post('/upload', handleStatementUpload, importController.uploadStatement);
-router.post('/preview', handleStatementUpload, importController.previewStatement);
+const uploadLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 30 });
+const previewLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 60 });
+router.post('/upload', uploadLimiter, handleStatementUpload, importController.uploadStatement);
+router.post('/preview', previewLimiter, handleStatementUpload, importController.previewStatement);
 router.get('/profiles', importController.getProfiles);
 router.post('/profiles', importController.createProfile);
 router.delete('/profiles/:id', importController.removeProfile);
