@@ -1,7 +1,7 @@
 {
   "description": "Gestão financeira pessoal local (Vue 3 + Express + SQLite). Dados só neste computador.",
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   },
   "name": "financas-app",
   "private": true,

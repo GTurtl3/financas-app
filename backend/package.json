@@ -20,7 +20,7 @@
     "multer": "^2.5.0"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   },
   "license": "MIT"
 }
