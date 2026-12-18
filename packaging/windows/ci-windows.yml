@@ -1,0 +1,25 @@
+# Mover para .github/workflows/windows-bundle.yml para ativar.
+name: Windows bundle
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+jobs:
+  bundle:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm run setup
+      - run: npm test
+      - run: npm run build
+      - run: node scripts/package-windows.mjs
+      - name: Zip
+        run: Compress-Archive -Path dist-windows/FinancasApp -DestinationPath FinancasApp-windows.zip
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FinancasApp-windows
+          path: FinancasApp-windows.zip
