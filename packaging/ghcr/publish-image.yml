@@ -1,0 +1,70 @@
+# Publica a imagem Docker no GitHub Container Registry (GHCR).
+#
+# ATIVAR (uma vez, pelo dono do repo — a integração não tem permissão
+# "workflows"): copia este ficheiro para .github/workflows/publish-image.yml
+# na branch main e faz commit. A partir daí, cada push para main publica:
+#   ghcr.io/gturtl3/financas-app:latest
+#   ghcr.io/gturtl3/financas-app:sha-<commit>
+# Tags vX.Y.Z publicam também :X.Y.Z e :X.Y.
+#
+# VISIBILIDADE: o repo é privado, por isso a imagem nasce PRIVADA.
+# - Privada: quem instala precisa de `docker login ghcr.io` com um token
+#   GitHub com permissão read:packages. Serve para uso próprio/família.
+# - Pública: qualquer pessoa instala sem login (instalador 1 clique puro).
+#   Mudar em GitHub → Packages → financas-app → Package settings →
+#   Change visibility. A imagem contém só código compilado, nunca dados.
+# A decisão é do dono; este workflow não a altera.
+
+name: Publicar imagem (GHCR)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: publish-image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Login no GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tags e labels
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/gturtl3/financas-app
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,prefix=sha-
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+
+      - name: Build e push (multi-arch)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

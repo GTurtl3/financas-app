@@ -1,6 +1,7 @@
 # FinançasApp — um comando: docker compose up -d --build
 # A porta fica publicada SÓ em loopback do host: a app não fica exposta
-# à rede local nem à internet. Para telemóvel, ver secção Tailscale no README.
+# à rede local nem à internet. Para telemóvel, ver docs/telemovel.md.
+# Sem compilar: usa compose.release.yml (imagem publicada no GHCR).
 services:
   financas:
     build: .
@@ -12,10 +13,10 @@ services:
     volumes:
       - financas-data:/data
     environment:
-      # Opcionais — descomentar/definir num ficheiro .env ao lado deste:
-      # API_TOKEN: "${API_TOKEN:-}"            # >=16 chars; exigido se expuseres fora de loopback
-      # BACKUP_PASSPHRASE: "${BACKUP_PASSPHRASE:-}"  # encripta backups automáticos
-      # ALLOWED_HOSTS: "${ALLOWED_HOSTS:-}"    # ex.: o teu nome Tailscale (sem wildcard)
+      # Opcionais — define num ficheiro .env ao lado deste compose:
+      API_TOKEN: "${API_TOKEN:-}"
+      BACKUP_PASSPHRASE: "${BACKUP_PASSPHRASE:-}"
+      ALLOWED_HOSTS: "${ALLOWED_HOSTS:-}"
       CORS_ORIGIN: "${CORS_ORIGIN:-http://localhost:3001}"
 volumes:
   financas-data:

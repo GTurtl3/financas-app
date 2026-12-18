@@ -141,6 +141,20 @@ cd financas-app
 docker compose up -d --build
 ```
 
+**Sem compilar (imagem publicada):** quando a publicação GHCR estiver ativa
+(ver [`packaging/ghcr/publish-image.yml`](packaging/ghcr/publish-image.yml)),
+basta o ficheiro `compose.release.yml` — sem clone nem build:
+
+```powershell
+docker compose -f compose.release.yml up -d
+docker compose -f compose.release.yml pull   # atualizar (dados ficam)
+```
+
+> Nota de visibilidade: o repositório é privado, logo a imagem GHCR nasce
+> privada e o `pull` pede `docker login ghcr.io`. Tornar a imagem pública
+> (Packages → financas-app → Package settings) permite instalar sem login;
+> a imagem contém só código, nunca dados. Decisão do dono do repo.
+
 Abre **http://localhost:3001**. A base de dados e os backups vivem no volume
 Docker `financas-data` (sobrevivem a updates e a apagar o contentor).
 A porta é publicada **só em loopback** (`127.0.0.1`): a app não fica exposta
@@ -160,11 +174,18 @@ do ficheiro `.sqlite`):
 
 ```powershell
 docker compose up -d --build
+docker compose stop
 docker compose cp G:\Projetos\financas-app\data\financas.sqlite financas:/data/financas.sqlite
-docker compose restart
+docker compose cp G:\Projetos\financas-app\data\financas.sqlite-wal financas:/data/financas.sqlite-wal
+docker compose cp G:\Projetos\financas-app\data\financas.sqlite-shm financas:/data/financas.sqlite-shm
+docker compose start
 ```
 
 Em Linux/macOS troca o caminho por `./data/financas.sqlite`.
+**Importante (WAL):** copia os três ficheiros (`financas.sqlite`, `-wal`,
+`-shm`) com a app parada — os dados recentes vivem no `-wal`; copiar só o
+`.sqlite` traz uma base quase vazia. Se `-wal`/`-shm` não existirem, os
+dados já estavam consolidados e basta o `.sqlite`.
 Variáveis opcionais: copia `.env.example` para `.env` (`API_TOKEN`,
 `BACKUP_PASSPHRASE`, `ALLOWED_HOSTS` para Tailscale) — o `.env` real nunca
 vai para o Git. Apagar tudo incluindo dados: `docker compose down -v`

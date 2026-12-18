@@ -1,0 +1,23 @@
+# FinançasApp — instalação sem compilar nada (imagem publicada no GHCR).
+# Uso: docker compose -f compose.release.yml up -d
+# A porta fica publicada SÓ em loopback do host: a app não fica exposta
+# à rede local nem à internet. Para telemóvel, ver docs/telemovel.md.
+# Atualizar: docker compose -f compose.release.yml pull && docker compose -f compose.release.yml up -d
+# (os dados vivem no volume financas-data e sobrevivem a updates)
+services:
+  financas:
+    image: ghcr.io/gturtl3/financas-app:${FINANCAS_TAG:-latest}
+    container_name: financas-app
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - financas-data:/data
+    environment:
+      # Opcionais — define num ficheiro .env ao lado deste compose:
+      API_TOKEN: "${API_TOKEN:-}"
+      BACKUP_PASSPHRASE: "${BACKUP_PASSPHRASE:-}"
+      ALLOWED_HOSTS: "${ALLOWED_HOSTS:-}"
+      CORS_ORIGIN: "${CORS_ORIGIN:-http://localhost:3001}"
+volumes:
+  financas-data:
