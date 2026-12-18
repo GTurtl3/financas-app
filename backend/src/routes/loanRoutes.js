@@ -1,0 +1,11 @@
+import { Router } from 'express';
+import * as loanService from '../services/loanService.js';
+const router = Router();
+const wrap = (fn) => (req, res, next) => { try { res.json(fn(req)); } catch (e) { next(e); } };
+const created = (fn) => (req, res, next) => { try { res.status(201).json(fn(req)); } catch (e) { next(e); } };
+router.get('/', wrap(() => loanService.listLoans()));
+router.post('/', created((req) => loanService.createLoan(req.body || {})));
+router.put('/:id', wrap((req) => loanService.updateLoan(Number(req.params.id), req.body || {})));
+router.delete('/:id', wrap((req) => loanService.deleteLoan(Number(req.params.id))));
+router.post('/:id/payments', created((req) => loanService.addPayment(Number(req.params.id), req.body || {})));
+export default router;
