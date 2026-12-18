@@ -18,8 +18,12 @@ function triggerBrowserDownload(blob, filename) {
 
 // Main Logic
 export const backupService = {
-  async downloadSqliteBackup() {
-    const response = await fetch('/api/backup/download');
+  async downloadSqliteBackup(passphrase = '') {
+    const response = await fetch('/api/backup/download', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(passphrase ? { passphrase } : {})
+    });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
       throw new Error(data.error || 'Falha ao gerar o backup da base de dados.');
