@@ -19,6 +19,7 @@ import tagRoutes from './routes/tagRoutes.js';
 import planningRoutes from './routes/planningRoutes.js';
 import budgetRoutes from './routes/budgetRoutes.js';
 import { createLocalAccessGuard } from './middleware/localAccessGuard.js';
+import { modules, listModules, API_VERSION } from './modules/registry.js';
 
 // Helper Methods
 function resolveStrictCorsOrigin() {
@@ -40,23 +41,27 @@ function configureMiddleware(app) {
   app.use(express.json({ limit: '1mb' }));
 }
 
+const routersByName = {
+  healthRoutes, accountRoutes, categoryRoutes, ruleRoutes, transactionRoutes,
+  importRoutes, personRoutes, debtRoutes, statsRoutes, backupRoutes,
+  auditRoutes, insightsRoutes, automationRoutes, tagRoutes, planningRoutes,
+  budgetRoutes
+};
+
 function registerRoutes(app) {
-  app.use('/api/health', healthRoutes);
-  app.use('/api/accounts', accountRoutes);
-  app.use('/api/categories', categoryRoutes);
-  app.use('/api/rules', ruleRoutes);
-  app.use('/api/transactions', transactionRoutes);
-  app.use('/api/imports', importRoutes);
-  app.use('/api/people', personRoutes);
-  app.use('/api/debts', debtRoutes);
-  app.use('/api/stats', statsRoutes);
-  app.use('/api/backup', backupRoutes);
-  app.use('/api/audit', auditRoutes);
-  app.use('/api/insights', insightsRoutes);
-  app.use('/api/automation', automationRoutes);
-  app.use('/api/tags', tagRoutes);
-  app.use('/api/planning', planningRoutes);
-  app.use('/api/budgets', budgetRoutes);
+  // Rotas atuais em /api/* e alias versionado /api/v1/* (mesmos routers),
+  // para o agente e clientes futuros terem um contrato estável.
+  for (const prefix of ['/api', `/api/${API_VERSION}`]) {
+    app.get(`${prefix}/modules`, (req, res) => {
+      res.json({ apiVersion: API_VERSION, modules: listModules() });
+    });
+    for (const mod of modules) {
+      if (!mod.enabled) continue;
+      for (const route of mod.routes) {
+        app.use(`${prefix}${route.mount}`, routersByName[route.router]);
+      }
+    }
+  }
 }
 
 function registerErrorHandlers(app) {

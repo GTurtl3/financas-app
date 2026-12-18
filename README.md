@@ -35,6 +35,17 @@ financas-app/
 
 ---
 
+## Gestor pessoal modular
+
+A app está a evoluir de app de finanças para **gestor pessoal local-first**:
+finanças é o primeiro módulo. Cada módulo declara um manifesto
+(`backend/src/modules/registry.js` e `frontend/src/modules/registry.js`) com
+rotas, navegação e permissões do agente (ler/propor/executar — executar só com
+aprovação na UI). Adicionar um módulo é adicionar o seu manifesto, rotas,
+serviços e tabelas próprias, sem tocar no núcleo. A API vive em `/api/*` com
+alias versionado `/api/v1/*`; `GET /api/modules` lista os módulos ativos.
+O frontend faz code-splitting por rota/módulo (vistas lazy-loaded).
+
 ## Funcionalidades Implementadas
 
 * **Dashboard:** Património líquido total, saldos por conta (`Santander`, `Revolut`, `Dinheiro`), resumo do mês em Custo Real, últimos movimentos, botão **Auto-Organizar Tudo** e alertas para Quarentena / movimentos por categorizar.
