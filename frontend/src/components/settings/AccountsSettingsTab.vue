@@ -82,59 +82,59 @@ async function handleDelete(account) {
 
 <template>
   <div class="space-y-5">
-    <form class="bg-slate-50 rounded-xl border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-6 gap-3 items-end" @submit.prevent="handleSubmit">
+    <form class="bg-surface-2 rounded-xl border border-line p-4 grid grid-cols-1 sm:grid-cols-6 gap-3 items-end" @submit.prevent="handleSubmit">
       <div class="sm:col-span-2">
-        <label class="block text-xs font-medium text-slate-600 mb-1">Nome da Conta</label>
-        <input v-model="form.name" type="text" required placeholder="Ex.: Santander" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+        <label for="accountssettingstab-field-1" class="block text-xs font-medium text-ink-2 mb-1">Nome da Conta</label>
+        <input id="accountssettingstab-field-1" v-model="form.name" type="text" required placeholder="Ex.: Santander" class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
       </div>
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Tipo</label>
-        <select v-model="form.type" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+        <label for="accountssettingstab-field-2" class="block text-xs font-medium text-ink-2 mb-1">Tipo</label>
+        <select id="accountssettingstab-field-2" v-model="form.type" class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
           <option value="BANK">BANK</option>
           <option value="REVOLUT">REVOLUT</option>
           <option value="CASH">CASH</option>
         </select>
       </div>
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Parser</label>
-        <select v-model="form.parser_type" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+        <label for="accountssettingstab-field-3" class="block text-xs font-medium text-ink-2 mb-1">Parser</label>
+        <select id="accountssettingstab-field-3" v-model="form.parser_type" class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
           <option value="SANTANDER">SANTANDER</option>
           <option value="REVOLUT">REVOLUT</option>
           <option value="MANUAL">MANUAL</option>
         </select>
       </div>
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Saldo Inicial (€)</label>
-        <input v-model="form.initialBalanceEuros" type="text" required class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+        <label for="accountssettingstab-field-4" class="block text-xs font-medium text-ink-2 mb-1">Saldo Inicial (€)</label>
+        <input id="accountssettingstab-field-4" v-model="form.initialBalanceEuros" type="text" required class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
       </div>
       <div class="flex gap-2">
-        <button type="submit" class="flex-1 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700">
+        <button type="submit" class="flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
           {{ editingId ? 'Atualizar' : 'Adicionar' }}
         </button>
-        <button v-if="editingId" type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-600" @click="resetForm">
+        <button v-if="editingId" type="button" class="rounded-lg border border-line-strong bg-surface px-3 py-2 text-xs text-ink-2" @click="resetForm">
           Cancelar
         </button>
       </div>
     </form>
 
-    <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
-      <div v-for="acc in accounts" :key="acc.id" class="px-4 py-3 bg-white flex items-center justify-between gap-4 text-sm">
+    <div class="divide-y divide-line border border-line rounded-xl overflow-hidden">
+      <div v-for="acc in accounts" :key="acc.id" class="px-4 py-3 bg-surface flex items-center justify-between gap-4 text-sm">
         <div>
-          <p class="font-semibold text-slate-900">
+          <p class="font-semibold text-ink">
             {{ acc.name }}
-            <span v-if="!acc.is_active" class="ml-2 text-xs text-slate-400">(Inativa)</span>
+            <span v-if="!acc.is_active" class="ml-2 text-xs text-muted">(Inativa)</span>
           </p>
-          <p class="text-xs text-slate-500">
+          <p class="text-xs text-muted">
             Tipo: {{ acc.type }} · Parser: {{ acc.parser_type }} · Saldo inicial: {{ formatCents(acc.initial_balance) }}
           </p>
         </div>
 
         <div class="flex items-center gap-3">
-          <span class="font-bold text-slate-900">{{ formatCents(acc.current_balance) }}</span>
-          <button type="button" class="p-1 text-slate-400 hover:text-slate-700" @click="startEdit(acc)">
+          <span class="font-bold text-ink">{{ formatCents(acc.current_balance) }}</span>
+          <button type="button" class="p-1 text-muted hover:text-ink-2" @click="startEdit(acc)">
             <Pencil class="w-4 h-4" />
           </button>
-          <button type="button" class="p-1 text-slate-400 hover:text-rose-600" @click="handleDelete(acc)">
+          <button type="button" class="p-1 text-muted hover:text-negative" @click="handleDelete(acc)">
             <Trash2 class="w-4 h-4" />
           </button>
         </div>

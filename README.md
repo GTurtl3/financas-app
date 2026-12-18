@@ -131,3 +131,17 @@ Desencriptar um backup: `BACKUP_PASSPHRASE='...' node scripts/decrypt-backup.mjs
   O CI falha se algum ficheiro de dados pessoais estiver rastreado.
 * **Risco residual conhecido:** o parser Excel usa `xlsx@0.18.5` (última versão
   no npm). Só importes extratos exportados por ti dos sites oficiais dos bancos.
+
+## Design & Acessibilidade
+
+- Design system com tokens semânticos (cores, tipografia, raios, sombras) em
+  `frontend/src/style.css` + `frontend/tailwind.config.js`; componentes usam
+  classes semânticas (`bg-surface`, `text-muted`, `bg-primary`, …), nunca cores
+  da paleta diretamente.
+- Tema claro e escuro automáticos via `prefers-color-scheme` (sem toggle nem
+  dependências; fonte do sistema, sem CDN).
+- Contraste WCAG 2.2 AA, foco visível, labels associados, `aria-current` na
+  navegação, modais com `role="dialog"` e tecla Escape, alvos de toque
+  >= 40px, layout responsivo com navegação móvel e
+  `prefers-reduced-motion` respeitado.
+- Valores monetários com dígitos tabulares e sinal explícito (+/−).

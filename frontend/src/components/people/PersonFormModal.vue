@@ -1,5 +1,6 @@
 <script setup>
 // Imports
+import { useEscapeClose } from '../../composables/useEscapeClose.js';
 import { reactive, ref, watch } from 'vue';
 
 // Props & Emits
@@ -8,6 +9,7 @@ const props = defineProps({
   person: { type: Object, default: null }
 });
 const emit = defineEmits(['close', 'save']);
+useEscapeClose(() => props.open, () => emit('close'));
 
 // Variables
 const errorMessage = ref('');
@@ -60,34 +62,34 @@ watch(() => props.open, (isOpen) => {
 </script>
 
 <template>
-  <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-    <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
+  <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" role="dialog" aria-modal="true">
+    <div class="w-full max-w-md rounded-2xl bg-surface p-6 shadow-xl space-y-4">
       <div class="flex items-center justify-between">
-        <h2 class="text-lg font-bold text-slate-900">
+        <h2 class="text-lg font-bold text-ink">
           {{ person ? 'Editar Perfil' : 'Novo Perfil' }}
         </h2>
-        <button type="button" class="text-slate-400 hover:text-slate-600" @click="emit('close')">✕</button>
+        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" aria-label="Fechar" @click="emit('close')">✕</button>
       </div>
 
-      <div v-if="errorMessage" class="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
+      <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
         {{ errorMessage }}
       </div>
 
       <form class="space-y-3" @submit.prevent="handleSubmit">
         <div class="grid grid-cols-3 gap-3">
           <div class="col-span-2">
-            <label class="block text-xs font-medium text-slate-600 mb-1">Nome</label>
-            <input
+            <label for="personformmodal-field-1" class="block text-xs font-medium text-ink-2 mb-1">Nome</label>
+            <input id="personformmodal-field-1"
               v-model="form.name"
               type="text"
               required
               placeholder="Ex.: João Borges"
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm"
             />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Tipo</label>
-            <select v-model="form.type" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+            <label for="personformmodal-field-2" class="block text-xs font-medium text-ink-2 mb-1">Tipo</label>
+            <select id="personformmodal-field-2" v-model="form.type" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface">
               <option value="PERSON">Pessoa</option>
               <option value="ENTITY">Entidade</option>
             </select>
@@ -95,30 +97,30 @@ watch(() => props.open, (isOpen) => {
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">
+          <label for="personformmodal-field-3" class="block text-xs font-medium text-ink-2 mb-1">
             Palavras-chave nos extratos (separadas por vírgula)
           </label>
-          <input
+          <input id="personformmodal-field-3"
             v-model="form.match_keywords"
             type="text"
             placeholder="Ex.: Joao Borges,MB WAY Joao"
-            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm"
           />
-          <p class="text-[11px] text-slate-400 mt-1">
+          <p class="text-xs text-muted mt-1">
             Usadas para detetar automaticamente transferências/MB WAY nos extratos.
           </p>
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Notas (opcional)</label>
-          <input v-model="form.notes" type="text" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          <label for="personformmodal-field-4" class="block text-xs font-medium text-ink-2 mb-1">Notas (opcional)</label>
+          <input id="personformmodal-field-4" v-model="form.notes" type="text" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
         </div>
 
         <div class="flex justify-end gap-2 pt-2">
-          <button type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700" @click="emit('close')">
+          <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" @click="emit('close')">
             Cancelar
           </button>
-          <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
+          <button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
             Guardar
           </button>
         </div>

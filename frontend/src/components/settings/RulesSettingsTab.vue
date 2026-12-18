@@ -95,13 +95,13 @@ async function handleApplyRetroactively() {
 <template>
   <div class="space-y-5">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-      <p class="text-xs text-slate-500">
+      <p class="text-xs text-muted">
         As regras são avaliadas por prioridade (menor número primeiro) na importação e criação manual.
       </p>
       <button
         type="button"
         :disabled="applying"
-        class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+        class="inline-flex items-center gap-1.5 rounded-lg bg-inkbtn px-3.5 py-2 text-xs font-medium text-inkbtn-ink hover:bg-inkbtn-hover disabled:opacity-50"
         @click="handleApplyRetroactively"
       >
         <Play class="w-3.5 h-3.5" />
@@ -109,29 +109,29 @@ async function handleApplyRetroactively() {
       </button>
     </div>
 
-    <form class="bg-slate-50 rounded-xl border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-6 gap-3 items-end" @submit.prevent="handleSubmit">
+    <form class="bg-surface-2 rounded-xl border border-line p-4 grid grid-cols-1 sm:grid-cols-6 gap-3 items-end" @submit.prevent="handleSubmit">
       <div class="sm:col-span-2">
-        <label class="block text-xs font-medium text-slate-600 mb-1">Palavra-chave (Descrição)</label>
-        <input v-model="form.keyword" type="text" required placeholder="Ex.: CONTINENTE, LIDL, TMP" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+        <label for="rulessettingstab-field-1" class="block text-xs font-medium text-ink-2 mb-1">Palavra-chave (Descrição)</label>
+        <input id="rulessettingstab-field-1" v-model="form.keyword" type="text" required placeholder="Ex.: CONTINENTE, LIDL, TMP" class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
       </div>
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Correspondência</label>
-        <select v-model="form.match_type" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+        <label for="rulessettingstab-field-2" class="block text-xs font-medium text-ink-2 mb-1">Correspondência</label>
+        <select id="rulessettingstab-field-2" v-model="form.match_type" class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
           <option value="CONTAINS">Contém</option>
           <option value="STARTS_WITH">Começa por</option>
           <option value="EXACT">Exata</option>
         </select>
       </div>
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Categoria</label>
-        <select v-model="form.category_id" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+        <label for="rulessettingstab-field-3" class="block text-xs font-medium text-ink-2 mb-1">Categoria</label>
+        <select id="rulessettingstab-field-3" v-model="form.category_id" class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
           <option value="">(Nenhuma)</option>
           <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
         </select>
       </div>
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Forçar Tipo (opcional)</label>
-        <select v-model="form.auto_type" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+        <label for="rulessettingstab-field-4" class="block text-xs font-medium text-ink-2 mb-1">Forçar Tipo (opcional)</label>
+        <select id="rulessettingstab-field-4" v-model="form.auto_type" class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
           <option value="">Automático</option>
           <option value="EXPENSE">Despesa</option>
           <option value="INCOME">Receita</option>
@@ -140,26 +140,26 @@ async function handleApplyRetroactively() {
         </select>
       </div>
       <div class="flex gap-2">
-        <button type="submit" class="flex-1 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700">
+        <button type="submit" class="flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
           {{ editingId ? 'Atualizar' : 'Criar' }}
         </button>
-        <button v-if="editingId" type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-600" @click="resetForm">
+        <button v-if="editingId" type="button" class="rounded-lg border border-line-strong bg-surface px-3 py-2 text-xs text-ink-2" @click="resetForm">
           Cancelar
         </button>
       </div>
     </form>
 
-    <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden bg-white">
-      <div v-if="rules.length === 0" class="p-5 text-sm text-slate-500 text-center">
+    <div class="divide-y divide-line border border-line rounded-xl overflow-hidden bg-surface">
+      <div v-if="rules.length === 0" class="p-5 text-sm text-muted text-center">
         Ainda não existem regras configuradas.
       </div>
       <div v-for="rule in rules" :key="rule.id" class="px-4 py-3 flex items-center justify-between gap-4 text-sm">
         <div>
-          <p class="font-semibold text-slate-900">
+          <p class="font-semibold text-ink">
             "{{ rule.keyword }}"
-            <span class="text-xs font-normal text-slate-500">({{ rule.match_type }})</span>
+            <span class="text-xs font-normal text-muted">({{ rule.match_type }})</span>
           </p>
-          <p class="text-xs text-slate-500 mt-0.5">
+          <p class="text-xs text-muted mt-0.5">
             Categoria: <strong>{{ rule.category_name || 'Nenhuma' }}</strong>
             <span v-if="rule.auto_type"> · Tipo: {{ rule.auto_type }}</span>
             <span v-if="rule.account_name"> · Conta: {{ rule.account_name }}</span>
@@ -167,10 +167,10 @@ async function handleApplyRetroactively() {
         </div>
 
         <div class="flex items-center gap-1">
-          <button type="button" class="p-1 text-slate-400 hover:text-slate-700" @click="startEdit(rule)">
+          <button type="button" class="p-1 text-muted hover:text-ink-2" @click="startEdit(rule)">
             <Pencil class="w-4 h-4" />
           </button>
-          <button type="button" class="p-1 text-slate-400 hover:text-rose-600" @click="handleDelete(rule)">
+          <button type="button" class="p-1 text-muted hover:text-negative" @click="handleDelete(rule)">
             <Trash2 class="w-4 h-4" />
           </button>
         </div>

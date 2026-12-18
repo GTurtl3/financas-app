@@ -1,5 +1,6 @@
 <script setup>
 // Imports
+import { useEscapeClose } from '../../composables/useEscapeClose.js';
 import { computed, ref, watch } from 'vue';
 import { Link2, Search } from 'lucide-vue-next';
 import { personService } from '../../services/personService.js';
@@ -11,6 +12,7 @@ const props = defineProps({
   person: { type: Object, default: null }
 });
 const emit = defineEmits(['close', 'linked']);
+useEscapeClose(() => props.open, () => emit('close'));
 
 // Variables
 const searchTerm = ref('');
@@ -88,29 +90,29 @@ watch(() => props.open, (isOpen) => {
 </script>
 
 <template>
-  <div v-if="open && person" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-    <div class="w-full max-w-4xl rounded-2xl bg-white p-6 shadow-xl space-y-4 max-h-[90vh] flex flex-col">
+  <div v-if="open && person" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" role="dialog" aria-modal="true">
+    <div class="w-full max-w-4xl rounded-2xl bg-surface p-6 shadow-xl space-y-4 max-h-[90vh] flex flex-col">
       <div class="flex items-center justify-between gap-4">
         <div>
-          <h2 class="text-lg font-bold text-slate-900">Associar Movimentos a {{ person.name }}</h2>
-          <p class="text-xs text-slate-500 mt-0.5">
+          <h2 class="text-lg font-bold text-ink">Associar Movimentos a {{ person.name }}</h2>
+          <p class="text-xs text-muted mt-0.5">
             Associa pagamentos, salários ou movimentos normais diretamente a este perfil (sem criar dívidas).
           </p>
         </div>
-        <button type="button" class="text-slate-400 hover:text-slate-600" @click="emit('close')">✕</button>
+        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" aria-label="Fechar" @click="emit('close')">✕</button>
       </div>
 
       <div class="flex gap-2">
-        <input
+        <input aria-label="Pesquisar por descrição (ou deixa vazio para ver todos os não associados)"
           v-model="searchTerm"
           type="text"
           placeholder="Pesquisar por descrição (ou deixa vazio para ver todos os não associados)..."
-          class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+          class="flex-1 rounded-lg border border-line-strong px-3 py-2 text-sm focus:border-primary focus:outline-none"
           @keyup.enter="fetchCandidates"
         />
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-inkbtn px-4 py-2 text-xs font-medium text-inkbtn-ink hover:bg-inkbtn-hover"
           @click="fetchCandidates"
         >
           <Search class="w-3.5 h-3.5" />
@@ -118,28 +120,28 @@ watch(() => props.open, (isOpen) => {
         </button>
       </div>
 
-      <div v-if="errorMessage" class="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
+      <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
         {{ errorMessage }}
       </div>
 
-      <div v-if="candidates.length > 0" class="flex items-center justify-between text-xs text-slate-600">
+      <div v-if="candidates.length > 0" class="flex items-center justify-between text-xs text-ink-2">
         <span>{{ candidates.length }} movimento(s) disponível(is) · Selecionados: <strong>{{ selectedIds.length }}</strong></span>
-        <button type="button" class="font-medium text-indigo-600 hover:underline" @click="toggleSelectAll">
+        <button type="button" class="font-medium text-accent hover:underline" @click="toggleSelectAll">
           {{ allSelected ? 'Limpar Seleção' : 'Selecionar Todos' }}
         </button>
       </div>
 
-      <div class="flex-1 overflow-y-auto border border-slate-200 rounded-xl">
-        <div v-if="loading" class="p-8 text-sm text-slate-500 text-center">A procurar movimentos...</div>
-        <div v-else-if="candidates.length === 0" class="p-8 text-sm text-slate-500 text-center">
+      <div class="flex-1 overflow-y-auto border border-line rounded-xl">
+        <div v-if="loading" class="p-8 text-sm text-muted text-center">A procurar movimentos...</div>
+        <div v-else-if="candidates.length === 0" class="p-8 text-sm text-muted text-center">
           Nenhum movimento livre encontrado para esta pesquisa. Experimenta limpar a pesquisa.
         </div>
 
         <table v-else class="w-full text-left text-sm">
-          <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 sticky top-0">
+          <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted sticky top-0">
             <tr>
               <th class="px-3 py-2.5 w-10">
-                <input type="checkbox" :checked="allSelected" class="rounded border-slate-300" @change="toggleSelectAll" />
+                <input type="checkbox" :checked="allSelected" class="rounded border-line-strong" @change="toggleSelectAll" />
               </th>
               <th class="px-3 py-2.5">Data</th>
               <th class="px-3 py-2.5">Descrição</th>
@@ -148,32 +150,32 @@ watch(() => props.open, (isOpen) => {
               <th class="px-3 py-2.5 text-right">Valor</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
+          <tbody class="divide-y divide-line">
             <tr
               v-for="tx in candidates"
               :key="tx.id"
-              class="hover:bg-slate-50 cursor-pointer"
+              class="hover:bg-surface-2 cursor-pointer"
               @click="toggleRow(tx.id)"
             >
               <td class="px-3 py-2.5" @click.stop>
                 <input
                   type="checkbox"
                   :checked="selectedIds.includes(tx.id)"
-                  class="rounded border-slate-300 text-emerald-600"
+                  class="rounded border-line-strong text-positive"
                   @change="toggleRow(tx.id)"
                 />
               </td>
-              <td class="px-3 py-2.5 whitespace-nowrap text-xs text-slate-600">{{ formatDatePt(tx.date) }}</td>
-              <td class="px-3 py-2.5 text-xs font-medium text-slate-900 max-w-xs truncate" :title="tx.description">
+              <td class="px-3 py-2.5 whitespace-nowrap text-xs text-ink-2">{{ formatDatePt(tx.date) }}</td>
+              <td class="px-3 py-2.5 text-xs font-medium text-ink max-w-xs truncate" :title="tx.description">
                 {{ tx.description }}
               </td>
-              <td class="px-3 py-2.5 text-xs text-slate-500">{{ tx.account_name }}</td>
+              <td class="px-3 py-2.5 text-xs text-muted">{{ tx.account_name }}</td>
               <td class="px-3 py-2.5">
-                <span class="px-2 py-0.5 rounded-full text-[11px] font-medium border" :class="getTransactionTypeMeta(tx.type).badgeClass">
+                <span class="px-2 py-0.5 rounded-full text-xs font-medium border" :class="getTransactionTypeMeta(tx.type).badgeClass">
                   {{ getTransactionTypeMeta(tx.type).label }}
                 </span>
               </td>
-              <td class="px-3 py-2.5 text-right text-xs font-bold whitespace-nowrap" :class="tx.amount >= 0 ? 'text-emerald-600' : 'text-slate-900'">
+              <td class="px-3 py-2.5 text-right text-xs font-bold whitespace-nowrap" :class="tx.amount >= 0 ? 'text-positive' : 'text-ink'">
                 {{ formatCents(tx.amount) }}
               </td>
             </tr>
@@ -182,13 +184,13 @@ watch(() => props.open, (isOpen) => {
       </div>
 
       <div class="flex justify-end gap-2">
-        <button type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700" @click="emit('close')">
+        <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" @click="emit('close')">
           Cancelar
         </button>
         <button
           type="button"
           :disabled="saving || selectedIds.length === 0"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover disabled:opacity-50"
           @click="handleLinkSelected"
         >
           <Link2 class="w-4 h-4" />

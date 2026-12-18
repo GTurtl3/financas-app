@@ -47,17 +47,17 @@ watch(() => props.suggestions, () => {
 </script>
 
 <template>
-  <div v-if="suggestions.length > 0" class="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-3">
+  <div v-if="suggestions.length > 0" class="rounded-xl border border-accent-line bg-accent-soft p-4 space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-2 text-sm font-semibold text-indigo-950">
-        <Sparkles class="w-4 h-4 text-indigo-600" />
+      <div class="flex items-center gap-2 text-sm font-semibold text-accent">
+        <Sparkles class="w-4 h-4 text-accent" />
         Sugestões Automáticas nos Extratos ({{ suggestions.length }})
       </div>
 
       <div class="flex items-center gap-2">
         <button
           type="button"
-          class="rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
+          class="rounded-lg border border-accent-line bg-surface px-2.5 py-1 text-xs font-medium text-accent hover:bg-accent-soft"
           @click="toggleSelectAll"
         >
           {{ allSelected ? 'Limpar Seleção' : 'Selecionar Todos' }}
@@ -66,7 +66,7 @@ watch(() => props.suggestions, () => {
         <button
           type="button"
           :disabled="selectedIds.length === 0"
-          class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-40"
+          class="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-ink hover:bg-primary-hover disabled:opacity-40"
           @click="handleBulkAccept"
         >
           <CheckCheck class="w-3.5 h-3.5" />
@@ -79,23 +79,23 @@ watch(() => props.suggestions, () => {
       <div
         v-for="tx in suggestions"
         :key="tx.id"
-        class="bg-white rounded-lg border border-indigo-100 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        class="bg-surface rounded-lg border border-accent-line p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
       >
         <div class="flex items-start gap-2.5 min-w-0">
           <input
             type="checkbox"
             :checked="selectedIds.includes(tx.id)"
-            class="mt-1 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+            class="mt-1 rounded border-line-strong text-positive focus:ring-focus"
             @change="toggleRow(tx.id)"
           />
           <div class="min-w-0">
             <div class="flex items-center gap-2 text-sm">
-              <span class="font-medium text-slate-900 truncate">{{ tx.description }}</span>
-              <span class="font-bold whitespace-nowrap" :class="tx.amount >= 0 ? 'text-emerald-600' : 'text-rose-600'">
+              <span class="font-medium text-ink truncate">{{ tx.description }}</span>
+              <span class="font-bold whitespace-nowrap" :class="tx.amount >= 0 ? 'text-positive' : 'text-negative'">
                 {{ formatCents(tx.amount) }}
               </span>
             </div>
-            <p class="text-xs text-slate-500 mt-0.5">
+            <p class="text-xs text-muted mt-0.5">
               {{ formatDatePt(tx.date) }} · {{ tx.account_name }} · {{ tx.match_reasons.join(' · ') }}
             </p>
           </div>
@@ -103,7 +103,7 @@ watch(() => props.suggestions, () => {
 
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 shrink-0"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink hover:bg-accent-hover shrink-0"
           @click="emit('accept', tx)"
         >
           <Link2 class="w-3.5 h-3.5" />

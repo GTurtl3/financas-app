@@ -66,46 +66,46 @@ async function handleDelete(cat) {
 
 <template>
   <div class="space-y-5">
-    <form class="bg-slate-50 rounded-xl border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end" @submit.prevent="handleSubmit">
+    <form class="bg-surface-2 rounded-xl border border-line p-4 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end" @submit.prevent="handleSubmit">
       <div class="sm:col-span-2">
-        <label class="block text-xs font-medium text-slate-600 mb-1">Nome da Categoria</label>
-        <input v-model="form.name" type="text" required placeholder="Ex.: Educação" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
+        <label for="categoriessettingstab-field-1" class="block text-xs font-medium text-ink-2 mb-1">Nome da Categoria</label>
+        <input id="categoriessettingstab-field-1" v-model="form.name" type="text" required placeholder="Ex.: Educação" class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
       </div>
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Tipo</label>
-        <select v-model="form.type" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+        <label for="categoriessettingstab-field-2" class="block text-xs font-medium text-ink-2 mb-1">Tipo</label>
+        <select id="categoriessettingstab-field-2" v-model="form.type" class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
           <option value="EXPENSE">Despesa</option>
           <option value="INCOME">Receita</option>
         </select>
       </div>
       <div>
-        <label class="block text-xs font-medium text-slate-600 mb-1">Cor</label>
-        <input v-model="form.color" type="color" class="h-10 w-full rounded-lg border border-slate-300 bg-white p-1" />
+        <label for="categoriessettingstab-field-3" class="block text-xs font-medium text-ink-2 mb-1">Cor</label>
+        <input id="categoriessettingstab-field-3" v-model="form.color" type="color" class="h-10 w-full rounded-lg border border-line-strong bg-surface p-1" />
       </div>
       <div class="flex gap-2">
-        <button type="submit" class="flex-1 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700">
+        <button type="submit" class="flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
           {{ editingId ? 'Atualizar' : 'Adicionar' }}
         </button>
-        <button v-if="editingId" type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-600" @click="resetForm">
+        <button v-if="editingId" type="button" class="rounded-lg border border-line-strong bg-surface px-3 py-2 text-xs text-ink-2" @click="resetForm">
           Cancelar
         </button>
       </div>
     </form>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-      <div v-for="cat in categories" :key="cat.id" class="bg-white rounded-xl border border-slate-200 p-3.5 flex items-center justify-between">
+      <div v-for="cat in categories" :key="cat.id" class="bg-surface rounded-xl border border-line p-3.5 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
           <span class="w-3.5 h-3.5 rounded-full shrink-0" :style="{ backgroundColor: cat.color }"></span>
           <div>
-            <p class="text-sm font-semibold text-slate-900">{{ cat.name }}</p>
-            <p class="text-[11px] text-slate-500">{{ cat.type === 'EXPENSE' ? 'Despesa' : 'Receita' }}</p>
+            <p class="text-sm font-semibold text-ink">{{ cat.name }}</p>
+            <p class="text-xs text-muted">{{ cat.type === 'EXPENSE' ? 'Despesa' : 'Receita' }}</p>
           </div>
         </div>
         <div class="flex items-center gap-1">
-          <button type="button" class="p-1 text-slate-400 hover:text-slate-700" @click="startEdit(cat)">
+          <button type="button" class="p-1 text-muted hover:text-ink-2" @click="startEdit(cat)">
             <Pencil class="w-4 h-4" />
           </button>
-          <button type="button" class="p-1 text-slate-400 hover:text-rose-600" @click="handleDelete(cat)">
+          <button type="button" class="p-1 text-muted hover:text-negative" @click="handleDelete(cat)">
             <Trash2 class="w-4 h-4" />
           </button>
         </div>

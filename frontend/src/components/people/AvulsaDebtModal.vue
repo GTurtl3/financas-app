@@ -1,5 +1,6 @@
 <script setup>
 // Imports
+import { useEscapeClose } from '../../composables/useEscapeClose.js';
 import { reactive, ref, watch } from 'vue';
 import { parseEurosToCents } from '../../utils/formatters.js';
 
@@ -9,6 +10,7 @@ const props = defineProps({
   person: { type: Object, default: null }
 });
 const emit = defineEmits(['close', 'save']);
+useEscapeClose(() => props.open, () => emit('close'));
 
 // Variables
 const errorMessage = ref('');
@@ -55,21 +57,21 @@ watch(() => props.open, (isOpen) => {
 </script>
 
 <template>
-  <div v-if="open && person" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-    <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
+  <div v-if="open && person" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" role="dialog" aria-modal="true">
+    <div class="w-full max-w-md rounded-2xl bg-surface p-6 shadow-xl space-y-4">
       <div class="flex items-center justify-between">
-        <h2 class="text-lg font-bold text-slate-900">Nova Dívida Avulsa ({{ person.name }})</h2>
-        <button type="button" class="text-slate-400 hover:text-slate-600" @click="emit('close')">✕</button>
+        <h2 class="text-lg font-bold text-ink">Nova Dívida Avulsa ({{ person.name }})</h2>
+        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" aria-label="Fechar" @click="emit('close')">✕</button>
       </div>
 
-      <div v-if="errorMessage" class="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
+      <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
         {{ errorMessage }}
       </div>
 
       <form class="space-y-3" @submit.prevent="handleSubmit">
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Sentido</label>
-          <select v-model="form.direction" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+          <label for="avulsadebtmodal-field-1" class="block text-xs font-medium text-ink-2 mb-1">Sentido</label>
+          <select id="avulsadebtmodal-field-1" v-model="form.direction" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface">
             <option value="OWED_TO_ME">Devem-me (Emprestei / Paguei por ele)</option>
             <option value="I_OWE">Eu devo (Emprestaram-me / Pagaram por mim)</option>
           </select>
@@ -77,25 +79,25 @@ watch(() => props.open, (isOpen) => {
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Valor (€)</label>
-            <input v-model="form.amountEuros" type="text" required placeholder="0.00" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <label for="avulsadebtmodal-field-2" class="block text-xs font-medium text-ink-2 mb-1">Valor (€)</label>
+            <input id="avulsadebtmodal-field-2" v-model="form.amountEuros" type="text" required placeholder="0.00" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Data</label>
-            <input v-model="form.date" type="date" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <label for="avulsadebtmodal-field-3" class="block text-xs font-medium text-ink-2 mb-1">Data</label>
+            <input id="avulsadebtmodal-field-3" v-model="form.date" type="date" required class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
           </div>
         </div>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Descrição</label>
-          <input v-model="form.description" type="text" required placeholder="Ex.: Bilhete de cinema em dinheiro" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          <label for="avulsadebtmodal-field-4" class="block text-xs font-medium text-ink-2 mb-1">Descrição</label>
+          <input id="avulsadebtmodal-field-4" v-model="form.description" type="text" required placeholder="Ex.: Bilhete de cinema em dinheiro" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
         </div>
 
         <div class="flex justify-end gap-2 pt-2">
-          <button type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700" @click="emit('close')">
+          <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" @click="emit('close')">
             Cancelar
           </button>
-          <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
+          <button type="submit" class="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-hover">
             Registar Dívida
           </button>
         </div>

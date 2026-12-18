@@ -1,5 +1,6 @@
 <script setup>
 // Imports
+import { useEscapeClose } from '../../composables/useEscapeClose.js';
 import { computed, ref, watch } from 'vue';
 import { Sparkles, UserCheck } from 'lucide-vue-next';
 import { personService } from '../../services/personService.js';
@@ -10,6 +11,7 @@ const props = defineProps({
   open: { type: Boolean, default: false }
 });
 const emit = defineEmits(['close', 'created']);
+useEscapeClose(() => props.open, () => emit('close'));
 
 // Variables
 const loading = ref(false);
@@ -80,55 +82,55 @@ watch(() => props.open, (isOpen) => {
 </script>
 
 <template>
-  <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-    <div class="w-full max-w-4xl rounded-2xl bg-white p-6 shadow-xl space-y-4 max-h-[90vh] flex flex-col">
+  <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" role="dialog" aria-modal="true">
+    <div class="w-full max-w-4xl rounded-2xl bg-surface p-6 shadow-xl space-y-4 max-h-[90vh] flex flex-col">
       <div class="flex items-center justify-between gap-4">
         <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+          <div class="w-9 h-9 rounded-lg bg-accent-soft text-accent flex items-center justify-center">
             <Sparkles class="w-5 h-5" />
           </div>
           <div>
-            <h2 class="text-lg font-bold text-slate-900">Detetar Pessoas & Entidades nos Movimentos</h2>
-            <p class="text-xs text-slate-500">
+            <h2 class="text-lg font-bold text-ink">Detetar Pessoas & Entidades nos Movimentos</h2>
+            <p class="text-xs text-muted">
               Perfis extraídos automaticamente dos extratos (nomes já existentes são ignorados).
             </p>
           </div>
         </div>
-        <button type="button" class="text-slate-400 hover:text-slate-600" @click="emit('close')">✕</button>
+        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" aria-label="Fechar" @click="emit('close')">✕</button>
       </div>
 
-      <div v-if="errorMessage" class="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
+      <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
         {{ errorMessage }}
       </div>
 
       <div v-if="!loading && candidates.length > 0" class="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span class="text-slate-600">
+        <span class="text-ink-2">
           Encontrados <strong>{{ candidates.length }}</strong> candidatos · Selecionados: <strong>{{ selectedItems.length }}</strong>
         </span>
         <div class="flex gap-2">
-          <button type="button" class="rounded-md border border-slate-300 px-2.5 py-1 text-slate-700 hover:bg-slate-50" @click="selectOnlyPeople">
+          <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-ink-2 hover:bg-surface-2" @click="selectOnlyPeople">
             Só Pessoas
           </button>
-          <button type="button" class="rounded-md border border-slate-300 px-2.5 py-1 text-slate-700 hover:bg-slate-50" @click="selectAll">
+          <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-ink-2 hover:bg-surface-2" @click="selectAll">
             Selecionar Todos
           </button>
-          <button type="button" class="rounded-md border border-slate-300 px-2.5 py-1 text-slate-700 hover:bg-slate-50" @click="clearAll">
+          <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-ink-2 hover:bg-surface-2" @click="clearAll">
             Limpar
           </button>
         </div>
       </div>
 
-      <div class="flex-1 overflow-y-auto border border-slate-200 rounded-xl">
-        <div v-if="loading" class="p-8 text-sm text-slate-500 text-center">
+      <div class="flex-1 overflow-y-auto border border-line rounded-xl">
+        <div v-if="loading" class="p-8 text-sm text-muted text-center">
           A analisar descrições dos movimentos...
         </div>
 
-        <div v-else-if="candidates.length === 0" class="p-8 text-sm text-slate-500 text-center">
+        <div v-else-if="candidates.length === 0" class="p-8 text-sm text-muted text-center">
           Nenhum novo perfil detetado (todos os candidatos já existem ou não há repetições suficientes).
         </div>
 
         <table v-else class="w-full text-left text-sm">
-          <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500 sticky top-0">
+          <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted sticky top-0">
             <tr>
               <th class="px-3 py-2.5 w-10"></th>
               <th class="px-3 py-2.5">Nome do Perfil</th>
@@ -138,31 +140,31 @@ watch(() => props.open, (isOpen) => {
               <th class="px-3 py-2.5">Exemplo no Extrato</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="(cand, idx) in candidates" :key="idx" class="hover:bg-slate-50">
+          <tbody class="divide-y divide-line">
+            <tr v-for="(cand, idx) in candidates" :key="idx" class="hover:bg-surface-2">
               <td class="px-3 py-2.5">
-                <input v-model="cand.selected" type="checkbox" class="rounded border-slate-300 text-emerald-600" />
+                <input v-model="cand.selected" type="checkbox" class="rounded border-line-strong text-positive" />
               </td>
               <td class="px-3 py-2.5">
                 <input
                   v-model="cand.name"
                   type="text"
-                  class="w-full min-w-[170px] rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium"
+                  class="w-full min-w-[170px] rounded-md border border-line-strong px-2.5 py-1 text-xs font-medium"
                 />
               </td>
               <td class="px-3 py-2.5">
-                <select v-model="cand.type" class="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs">
+                <select v-model="cand.type" class="rounded-md border border-line-strong bg-surface px-2 py-1 text-xs">
                   <option value="PERSON">Pessoa</option>
                   <option value="ENTITY">Entidade</option>
                 </select>
               </td>
-              <td class="px-3 py-2.5 text-center text-xs font-semibold text-slate-700">
+              <td class="px-3 py-2.5 text-center text-xs font-semibold text-ink-2">
                 {{ cand.count }}
               </td>
-              <td class="px-3 py-2.5 text-right text-xs font-semibold whitespace-nowrap" :class="cand.totalAmount >= 0 ? 'text-emerald-600' : 'text-slate-900'">
+              <td class="px-3 py-2.5 text-right text-xs font-semibold whitespace-nowrap" :class="cand.totalAmount >= 0 ? 'text-positive' : 'text-ink'">
                 {{ formatCents(cand.totalAmount) }}
               </td>
-              <td class="px-3 py-2.5 text-xs text-slate-400 max-w-[220px] truncate" :title="cand.sampleDescription">
+              <td class="px-3 py-2.5 text-xs text-muted max-w-[220px] truncate" :title="cand.sampleDescription">
                 {{ cand.sampleDescription }}
               </td>
             </tr>
@@ -171,13 +173,13 @@ watch(() => props.open, (isOpen) => {
       </div>
 
       <div class="flex justify-end gap-2">
-        <button type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700" @click="emit('close')">
+        <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" @click="emit('close')">
           Cancelar
         </button>
         <button
           type="button"
           :disabled="saving || selectedItems.length === 0"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover disabled:opacity-50"
           @click="handleCreateSelected"
         >
           <UserCheck class="w-4 h-4" />
