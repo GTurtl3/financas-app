@@ -11,9 +11,9 @@ faças port-forwarding no router.
 - O PC/servidor tem de estar **ligado** (e o Docker a correr) para veres
   dados. Offline, a PWA mostra só a interface, sem dados — por desenho, o
   service worker nunca guarda respostas da API nem dados financeiros.
-- A autenticação é a tua tailnet: só dispositivos da tua conta Tailscale
-  chegam à app. Não partilhes a tailnet com quem não deve ver as tuas
-  finanças.
+- Só dispositivos da tua conta Tailscale chegam à app, e cada um precisa
+  ainda de emparelhar (código de uso único gerado no PC). Não partilhes a
+  tailnet com quem não deve ver as tuas finanças.
 
 ## Passo a passo
 
@@ -29,7 +29,8 @@ Na pasta da instalação (`FinancasApp`), cria/edita o ficheiro `.env`:
 
 ```ini
 ALLOWED_HOSTS=o-meu-pc.tail1234.ts.net
-CORS_ORIGIN=https://o-meu-pc.tail1234.ts.net
+ALLOWED_ORIGIN=https://o-meu-pc.tail1234.ts.net
+TRUST_PROXY=loopback
 ```
 
 `ALLOWED_HOSTS` é uma lista exata (separada por vírgulas), sem wildcard:
@@ -51,9 +52,14 @@ Isto serve `https://o-meu-pc.tail1234.ts.net` → `localhost:3001`, visível
 `tailscale serve --https=443 off`.
 
 ### 4. Instalar a PWA no telemóvel
-1. Abre `https://o-meu-pc.tail1234.ts.net` no browser do telemóvel.
-2. **Android/Chrome:** menu ⋮ → "Instalar app" / "Adicionar ao ecrã principal".
-3. **iOS/Safari:** Partilhar → "Adicionar ao ecrã principal".
+1. No PC, abre a app pelo launcher/instalador e vai a Centro de
+   Manutenção → Backup & Segurança Local → **Gerar código de
+   emparelhamento** (válido 2 minutos, uso único).
+2. Abre `https://o-meu-pc.tail1234.ts.net` no browser do telemóvel e
+   escreve o código. A sessão fica guardada num cookie HttpOnly; podes
+   revogá-la a qualquer momento no Centro de Manutenção.
+3. **Android/Chrome:** menu ⋮ → "Instalar app" / "Adicionar ao ecrã principal".
+4. **iOS/Safari:** Partilhar → "Adicionar ao ecrã principal".
 
 Ficas com ícone próprio e ecrã inteiro, como uma app nativa.
 

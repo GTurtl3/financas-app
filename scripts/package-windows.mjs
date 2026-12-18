@@ -41,14 +41,17 @@ fs.writeFileSync(path.join(out, 'Financas.bat'), [
   'set "DB_PATH=%APPDATA_DIR%\\financas.sqlite"',
   'set "STATIC_DIR=%~dp0frontend-dist"',
   'set "CORS_ORIGIN=http://localhost:3001"',
-  'start "" http://localhost:3001',
-  '"%~dp0node.exe" "%~dp0backend\\server.js"',
+  'start /b "" "%~dp0node.exe" "%~dp0backend\\server.js"',
+  'timeout /t 2 /nobreak >nul',
+  'for /f "delims=" %%U in (\'"%~dp0node.exe" "%~dp0backend\\scripts\\bootstrap-url.mjs"\') do set "BOOT_URL=%%U"',
+  'start "" "%BOOT_URL%"',
+  'pause',
   ''
 ].join('\r\n'));
 fs.writeFileSync(path.join(out, 'LEIA-ME.txt'), [
   'FinançasApp portátil',
   '1. Extrai o zip para uma pasta tua (ex.: Documentos\\FinancasApp).',
-  '2. Duplo clique em Financas.bat. Abre http://localhost:3001.',
+  '2. Duplo clique em Financas.bat. Abre a app já com sessão (código de uso único).',
   '3. Os dados ficam em %APPDATA%\\FinancasApp\\financas.sqlite',
   '   (atualizar = substituir esta pasta; os dados não são tocados).',
   'Se o Smart App Control bloquear o arranque, usa a via Docker',

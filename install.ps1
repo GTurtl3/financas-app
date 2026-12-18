@@ -54,6 +54,8 @@ services:
       API_TOKEN: "${API_TOKEN:-}"
       BACKUP_PASSPHRASE: "${BACKUP_PASSPHRASE:-}"
       ALLOWED_HOSTS: "${ALLOWED_HOSTS:-}"
+      ALLOWED_ORIGIN: "${ALLOWED_ORIGIN:-}"
+      TRUST_PROXY: "${TRUST_PROXY:-}"
       CORS_ORIGIN: "${CORS_ORIGIN:-http://localhost:3001}"
 volumes:
   financas-data:
@@ -75,7 +77,12 @@ try {
     try { $r = Invoke-WebRequest "http://localhost:3001/api/health" -UseBasicParsing -TimeoutSec 2; if ($r.StatusCode -eq 200) { $ready = $true; break } } catch {}
     Start-Sleep 2
   }
-  if ($ready) { Say "Pronto! A abrir http://localhost:3001"; Start-Process "http://localhost:3001" }
+  if ($ready) {
+    $bootUrl = (docker exec financas-app node scripts/bootstrap-url.mjs 2>$null | Select-Object -First 1)
+    if (-not $bootUrl) { $bootUrl = "http://localhost:3001" }
+    Say "Pronto! A abrir a app (sessão de uso único)..."
+    Start-Process $bootUrl
+  }
   else { Say "A app demorou a responder. Vê os logs: docker compose -f compose.release.yml logs" }
   Say "Atualizar no futuro: corre este instalador outra vez (dados ficam). Parar: docker compose -f compose.release.yml down"
 } finally { Pop-Location }

@@ -29,7 +29,9 @@ this repository. Best-effort response from a personal project.
 ## Known limits
 
 - The SQLite DB is not encrypted at rest: use OS disk encryption.
-- No login: whoever has access to the PC/tailnet has access to the app.
+- Per-device local sessions (HttpOnly cookie, single-use pairing code,
+  revocable, optional PIN). Whoever can read the disk/volume can mint a
+  startup code — the OS remains the trust boundary.
   Do not expose it to the open internet or port-forward it.
 
 ## Supply chain & updates

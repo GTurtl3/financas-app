@@ -29,8 +29,11 @@ repositório. Resposta best-effort de um projeto pessoal.
 ## Limites conhecidos
 
 - A BD SQLite não é encriptada em repouso: usa encriptação de disco do SO.
-- Sem login: quem tem acesso ao PC/tailnet tem acesso à app. Não exponhas
-  à internet aberta nem faças port-forwarding.
+- Sessões locais por dispositivo (cookie HttpOnly, emparelhamento por
+  código de uso único, revogáveis, PIN opcional). Quem tem acesso ao
+  disco/volume consegue gerar um código de arranque — o SO continua a ser
+  a fronteira de confiança. Não exponhas à internet aberta nem faças
+  port-forwarding.
 
 ## Supply chain e atualizações
 

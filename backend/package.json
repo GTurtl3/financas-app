@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@e965/xlsx": "^0.20.3",
-    "better-sqlite3": "^11.8.1",
+    "better-sqlite3": "^13.2.0",
     "cors": "^2.8.5",
     "csv-parse": "^7.0.3",
     "dotenv": "^16.4.7",

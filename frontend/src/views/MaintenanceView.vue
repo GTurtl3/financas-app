@@ -11,6 +11,7 @@ import { ruleService } from '../services/ruleService.js';
 import { tagService } from '../services/tagService.js';
 import { personService } from '../services/personService.js';
 import { backupService } from '../services/backupService.js';
+import { authService } from '../services/authService.js';
 import ImportQuarantineView from './ImportQuarantineView.vue';
 import CleanupAutomationTab from '../components/maintenance/CleanupAutomationTab.vue';
 import RulesSettingsTab from '../components/settings/RulesSettingsTab.vue';
@@ -39,6 +40,10 @@ const restoreFile = ref(null);
 const restorePassphrase = ref('');
 const recoveryKitText = ref('');
 const auditEntries = ref([]);
+const authSessions = ref([]);
+const pairingCode = ref('');
+const newPin = ref('');
+const autoLockMinutes = ref(15);
 const errorMessage = ref('');
 const successMessage = ref('');
 
@@ -79,6 +84,33 @@ async function loadStructureData() {
   }
 }
 
+async function loadAuthTab() {
+  authSessions.value = (await authService.sessions().catch(() => ({ sessions: [] }))).sessions;
+}
+async function generatePairingCode() {
+  try {
+    pairingCode.value = (await authService.pairingCode()).code;
+  } catch (error) { showError(error.message); }
+}
+async function revokeAuthSession(id) {
+  try {
+    await authService.revokeSession(id);
+    await loadAuthTab();
+  } catch (error) { showError(error.message); }
+}
+async function savePin() {
+  try {
+    await authService.setPin(newPin.value, autoLockMinutes.value);
+    newPin.value = '';
+    showSuccess(t('PIN guardado.'));
+  } catch (error) { showError(error.message); }
+}
+async function removePin() {
+  try {
+    await authService.removePin();
+    showSuccess(t('PIN removido.'));
+  } catch (error) { showError(error.message); }
+}
 async function loadBackupTab() {
   autoBackup.value = await backupService.getSettings().catch(() => null);
   auditEntries.value = await backupService.getAudit().catch(() => []);
@@ -146,7 +178,7 @@ async function handleImportKit() {
 }
 
 // Lifecycle
-onMounted(() => { loadStructureData(); loadBackupTab(); });
+onMounted(() => { loadStructureData(); loadBackupTab(); loadAuthTab(); });
 watch(() => route.query.tab, (nextTab) => {
   if (ALLOWED_TABS.includes(nextTab)) {
     activeTab.value = nextTab;
@@ -398,6 +430,33 @@ watch(() => route.query.tab, (nextTab) => {
         </div>
       </section>
 
+
+      <section class="border-t border-line pt-4" aria-labelledby="auth-titulo">
+        <h3 id="auth-titulo" class="text-sm font-bold text-ink">{{ t('Sessões e emparelhamento') }}</h3>
+        <p class="text-sm text-muted mt-1">{{ t('Cada dispositivo precisa de sessão própria. Gera um código (válido 2 minutos, uso único) e escreve-o no telemóvel. Revoga sessões que já não reconheças.') }}</p>
+        <div class="mt-3 flex flex-wrap items-center gap-3">
+          <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="generatePairingCode">{{ t('Gerar código de emparelhamento') }}</button>
+          <strong v-if="pairingCode" class="text-lg tracking-widest text-ink">{{ pairingCode }}</strong>
+        </div>
+        <ul class="mt-3 space-y-2">
+          <li v-for="session in authSessions" :key="session.id" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3 text-sm">
+            <span class="text-ink">{{ session.label }} <span v-if="session.current" class="text-muted">({{ t('esta sessão') }})</span></span>
+            <button type="button" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface-2" @click="revokeAuthSession(session.id)">{{ t('Revogar') }}</button>
+          </li>
+        </ul>
+        <div class="mt-4 flex flex-wrap items-end gap-3">
+          <div>
+            <label for="new-pin" class="mb-1 block text-xs font-medium text-ink-2">{{ t('PIN de bloqueio (4 a 8 dígitos)') }}</label>
+            <input id="new-pin" v-model="newPin" type="password" inputmode="numeric" autocomplete="new-password" class="min-h-[44px] w-40 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
+          </div>
+          <div>
+            <label for="auto-lock" class="mb-1 block text-xs font-medium text-ink-2">{{ t('Bloquear após (minutos, 0 = nunca)') }}</label>
+            <input id="auto-lock" v-model.number="autoLockMinutes" type="number" min="0" max="1440" class="min-h-[44px] w-28 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
+          </div>
+          <button type="button" :disabled="!newPin" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2 disabled:opacity-50" @click="savePin">{{ t('Guardar PIN') }}</button>
+          <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="removePin">{{ t('Remover PIN') }}</button>
+        </div>
+      </section>
       <section class="border-t border-line pt-4" aria-labelledby="auditoria-titulo">
         <h3 id="auditoria-titulo" class="text-sm font-bold text-ink">{{ t('Registo de auditoria local') }}</h3>
         <p v-if="!auditEntries.length" class="text-sm text-muted mt-1">{{ t('Sem registos ainda.') }}</p>

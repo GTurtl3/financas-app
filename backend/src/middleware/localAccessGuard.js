@@ -30,6 +30,8 @@ export function isAllowedHostname(hostname, allowedHosts = []) {
 
 export function isAllowedOrigin(origin, configuredOrigin, allowedHosts = []) {
   if (!origin) return true; // Pedidos sem Origin (ex.: curl local) são filtrados por Host/token.
+  const configuredOrigins = Array.isArray(configuredOrigin) ? configuredOrigin : [configuredOrigin];
+  if (configuredOrigins.includes(origin)) return true;
   let parsed;
   try {
     parsed = new URL(origin);
@@ -40,14 +42,15 @@ export function isAllowedOrigin(origin, configuredOrigin, allowedHosts = []) {
   // a rede privada autentica o dispositivo; nunca é wildcard.
   if (allowedHosts.includes(parsed.hostname.toLowerCase())) return true;
   if (!isLoopbackHostname(parsed.hostname)) return false;
-  if (origin === configuredOrigin) return true;
   // Aceita a variante loopback equivalente (localhost <-> 127.0.0.1) na mesma porta.
-  try {
-    const configured = new URL(configuredOrigin);
-    return parsed.protocol === configured.protocol && parsed.port === configured.port;
-  } catch {
-    return false;
-  }
+  return configuredOrigins.some((candidate) => {
+    try {
+      const configured = new URL(candidate);
+      return parsed.protocol === configured.protocol && parsed.port === configured.port;
+    } catch {
+      return false;
+    }
+  });
 }
 
 function tokensMatch(provided, expected) {
@@ -97,9 +100,12 @@ export function createLocalAccessGuard({ configuredOrigin, apiToken = '', allowe
   };
 }
 
-export function assertSafeBindConfiguration(host, apiToken = '', { containerLocalOnly = false } = {}) {
+export function assertSafeBindConfiguration(host, apiToken = '', { containerLocalOnly = false, authDisabled = false } = {}) {
   if (apiToken && apiToken.length < 16) {
     throw new Error('Configuração insegura: API_TOKEN deve ter pelo menos 16 caracteres.');
+  }
+  if (authDisabled && !isLoopbackHostname(host) && !containerLocalOnly) {
+    throw new Error('Configuração insegura: AUTH_DISABLED só é permitido em loopback.');
   }
   if (!isLoopbackHostname(host) && !apiToken && !containerLocalOnly) {
     throw new Error(
