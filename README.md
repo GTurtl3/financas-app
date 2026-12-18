@@ -1,158 +1,163 @@
-# FinançasApp — Gestão Financeira Pessoal Local
+# FinançasApp — Local Personal Finance Manager
 
-[![Licença: MIT](https://img.shields.io/badge/licença-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Aplicação web pessoal e **estritamente local** para gerir finanças e
-economia doméstica: contas e movimentos, importação de extratos de qualquer
-banco sem duplicados silenciosos, pessoas/dívidas/acertos, planeamento,
-orçamentos, património líquido, objetivos de poupança, investimentos,
-créditos, relatórios e simuladores.
+🌐 **English** · [Português (PT-PT)](README.pt.md)
 
-**Modelo de dados:** o GitHub guarda apenas código base. A base de dados, os
-extratos e os backups nascem e ficam no computador onde a app corre — clonar
-a app noutro PC cria uma base de dados local nova nesse PC. A app não faz
-chamadas externas.
+A personal, **strictly local** web app for managing household finances and
+economics: accounts and transactions, bank-statement import from any bank
+without silent duplicates, people/debts/settlements, planning, budgets,
+net worth, savings goals, investments, loans, reports and simulators.
 
-> Âmbito: esta app é só finanças/economia. Tarefas, calendário e agente
-> pessoal são (ou serão) aplicações separadas, que podem consumir a API
-> desta app.
+**Data model:** GitHub holds only the base code. The database, statements
+and backups are created and stay on the computer where the app runs —
+cloning the app on another PC creates a fresh local database on that PC.
+The app makes no external calls.
+
+> Scope: this app is finances/economics only. Tasks, calendar and a
+> personal agent are (or will be) separate applications, which may consume
+> this app's API.
 
 ---
 
-## Instalar em 1 clique (para toda a gente)
+## One-click install (for everyone)
 
-Sem compilar nada, sem Node: só precisas do Docker (o instalador ajuda a
-instalá-lo se faltar).
+No building, no Node: you only need Docker (the installer helps install it
+if missing).
 
-- **Windows:** descarrega `Instalar-Financas.bat` + `install.ps1` e faz
-  duplo clique no `.bat`.
+- **Windows:** download `Instalar-Financas.bat` + `install.ps1` and
+  double-click the `.bat`.
 - **Linux/macOS:** `./install.sh`
 
-O instalador cria a pasta `FinancasApp`, descarrega a imagem publicada
-(`ghcr.io/gturtl3/financas-app`), arranca a app e abre
-**http://localhost:3001**. Correr outra vez **atualiza** — os dados vivem
-no volume Docker `financas-data` e nunca são apagados pelo instalador.
-Telemóvel: guia passo a passo em [`docs/telemovel.md`](docs/telemovel.md).
+The installer creates a `FinancasApp` folder, downloads the published image
+(`ghcr.io/gturtl3/financas-app`), starts the app and opens
+**http://localhost:3001**. Running it again **updates** — your data lives
+in the Docker volume `financas-data` and is never deleted by the installer.
+Phone: step-by-step guide in [`docs/telemovel.md`](docs/telemovel.md)
+(Portuguese).
 
-> A imagem GHCR é pública: instala sem login nem conta GitHub.
+> The GHCR image is public: install without a GitHub login.
 
-## Funcionalidades
+## Features
 
-### Contas e movimentos
-- Contas genéricas — qualquer banco, cartão ou dinheiro físico — cada uma
-  com a sua moeda (ISO). Seed inicial: `Santander`, `Revolut` e `Dinheiro`
-  a 0 €, mais categorias base.
-- Criação manual, edição, filtros combinados, ordenação por
-  data/descrição/valor, categorização inline, transferências internas e
-  ligação de pares existentes (transferência interna ou despesa ↔ reembolso).
-- Ações em massa: atribuir categoria/tipo/tags ou desassociar perfil a vários
-  movimentos numa única transação SQLite.
-- Categorias com tipo `BOTH` (despesa e receita, ex.: Viagens) e tags
-  transversais (`#MBWAY`, `#Fixo`, `#Férias`, `#Reembolsável` por omissão),
-  com filtros por perfil/tag e rankings no dashboard.
-- Estatísticas em **Custo Real** (desconta divisões devidas por terceiros,
-  reembolsos e acertos) vs. **Fluxo de Caixa**, vistas mensal/anual/
-  personalizada e drill-down por categoria.
+### Accounts and transactions
+- Generic accounts — any bank, card or physical cash — each with its own
+  currency (ISO). Initial seed: `Santander`, `Revolut` and `Dinheiro`
+  (cash) at €0, plus base categories.
+- Manual creation, editing, combined filters, sorting by
+  date/description/amount, inline categorisation, internal transfers and
+  linking of existing pairs (internal transfer or expense ↔ refund).
+- Bulk actions: assign category/type/tags or unlink a profile on many
+  transactions in a single SQLite transaction.
+- Categories with type `BOTH` (expense and income, e.g. Travel) and
+  cross-cutting tags (`#MBWAY`, `#Fixo`, `#Férias`, `#Reembolsável` by
+  default), with profile/tag filters and dashboard rankings.
+- **Real Cost** statistics (deducts shares owed by third parties, refunds
+  and settlements) vs. **Cash Flow**, monthly/yearly/custom views and
+  category drill-down.
 
-### Importação universal de extratos
-- Formatos: **CSV/TSV, XLS/XLSX, OFX/QFX, QIF e MT940** (upload até 5 MB).
-  PDF é apenas assistido: a app avisa e nunca importa às cegas.
-- Reconhecimento automático com pontuação de confiança e pré-visualização:
-  codificação (UTF-8/UTF-16/windows-1252), separador, linha de cabeçalho,
-  colunas data/descrição/valor/saldo/débito/crédito, formato de data
-  (DMY/MDY/YMD), separador decimal e sinal/inversão — tudo editável antes
-  de confirmar.
-- Perfis incluídos para **Santander** e **Revolut** (ignora `PENDING` da
-  Revolut; `Topup`/*Pockets* marcados como `TRANSFER`) e **perfis guardados
-  pelo utilizador**: mapeias as colunas de um banco novo uma vez e reutilizas.
-- **Quarentena anti-duplicados** em todas as origens: deteção por hash
-  (`external_hash` com índice de ocorrência) e semelhança (±2 dias e
-  descrição), vista lado a lado, proteção anti-duplicados na própria
-  quarentena. Suspeitos nunca entram em silêncio.
-- `balance_check`: reconciliação do saldo do extrato com o saldo da conta
-  após importar.
-- Sugestões de regras a partir de movimentos repetidos sem categoria —
-  só aplicadas com confirmação.
+### Universal statement import
+- Formats: **CSV/TSV, XLS/XLSX, OFX/QFX, QIF and MT940** (uploads up to
+  5 MB). PDF is assisted only: the app warns and never imports blindly.
+- Automatic recognition with a confidence score and preview: encoding
+  (UTF-8/UTF-16/windows-1252), separator, header row, date/description/
+  amount/balance/debit/credit columns, date format (DMY/MDY/YMD), decimal
+  separator and sign/inversion — all editable before confirming.
+- Built-in profiles for **Santander** and **Revolut** (ignores Revolut
+  `PENDING`; `Topup`/*Pockets* marked as `TRANSFER`) and **user-saved
+  profiles**: map a new bank's columns once and reuse them.
+- **Anti-duplicate quarantine** for every source: hash detection
+  (`external_hash` with occurrence index) and similarity (±2 days and
+  description), side-by-side view, duplicate protection inside the
+  quarantine itself. Suspects never slip in silently.
+- `balance_check`: reconciles the statement balance with the account
+  balance after importing.
+- Rule suggestions from repeated uncategorised transactions — only applied
+  with confirmation.
 
-### Automação e regras
-- Regras de auto-categorização não-destrutivas que podem atribuir categoria,
-  tipo, perfil (pessoa/entidade) e tags.
-- Regras em 1 clique ao categorizar inline e dicionário de entidades comuns
-  portuguesas (supermercados, transportes, restauração, subscrições,
-  serviços, taxas/comissões).
-- **Auto-Organizar Tudo**: aplica regras, categoriza entidades conhecidas,
-  cria/associa perfis detetados e emparelha transferências internas entre
-  contas (±2 dias).
-- Categorização rápida por entidade para limpar backlog sem categoria.
+### Automation and rules
+- Non-destructive auto-categorisation rules that can assign category, type,
+  profile (person/entity) and tags.
+- One-click rules while categorising inline, plus a dictionary of common
+  Portuguese entities (supermarkets, transport, restaurants,
+  subscriptions, services, fees/commissions).
+- **Auto-Organize Everything**: applies rules, categorises known entities,
+  creates/links detected profiles and pairs internal transfers between
+  accounts (±2 days).
+- Fast per-entity categorisation to clear the uncategorised backlog.
 
-### Pessoas, dívidas e acertos
-- Perfis tipificados (`Pessoa` ou `Entidade`) com deteção automática e
-  criação em lote a partir dos extratos.
-- Associação direta de movimentos a perfis, com total gasto/recebido e
-  balanço líquido por perfil.
-- Divisão de despesas por uma ou várias pessoas, dívidas avulsas, acertos em
-  dinheiro ou ligados a transferências bancárias, sugestões automáticas e
-  acertos em lote.
+### People, debts and settlements
+- Typed profiles (`Pessoa`/person or `Entidade`/entity) with automatic
+  detection and bulk creation from statements.
+- Direct linking of transactions to profiles, with total spent/received
+  and net balance per profile.
+- Splitting expenses across one or several people, standalone debts,
+  settlements in cash or linked to bank transfers, automatic suggestions
+  and bulk settlements.
 
-### Planeamento e orçamentos
-- Subscrições/pagamentos recorrentes (periodicidade, conta, categoria, tag,
-  perfil) e faturas por pagar com prazo/estado (vencidas assinaladas).
-- Previsão de tesouraria a 30/90 dias com saldo mínimo e alertas.
-- Reconciliação sugerida com movimentos importados (confirmação manual,
-  ambiguidade assinalada).
-- Orçamentos mensais por categoria ou tag: alertas a 80%/100%,
-  "podes gastar X/dia até ao fim do mês" e rollover opcional.
+### Planning and budgets
+- Subscriptions/recurring payments (frequency, account, category, tag,
+  profile) and bills with due date/status (overdue flagged).
+- 30/90-day cash-flow forecast with minimum balance and alerts.
+- Suggested reconciliation with imported transactions (manual confirmation,
+  ambiguity flagged).
+- Monthly budgets by category or tag: 80%/100% alerts, "you can spend
+  X/day until month end" and optional rollover.
 
-### Património, objetivos, investimentos e créditos
-- **Património líquido**: contas + bens + investimentos − passivos −
-  dívidas/créditos, itens manuais e snapshots com gráfico de evolução.
-- **Objetivos de poupança**: meta, prazo, contribuições ligáveis a
-  movimentos/conta, progresso, ritmo mensal, previsão de data e valor
-  mensal necessário.
-- **Investimentos**: posições (ativo, quantidade fracionária, custo médio),
-  preços manuais ou importados por CSV colado (sem rede), rentabilidade,
-  dividendos e retorno total; o valor entra no património.
-- **Empréstimos/créditos**: capital, taxa, prazo, tabela de amortização
-  (prestação constante), custo total/juros, pagamentos ligáveis a
-  movimentos e saldo em dívida no património.
+### Net worth, goals, investments and loans
+- **Net worth**: accounts + assets + investments − liabilities −
+  debts/loans, manual items and snapshots with an evolution chart.
+- **Savings goals**: target, deadline, contributions linkable to
+  transactions/account, progress, monthly pace, projected date and the
+  monthly amount needed.
+- **Investments**: positions (asset, fractional quantity, average cost),
+  manual prices or pasted-CSV import (no network), returns, dividends and
+  total return; the value feeds into net worth.
+- **Loans/credit**: principal, rate, term, amortisation table (constant
+  instalment), total cost/interest, payments linkable to transactions and
+  outstanding balance in net worth.
 
-### Relatórios, simuladores e insights
-- Relatório mensal/anual (receitas, despesas, saldo, taxa de poupança, por
-  categoria/conta, top despesas) e exportação CSV local.
-- Resumo tipo IRS genérico (não é documento fiscal oficial).
-- Simuladores: juros compostos/poupança mensal e custo anual das
-  subscrições.
-- Insights: subida de preço em recorrentes (último pagamento vs. mediana),
-  despesa anómala por categoria vs. mediana de 6 meses e custo por
-  pessoa/entidade ao longo do tempo.
+### Reports, simulators and insights
+- Monthly/yearly report (income, expenses, balance, savings rate, by
+  category/account, top expenses) and local CSV export.
+- Generic IRS-style (Portuguese income tax) summary — not an official tax
+  document.
+- Simulators: compound interest/monthly savings and the annual cost of
+  subscriptions.
+- Insights: price rises on recurring payments (last payment vs. median),
+  anomalous category spending vs. a 6-month median, and cost per
+  person/entity over time.
 
-### Backup, restauro e auditoria
-- Backup manual consistente a quente da BD SQLite
-  (`financas-backup-YYYY-MM-DD.sqlite`), opcionalmente **encriptado com
-  passphrase** (`.sqlite.enc`, AES-256-GCM + scrypt).
-- Backup automático agendável (intervalo configurável, mantém 10, corre com
-  o servidor ligado; encriptado se `BACKUP_PASSPHRASE` estiver no ambiente —
-  a passphrase nunca é guardada na BD; sem ela, sai em claro com aviso).
-- Restauro pela UI com confirmação e backup pré-restauro automático.
-- Registo de auditoria local e desfazer eliminação de movimentos.
+### Backup, restore and audit
+- Consistent hot manual backup of the SQLite DB
+  (`financas-backup-YYYY-MM-DD.sqlite`), optionally **passphrase-encrypted**
+  (`.sqlite.enc`, AES-256-GCM + scrypt).
+- Schedulable automatic backup (configurable interval, keeps 10, runs while
+  the server is on; encrypted if `BACKUP_PASSPHRASE` is in the environment —
+  the passphrase is never stored in the DB; without it, backups are plain
+  with a warning).
+- UI restore with confirmation and an automatic pre-restore backup.
+- Local audit log and undo for transaction deletion.
 
 ### Interface
-- Design system com tokens semânticos, tema claro/escuro automático via
-  `prefers-color-scheme`, fonte do sistema, sem CDN nem dependências de UI.
-- Acessibilidade WCAG 2.2 AA: contraste ≥ 4.5:1, foco visível, skip-link,
-  labels associados, `aria-current`, modais com `role="dialog"` e Escape,
-  alvos de toque ≥ 40 px, `prefers-reduced-motion` respeitado.
-- Responsivo: sidebar em ecrãs grandes, navegação móvel com botão rápido
-  **+** para registar movimento e cartões em ecrãs pequenos.
-- Valores monetários com dígitos tabulares e sinal explícito (+/−).
+- Design system with semantic tokens, automatic light/dark theme via
+  `prefers-color-scheme`, system font, no CDN and no UI dependencies.
+- WCAG 2.2 AA accessibility: contrast ≥ 4.5:1, visible focus, skip-link,
+  associated labels, `aria-current`, modals with `role="dialog"` and Escape,
+  touch targets ≥ 40 px, `prefers-reduced-motion` respected.
+- Responsive: sidebar on large screens, mobile navigation with a quick
+  **+** button to record a transaction, cards on small screens.
+- Money amounts with tabular digits and an explicit sign (+/−).
+- **Languages:** Portuguese (PT-PT) and English, with automatic browser
+  language detection and an in-app switcher (choice stored locally).
 
 ---
 
-## Instalar fácil — Docker (recomendado)
+## Easy install — Docker (recommended)
 
-Sem Node, sem npm, sem compilar nada no teu PC. Precisas só do
-[Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows/Mac)
-ou Docker Engine (Linux).
+No Node, no npm, nothing to build on your PC. You only need
+[Docker Desktop](https://www.docker.com/products/docker-desktop/)
+(Windows/Mac) or Docker Engine (Linux).
 
 ```powershell
 git clone https://github.com/GTurtl3/financas-app.git
@@ -160,34 +165,35 @@ cd financas-app
 docker compose up -d --build
 ```
 
-**Sem compilar (imagem publicada):** a imagem é publicada no GHCR a cada
-push para `main` (ver [`.github/workflows/publish-image.yml`](.github/workflows/publish-image.yml))
-e é pública — basta o ficheiro `compose.release.yml`, sem clone, build nem login:
+**Without building (published image):** the image is published to GHCR on
+every push to `main` (see [`.github/workflows/publish-image.yml`](.github/workflows/publish-image.yml))
+and is public — the `compose.release.yml` file is enough, no clone, build
+or login:
 
 ```powershell
 docker compose -f compose.release.yml up -d
-docker compose -f compose.release.yml pull   # atualizar (dados ficam)
+docker compose -f compose.release.yml pull   # update (data stays)
 ```
 
-> O repositório e a imagem GHCR são públicos (open source, MIT); a imagem
-> contém só código, nunca dados — os teus dados ficam sempre no teu PC.
+> The repository and the GHCR image are public (open source, MIT); the
+> image contains only code, never data — your data always stays on your PC.
 
-Abre **http://localhost:3001**. A base de dados e os backups vivem no volume
-Docker `financas-data` (sobrevivem a updates e a apagar o contentor).
-A porta é publicada **só em loopback** (`127.0.0.1`): a app não fica exposta
-à rede local nem à internet.
+Open **http://localhost:3001**. The database and backups live in the Docker
+volume `financas-data` (they survive updates and container deletion).
+The port is published **on loopback only** (`127.0.0.1`): the app is not
+exposed to your local network or the internet.
 
-Comandos do dia a dia:
+Day-to-day commands:
 
 ```powershell
-docker compose ps          # estado + healthcheck
+docker compose ps          # status + healthcheck
 docker compose logs -f     # logs
-docker compose down        # parar (dados ficam no volume)
-docker compose up -d --build   # atualizar depois de git pull
+docker compose down        # stop (data stays in the volume)
+docker compose up -d --build   # update after git pull
 ```
 
-**Trazer a tua BD existente para o volume** (para a app primeiro e faz backup
-do ficheiro `.sqlite`):
+**Bringing your existing DB into the volume** (stop the app first and back
+up the `.sqlite` file):
 
 ```powershell
 docker compose up -d --build
@@ -198,82 +204,84 @@ docker compose cp G:\Projetos\financas-app\data\financas.sqlite-shm financas:/da
 docker compose start
 ```
 
-Em Linux/macOS troca o caminho por `./data/financas.sqlite`.
-**Importante (WAL):** copia os três ficheiros (`financas.sqlite`, `-wal`,
-`-shm`) com a app parada — os dados recentes vivem no `-wal`; copiar só o
-`.sqlite` traz uma base quase vazia. Se `-wal`/`-shm` não existirem, os
-dados já estavam consolidados e basta o `.sqlite`.
-Variáveis opcionais: copia `.env.example` para `.env` (`API_TOKEN`,
-`BACKUP_PASSPHRASE`, `ALLOWED_HOSTS` para Tailscale) — o `.env` real nunca
-vai para o Git. Apagar tudo incluindo dados: `docker compose down -v`
-(irreversível; faz backup antes).
+On Linux/macOS use `./data/financas.sqlite` as the path.
+**Important (WAL):** copy all three files (`financas.sqlite`, `-wal`,
+`-shm`) with the app stopped — recent data lives in the `-wal`; copying
+only the `.sqlite` gives you a nearly empty database. If `-wal`/`-shm` do
+not exist, the data was already checkpointed and the `.sqlite` alone is
+enough.
+Optional variables: copy `.env.example` to `.env` (`API_TOKEN`,
+`BACKUP_PASSPHRASE`, `ALLOWED_HOSTS` for Tailscale) — the real `.env` never
+goes to Git. Delete everything including data: `docker compose down -v`
+(irreversible; back up first).
 
 ---
 
-## Telemóvel — PWA via Tailscale
+## Phone — PWA via Tailscale
 
-A app é uma **PWA instalável** (Android/Chrome: menu ⋮ → "Instalar app";
-iOS/Safari: Partilhar → "Adicionar ao ecrã principal"). O service worker
-guarda **só o shell e estáticos** — nunca respostas da API nem dados
-financeiros; offline vês a interface sem dados, não dados antigos.
+The app is an **installable PWA** (Android/Chrome: ⋮ menu → "Install app";
+iOS/Safari: Share → "Add to Home Screen"). The service worker caches
+**only the shell and static assets** — never API responses or financial
+data; offline you see the interface without data, not stale data.
 
-Para acederes do telemóvel aos dados que vivem no teu PC/servidor, usa uma
-rede privada — **nunca exponhas a app à internet aberta**:
+To reach the data living on your PC/server from your phone, use a private
+network — **never expose the app to the open internet**:
 
-1. Instala o [Tailscale](https://tailscale.com/) no PC/servidor e no telemóvel,
-   na mesma conta (plano pessoal gratuito chega).
-2. No PC, com a app em Docker, publica a porta na interface Tailscale em vez
-   de só loopback e permite o nome Tailscale do PC no guard. Num `.env`:
-   `ALLOWED_HOSTS=o-teu-pc.tailnet.ts.net` e
-   `CORS_ORIGIN=https://o-teu-pc.tailnet.ts.net`.
-   No `docker-compose.yml`, muda o mapeamento para
-   `"100.x.y.z:3001:3001"` (o IP Tailscale do PC) — ou usa
-   `tailscale serve` para HTTPS com o nome `*.ts.net`.
-3. No telemóvel abre `https://o-teu-pc.tailnet.ts.net` (ou
-   `http://100.x.y.z:3001`) e instala a PWA.
+1. Install [Tailscale](https://tailscale.com/) on the PC/server and on the
+   phone, on the same account (the free personal plan is enough).
+2. On the PC, with the app in Docker, publish the port on the Tailscale
+   interface instead of loopback only, and allow the PC's Tailscale name in
+   the guard. In a `.env`:
+   `ALLOWED_HOSTS=your-pc.tailnet.ts.net` and
+   `CORS_ORIGIN=https://your-pc.tailnet.ts.net`.
+   In `docker-compose.yml`, change the mapping to
+   `"100.x.y.z:3001:3001"` (the PC's Tailscale IP) — or use
+   `tailscale serve` for HTTPS with the `*.ts.net` name.
+3. On the phone open `https://your-pc.tailnet.ts.net` (or
+   `http://100.x.y.z:3001`) and install the PWA.
 
-O guard continua ativo: só hosts em `ALLOWED_HOSTS` (lista exata, sem
-wildcard) ou loopback passam; qualquer outro Host/Origin recebe 403.
-Para uma camada extra define `API_TOKEN` — nota que o browser não o envia,
-por isso token + PWA no telemóvel não combinam; a autenticação aí é a tua
-tailnet. Não faças port-forwarding no router para esta app.
-
----
-
-## Windows sem Docker — bundle portátil (experimental)
-
-`npm run build && npm run package:windows` gera
-`dist-windows/FinancasApp/` (runtime Node + app + `Financas.bat`, dados em
-`%APPDATA%\FinancasApp`). Avaliação completa — Smart App Control,
-assinatura, Tauri/Electron e o caminho `node:sqlite` — em
-[`docs/instalador-windows.md`](docs/instalador-windows.md). Se o Smart App
-Control bloquear o arranque, a via garantida continua a ser o Docker;
-não desligues o Smart App Control.
+The guard stays active: only hosts in `ALLOWED_HOSTS` (exact list, no
+wildcard) or loopback get through; any other Host/Origin gets a 403.
+For an extra layer set `API_TOKEN` — note the browser does not send it, so
+token + phone PWA don't combine; there, authentication is your tailnet.
+Do not port-forward this app on your router.
 
 ---
 
-## Pré-requisitos (só para desenvolvimento sem Docker)
+## Windows without Docker — portable bundle (experimental)
 
-- **Node.js ≥ 20** (CI corre em Node 20) e **npm**.
-- Windows, Linux ou macOS.
+`npm run build && npm run package:windows` produces
+`dist-windows/FinancasApp/` (Node runtime + app + `Financas.bat`, data in
+`%APPDATA%\FinancasApp`). Full assessment — Smart App Control, signing,
+Tauri/Electron and the `node:sqlite` path — in
+[`docs/instalador-windows.md`](docs/instalador-windows.md) (Portuguese).
+If Smart App Control blocks startup, Docker remains the guaranteed route;
+do not disable Smart App Control.
 
-## Instalação e arranque
+---
 
-Num PC novo, a partir de um clone limpo:
+## Prerequisites (development without Docker only)
+
+- **Node.js ≥ 20** (CI runs Node 20) and **npm**.
+- Windows, Linux or macOS.
+
+## Install and run
+
+On a new PC, from a clean clone:
 
 ```bash
-npm run setup   # instala backend + frontend (npm ci)
-npm run dev     # arranca backend (127.0.0.1:3001) + frontend (5173)
+npm run setup   # installs backend + frontend (npm ci)
+npm run dev     # starts backend (127.0.0.1:3001) + frontend (5173)
 ```
 
-Abre **`http://localhost:5173`** no browser. Na primeira execução o servidor
-cria `data/financas.sqlite` (schema + seed) e aplica migrações seguras e
-idempotentes em arranques seguintes, preservando os dados. `DB_PATH` é
-resolvido em relação à pasta `backend/`, por isso arrancar de outra pasta
-não cria uma base de dados nova noutro sítio.
+Open **`http://localhost:5173`** in your browser. On first run the server
+creates `data/financas.sqlite` (schema + seed) and applies safe, idempotent
+migrations on later starts, preserving your data. `DB_PATH` is resolved
+relative to the `backend/` folder, so starting from another folder does not
+create a new database elsewhere.
 
-**Windows:** se o npm bloquear os scripts de instalação nativos, aprova-os
-uma vez e repete o arranque:
+**Windows:** if npm blocks the native install scripts, approve them once
+and restart:
 
 ```powershell
 npm --prefix backend approve-scripts better-sqlite3
@@ -281,59 +289,59 @@ npm --prefix frontend approve-scripts esbuild
 npm run dev
 ```
 
-Alternativa em dois terminais: `npm --prefix backend run dev` e
+Alternative in two terminals: `npm --prefix backend run dev` and
 `npm --prefix frontend run dev`.
 
-### Comandos (na raiz)
+### Commands (from the root)
 
-| Comando | O que faz |
+| Command | What it does |
 |---|---|
-| `npm run setup` | Instala dependências do backend e do frontend (`npm ci`) |
-| `npm run dev` | Arranca backend + frontend |
-| `npm test` | Testes do backend (`node --test tests/`) |
-| `npm run build` | Build de produção do frontend |
+| `npm run setup` | Installs backend and frontend dependencies (`npm ci`) |
+| `npm run dev` | Starts backend + frontend |
+| `npm test` | Backend tests (`node --test tests/`) |
+| `npm run build` | Frontend production build |
 
-Desencriptar um backup encriptado:
+Decrypt an encrypted backup:
 
 ```bash
-BACKUP_PASSPHRASE='a-tua-passphrase' node scripts/decrypt-backup.mjs backup.sqlite.enc financas.sqlite
+BACKUP_PASSPHRASE='your-passphrase' node scripts/decrypt-backup.mjs backup.sqlite.enc financas.sqlite
 ```
 
-### Variáveis de ambiente (opcionais)
+### Environment variables (optional)
 
-Em `backend/.env` (copia de `backend/.env.example`):
+In `backend/.env` (copy from `backend/.env.example`):
 
 ```env
 HOST=127.0.0.1
 PORT=3001
 DB_PATH=../data/financas.sqlite
 CORS_ORIGIN=http://localhost:5173
-# API_TOKEN=...        # recomendado: token local exigido pela API (mín. 16 caracteres)
-# BACKUP_PASSPHRASE=... # encripta os backups automáticos (nunca guardada na BD)
+# API_TOKEN=...        # recommended: local token required by the API (min. 16 chars)
+# BACKUP_PASSPHRASE=... # encrypts automatic backups (never stored in the DB)
 ```
 
-Com `API_TOKEN`, arranca com o mesmo valor no ambiente para o proxy do Vite
-o injetar nos pedidos (o token nunca vai para o browser):
+With `API_TOKEN`, start with the same value in the environment so the Vite
+proxy injects it into requests (the token never reaches the browser):
 
 ```bash
-API_TOKEN='o-teu-token-longo' npm run dev
+API_TOKEN='your-long-token' npm run dev
 ```
 
-## Atualizar com segurança (pull)
+## Updating safely (pull)
 
-Antes de atualizar uma instalação com dados reais:
+Before updating an install with real data:
 
-1. Faz **backup da base de dados** (Centro de Manutenção na app, ou copia
-   `data/financas.sqlite` com a app parada).
-2. Verifica o estado do clone:
+1. **Back up the database** (Maintenance Center in the app, or copy
+   `data/financas.sqlite` with the app stopped).
+2. Check the clone's state:
 
    ```bash
    git fetch origin
    git status -sb
    ```
 
-3. Se houver alterações locais inesperadas, para e resolve-as primeiro —
-   não forces o pull por cima delas. Se estiver limpo:
+3. If there are unexpected local changes, stop and resolve them first —
+   don't force the pull over them. If clean:
 
    ```bash
    git pull
@@ -341,103 +349,108 @@ Antes de atualizar uma instalação com dados reais:
    npm run dev
    ```
 
-As migrações de esquema correm no arranque e são idempotentes, mas o backup
-prévio continua a ser a rede de segurança.
+Schema migrations run at startup and are idempotent, but the prior backup
+remains your safety net.
 
-> ⚠️ Nunca corras `git add .` neste repositório: ele vive ao lado dos teus
-> dados locais. Adiciona ficheiros pelo nome.
+> ⚠️ Never run `git add .` in this repository: it lives next to your local
+> data. Add files by name.
 
 ---
 
-## Segurança e privacidade
+## Security and privacy
 
-- **Local-first:** o Express escuta em `127.0.0.1` e recusa arrancar com
-  `HOST` fora de loopback sem `API_TOKEN` definido. Sem chamadas externas.
-- **Guard de acesso local:** todos os pedidos exigem `Host` loopback (anti
-  DNS-rebinding), `Origin` do frontend local quando presente (sites abertos
-  no browser não conseguem chamar a API) e rejeitam
-  `Sec-Fetch-Site: cross-site`. Com `API_TOKEN` definido, o token é exigido
-  em todos os pedidos.
-- **HTTP e payloads:** `helmet()`, CORS estrito para `CORS_ORIGIN` (sem
-  `*`), JSON limitado a 1 MB e uploads limitados (extratos 5 MB com
-  extensões permitidas; restauro com limite próprio).
-- **Injeção:** queries `better-sqlite3` com prepared statements (`?`),
-  ordenação dinâmica por allowlist e sem `v-html` no frontend.
-- **Dados em repouso:** pasta `data/` e ficheiro da BD com permissões
-  restritas (`0700`/`0600` em POSIX). A BD em si **não é encriptada**:
-  ativa a encriptação de disco do sistema (BitLocker/FileVault/LUKS) e usa
-  passphrase nos backups que saírem deste computador.
-- **Git:** o `.gitignore` bloqueia BDs (`*.sqlite`, `/data/`), extratos
-  (`*.csv`, `*.xlsx`, `*.xls`, `/uploads/`, `/imports/`) e `.env`, com
-  regras de pastas ancoradas à raiz para nunca esconderem código-fonte.
-  O CI falha se algum ficheiro de dados pessoais estiver rastreado.
-- Só importes extratos exportados por ti dos sites oficiais dos bancos.
+- **Local-first:** Express listens on `127.0.0.1` and refuses to start with
+  a non-loopback `HOST` unless `API_TOKEN` is set. No external calls.
+- **Local access guard:** every request requires a loopback `Host` (anti
+  DNS-rebinding), the local frontend's `Origin` when present (websites open
+  in your browser cannot call the API), and rejects
+  `Sec-Fetch-Site: cross-site`. With `API_TOKEN` set, the token is required
+  on every request.
+- **HTTP and payloads:** `helmet()`, strict CORS for `CORS_ORIGIN` (no
+  `*`), JSON capped at 1 MB and capped uploads (statements 5 MB with an
+  extension allowlist; restore has its own limit).
+- **Injection:** `better-sqlite3` queries with prepared statements (`?`),
+  dynamic sorting via allowlist, and no `v-html` in the frontend.
+- **Data at rest:** the `data/` folder and DB file get restricted
+  permissions (`0700`/`0600` on POSIX). The DB itself is **not encrypted**:
+  enable OS disk encryption (BitLocker/FileVault/LUKS) and use a passphrase
+  on backups that leave this computer.
+- **Git:** `.gitignore` blocks databases (`*.sqlite`, `/data/`), statements
+  (`*.csv`, `*.xlsx`, `*.xls`, `/uploads/`, `/imports/`) and `.env`, with
+  folder rules anchored at the root so they never hide source code.
+  CI fails if any personal-data file is tracked.
+- Only import statements you exported yourself from your banks' official
+  websites.
 
-## Arquitetura
+## Architecture
 
 - **Frontend (`frontend/`):** Vue 3 (`<script setup>`), Vue Router,
-  Tailwind CSS, Chart.js e Lucide Icons.
-- **Backend (`backend/`):** Node.js + Express, API REST modular por
-  `routes/`, `controllers/`, `services/`, `repositories/` e `utils/`.
-- **Base de dados:** SQLite local via `better-sqlite3`; valores monetários
-  em **cêntimos (`INTEGER`)** para evitar erros de arredondamento; migrações
-  seguras e idempotentes no arranque.
-- **Módulos:** manifesto em `backend/src/modules/registry.js` e
-  `frontend/src/modules/registry.js` (módulos `financas` e `sistema`);
-  navegação, rotas e montagem da API são geradas do manifesto e as vistas
-  são lazy-loaded (code-splitting por rota). Crescer = adicionar manifesto,
-  rotas, serviços e tabelas próprias, sem tocar no núcleo.
-- **API:** `/api/*` com alias versionado `/api/v1/*`;
-  `GET /api/modules` lista os módulos ativos e os seus endpoints.
+  Tailwind CSS, Chart.js and Lucide Icons.
+- **Backend (`backend/`):** Node.js + Express, modular REST API by
+  `routes/`, `controllers/`, `services/`, `repositories/` and `utils/`.
+- **Database:** local SQLite via `better-sqlite3`; money amounts in
+  **cents (`INTEGER`)** to avoid rounding errors; safe, idempotent
+  migrations at startup.
+- **Modules:** manifest in `backend/src/modules/registry.js` and
+  `frontend/src/modules/registry.js` (`financas` and `sistema` modules);
+  navigation, routes and API mounting are generated from the manifest and
+  views are lazy-loaded (per-route code-splitting). Growing = adding a
+  manifest, routes, services and your own tables, without touching the core.
+- **API:** `/api/*` with a versioned alias `/api/v1/*`;
+  `GET /api/modules` lists the active modules and their endpoints.
 
 ```text
 financas-app/
-├── .github/workflows/ci.yml   # CI: testes, build, scan de dados pessoais
-├── .gitignore                 # Isola BD local, extratos e .env
-├── data/                      # Criada em runtime (ignorada pelo Git)
-├── scripts/                   # dev.mjs (arranque), decrypt-backup.mjs
+├── .github/workflows/ci.yml   # CI: tests, build, personal-data scan
+├── .gitignore                 # Isolates local DB, statements and .env
+├── data/                      # Created at runtime (ignored by Git)
+├── scripts/                   # dev.mjs (startup), decrypt-backup.mjs
 ├── backend/
 │   ├── server.js
-│   ├── tests/                 # Testes Node (dados sintéticos)
+│   ├── tests/                 # Node tests (synthetic data)
 │   └── src/
 │       ├── app.js
-│       ├── db/                # database.js (migrações), schema.sql, seed.sql
-│       ├── middleware/        # Guard de acesso local
-│       ├── modules/           # Manifesto de módulos (backend)
+│       ├── db/                # database.js (migrations), schema.sql, seed.sql
+│       ├── middleware/        # Local access guard
+│       ├── modules/           # Module manifest (backend)
 │       ├── routes/  controllers/  services/  repositories/  utils/
 └── frontend/
     └── src/
-        ├── modules/           # Manifesto de módulos (frontend)
-        ├── views/             # Dashboard, Movimentos, Perfis, Análise,
-        │                      # Planeamento, Património, Objetivos,
-        │                      # Investimentos, Créditos, Relatórios, Manutenção
+        ├── i18n/              # PT-PT / EN dictionaries + composable
+        ├── modules/           # Module manifest (frontend)
+        ├── views/             # Dashboard, Transactions, Profiles, Analysis,
+        │                      # Planning, Net worth, Goals,
+        │                      # Investments, Loans, Reports, Maintenance
         ├── components/  services/  router/  utils/
 ```
 
-## Testes e CI
+## Tests and CI
 
-- `npm test` corre a suite do backend (Node test runner, dados sintéticos,
-  incluindo migração de BD antiga e importação universal por formato).
-- O CI (`.github/workflows/ci.yml`, Node 20) corre em push para `main` e em
-  pull requests: instala e testa o backend, instala e compila o frontend e
-  falha se houver dados pessoais rastreados pelo Git.
+- `npm test` runs the backend suite (Node test runner, synthetic data,
+  including old-DB migration, universal import per format, and PT/EN
+  translation-key parity).
+- CI (`.github/workflows/ci.yml`, Node 20) runs on pushes to `main` and on
+  pull requests: installs and tests the backend, installs and builds the
+  frontend, and fails if personal data is tracked by Git.
 
-## Limites honestos
+## Honest limits
 
-- Preços de investimento são manuais ou importados por CSV — sem cotações
-  automáticas (a app não faz chamadas externas).
-- O resumo tipo IRS é genérico e não substitui documentos fiscais oficiais.
-- PDF de extrato é apenas assistido (aviso, sem importação automática).
-- A base de dados SQLite não é encriptada em repouso (ver Segurança).
-- Backup automático só corre com o servidor ligado e, sem
-  `BACKUP_PASSPHRASE`, sai em claro.
-- Saldo previsto é o total de todas as contas, não por conta.
+- Investment prices are manual or CSV-imported — no automatic quotes
+  (the app makes no external calls).
+- The IRS-style summary is generic and does not replace official tax
+  documents.
+- Statement PDFs are assisted only (warning, no automatic import).
+- The SQLite database is not encrypted at rest (see Security).
+- Automatic backup only runs while the server is on and, without
+  `BACKUP_PASSPHRASE`, is written in plain form.
+- Forecast balance is the total across all accounts, not per account.
 
 ---
 
-## Licença e contribuições
+## License and contributing
 
-Open source sob licença [MIT](LICENSE) © David Freitas. Contribuições
-bem-vindas — ver [`CONTRIBUTING.md`](CONTRIBUTING.md),
-[`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) e [`SECURITY.md`](SECURITY.md).
-Nunca partilhes dados financeiros reais em issues/PRs; usa dados sintéticos.
+Open source under the [MIT](LICENSE) license © David Freitas.
+Contributions welcome — see [`CONTRIBUTING.md`](CONTRIBUTING.md),
+[`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) and
+[`SECURITY.md`](SECURITY.md).
+Never share real financial data in issues/PRs; use synthetic data.
