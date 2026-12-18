@@ -1,0 +1,9 @@
+# Scripts Unix e Docker: sempre LF, mesmo em checkout Windows (CRLF no
+# shebang parte o entrypoint: "exec ...: no such file or directory").
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+# Scripts Windows: CRLF.
+*.bat text eol=crlf
+*.ps1 text eol=crlf

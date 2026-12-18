@@ -121,3 +121,16 @@ test('composes e instaladores trazem caps do entrypoint e force-recreate', () =>
   assert.match(dockerfile, /ENTRYPOINT \["\/usr\/local\/bin\/docker-entrypoint\.sh"\]/);
   assert.doesNotMatch(dockerfile, /^USER node$/m);
 });
+
+test('entrypoint sem CRLF: .gitattributes eol=lf e Dockerfile normaliza CR', () => {
+  const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+  const attrs = fs.readFileSync(path.join(repoRoot, '.gitattributes'), 'utf-8');
+  assert.match(attrs, /^\*\.sh text eol=lf$/m);
+  assert.match(attrs, /^Dockerfile text eol=lf$/m);
+  const dockerfile = fs.readFileSync(path.join(repoRoot, 'Dockerfile'), 'utf-8');
+  assert.match(dockerfile, /sed -i 's\/\\r\$\/\/' \/usr\/local\/bin\/docker-entrypoint\.sh/);
+  assert.match(dockerfile, /grep -qx '#!\/bin\/sh'/);
+  const entrypoint = fs.readFileSync(path.join(repoRoot, 'docker-entrypoint.sh'));
+  assert.equal(entrypoint.includes(0x0d), false, 'docker-entrypoint.sh nao pode ter CR');
+  assert.equal(entrypoint.subarray(0, 10).toString(), '#!/bin/sh\n');
+});

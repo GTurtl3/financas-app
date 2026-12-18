@@ -33,7 +33,11 @@ RUN mkdir -p /data && chown -R node:node /data /app
 # Entrypoint root só para corrigir ownership de volumes antigos/root-owned
 # e largar para node (ver docker-entrypoint.sh). A app nunca corre como root.
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+# Checkout Windows pode gravar CRLF: shebang com \r falha com
+# "exec ...: no such file or directory". Normalizar sempre na imagem.
+RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
+ && chmod +x /usr/local/bin/docker-entrypoint.sh \
+ && head -n 1 /usr/local/bin/docker-entrypoint.sh | grep -qx '#!/bin/sh'
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 VOLUME ["/data"]
 EXPOSE 3001
