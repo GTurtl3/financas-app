@@ -1,10 +1,10 @@
 // Variables
 const TYPE_LABELS = {
-  EXPENSE: { label: 'Despesa', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200' },
-  INCOME: { label: 'Receita', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  TRANSFER: { label: 'Transferência', badgeClass: 'bg-slate-100 text-slate-700 border-slate-200' },
-  REFUND: { label: 'Reembolso', badgeClass: 'bg-sky-50 text-sky-700 border-sky-200' },
-  DEBT_SETTLEMENT: { label: 'Acerto Dívida', badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200' }
+  EXPENSE: { label: 'Despesa', badgeClass: 'bg-negative-soft text-negative border-negative-line' },
+  INCOME: { label: 'Receita', badgeClass: 'bg-positive-soft text-positive border-positive-line' },
+  TRANSFER: { label: 'Transferência', badgeClass: 'bg-surface-2 text-ink-2 border-line' },
+  REFUND: { label: 'Reembolso', badgeClass: 'bg-info-soft text-info-ink border-info-line' },
+  DEBT_SETTLEMENT: { label: 'Acerto Dívida', badgeClass: 'bg-accent-soft text-accent border-accent-line' }
 };
 
 // Main Logic
@@ -13,6 +13,16 @@ export function formatCents(cents) {
   return new Intl.NumberFormat('pt-PT', {
     style: 'currency',
     currency: 'EUR'
+  }).format(euros);
+}
+
+// Com sinal explícito (+/−) para não depender só da cor.
+export function formatSignedCents(cents) {
+  const euros = (Number(cents) || 0) / 100;
+  return new Intl.NumberFormat('pt-PT', {
+    style: 'currency',
+    currency: 'EUR',
+    signDisplay: 'exceptZero'
   }).format(euros);
 }
 
@@ -40,5 +50,5 @@ export function getCurrentYearMonth() {
 }
 
 export function getTransactionTypeMeta(type) {
-  return TYPE_LABELS[type] || { label: type, badgeClass: 'bg-slate-100 text-slate-700 border-slate-200' };
+  return TYPE_LABELS[type] || { label: type, badgeClass: 'bg-surface-2 text-ink-2 border-line' };
 }

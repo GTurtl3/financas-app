@@ -68,15 +68,15 @@ onMounted(loadAllData);
 <template>
   <div class="space-y-6">
     <div>
-      <h1 class="text-2xl font-bold text-slate-900">Configurações</h1>
-      <p class="text-sm text-slate-500">Gere contas, categorias e regras de auto-categorização</p>
+      <h1 class="text-2xl font-bold text-ink">Configurações</h1>
+      <p class="text-sm text-muted">Gere contas, categorias e regras de auto-categorização</p>
     </div>
 
-    <div class="border-b border-slate-200 flex gap-6 text-sm font-medium">
+    <div class="border-b border-line flex gap-6 text-sm font-medium">
       <button
         type="button"
         class="pb-3 border-b-2 transition-colors"
-        :class="activeTab === 'RULES' ? 'border-emerald-600 text-emerald-600' : 'border-transparent text-slate-500 hover:text-slate-900'"
+        :class="activeTab === 'RULES' ? 'border-primary text-positive' : 'border-transparent text-muted hover:text-ink'"
         @click="activeTab = 'RULES'"
       >
         Regras Automáticas ({{ rules.length }})
@@ -84,7 +84,7 @@ onMounted(loadAllData);
       <button
         type="button"
         class="pb-3 border-b-2 transition-colors"
-        :class="activeTab === 'CATEGORIES' ? 'border-emerald-600 text-emerald-600' : 'border-transparent text-slate-500 hover:text-slate-900'"
+        :class="activeTab === 'CATEGORIES' ? 'border-primary text-positive' : 'border-transparent text-muted hover:text-ink'"
         @click="activeTab = 'CATEGORIES'"
       >
         Categorias ({{ categories.length }})
@@ -92,28 +92,28 @@ onMounted(loadAllData);
       <button
         type="button"
         class="pb-3 border-b-2 transition-colors"
-        :class="activeTab === 'ACCOUNTS' ? 'border-emerald-600 text-emerald-600' : 'border-transparent text-slate-500 hover:text-slate-900'"
+        :class="activeTab === 'ACCOUNTS' ? 'border-primary text-positive' : 'border-transparent text-muted hover:text-ink'"
         @click="activeTab = 'ACCOUNTS'"
       >
         Contas ({{ accounts.length }})
       </button>
     </div>
 
-    <div v-if="errorMessage" class="rounded-lg bg-rose-50 border border-rose-200 p-3 text-sm text-rose-700">
+    <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative" role="alert">
       {{ errorMessage }}
     </div>
 
-    <div v-if="successMessage" class="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800">
+    <div v-if="successMessage" class="rounded-lg bg-positive-soft border border-positive-line p-3 text-sm text-positive-strong" role="status">
       {{ successMessage }}
     </div>
-    <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div class="bg-surface rounded-xl border border-line p-5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
       <div class="flex items-start gap-3">
-        <div class="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+        <div class="w-10 h-10 rounded-lg bg-positive-soft text-positive flex items-center justify-center shrink-0">
           <ShieldCheck class="w-5 h-5" />
         </div>
         <div>
-          <h2 class="text-sm font-semibold text-slate-900">Backup & Segurança Local</h2>
-          <p class="text-xs text-slate-500 mt-0.5">
+          <h2 class="text-sm font-semibold text-ink">Backup & Segurança Local</h2>
+          <p class="text-xs text-muted mt-0.5">
             Gera uma cópia consistente da base de dados SQLite local sem interromper o servidor.
             Com passphrase (mín. 8 caracteres), o backup sai encriptado (.sqlite.enc, AES-256-GCM);
             sem passphrase sai em claro — guarda-o num sítio seguro.
@@ -126,12 +126,12 @@ onMounted(loadAllData);
         type="password"
         autocomplete="new-password"
         placeholder="Passphrase (opcional)"
-        class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 shrink-0"
+        class="rounded-lg border border-line-strong bg-surface px-3 py-2 text-xs text-ink shrink-0"
       />
       <button
         type="button"
         :disabled="downloadingBackup"
-        class="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 shrink-0"
+        class="inline-flex items-center justify-center gap-2 rounded-lg bg-inkbtn px-4 py-2 text-xs font-semibold text-inkbtn-ink hover:bg-inkbtn-hover disabled:opacity-50 shrink-0"
         @click="handleDownloadBackup"
       >
         <Download class="w-4 h-4" />

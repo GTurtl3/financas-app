@@ -23,7 +23,7 @@ import { personService } from '../services/personService.js';
 import { debtService } from '../services/debtService.js';
 import { ruleService } from '../services/ruleService.js';
 import { automationService } from '../services/automationService.js';
-import { formatCents, formatDatePt, getTransactionTypeMeta } from '../utils/formatters.js';
+import { formatCents, formatSignedCents, formatDatePt, getTransactionTypeMeta } from '../utils/formatters.js';
 import TransactionFiltersBar from '../components/transactions/TransactionFiltersBar.vue';
 import TransactionBulkBar from '../components/transactions/TransactionBulkBar.vue';
 import RuleSuggestionBanner from '../components/transactions/RuleSuggestionBanner.vue';
@@ -379,24 +379,24 @@ onMounted(async () => {
   <div class="space-y-5">
     <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Movimentos</h1>
-        <p class="text-sm text-slate-500">Consulta, categoriza e divide despesas ou transferências</p>
+        <h1 class="text-2xl font-bold text-ink">Movimentos</h1>
+        <p class="text-sm text-muted">Consulta, categoriza e divide despesas ou transferências</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
         <button
           type="button"
           :disabled="autoOrganizing"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-inkbtn px-3.5 py-2 text-sm font-medium text-inkbtn-ink hover:bg-inkbtn-hover disabled:opacity-50"
           @click="handleAutoOrganizeAll"
         >
-          <Sparkles class="w-4 h-4 text-emerald-400" />
+          <Sparkles class="w-4 h-4 text-primary-bright" />
           {{ autoOrganizing ? 'A organizar...' : 'Auto-Organizar Tudo' }}
         </button>
 
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-sm font-medium text-amber-800 hover:bg-amber-100"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-warning-line bg-warning-soft px-3.5 py-2 text-sm font-medium text-warning-ink hover:bg-warning-soft"
           @click="showGroupsModal = true"
         >
           <Layers class="w-4 h-4" />
@@ -406,7 +406,7 @@ onMounted(async () => {
         <button
           type="button"
           :disabled="autoLinking"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-3.5 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-accent-line bg-accent-soft px-3.5 py-2 text-sm font-medium text-accent hover:bg-accent-soft disabled:opacity-50"
           @click="handleAutoLinkTransfers"
         >
           <Wand2 class="w-4 h-4" />
@@ -415,7 +415,7 @@ onMounted(async () => {
 
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3.5 py-2 text-sm font-medium text-ink-2 hover:bg-surface-2"
           @click="showTransferModal = true"
         >
           <ArrowLeftRight class="w-4 h-4" />
@@ -424,7 +424,7 @@ onMounted(async () => {
 
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover"
           @click="openCreateModal"
         >
           <Plus class="w-4 h-4" />
@@ -456,83 +456,83 @@ onMounted(async () => {
       @clear="selectedIds = []"
     />
 
-    <div v-if="feedbackMessage" class="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800">
+    <div v-if="feedbackMessage" class="rounded-lg bg-positive-soft border border-positive-line p-3 text-sm text-positive-strong" role="status">
       {{ feedbackMessage }}
     </div>
 
-    <div v-if="errorMessage" class="rounded-lg bg-rose-50 border border-rose-200 p-3 text-sm text-rose-700">
+    <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative" role="alert">
       {{ errorMessage }}
     </div>
 
-    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
       <div class="overflow-x-auto">
         <table class="w-full text-left text-sm">
-          <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+          <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted">
             <tr>
               <th class="px-3 py-3 w-10">
                 <input
                   type="checkbox"
                   :checked="allOnPageSelected"
-                  class="rounded border-slate-300"
+                  class="rounded border-line-strong"
                   @change="toggleSelectAll"
                 />
               </th>
               <th class="px-4 py-3">
-                <button type="button" class="inline-flex items-center gap-1 hover:text-slate-900 uppercase" @click="toggleSort('date')">
+                <button type="button" class="inline-flex items-center gap-1 hover:text-ink uppercase" @click="toggleSort('date')">
                   <span>Data</span>
-                  <ArrowUp v-if="sortBy === 'date' && sortDir === 'asc'" class="w-3.5 h-3.5 text-emerald-600" />
-                  <ArrowDown v-else-if="sortBy === 'date' && sortDir === 'desc'" class="w-3.5 h-3.5 text-emerald-600" />
-                  <ArrowUpDown v-else class="w-3.5 h-3.5 text-slate-400" />
+                  <ArrowUp v-if="sortBy === 'date' && sortDir === 'asc'" class="w-3.5 h-3.5 text-positive" />
+                  <ArrowDown v-else-if="sortBy === 'date' && sortDir === 'desc'" class="w-3.5 h-3.5 text-positive" />
+                  <ArrowUpDown v-else class="w-3.5 h-3.5 text-muted" />
                 </button>
               </th>
               <th class="px-4 py-3">
-                <button type="button" class="inline-flex items-center gap-1 hover:text-slate-900 uppercase" @click="toggleSort('description')">
+                <button type="button" class="inline-flex items-center gap-1 hover:text-ink uppercase" @click="toggleSort('description')">
                   <span>Descrição</span>
-                  <ArrowUp v-if="sortBy === 'description' && sortDir === 'asc'" class="w-3.5 h-3.5 text-emerald-600" />
-                  <ArrowDown v-else-if="sortBy === 'description' && sortDir === 'desc'" class="w-3.5 h-3.5 text-emerald-600" />
-                  <ArrowUpDown v-else class="w-3.5 h-3.5 text-slate-400" />
+                  <ArrowUp v-if="sortBy === 'description' && sortDir === 'asc'" class="w-3.5 h-3.5 text-positive" />
+                  <ArrowDown v-else-if="sortBy === 'description' && sortDir === 'desc'" class="w-3.5 h-3.5 text-positive" />
+                  <ArrowUpDown v-else class="w-3.5 h-3.5 text-muted" />
                 </button>
               </th>
               <th class="px-4 py-3">Conta</th>
               <th class="px-4 py-3">Categoria</th>
               <th class="px-4 py-3">Tipo</th>
               <th class="px-4 py-3 text-right">
-                <button type="button" class="inline-flex items-center justify-end gap-1 hover:text-slate-900 uppercase" @click="toggleSort('amount')">
+                <button type="button" class="inline-flex items-center justify-end gap-1 hover:text-ink uppercase" @click="toggleSort('amount')">
                   <span>Valor</span>
-                  <ArrowUp v-if="sortBy === 'amount' && sortDir === 'asc'" class="w-3.5 h-3.5 text-emerald-600" />
-                  <ArrowDown v-else-if="sortBy === 'amount' && sortDir === 'desc'" class="w-3.5 h-3.5 text-emerald-600" />
-                  <ArrowUpDown v-else class="w-3.5 h-3.5 text-slate-400" />
+                  <ArrowUp v-if="sortBy === 'amount' && sortDir === 'asc'" class="w-3.5 h-3.5 text-positive" />
+                  <ArrowDown v-else-if="sortBy === 'amount' && sortDir === 'desc'" class="w-3.5 h-3.5 text-positive" />
+                  <ArrowUpDown v-else class="w-3.5 h-3.5 text-muted" />
                 </button>
               </th>
               <th class="px-4 py-3 text-right">Ações</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
+          <tbody class="divide-y divide-line">
             <tr v-if="loading">
-              <td colspan="8" class="px-4 py-8 text-center text-slate-500">A carregar movimentos...</td>
+              <td colspan="8" class="px-4 py-8 text-center text-muted">A carregar movimentos...</td>
             </tr>
             <tr v-else-if="transactions.length === 0">
-              <td colspan="8" class="px-4 py-8 text-center text-slate-500">Nenhum movimento encontrado com estes filtros.</td>
+              <td colspan="8" class="px-4 py-8 text-center text-muted">Nenhum movimento encontrado com estes filtros.</td>
             </tr>
-            <tr v-for="tx in transactions" :key="tx.id" class="hover:bg-slate-50">
+            <tr v-for="tx in transactions" :key="tx.id" class="hover:bg-surface-2">
               <td class="px-3 py-3">
                 <input
                   type="checkbox"
                   :checked="selectedIds.includes(tx.id)"
-                  class="rounded border-slate-300"
+                  class="rounded border-line-strong"
                   @change="toggleRowSelection(tx.id)"
                 />
               </td>
-              <td class="px-4 py-3 whitespace-nowrap text-slate-600">{{ formatDatePt(tx.date) }}</td>
+              <td class="px-4 py-3 whitespace-nowrap text-ink-2">{{ formatDatePt(tx.date) }}</td>
               <td class="px-4 py-3 max-w-xs">
-                <p class="font-medium text-slate-900 truncate" :title="tx.description">{{ tx.description }}</p>
-                <p v-if="tx.notes" class="text-xs text-slate-400 truncate">{{ tx.notes }}</p>
+                <p class="font-medium text-ink truncate" :title="tx.description">{{ tx.description }}</p>
+                <p v-if="tx.notes" class="text-xs text-muted truncate">{{ tx.notes }}</p>
               </td>
-              <td class="px-4 py-3 whitespace-nowrap text-slate-600">{{ tx.account_name }}</td>
+              <td class="px-4 py-3 whitespace-nowrap text-ink-2">{{ tx.account_name }}</td>
               <td class="px-4 py-3">
                 <select
                   :value="tx.category_id || ''"
-                  class="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:border-emerald-500 focus:outline-none"
+                  class="rounded-md border border-line bg-surface px-2 py-1 text-xs text-ink-2 focus:border-primary focus:outline-none"
                   @change="handleQuickCategoryChange(tx, $event)"
                 >
                   <option value="">Sem categoria</option>
@@ -543,43 +543,43 @@ onMounted(async () => {
                 <span class="px-2 py-0.5 rounded-full text-xs font-medium border" :class="getTransactionTypeMeta(tx.type).badgeClass">
                   {{ getTransactionTypeMeta(tx.type).label }}
                 </span>
-                <span v-if="tx.linked_transaction_id" title="Ligado a outro movimento" class="ml-1 inline-flex text-slate-400">
+                <span v-if="tx.linked_transaction_id" title="Ligado a outro movimento" class="ml-1 inline-flex text-muted">
                   <Link2 class="w-3.5 h-3.5" />
                 </span>
               </td>
-              <td class="px-4 py-3 whitespace-nowrap text-right font-semibold" :class="tx.amount >= 0 ? 'text-emerald-600' : 'text-slate-900'">
-                {{ formatCents(tx.amount) }}
+              <td class="px-4 py-3 whitespace-nowrap text-right font-semibold" :class="tx.amount >= 0 ? 'text-positive' : 'text-ink'">
+                {{ formatSignedCents(tx.amount) }}
               </td>
               <td class="px-4 py-3 whitespace-nowrap text-right">
                 <div class="inline-flex items-center gap-1.5">
-                  <button
+                  <button aria-label="Ligar a outro movimento (Transferência / Reembolso)"
                     type="button"
                     title="Ligar a outro movimento (Transferência / Reembolso)"
-                    class="p-1.5 rounded-md text-sky-600 hover:bg-sky-50"
+                    class="p-1.5 rounded-md text-info-ink hover:bg-info-soft"
                     @click="openLinkModal(tx)"
                   >
                     <Link2 class="w-4 h-4" />
                   </button>
-                  <button
+                  <button aria-label="Dividir com pessoas"
                     type="button"
                     title="Dividir com pessoas"
-                    class="p-1.5 rounded-md text-indigo-600 hover:bg-indigo-50"
+                    class="p-1.5 rounded-md text-accent hover:bg-accent-soft"
                     @click="openSplitModal(tx)"
                   >
                     <Users class="w-4 h-4" />
                   </button>
-                  <button
+                  <button aria-label="Editar movimento"
                     type="button"
                     title="Editar movimento"
-                    class="p-1.5 rounded-md text-slate-600 hover:bg-slate-100"
+                    class="p-1.5 rounded-md text-ink-2 hover:bg-surface-2"
                     @click="openEditModal(tx)"
                   >
                     <Pencil class="w-4 h-4" />
                   </button>
-                  <button
+                  <button aria-label="Eliminar"
                     type="button"
                     title="Eliminar"
-                    class="p-1.5 rounded-md text-rose-600 hover:bg-rose-50"
+                    class="p-1.5 rounded-md text-negative hover:bg-negative-soft"
                     @click="handleDeleteTransaction(tx)"
                   >
                     <Trash2 class="w-4 h-4" />
@@ -591,13 +591,13 @@ onMounted(async () => {
         </table>
       </div>
 
-      <div class="px-4 py-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
+      <div class="px-4 py-3 border-t border-line flex items-center justify-between text-xs text-ink-2">
         <span>A mostrar {{ transactions.length }} de {{ totalCount }} movimentos</span>
         <div class="flex gap-2">
           <button
             type="button"
             :disabled="pagination.offset === 0"
-            class="rounded-md border border-slate-300 px-3 py-1 disabled:opacity-40"
+            class="rounded-md border border-line-strong px-3 py-1 disabled:opacity-40"
             @click="prevPage"
           >
             Anterior
@@ -605,7 +605,7 @@ onMounted(async () => {
           <button
             type="button"
             :disabled="pagination.offset + pagination.limit >= totalCount"
-            class="rounded-md border border-slate-300 px-3 py-1 disabled:opacity-40"
+            class="rounded-md border border-line-strong px-3 py-1 disabled:opacity-40"
             @click="nextPage"
           >
             Seguinte

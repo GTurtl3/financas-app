@@ -1,5 +1,6 @@
 <script setup>
 // Imports
+import { useEscapeClose } from '../../composables/useEscapeClose.js';
 import { computed, reactive, ref, watch } from 'vue';
 import { transactionService } from '../../services/transactionService.js';
 import { centsToEuroInput, formatCents, formatDatePt, parseEurosToCents } from '../../utils/formatters.js';
@@ -13,6 +14,7 @@ const props = defineProps({
   preselectedDebtId: { type: Number, default: null }
 });
 const emit = defineEmits(['close', 'save']);
+useEscapeClose(() => props.open, () => emit('close'));
 
 // Variables
 const errorMessage = ref('');
@@ -133,14 +135,14 @@ watch(() => props.open, (isOpen) => {
 </script>
 
 <template>
-  <div v-if="open && person" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-    <div class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+  <div v-if="open && person" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" role="dialog" aria-modal="true">
+    <div class="w-full max-w-lg rounded-2xl bg-surface p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
-        <h2 class="text-lg font-bold text-slate-900">Registar Acerto ({{ person.name }})</h2>
-        <button type="button" class="text-slate-400 hover:text-slate-600" @click="emit('close')">✕</button>
+        <h2 class="text-lg font-bold text-ink">Registar Acerto ({{ person.name }})</h2>
+        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" aria-label="Fechar" @click="emit('close')">✕</button>
       </div>
 
-      <div v-if="errorMessage" class="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
+      <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
         {{ errorMessage }}
       </div>
 
@@ -150,8 +152,8 @@ watch(() => props.open, (isOpen) => {
             type="button"
             class="rounded-lg border px-3 py-2 text-xs font-semibold transition-colors"
             :class="form.payment_method === 'CASH'
-              ? 'bg-emerald-600 text-white border-emerald-600'
-              : 'bg-white text-slate-700 border-slate-300'"
+              ? 'bg-primary text-primary-ink border-primary'
+              : 'bg-surface text-ink-2 border-line-strong'"
             @click="form.payment_method = 'CASH'"
           >
             Em Dinheiro
@@ -160,8 +162,8 @@ watch(() => props.open, (isOpen) => {
             type="button"
             class="rounded-lg border px-3 py-2 text-xs font-semibold transition-colors"
             :class="form.payment_method === 'BANK_TRANSFER'
-              ? 'bg-emerald-600 text-white border-emerald-600'
-              : 'bg-white text-slate-700 border-slate-300'"
+              ? 'bg-primary text-primary-ink border-primary'
+              : 'bg-surface text-ink-2 border-line-strong'"
             @click="form.payment_method = 'BANK_TRANSFER'"
           >
             Ligado a Transação Bancária
@@ -169,34 +171,34 @@ watch(() => props.open, (isOpen) => {
         </div>
 
         <!-- Seleção de transação bancária -->
-        <div v-if="form.payment_method === 'BANK_TRANSFER'" class="rounded-lg bg-slate-50 border border-slate-200 p-3 space-y-2">
+        <div v-if="form.payment_method === 'BANK_TRANSFER'" class="rounded-lg bg-surface-2 border border-line p-3 space-y-2">
           <div class="flex gap-2">
-            <input
+            <input aria-label="Pesquisar transferência / MB WAY"
               v-model="searchTerm"
               type="text"
               placeholder="Pesquisar transferência / MB WAY..."
-              class="flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              class="flex-1 rounded-md border border-line-strong bg-surface px-2.5 py-1.5 text-xs"
               @keyup.enter="searchBankTransactions"
             />
             <button
               type="button"
-              class="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white"
+              class="rounded-md bg-inkbtn px-3 py-1.5 text-xs font-medium text-inkbtn-ink"
               @click="searchBankTransactions"
             >
               {{ loadingSearch ? '...' : 'Procurar' }}
             </button>
           </div>
 
-          <div v-if="selectedTx" class="rounded-md bg-emerald-50 border border-emerald-200 p-2 text-xs text-emerald-900">
+          <div v-if="selectedTx" class="rounded-md bg-positive-soft border border-positive-line p-2 text-xs text-positive-strong">
             <strong>Selecionada:</strong> {{ formatDatePt(selectedTx.date) }} · {{ selectedTx.description }} ({{ formatCents(selectedTx.amount) }})
           </div>
 
-          <div v-if="searchedTransactions.length > 0" class="max-h-36 overflow-y-auto divide-y divide-slate-200 bg-white rounded-md border border-slate-200">
+          <div v-if="searchedTransactions.length > 0" class="max-h-36 overflow-y-auto divide-y divide-line bg-surface rounded-md border border-line">
             <button
               v-for="tx in searchedTransactions"
               :key="tx.id"
               type="button"
-              class="w-full px-2.5 py-1.5 text-left text-xs hover:bg-slate-100 flex items-center justify-between gap-2"
+              class="w-full px-2.5 py-1.5 text-left text-xs hover:bg-surface-2 flex items-center justify-between gap-2"
               @click="handlePickTransaction(tx)"
             >
               <span class="truncate">{{ formatDatePt(tx.date) }} · {{ tx.description }}</span>
@@ -207,11 +209,11 @@ watch(() => props.open, (isOpen) => {
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Sentido</label>
-            <select
+            <label for="settlementformmodal-field-1" class="block text-xs font-medium text-ink-2 mb-1">Sentido</label>
+            <select id="settlementformmodal-field-1"
               v-model="form.direction"
               :disabled="form.payment_method === 'BANK_TRANSFER' && Boolean(selectedTx)"
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white disabled:bg-slate-100"
+              class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface disabled:bg-surface-2"
             >
               <option value="PAID_ME">Pagou-me (Recebi)</option>
               <option value="I_PAID">Eu paguei (Enviei)</option>
@@ -219,8 +221,8 @@ watch(() => props.open, (isOpen) => {
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Dívida a Abater</label>
-            <select v-model="form.debt_id" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+            <label for="settlementformmodal-field-2" class="block text-xs font-medium text-ink-2 mb-1">Dívida a Abater</label>
+            <select id="settlementformmodal-field-2" v-model="form.debt_id" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface">
               <option value="">Saldo global da pessoa</option>
               <option v-for="d in openDebts" :key="d.id" :value="d.id">
                 {{ d.description }} ({{ formatCents(d.amount - d.settled_amount) }} em falta)
@@ -231,30 +233,30 @@ watch(() => props.open, (isOpen) => {
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Valor (€)</label>
-            <input v-model="form.amountEuros" type="text" required placeholder="0.00" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <label for="settlementformmodal-field-3" class="block text-xs font-medium text-ink-2 mb-1">Valor (€)</label>
+            <input id="settlementformmodal-field-3" v-model="form.amountEuros" type="text" required placeholder="0.00" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Data</label>
-            <input v-model="form.date" type="date" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <label for="settlementformmodal-field-4" class="block text-xs font-medium text-ink-2 mb-1">Data</label>
+            <input id="settlementformmodal-field-4" v-model="form.date" type="date" required class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
           </div>
         </div>
 
-        <label v-if="form.payment_method === 'CASH'" class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-          <input v-model="form.reflect_in_cash_account" type="checkbox" class="rounded border-slate-300 text-emerald-600" />
+        <label v-if="form.payment_method === 'CASH'" class="inline-flex items-center gap-2 text-xs font-medium text-ink-2 cursor-pointer">
+          <input v-model="form.reflect_in_cash_account" type="checkbox" class="rounded border-line-strong text-positive" />
           Refletir este movimento na conta "Dinheiro"
         </label>
 
         <div>
-          <label class="block text-xs font-medium text-slate-600 mb-1">Notas (opcional)</label>
-          <input v-model="form.notes" type="text" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          <label for="settlementformmodal-field-5" class="block text-xs font-medium text-ink-2 mb-1">Notas (opcional)</label>
+          <input id="settlementformmodal-field-5" v-model="form.notes" type="text" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
         </div>
 
         <div class="flex justify-end gap-2 pt-2">
-          <button type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700" @click="emit('close')">
+          <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" @click="emit('close')">
             Cancelar
           </button>
-          <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
+          <button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
             Confirmar Acerto
           </button>
         </div>

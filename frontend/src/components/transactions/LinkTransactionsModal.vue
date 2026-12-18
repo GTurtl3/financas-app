@@ -1,5 +1,6 @@
 <script setup>
 // Imports
+import { useEscapeClose } from '../../composables/useEscapeClose.js';
 import { computed, ref, watch } from 'vue';
 import { Link2, Search } from 'lucide-vue-next';
 import { transactionService } from '../../services/transactionService.js';
@@ -11,6 +12,7 @@ const props = defineProps({
   transaction: { type: Object, default: null }
 });
 const emit = defineEmits(['close', 'save']);
+useEscapeClose(() => props.open, () => emit('close'));
 
 // Variables
 const mode = ref('TRANSFER');
@@ -96,26 +98,26 @@ watch(() => props.open, (isOpen) => {
 </script>
 
 <template>
-  <div v-if="open && transaction" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-    <div class="w-full max-w-xl rounded-2xl bg-white p-6 shadow-xl space-y-4 max-h-[90vh] flex flex-col">
+  <div v-if="open && transaction" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" role="dialog" aria-modal="true">
+    <div class="w-full max-w-xl rounded-2xl bg-surface p-6 shadow-xl space-y-4 max-h-[90vh] flex flex-col">
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-lg font-bold text-slate-900">Ligar Par de Movimentos</h2>
-          <p class="text-xs text-slate-500 mt-0.5">
+          <h2 class="text-lg font-bold text-ink">Ligar Par de Movimentos</h2>
+          <p class="text-xs text-muted mt-0.5">
             Associa dois movimentos existentes como Transferência Interna ou Despesa ↔ Reembolso.
           </p>
         </div>
-        <button type="button" class="text-slate-400 hover:text-slate-600" @click="emit('close')">✕</button>
+        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" aria-label="Fechar" @click="emit('close')">✕</button>
       </div>
 
       <!-- Movimento Principal -->
-      <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-sm flex items-center justify-between gap-3">
+      <div class="rounded-xl bg-surface-2 border border-line p-3 text-sm flex items-center justify-between gap-3">
         <div class="min-w-0">
-          <p class="text-[11px] font-semibold uppercase text-slate-500">Movimento Selecionado</p>
-          <p class="font-medium text-slate-900 truncate">{{ transaction.description }}</p>
-          <p class="text-xs text-slate-500">{{ formatDatePt(transaction.date) }} · {{ transaction.account_name }}</p>
+          <p class="text-xs font-semibold uppercase text-muted">Movimento Selecionado</p>
+          <p class="font-medium text-ink truncate">{{ transaction.description }}</p>
+          <p class="text-xs text-muted">{{ formatDatePt(transaction.date) }} · {{ transaction.account_name }}</p>
         </div>
-        <span class="font-bold whitespace-nowrap" :class="transaction.amount >= 0 ? 'text-emerald-600' : 'text-slate-900'">
+        <span class="font-bold whitespace-nowrap" :class="transaction.amount >= 0 ? 'text-positive' : 'text-ink'">
           {{ formatCents(transaction.amount) }}
         </span>
       </div>
@@ -126,8 +128,8 @@ watch(() => props.open, (isOpen) => {
           type="button"
           class="rounded-lg border px-3 py-2 text-xs font-semibold transition-colors"
           :class="mode === 'TRANSFER'
-            ? 'bg-slate-900 text-white border-slate-900'
-            : 'bg-white text-slate-700 border-slate-300'"
+            ? 'bg-inkbtn text-inkbtn-ink border-ink'
+            : 'bg-surface text-ink-2 border-line-strong'"
           @click="mode = 'TRANSFER'"
         >
           Transferência Interna (Santander ↔ Revolut)
@@ -136,30 +138,30 @@ watch(() => props.open, (isOpen) => {
           type="button"
           class="rounded-lg border px-3 py-2 text-xs font-semibold transition-colors"
           :class="mode === 'REFUND'
-            ? 'bg-sky-600 text-white border-sky-600'
-            : 'bg-white text-slate-700 border-slate-300'"
+            ? 'bg-info text-white border-info'
+            : 'bg-surface text-ink-2 border-line-strong'"
           @click="mode = 'REFUND'"
         >
           Despesa ↔ Reembolso
         </button>
       </div>
 
-      <div v-if="errorMessage" class="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
+      <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
         {{ errorMessage }}
       </div>
 
       <!-- Pesquisa do Segundo Movimento -->
       <div class="flex gap-2">
-        <input
+        <input aria-label="Pesquisar segundo movimento"
           v-model="searchTerm"
           type="text"
           placeholder="Pesquisar segundo movimento..."
-          class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+          class="flex-1 rounded-lg border border-line-strong px-3 py-2 text-sm focus:border-primary focus:outline-none"
           @keyup.enter="fetchCandidates"
         />
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-inkbtn px-3.5 py-2 text-xs font-medium text-inkbtn-ink hover:bg-inkbtn-hover"
           @click="fetchCandidates"
         >
           <Search class="w-3.5 h-3.5" />
@@ -168,9 +170,9 @@ watch(() => props.open, (isOpen) => {
       </div>
 
       <!-- Lista de Candidatos -->
-      <div class="flex-1 min-h-[180px] max-h-60 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
-        <div v-if="loading" class="p-4 text-xs text-slate-500 text-center">A carregar movimentos...</div>
-        <div v-else-if="sortedCandidates.length === 0" class="p-4 text-xs text-slate-500 text-center">
+      <div class="flex-1 min-h-[180px] max-h-60 overflow-y-auto border border-line rounded-xl divide-y divide-line">
+        <div v-if="loading" class="p-4 text-xs text-muted text-center">A carregar movimentos...</div>
+        <div v-else-if="sortedCandidates.length === 0" class="p-4 text-xs text-muted text-center">
           Nenhum movimento encontrado.
         </div>
 
@@ -179,36 +181,36 @@ watch(() => props.open, (isOpen) => {
           :key="cand.id"
           type="button"
           class="w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-3 text-xs transition-colors"
-          :class="selectedTargetId === cand.id ? 'bg-emerald-50' : 'hover:bg-slate-50'"
+          :class="selectedTargetId === cand.id ? 'bg-positive-soft' : 'hover:bg-surface-2'"
           @click="selectedTargetId = cand.id"
         >
           <div class="min-w-0">
             <div class="flex items-center gap-2">
-              <span class="font-medium text-slate-900 truncate">{{ cand.description }}</span>
+              <span class="font-medium text-ink truncate">{{ cand.description }}</span>
               <span
                 v-if="isExactOppositeMatch(cand)"
-                class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-semibold shrink-0"
+                class="px-1.5 py-0.5 rounded bg-positive-soft text-positive-strong text-xs font-semibold shrink-0"
               >
                 Valor exato
               </span>
             </div>
-            <p class="text-slate-500 mt-0.5">{{ formatDatePt(cand.date) }} · {{ cand.account_name }}</p>
+            <p class="text-muted mt-0.5">{{ formatDatePt(cand.date) }} · {{ cand.account_name }}</p>
           </div>
 
-          <span class="font-bold whitespace-nowrap" :class="cand.amount >= 0 ? 'text-emerald-600' : 'text-slate-900'">
+          <span class="font-bold whitespace-nowrap" :class="cand.amount >= 0 ? 'text-positive' : 'text-ink'">
             {{ formatCents(cand.amount) }}
           </span>
         </button>
       </div>
 
       <div class="flex justify-end gap-2 pt-1">
-        <button type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700" @click="emit('close')">
+        <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" @click="emit('close')">
           Cancelar
         </button>
         <button
           type="button"
           :disabled="!selectedTargetId"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover disabled:opacity-50"
           @click="handleSubmit"
         >
           <Link2 class="w-4 h-4" />

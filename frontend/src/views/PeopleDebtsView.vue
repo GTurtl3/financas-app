@@ -243,14 +243,14 @@ onMounted(async () => {
   <div class="space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Pessoas & Entidades</h1>
-        <p class="text-sm text-slate-500">Saldos, acertos de dívidas e movimentos associados diretamente</p>
+        <h1 class="text-2xl font-bold text-ink">Pessoas & Entidades</h1>
+        <p class="text-sm text-muted">Saldos, acertos de dívidas e movimentos associados diretamente</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-4 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-100"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-accent-line bg-accent-soft px-4 py-2 text-sm font-medium text-accent hover:bg-accent-soft"
           @click="showDiscoverModal = true"
         >
           <Sparkles class="w-4 h-4" />
@@ -259,7 +259,7 @@ onMounted(async () => {
 
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover"
           @click="openCreatePerson"
         >
           <UserPlus class="w-4 h-4" />
@@ -268,26 +268,26 @@ onMounted(async () => {
       </div>
     </div>
 
-    <div v-if="feedbackMessage" class="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800">
+    <div v-if="feedbackMessage" class="rounded-lg bg-positive-soft border border-positive-line p-3 text-sm text-positive-strong" role="status">
       {{ feedbackMessage }}
     </div>
 
-    <div v-if="errorMessage" class="rounded-lg bg-rose-50 border border-rose-200 p-3 text-sm text-rose-700">
+    <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative" role="alert">
       {{ errorMessage }}
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <!-- Lista Lateral de Perfis -->
-      <div class="lg:col-span-4 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="px-4 py-3 border-b border-slate-200 space-y-2">
-          <div class="text-xs font-semibold uppercase text-slate-500">
+      <div class="lg:col-span-4 bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-line space-y-2">
+          <div class="text-xs font-semibold uppercase text-muted">
             Perfis ({{ filteredPeople.length }})
           </div>
-          <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-lg text-xs font-medium">
+          <div class="grid grid-cols-3 gap-1 bg-surface-2 p-1 rounded-lg text-xs font-medium">
             <button
               type="button"
               class="py-1 rounded-md transition-colors"
-              :class="typeFilter === 'ALL' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'"
+              :class="typeFilter === 'ALL' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2'"
               @click="typeFilter = 'ALL'"
             >
               Todos
@@ -295,7 +295,7 @@ onMounted(async () => {
             <button
               type="button"
               class="py-1 rounded-md transition-colors"
-              :class="typeFilter === 'PERSON' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'"
+              :class="typeFilter === 'PERSON' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2'"
               @click="typeFilter = 'PERSON'"
             >
               Pessoas
@@ -303,7 +303,7 @@ onMounted(async () => {
             <button
               type="button"
               class="py-1 rounded-md transition-colors"
-              :class="typeFilter === 'ENTITY' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'"
+              :class="typeFilter === 'ENTITY' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2'"
               @click="typeFilter = 'ENTITY'"
             >
               Entidades
@@ -311,37 +311,37 @@ onMounted(async () => {
           </div>
         </div>
 
-        <div v-if="loadingList && people.length === 0" class="p-4 text-sm text-slate-500">A carregar...</div>
-        <div v-else-if="filteredPeople.length === 0" class="p-5 text-sm text-slate-500 text-center">
+        <div v-if="loadingList && people.length === 0" class="p-4 text-sm text-muted">A carregar...</div>
+        <div v-else-if="filteredPeople.length === 0" class="p-5 text-sm text-muted text-center">
           Nenhum perfil neste filtro. Usa "Detetar nos Movimentos" ou cria manualmente.
         </div>
 
-        <div v-else class="divide-y divide-slate-100 max-h-[65vh] overflow-y-auto">
+        <div v-else class="divide-y divide-line max-h-[65vh] overflow-y-auto">
           <button
             v-for="p in filteredPeople"
             :key="p.id"
             type="button"
             class="w-full px-4 py-3 text-left flex items-center justify-between gap-2 transition-colors"
-            :class="selectedPersonId === p.id ? 'bg-emerald-50' : 'hover:bg-slate-50'"
+            :class="selectedPersonId === p.id ? 'bg-positive-soft' : 'hover:bg-surface-2'"
             @click="loadPersonDetail(p.id)"
           >
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
-                <p class="text-sm font-semibold text-slate-900 truncate">{{ p.name }}</p>
+                <p class="text-sm font-semibold text-ink truncate">{{ p.name }}</p>
                 <span
-                  class="px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0"
-                  :class="p.type === 'ENTITY' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-700'"
+                  class="px-1.5 py-0.5 rounded text-xs font-semibold shrink-0"
+                  :class="p.type === 'ENTITY' ? 'bg-warning-soft text-warning-ink' : 'bg-info-soft text-info-ink'"
                 >
                   {{ p.type === 'ENTITY' ? 'Entidade' : 'Pessoa' }}
                 </span>
               </div>
-              <p class="text-[11px] text-slate-400 truncate mt-0.5">
+              <p class="text-xs text-muted truncate mt-0.5">
                 {{ p.linked_count > 0 ? `${p.linked_count} mov. associado(s)` : (p.match_keywords || 'Sem palavras-chave') }}
               </p>
             </div>
             <span
               class="text-xs font-bold whitespace-nowrap"
-              :class="getSidebarSummaryValue(p) > 0 ? 'text-emerald-600' : getSidebarSummaryValue(p) < 0 ? 'text-rose-600' : 'text-slate-400'"
+              :class="getSidebarSummaryValue(p) > 0 ? 'text-positive' : getSidebarSummaryValue(p) < 0 ? 'text-negative' : 'text-muted'"
             >
               {{ formatCents(getSidebarSummaryValue(p)) }}
             </span>
@@ -367,7 +367,7 @@ onMounted(async () => {
           @delete-debt="handleDeleteDebt"
           @delete-settlement="handleDeleteSettlement"
         />
-        <div v-else class="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+        <div v-else class="bg-surface rounded-xl border border-line p-8 text-center text-sm text-muted">
           Seleciona um perfil à esquerda para ver o detalhe, movimentos associados e histórico.
         </div>
       </div>

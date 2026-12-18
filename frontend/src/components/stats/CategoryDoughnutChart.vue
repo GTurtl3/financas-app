@@ -2,8 +2,10 @@
 // Imports
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Chart, registerables } from 'chart.js';
+import { applyChartTheme, tokenColor } from '../../utils/chartTheme.js';
 
 Chart.register(...registerables);
+applyChartTheme(Chart);
 
 // Props
 const props = defineProps({
@@ -40,7 +42,7 @@ async function renderChart() {
           data: props.categories.map((c) => Number((c.total_amount / 100).toFixed(2))),
           backgroundColor: props.categories.map((c) => c.category_color || '#64748B'),
           borderWidth: 2,
-          borderColor: '#ffffff'
+          borderColor: tokenColor('surface')
         }
       ]
     },
@@ -67,9 +69,9 @@ onBeforeUnmount(destroyChart);
 
 <template>
   <div class="h-72 relative">
-    <p v-if="categories.length === 0" class="text-sm text-slate-500 text-center pt-24">
+    <p v-if="categories.length === 0" class="text-sm text-muted text-center pt-24">
       Sem despesas registadas para este período.
     </p>
-    <canvas v-show="categories.length > 0" ref="canvasRef" />
+    <canvas role="img" aria-label="Gráfico circular de despesas por categoria" v-show="categories.length > 0" ref="canvasRef" />
   </div>
 </template>
