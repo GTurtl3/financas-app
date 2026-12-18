@@ -51,7 +51,7 @@ test('import com balance_check, duplicado inteligente e sugestões de regras', (
     import * as importService from './src/services/importService.js';
     import { createTransaction } from './src/services/transactionService.js';
     const db = initDatabase();
-    const accountId = db.prepare("SELECT id FROM accounts WHERE parser_type = 'SANTANDER'").get().id;
+    const accountId = db.prepare("INSERT INTO accounts (name, type, parser_type, initial_balance) VALUES ('Santander Teste', 'BANK', 'SANTANDER', 0)").run().lastInsertRowid;
     db.prepare('UPDATE accounts SET initial_balance = 100000 WHERE id = ?').run(accountId);
 
     const csv = [

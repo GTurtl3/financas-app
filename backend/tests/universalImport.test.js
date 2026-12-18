@@ -81,12 +81,12 @@ test('OFX/QFX, QIF e MT940 sintéticos com saldo final', () => {
   assert.equal(fromMt.statementBalance, 198950);
 });
 
-test('PDF é assistido, nunca automático', () => {
+test('PDF síncrono é assistido; automático só Santander via worker', () => {
   const analysis = analyzeStatement(Buffer.from('%PDF-1.4 exemplo'), 'extrato.pdf');
   assert.equal(analysis.format, 'pdf');
   assert.equal(analysis.assisted, true);
   assert.equal(analysis.movements.length, 0);
-  assert.ok(analysis.warning.includes('assistida'));
+  assert.ok(analysis.warning.includes('Santander'));
 });
 
 test('import universal em conta genérica + perfil guardado + quarentena/balance_check', () => {

@@ -43,7 +43,7 @@ export function decodeText(buffer) {
 export function detectFormat(buffer, originalName = '') {
   const ext = path.extname(originalName).toLowerCase();
   const head = buffer.subarray(0, 4096).toString('latin1');
-  if (head.startsWith('%PDF')) return 'pdf';
+  if (head.slice(0, 1024).includes('%PDF')) return 'pdf';
   if (/OFXHEADER|<OFX>/i.test(head) || ext === '.ofx' || ext === '.qfx') return 'ofx';
   if (/^!Type:/im.test(head) || ext === '.qif') return 'qif';
   if (/^:20:/m.test(head) && /^:61:/m.test(head) || ext === '.mt940' || ext === '.sta') return 'mt940';
@@ -316,7 +316,7 @@ function analyzeStatementInner(buffer, originalName = '', mapping = {}) {
   if (format === 'pdf') {
     return { format, encoding: null, delimiter: null, headers: [], headerRow: null, mapping: {},
       confidence: 0, movements: [], ignoredCount: 0, statementBalance: null, assisted: true,
-      warning: 'PDF: extração assistida ainda não automática. Exporta CSV/OFX do banco ou introduz os movimentos manualmente; nunca importamos PDF às cegas.' };
+      warning: 'PDF: só extratos Santander são lidos automaticamente. Exporta CSV/OFX do banco ou introduz os movimentos manualmente.' };
   }
   if (format === 'excel') {
     const workbook = XLSX.read(buffer, { type: 'buffer', raw: true });
@@ -346,5 +346,25 @@ export function previewFromAnalysis(analysis) {
 export function analyzeStatement(buffer, originalName = '', mapping = {}) {
   const analysis = analyzeStatementInner(buffer, originalName, mapping);
   validateMovements(analysis.movements);
+  return analysis;
+}
+
+// Via assíncrona (worker): PDF Santander é analisado a sério; outros PDFs
+// continuam assistidos. Deteção de conta também para perfis incluídos.
+export async function analyzeStatementAsync(buffer, originalName = '', mapping = {}) {
+  validateFileMagic(buffer, originalName);
+  if (detectFormat(buffer, originalName) === 'pdf') {
+    const { analyzeSantanderPdf } = await import('./santanderPdf.js');
+    const analysis = await analyzeSantanderPdf(buffer);
+    validateMovements(analysis.movements);
+    return analysis;
+  }
+  const analysis = analyzeStatement(buffer, originalName, mapping);
+  const headers = (analysis.headers || []).join(' ').toLowerCase();
+  if (headers.includes('data operacao') || /santander/i.test(originalName)) {
+    analysis.detectedAccount = { bank: 'Santander', parser_type: 'SANTANDER', currency: 'EUR', suggested_name: 'Santander' };
+  } else if (headers.includes('completed date') || /revolut/i.test(originalName)) {
+    analysis.detectedAccount = { bank: 'Revolut', parser_type: 'REVOLUT', currency: 'EUR', suggested_name: 'Revolut' };
+  }
   return analysis;
 }

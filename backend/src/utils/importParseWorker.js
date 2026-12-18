@@ -2,7 +2,7 @@
 // o parser consumir CPU/memória é terminado por timeout/resourceLimits sem
 // derrubar a API. Nunca recebe acesso à base de dados.
 import { parentPort, workerData } from 'node:worker_threads';
-import { analyzeStatement } from './universalImport.js';
+import { analyzeStatementAsync } from './universalImport.js';
 import { readRowsFromBuffer } from './fileReader.js';
 import { validateFileMagic } from './importSecurity.js';
 
@@ -12,7 +12,7 @@ try {
   validateFileMagic(fileBuffer, originalName);
   const result = mode === 'rows'
     ? readRowsFromBuffer(fileBuffer, originalName)
-    : analyzeStatement(fileBuffer, originalName, mapping || {});
+    : await analyzeStatementAsync(fileBuffer, originalName, mapping || {});
   parentPort.postMessage({ ok: true, result });
 } catch (error) {
   parentPort.postMessage({

@@ -21,6 +21,24 @@ export const importService = {
     return apiClient.uploadFormData('/imports/preview', formData);
   },
 
+  uploadBatch(accountId, files, options = {}) {
+    const formData = new FormData();
+    if (accountId) formData.append('account_id', String(accountId));
+    for (const file of files) formData.append('files', file);
+    if (options.createDetectedAccount) formData.append('create_detected_account', '1');
+    if (options.mapping) formData.append('mapping', JSON.stringify(options.mapping));
+    if (options.profileId) formData.append('profile_id', String(options.profileId));
+    return apiClient.uploadFormData('/imports/upload-batch', formData);
+  },
+
+  previewBatch(files, options = {}) {
+    const formData = new FormData();
+    for (const file of files) formData.append('files', file);
+    if (options.mapping) formData.append('mapping', JSON.stringify(options.mapping));
+    if (options.profileId) formData.append('profile_id', String(options.profileId));
+    return apiClient.uploadFormData('/imports/preview-batch', formData);
+  },
+
   getProfiles() { return apiClient.get('/imports/profiles'); },
   deleteProfile(id) { return apiClient.delete(`/imports/profiles/${id}`); },
 

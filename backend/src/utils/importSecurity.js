@@ -116,7 +116,9 @@ export function validateFileMagic(buffer, originalName = '') {
     if (startsWith(buffer, ZIP_MAGIC) || startsWith(buffer, PDF_MAGIC)) throw invalid();
     if (!startsWith(buffer, OLE_MAGIC) && buffer.includes(0)) throw invalid();
   } else if (ext === '.pdf') {
-    if (!startsWith(buffer, PDF_MAGIC)) throw invalid();
+    // A spec PDF permite lixo antes do header (leitores procuram nos
+    // primeiros 1024 bytes); extratos reais trazem prefixo.
+    if (!buffer.subarray(0, 1024).includes(Buffer.from(PDF_MAGIC))) throw invalid();
   } else {
     // Formatos de texto: sem binário (NUL só é legítimo em UTF-16 com BOM).
     if (startsWith(buffer, ZIP_MAGIC) || startsWith(buffer, OLE_MAGIC) || startsWith(buffer, PDF_MAGIC)) throw invalid();

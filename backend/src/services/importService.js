@@ -235,15 +235,20 @@ function importParsed({ accountId, parserOverride, effectiveMapping, saveProfile
   const parserType = parserOverride || account.parser_type;
   let movements; let ignoredCount; let detection = null; let statementBalance = null;
 
-  const structured = ['ofx', 'qif', 'mt940'].includes(analysis.format);
-  if (analysis.format === 'pdf') {
+  const structured = ['ofx', 'qif', 'mt940', 'pdf'].includes(analysis.format);
+  if (analysis.format === 'pdf' && analysis.assisted) {
     throw createHttpError(400, analysis.warning);
+  }
+  if (analysis.balanceValidation && !analysis.balanceValidation.ok) {
+    throw createHttpError(422, 'Saldo inicial + movimentos não confere com o saldo final do extrato. Importação recusada para não gravar dados errados.');
   }
   if (structured || effectiveMapping || parserType === 'GENERIC' || parserType === 'MANUAL') {
     ({ movements, ignoredCount } = analysis);
     statementBalance = analysis.statementBalance;
     detection = { format: analysis.format, encoding: analysis.encoding, delimiter: analysis.delimiter,
-      confidence: analysis.confidence, mapping: analysis.mapping, headers: analysis.headers };
+      confidence: analysis.confidence, mapping: analysis.mapping, headers: analysis.headers,
+      detected_account: analysis.detectedAccount || null,
+      balance_validation: analysis.balanceValidation || null };
     if (movements.length === 0) {
       throw createHttpError(400, 'Não foi possível reconhecer movimentos neste ficheiro. Usa a pré-visualização e ajusta o mapeamento de colunas.');
     }
@@ -438,4 +443,72 @@ function extractKeyword(description) {
     .filter((w) => w.length >= 3 && !/^\d+$/.test(w));
   if (words.length === 0) return null;
   return words.slice(0, 2).join(' ');
+}
+
+// --- Upload múltiplo: preview/importação em lote, erros isolados ---
+export async function previewBatchAsync({ files, mapping = null, profileId = null }) {
+  validateUploadBatch(files.map((f) => ({ buffer: f.fileBuffer })));
+  const results = [];
+  for (const file of files) {
+    try {
+      const preview = await previewStatementFileAsync({
+        fileBuffer: file.fileBuffer, originalName: file.originalName, mapping, profileId
+      });
+      results.push({ filename: file.originalName, ok: true, preview });
+    } catch (error) {
+      results.push({ filename: file.originalName, ok: false, error: error.message });
+    }
+  }
+  return { files: results, total_files: results.length, ok_files: results.filter((r) => r.ok).length };
+}
+
+function resolveOrCreateDetectedAccount(detected) {
+  if (!detected?.suggested_name) {
+    throw createHttpError(400, 'Não foi possível detetar a conta a partir do ficheiro. Escolhe uma conta existente.');
+  }
+  const db = getDatabase();
+  const existing = db.prepare('SELECT * FROM accounts WHERE name = ?').get(detected.suggested_name);
+  if (existing) return existing.id;
+  const created = accountRepo.create({
+    name: detected.suggested_name,
+    type: detected.parser_type === 'REVOLUT' ? 'REVOLUT' : 'BANK',
+    parser_type: detected.parser_type || 'GENERIC',
+    initial_balance: 0,
+    currency: detected.currency || 'EUR'
+  });
+  return created.id;
+}
+
+export async function importBatchAsync({
+  accountId = null, files, mapping = null, profileId = null, createDetectedAccount = false
+}) {
+  validateUploadBatch(files.map((f) => ({ buffer: f.fileBuffer })));
+  const results = [];
+  let resolvedAccountId = accountId;
+  // Sequencial de propósito: anti-duplicados entre ficheiros do lote usa
+  // a BD/quarentena já atualizadas pelo ficheiro anterior.
+  for (const file of files) {
+    try {
+      if (!resolvedAccountId && createDetectedAccount) {
+        const preview = await previewStatementFileAsync({
+          fileBuffer: file.fileBuffer, originalName: file.originalName, mapping, profileId
+        });
+        resolvedAccountId = resolveOrCreateDetectedAccount(preview.detectedAccount);
+      }
+      if (!resolvedAccountId) throw createHttpError(400, 'Escolhe uma conta ou confirma a criação da conta detetada.');
+      const summary = await importStatementFileAsync({
+        accountId: resolvedAccountId, fileBuffer: file.fileBuffer,
+        originalName: file.originalName, mapping, profileId
+      });
+      results.push({ filename: file.originalName, ok: true, summary });
+    } catch (error) {
+      results.push({ filename: file.originalName, ok: false, error: error.message });
+    }
+  }
+  const totals = { importedCount: 0, quarantinedCount: 0, skippedAlreadyInQuarantine: 0, totalParsed: 0 };
+  for (const result of results.filter((r) => r.ok)) {
+    for (const key of Object.keys(totals)) totals[key] += result.summary[key] || 0;
+  }
+  return { files: results, total_files: results.length, ok_files: results.filter((r) => r.ok).length,
+    account_id: resolvedAccountId, ...totals };
 }

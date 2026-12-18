@@ -58,7 +58,7 @@ Telemóvel: guia passo a passo em [`docs/telemovel.md`](docs/telemovel.md).
 
 ### Importação universal de extratos
 - Formatos: **CSV/TSV, XLS/XLSX, OFX/QFX, QIF e MT940** (upload até 5 MB).
-  PDF é apenas assistido: a app avisa e nunca importa às cegas.
+  PDF de extrato Santander é lido automaticamente com validação de saldo inicial/final; outros PDFs são recusados com mensagem clara. Até 10 ficheiros de uma vez.
 - Reconhecimento automático com pontuação de confiança e pré-visualização:
   codificação (UTF-8/UTF-16/windows-1252), separador, linha de cabeçalho,
   colunas data/descrição/valor/saldo/débito/crédito, formato de data
@@ -435,7 +435,7 @@ financas-app/
 - Preços de investimento são manuais ou importados por CSV — sem cotações
   automáticas (a app não faz chamadas externas).
 - O resumo tipo IRS é genérico e não substitui documentos fiscais oficiais.
-- PDF de extrato é apenas assistido (aviso, sem importação automática).
+- Só PDF de extrato Santander é lido automaticamente; PDF de outros bancos é recusado (usa CSV/OFX).
 - A base de dados SQLite não é encriptada em repouso (ver Segurança).
 - Backup automático só corre com o servidor ligado.
 - Saldo previsto é o total de todas as contas, não por conta.
