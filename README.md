@@ -202,6 +202,18 @@ tailnet. Não faças port-forwarding no router para esta app.
 
 ---
 
+## Windows sem Docker — bundle portátil (experimental)
+
+`npm run build && npm run package:windows` gera
+`dist-windows/FinancasApp/` (runtime Node + app + `Financas.bat`, dados em
+`%APPDATA%\FinancasApp`). Avaliação completa — Smart App Control,
+assinatura, Tauri/Electron e o caminho `node:sqlite` — em
+[`docs/instalador-windows.md`](docs/instalador-windows.md). Se o Smart App
+Control bloquear o arranque, a via garantida continua a ser o Docker;
+não desligues o Smart App Control.
+
+---
+
 ## Pré-requisitos (só para desenvolvimento sem Docker)
 
 - **Node.js ≥ 20** (CI corre em Node 20) e **npm**.

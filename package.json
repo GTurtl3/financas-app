@@ -1,1 +1,17 @@
-{"description":"Gestão financeira pessoal local (Vue 3 + Express + SQLite). Dados só neste computador.","engines":{"node":">=20"},"name":"financas-app","private":true,"scripts":{"build":"npm run build --prefix frontend","dev":"node scripts/dev.mjs","setup":"npm ci --prefix backend && npm ci --prefix frontend","test":"npm test --prefix backend"},"type":"module","version":"1.0.0"}
+{
+  "description": "Gestão financeira pessoal local (Vue 3 + Express + SQLite). Dados só neste computador.",
+  "engines": {
+    "node": ">=20"
+  },
+  "name": "financas-app",
+  "private": true,
+  "scripts": {
+    "build": "npm run build --prefix frontend",
+    "dev": "node scripts/dev.mjs",
+    "setup": "npm ci --prefix backend && npm ci --prefix frontend",
+    "test": "npm test --prefix backend",
+    "package:windows": "node scripts/package-windows.mjs"
+  },
+  "type": "module",
+  "version": "1.0.0"
+}
