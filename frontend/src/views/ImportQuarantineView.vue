@@ -37,11 +37,11 @@ async function loadQuarantine() {
 }
 
 // Main Logic
-async function handleUpload({ accountId, file }) {
+async function handleUpload({ accountId, file, options }) {
   uploading.value = true;
   errorMessage.value = '';
   try {
-    lastSummary.value = await importService.uploadStatement(accountId, file);
+    lastSummary.value = await importService.uploadStatement(accountId, file, options || {});
     await loadQuarantine();
     ruleSuggestions.value = await importService.getRuleSuggestions().catch(() => []);
     notifySidebarUpdate();

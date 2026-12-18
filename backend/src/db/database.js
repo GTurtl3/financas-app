@@ -111,6 +111,41 @@ function ensureRulePersonIdColumn(db) {
   db.exec('CREATE INDEX IF NOT EXISTS idx_rules_person ON categorization_rules(person_id)');
 }
 
+
+function ensureGenericAccounts(db) {
+  const def = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='accounts'").get();
+  if (!def || def.sql.includes("'GENERIC'")) return;
+  db.pragma('foreign_keys = OFF');
+  try {
+    db.transaction(() => {
+      db.exec(`CREATE TABLE accounts_generic (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        type TEXT NOT NULL CHECK (type IN ('BANK', 'REVOLUT', 'CASH', 'CARD', 'OTHER')),
+        parser_type TEXT NOT NULL DEFAULT 'MANUAL' CHECK (parser_type IN ('SANTANDER', 'REVOLUT', 'MANUAL', 'GENERIC')),
+        initial_balance INTEGER NOT NULL DEFAULT 0,
+        currency TEXT NOT NULL DEFAULT 'EUR',
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`);
+      const cols = db.prepare('PRAGMA table_info(accounts)').all().map((c) => c.name);
+      const col = (name, fallback) => (cols.includes(name) ? name : fallback);
+      const typeExpr = cols.includes('type')
+        ? "CASE WHEN type IN ('BANK','REVOLUT','CASH','CARD','OTHER') THEN type ELSE 'BANK' END" : "'BANK'";
+      const parserExpr = cols.includes('parser_type')
+        ? "CASE WHEN parser_type IN ('SANTANDER','REVOLUT','MANUAL','GENERIC') THEN parser_type ELSE 'MANUAL' END" : "'MANUAL'";
+      db.exec(`INSERT INTO accounts_generic (id, name, type, parser_type, initial_balance, currency, is_active, created_at)
+        SELECT id, name, ${typeExpr}, ${parserExpr},
+          ${col('initial_balance', '0')}, ${col('currency', "'EUR'")},
+          ${col('is_active', '1')}, ${col('created_at', "datetime('now')")} FROM accounts`);
+      db.exec('DROP TABLE accounts');
+      db.exec('ALTER TABLE accounts_generic RENAME TO accounts');
+    })();
+  } finally { db.pragma('foreign_keys = ON'); }
+  const fkErrors = db.pragma('foreign_key_check');
+  if (fkErrors.length > 0) throw new Error('Falha de integridade após migração de accounts.');
+}
+
 function ensureDefaultTagsSeeded(db) {
   const row = db.prepare('SELECT COUNT(*) AS total FROM tags').get();
   if (row.total > 0) return;
@@ -149,6 +184,7 @@ export function initDatabase() {
   ensureTransactionPersonIdColumn(db);
   ensureCategoriesSupportBothType(db);
   ensureRulePersonIdColumn(db);
+  ensureGenericAccounts(db);
 
   if (!isDatabaseSeeded(db)) {
     runSqlFile(db, 'seed.sql');

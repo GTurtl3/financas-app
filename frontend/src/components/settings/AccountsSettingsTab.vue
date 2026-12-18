@@ -18,6 +18,7 @@ const form = reactive({
   type: 'BANK',
   parser_type: 'MANUAL',
   initialBalanceEuros: '0.00',
+  currency: 'EUR',
   is_active: true
 });
 
@@ -28,6 +29,7 @@ function resetForm() {
   form.type = 'BANK';
   form.parser_type = 'MANUAL';
   form.initialBalanceEuros = '0.00';
+  form.currency = 'EUR';
   form.is_active = true;
 }
 
@@ -37,6 +39,7 @@ function startEdit(account) {
   form.type = account.type;
   form.parser_type = account.parser_type;
   form.initialBalanceEuros = centsToEuroInput(account.initial_balance);
+  form.currency = account.currency || 'EUR';
   form.is_active = account.is_active === 1;
 }
 
@@ -54,6 +57,7 @@ async function handleSubmit() {
       type: form.type,
       parser_type: form.parser_type,
       initial_balance: initialCents,
+      currency: form.currency.trim().toUpperCase(),
       is_active: form.is_active
     };
 
@@ -93,6 +97,8 @@ async function handleDelete(account) {
           <option value="BANK">BANK</option>
           <option value="REVOLUT">REVOLUT</option>
           <option value="CASH">CASH</option>
+          <option value="CARD">CARD (cartão)</option>
+          <option value="OTHER">OTHER (outro)</option>
         </select>
       </div>
       <div>
@@ -101,11 +107,17 @@ async function handleDelete(account) {
           <option value="SANTANDER">SANTANDER</option>
           <option value="REVOLUT">REVOLUT</option>
           <option value="MANUAL">MANUAL</option>
+          <option value="GENERIC">GENERIC (qualquer banco)</option>
         </select>
       </div>
       <div>
         <label for="accountssettingstab-field-4" class="block text-xs font-medium text-ink-2 mb-1">Saldo Inicial (€)</label>
         <input id="accountssettingstab-field-4" v-model="form.initialBalanceEuros" type="text" required class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
+      </div>
+
+      <div>
+        <label for="accountssettingstab-currency" class="block text-xs font-medium text-ink-2 mb-1">Moeda</label>
+        <input id="accountssettingstab-currency" v-model="form.currency" type="text" maxlength="3" required class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm uppercase" />
       </div>
       <div class="flex gap-2">
         <button type="submit" class="flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
@@ -116,7 +128,6 @@ async function handleDelete(account) {
         </button>
       </div>
     </form>
-
     <div class="divide-y divide-line border border-line rounded-xl overflow-hidden">
       <div v-for="acc in accounts" :key="acc.id" class="px-4 py-3 bg-surface flex items-center justify-between gap-4 text-sm">
         <div>
@@ -125,7 +136,7 @@ async function handleDelete(account) {
             <span v-if="!acc.is_active" class="ml-2 text-xs text-muted">(Inativa)</span>
           </p>
           <p class="text-xs text-muted">
-            Tipo: {{ acc.type }} · Parser: {{ acc.parser_type }} · Saldo inicial: {{ formatCents(acc.initial_balance) }}
+            Tipo: {{ acc.type }} · Parser: {{ acc.parser_type }} · Moeda: {{ acc.currency || 'EUR' }} · Saldo inicial: {{ formatCents(acc.initial_balance) }}
           </p>
         </div>
 

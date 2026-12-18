@@ -8,13 +8,13 @@ import { createHttpError } from '../utils/validation.js';
 // Variables
 const router = Router();
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
-const ALLOWED_EXTENSIONS = ['.csv', '.xls', '.xlsx'];
+const ALLOWED_EXTENSIONS = ['.csv', '.tsv', '.txt', '.xls', '.xlsx', '.ofx', '.qfx', '.qif', '.mt940', '.sta', '.pdf'];
 
 // Helper Methods
 function validateUploadedFile(req, file, cb) {
   const ext = path.extname(file.originalname || '').toLowerCase();
   if (!ALLOWED_EXTENSIONS.includes(ext)) {
-    return cb(createHttpError(400, 'Formato de ficheiro inválido. Permitidos: .csv, .xls, .xlsx.'));
+    return cb(createHttpError(400, 'Formato de ficheiro inválido. Permitidos: CSV/TSV, XLS/XLSX, OFX/QFX, QIF, MT940 (PDF só pré-visualização assistida).'));
   }
   return cb(null, true);
 }
@@ -40,6 +40,10 @@ function handleStatementUpload(req, res, next) {
 
 // Routes
 router.post('/upload', handleStatementUpload, importController.uploadStatement);
+router.post('/preview', handleStatementUpload, importController.previewStatement);
+router.get('/profiles', importController.getProfiles);
+router.post('/profiles', importController.createProfile);
+router.delete('/profiles/:id', importController.removeProfile);
 router.get('/rule-suggestions', importController.getRuleSuggestions);
 router.get('/quarantine', importController.getQuarantine);
 router.get('/quarantine/count', importController.getQuarantineCount);

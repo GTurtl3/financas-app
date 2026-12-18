@@ -3,12 +3,26 @@ import { apiClient } from './apiClient.js';
 
 // Main Logic
 export const importService = {
-  uploadStatement(accountId, file) {
+  uploadStatement(accountId, file, options = {}) {
     const formData = new FormData();
     formData.append('account_id', String(accountId));
     formData.append('file', file);
+    if (options.mapping) formData.append('mapping', JSON.stringify(options.mapping));
+    if (options.profileId) formData.append('profile_id', String(options.profileId));
+    if (options.saveProfileName) formData.append('save_profile_name', options.saveProfileName);
     return apiClient.uploadFormData('/imports/upload', formData);
   },
+
+  previewStatement(file, options = {}) {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (options.mapping) formData.append('mapping', JSON.stringify(options.mapping));
+    if (options.profileId) formData.append('profile_id', String(options.profileId));
+    return apiClient.uploadFormData('/imports/preview', formData);
+  },
+
+  getProfiles() { return apiClient.get('/imports/profiles'); },
+  deleteProfile(id) { return apiClient.delete(`/imports/profiles/${id}`); },
 
   getRuleSuggestions() { return apiClient.get('/imports/rule-suggestions'); },
 

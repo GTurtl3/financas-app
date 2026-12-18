@@ -33,23 +33,23 @@ export function findById(id) {
   return db.prepare('SELECT * FROM accounts WHERE id = ?').get(id);
 }
 
-export function create({ name, type, parser_type, initial_balance }) {
+export function create({ name, type, parser_type, initial_balance, currency = 'EUR' }) {
   const db = getDatabase();
   const result = db.prepare(`
-    INSERT INTO accounts (name, type, parser_type, initial_balance)
-    VALUES (?, ?, ?, ?)
-  `).run(name, type, parser_type, initial_balance);
+    INSERT INTO accounts (name, type, parser_type, initial_balance, currency)
+    VALUES (?, ?, ?, ?, ?)
+  `).run(name, type, parser_type, initial_balance, currency);
 
   return findByIdWithBalance(result.lastInsertRowid);
 }
 
-export function update(id, { name, type, parser_type, initial_balance, is_active }) {
+export function update(id, { name, type, parser_type, initial_balance, is_active, currency = 'EUR' }) {
   const db = getDatabase();
   db.prepare(`
     UPDATE accounts
-    SET name = ?, type = ?, parser_type = ?, initial_balance = ?, is_active = ?
+    SET name = ?, type = ?, parser_type = ?, initial_balance = ?, is_active = ?, currency = ?
     WHERE id = ?
-  `).run(name, type, parser_type, initial_balance, is_active, id);
+  `).run(name, type, parser_type, initial_balance, is_active, currency, id);
 
   return findByIdWithBalance(id);
 }
