@@ -1,5 +1,8 @@
 // Imports
+import fs from 'node:fs/promises';
 import * as backupService from '../services/backupService.js';
+import { encryptBackupBuffer } from '../utils/backupCrypto.js';
+import { createHttpError } from '../utils/validation.js';
 
 // Main Logic
 export async function downloadBackup(req, res, next) {
@@ -8,7 +11,21 @@ export async function downloadBackup(req, res, next) {
     const { tempPath, downloadFilename } = await backupService.createConsistentBackupFile();
     createdPath = tempPath;
 
-    res.download(tempPath, downloadFilename, async (downloadError) => {
+    const passphrase = req.body?.passphrase;
+    if (passphrase) {
+      if (String(passphrase).length < 8) {
+        throw createHttpError(400, 'A passphrase do backup deve ter pelo menos 8 caracteres.');
+      }
+      const plain = await fs.readFile(tempPath);
+      const encrypted = encryptBackupBuffer(plain, passphrase);
+      await backupService.removeTempFile(createdPath);
+      createdPath = null;
+      res.setHeader('Content-Type', 'application/octet-stream');
+      res.setHeader('Content-Disposition', `attachment; filename="${downloadFilename}.enc"`);
+      return res.send(encrypted);
+    }
+
+    return res.download(tempPath, downloadFilename, async (downloadError) => {
       await backupService.removeTempFile(createdPath);
       if (downloadError && !res.headersSent) {
         next(downloadError);
