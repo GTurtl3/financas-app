@@ -90,11 +90,11 @@ onMounted(async () => {
 <template>
   <div class="space-y-6">
     <div>
-      <h1 class="text-2xl font-bold text-slate-900">Importação & Quarentena</h1>
-      <p class="text-sm text-slate-500">Carrega extratos bancários e revê possíveis movimentos duplicados</p>
+      <h1 class="text-2xl font-bold text-ink">Importação & Quarentena</h1>
+      <p class="text-sm text-muted">Carrega extratos bancários e revê possíveis movimentos duplicados</p>
     </div>
 
-    <div v-if="errorMessage" class="rounded-lg bg-rose-50 border border-rose-200 p-3 text-sm text-rose-700">
+    <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative" role="alert">
       {{ errorMessage }}
     </div>
 
@@ -108,13 +108,13 @@ onMounted(async () => {
     <div class="space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div class="flex items-center gap-3">
-          <h2 class="text-lg font-semibold text-slate-900">
+          <h2 class="text-lg font-semibold text-ink">
             Quarentena ({{ quarantineItems.length }})
           </h2>
 
           <select
             v-model="selectedAccountFilter"
-            class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs"
+            class="rounded-lg border border-line-strong bg-surface px-2.5 py-1 text-xs"
             @change="loadQuarantine"
           >
             <option value="">Todas as contas</option>
@@ -125,14 +125,14 @@ onMounted(async () => {
         <div v-if="quarantineItems.length > 0" class="flex items-center gap-2">
           <button
             type="button"
-            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+            class="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink-2 hover:bg-surface-2"
             @click="handleBulkAction('IGNORE')"
           >
             Ignorar Todos
           </button>
           <button
             type="button"
-            class="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+            class="rounded-lg bg-inkbtn px-3 py-1.5 text-xs font-medium text-inkbtn-ink hover:bg-inkbtn-hover"
             @click="handleBulkAction('IMPORT')"
           >
             Importar Todos
@@ -140,11 +140,11 @@ onMounted(async () => {
         </div>
       </div>
 
-      <div v-if="loadingQuarantine" class="text-sm text-slate-500">A carregar quarentena...</div>
+      <div v-if="loadingQuarantine" class="text-sm text-muted">A carregar quarentena...</div>
 
       <div
         v-else-if="quarantineItems.length === 0"
-        class="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500"
+        class="bg-surface rounded-xl border border-line p-8 text-center text-sm text-muted"
       >
         Sem movimentos pendentes em quarentena. Tudo limpo!
       </div>

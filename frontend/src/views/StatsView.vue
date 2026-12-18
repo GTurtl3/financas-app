@@ -160,8 +160,8 @@ onMounted(async () => {
     <!-- Cabeçalho e Alternadores -->
     <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Estatísticas</h1>
-        <p class="text-sm text-slate-500">
+        <h1 class="text-2xl font-bold text-ink">Estatísticas</h1>
+        <p class="text-sm text-muted">
           {{ filters.mode === 'REAL_COST'
             ? 'Modo Custo Real: desconta partes devidas por terceiros, acertos de dívida e reembolsos.'
             : 'Modo Fluxo de Caixa: mostra todas as entradas e saídas reais das contas (exceto transferências internas).' }}
@@ -170,11 +170,11 @@ onMounted(async () => {
 
       <div class="flex flex-wrap items-center gap-3">
         <!-- Vista Temporal -->
-        <div class="inline-flex rounded-xl bg-slate-200 p-1">
+        <div class="inline-flex rounded-xl bg-surface-3 p-1">
           <button
             type="button"
             class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
-            :class="viewMode === 'MONTH' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+            :class="viewMode === 'MONTH' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'"
             @click="setViewMode('MONTH')"
           >
             Mensal
@@ -182,7 +182,7 @@ onMounted(async () => {
           <button
             type="button"
             class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
-            :class="viewMode === 'YEAR' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+            :class="viewMode === 'YEAR' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'"
             @click="setViewMode('YEAR')"
           >
             Anual
@@ -190,7 +190,7 @@ onMounted(async () => {
           <button
             type="button"
             class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
-            :class="viewMode === 'CUSTOM' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+            :class="viewMode === 'CUSTOM' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'"
             @click="setViewMode('CUSTOM')"
           >
             Personalizado
@@ -198,11 +198,11 @@ onMounted(async () => {
         </div>
 
         <!-- Modo Custo Real / Fluxo de Caixa -->
-        <div class="inline-flex rounded-xl bg-slate-200 p-1">
+        <div class="inline-flex rounded-xl bg-surface-3 p-1">
           <button
             type="button"
             class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
-            :class="filters.mode === 'REAL_COST' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+            :class="filters.mode === 'REAL_COST' ? 'bg-inkbtn text-inkbtn-ink shadow-sm' : 'text-ink-2 hover:text-ink'"
             @click="setMode('REAL_COST')"
           >
             Custo Real
@@ -210,7 +210,7 @@ onMounted(async () => {
           <button
             type="button"
             class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
-            :class="filters.mode === 'CASH_FLOW' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'"
+            :class="filters.mode === 'CASH_FLOW' ? 'bg-inkbtn text-inkbtn-ink shadow-sm' : 'text-ink-2 hover:text-ink'"
             @click="setMode('CASH_FLOW')"
           >
             Fluxo de Caixa
@@ -220,13 +220,13 @@ onMounted(async () => {
     </div>
 
     <!-- Barra de Filtros -->
-    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+    <div class="bg-surface rounded-xl border border-line p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-3 text-sm">
         <div v-if="viewMode === 'MONTH'" class="flex items-center gap-2">
-          <span class="text-xs font-medium text-slate-600">Ano:</span>
+          <span class="text-xs font-medium text-ink-2">Ano:</span>
           <select
             v-model="selectedYear"
-            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold"
+            class="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-semibold"
             @change="loadAllStats(true)"
           >
             <option v-if="availableYears.length === 0" :value="selectedYear">{{ selectedYear }}</option>
@@ -236,39 +236,39 @@ onMounted(async () => {
 
         <template v-if="viewMode === 'CUSTOM'">
           <div class="flex items-center gap-1.5">
-            <span class="text-xs text-slate-500">De:</span>
-            <input v-model="filters.startDate" type="date" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" @change="loadAllStats(false)" />
+            <span class="text-xs text-muted">De:</span>
+            <input v-model="filters.startDate" type="date" class="rounded-lg border border-line-strong px-2.5 py-1.5 text-xs" @change="loadAllStats(false)" />
           </div>
           <div class="flex items-center gap-1.5">
-            <span class="text-xs text-slate-500">Até:</span>
-            <input v-model="filters.endDate" type="date" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" @change="loadAllStats(false)" />
+            <span class="text-xs text-muted">Até:</span>
+            <input v-model="filters.endDate" type="date" class="rounded-lg border border-line-strong px-2.5 py-1.5 text-xs" @change="loadAllStats(false)" />
           </div>
         </template>
 
-        <select v-model="filters.accountId" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs" @change="loadAllStats(false)">
+        <select v-model="filters.accountId" class="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs" @change="loadAllStats(false)">
           <option value="">Todas as contas</option>
           <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
         </select>
       </div>
 
       <div v-if="viewMode === 'CUSTOM'" class="flex items-center gap-1.5">
-        <button type="button" class="rounded-md border border-slate-300 px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-50" @click="applyQuickPreset('THIS_MONTH')">
+        <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-xs text-ink-2 hover:bg-surface-2" @click="applyQuickPreset('THIS_MONTH')">
           Este mês
         </button>
-        <button type="button" class="rounded-md border border-slate-300 px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-50" @click="applyQuickPreset('THIS_YEAR')">
+        <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-xs text-ink-2 hover:bg-surface-2" @click="applyQuickPreset('THIS_YEAR')">
           Este ano
         </button>
-        <button type="button" class="rounded-md border border-slate-300 px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-50" @click="applyQuickPreset('ALL')">
+        <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-xs text-ink-2 hover:bg-surface-2" @click="applyQuickPreset('ALL')">
           Tudo
         </button>
       </div>
     </div>
 
-    <div v-if="errorMessage" class="rounded-lg bg-rose-50 border border-rose-200 p-3 text-sm text-rose-700">
+    <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative" role="alert">
       {{ errorMessage }}
     </div>
 
-    <div v-if="loading" class="text-sm text-slate-500">A calcular estatísticas...</div>
+    <div v-if="loading" class="text-sm text-muted">A calcular estatísticas...</div>
 
     <template v-else-if="activeTotals && overviewData">
       <!-- KPIs -->
@@ -288,8 +288,8 @@ onMounted(async () => {
       </div>
 
       <!-- Gráfico de Evolução por Período (Mensal ou Anual) -->
-      <div v-if="viewMode !== 'CUSTOM' && periodsData" class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
-        <h2 class="text-base font-semibold text-slate-900">
+      <div v-if="viewMode !== 'CUSTOM' && periodsData" class="bg-surface rounded-xl border border-line p-5 shadow-sm space-y-3">
+        <h2 class="text-base font-semibold text-ink">
           {{ viewMode === 'MONTH' ? `Evolução Mensal (${selectedYear})` : 'Comparação Anual' }}
         </h2>
         <PeriodEvolutionChart :periods="periodsData.periods" :granularity="viewMode" />
@@ -305,22 +305,22 @@ onMounted(async () => {
             :selected-period="drilldownPeriod"
             @select-period="handleSelectPeriod"
           />
-          <div v-else class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <h2 class="text-base font-semibold text-slate-900">Evolução Mensal (Intervalo Personalizado)</h2>
+          <div v-else class="bg-surface rounded-xl border border-line p-5 shadow-sm space-y-4">
+            <h2 class="text-base font-semibold text-ink">Evolução Mensal (Intervalo Personalizado)</h2>
             <MonthlyEvolutionBarChart :months="overviewData.monthly_evolution" />
           </div>
         </div>
 
-        <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="lg:col-span-5 bg-surface rounded-xl border border-line p-5 shadow-sm space-y-4">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <h2 class="text-base font-semibold text-slate-900">Despesas por Categoria</h2>
-              <p class="text-xs text-slate-500">{{ categorySubtitle }}</p>
+              <h2 class="text-base font-semibold text-ink">Despesas por Categoria</h2>
+              <p class="text-xs text-muted">{{ categorySubtitle }}</p>
             </div>
             <button
               v-if="drilldownPeriod"
               type="button"
-              class="text-xs font-medium text-indigo-600 hover:underline"
+              class="text-xs font-medium text-accent hover:underline"
               @click="handleSelectPeriod(drilldownPeriod)"
             >
               Limpar filtro
@@ -329,16 +329,16 @@ onMounted(async () => {
 
           <CategoryDoughnutChart :categories="overviewData.by_category" />
 
-          <div v-if="overviewData.by_category.length > 0" class="divide-y divide-slate-100 pt-2">
+          <div v-if="overviewData.by_category.length > 0" class="divide-y divide-line pt-2">
             <div v-for="cat in overviewData.by_category" :key="cat.category_name" class="py-2 flex items-center justify-between text-xs">
               <div class="flex items-center gap-2">
                 <span class="w-2.5 h-2.5 rounded-full" :style="{ backgroundColor: cat.category_color }"></span>
-                <span class="font-medium text-slate-800">{{ cat.category_name }}</span>
-                <span class="text-slate-400">({{ cat.transaction_count }})</span>
+                <span class="font-medium text-ink">{{ cat.category_name }}</span>
+                <span class="text-muted">({{ cat.transaction_count }})</span>
               </div>
               <div class="flex items-center gap-3">
-                <span class="text-slate-500">{{ cat.percentage }}%</span>
-                <span class="font-semibold text-slate-900 w-20 text-right">{{ formatCents(cat.total_amount) }}</span>
+                <span class="text-muted">{{ cat.percentage }}%</span>
+                <span class="font-semibold text-ink w-20 text-right">{{ formatCents(cat.total_amount) }}</span>
               </div>
             </div>
           </div>
@@ -346,18 +346,18 @@ onMounted(async () => {
       </div>
 
       <!-- Resumo por Pessoa -->
-      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-          <h2 class="text-base font-semibold text-slate-900">Resumo de Dívidas por Pessoa</h2>
-          <RouterLink to="/pessoas" class="text-xs font-medium text-emerald-600 hover:underline">Gerir pessoas →</RouterLink>
+      <div class="bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-line flex items-center justify-between">
+          <h2 class="text-base font-semibold text-ink">Resumo de Dívidas por Pessoa</h2>
+          <RouterLink to="/pessoas" class="text-xs font-medium text-positive hover:underline">Gerir pessoas →</RouterLink>
         </div>
 
-        <div v-if="overviewData.people_breakdown.length === 0" class="p-5 text-sm text-slate-500 text-center">
+        <div v-if="overviewData.people_breakdown.length === 0" class="p-5 text-sm text-muted text-center">
           Sem pessoas registadas.
         </div>
 
         <table v-else class="w-full text-left text-sm">
-          <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+          <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted">
             <tr>
               <th class="px-4 py-2.5">Pessoa</th>
               <th class="px-4 py-2.5 text-right">Devem-me</th>
@@ -367,16 +367,16 @@ onMounted(async () => {
               <th class="px-4 py-2.5 text-right">Saldo Líquido</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
+          <tbody class="divide-y divide-line">
             <tr v-for="p in overviewData.people_breakdown" :key="p.id">
-              <td class="px-4 py-2.5 font-medium text-slate-900">{{ p.name }}</td>
-              <td class="px-4 py-2.5 text-right text-slate-600">{{ formatCents(p.owed_to_me_total) }}</td>
-              <td class="px-4 py-2.5 text-right text-slate-600">{{ formatCents(p.paid_me_total) }}</td>
-              <td class="px-4 py-2.5 text-right text-slate-600">{{ formatCents(p.i_owe_total) }}</td>
-              <td class="px-4 py-2.5 text-right text-slate-600">{{ formatCents(p.i_paid_total) }}</td>
+              <td class="px-4 py-2.5 font-medium text-ink">{{ p.name }}</td>
+              <td class="px-4 py-2.5 text-right text-ink-2">{{ formatCents(p.owed_to_me_total) }}</td>
+              <td class="px-4 py-2.5 text-right text-ink-2">{{ formatCents(p.paid_me_total) }}</td>
+              <td class="px-4 py-2.5 text-right text-ink-2">{{ formatCents(p.i_owe_total) }}</td>
+              <td class="px-4 py-2.5 text-right text-ink-2">{{ formatCents(p.i_paid_total) }}</td>
               <td
                 class="px-4 py-2.5 text-right font-bold"
-                :class="p.net_balance > 0 ? 'text-emerald-600' : p.net_balance < 0 ? 'text-rose-600' : 'text-slate-400'"
+                :class="p.net_balance > 0 ? 'text-positive' : p.net_balance < 0 ? 'text-negative' : 'text-muted'"
               >
                 {{ formatCents(p.net_balance) }}
               </td>
