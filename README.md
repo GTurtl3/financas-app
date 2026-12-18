@@ -17,6 +17,24 @@ chamadas externas.
 
 ---
 
+## Instalar em 1 clique (para toda a gente)
+
+Sem compilar nada, sem Node: só precisas do Docker (o instalador ajuda a
+instalá-lo se faltar).
+
+- **Windows:** descarrega `Instalar-Financas.bat` + `install.ps1` e faz
+  duplo clique no `.bat`.
+- **Linux/macOS:** `./install.sh`
+
+O instalador cria a pasta `FinancasApp`, descarrega a imagem publicada
+(`ghcr.io/gturtl3/financas-app`), arranca a app e abre
+**http://localhost:3001**. Correr outra vez **atualiza** — os dados vivem
+no volume Docker `financas-data` e nunca são apagados pelo instalador.
+Telemóvel: guia passo a passo em [`docs/telemovel.md`](docs/telemovel.md).
+
+> Enquanto a imagem GHCR for privada, o download pede
+> `docker login ghcr.io`. Com a imagem pública, instala sem login.
+
 ## Funcionalidades
 
 ### Contas e movimentos
