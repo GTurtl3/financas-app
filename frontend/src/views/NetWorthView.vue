@@ -1,0 +1,123 @@
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue';
+import { netWorthService } from '../services/netWorthService.js';
+import { formatCents, parseEurosToCents } from '../utils/formatters.js';
+
+const summary = ref(null);
+const snapshots = ref([]);
+const errorMessage = ref('');
+const form = reactive({ name: '', kind: 'ASSET', category: 'OTHER', valueEuros: '0.00' });
+
+const cards = computed(() => summary.value ? [
+  { label: 'Contas', value: summary.value.accounts_cents },
+  { label: 'Bens', value: summary.value.assets_cents },
+  { label: 'Investimentos', value: summary.value.investments_cents },
+  { label: 'Passivos', value: -summary.value.liabilities_cents },
+  { label: 'Dívidas/créditos', value: -summary.value.debts_cents },
+  { label: 'Património líquido', value: summary.value.total_cents }
+] : []);
+
+const chartPoints = computed(() => {
+  if (snapshots.value.length < 2) return '';
+  const values = snapshots.value.map((s) => s.total_cents);
+  const min = Math.min(...values); const max = Math.max(...values);
+  const range = max - min || 1;
+  return values.map((v, i) => `${(i / (values.length - 1)) * 100},${36 - ((v - min) / range) * 32}`).join(' ');
+});
+
+async function load() {
+  try {
+    [summary.value, snapshots.value] = await Promise.all([netWorthService.summary(), netWorthService.snapshots()]);
+  } catch (error) { errorMessage.value = error.message; }
+}
+
+async function addItem() {
+  const cents = parseEurosToCents(form.valueEuros);
+  if (cents === null || cents < 0) { errorMessage.value = 'Valor inválido.'; return; }
+  try {
+    await netWorthService.createItem({ name: form.name.trim(), kind: form.kind, category: form.category, value_cents: cents });
+    form.name = ''; form.valueEuros = '0.00';
+    await load();
+  } catch (error) { errorMessage.value = error.message; }
+}
+
+async function removeItem(id) {
+  if (!window.confirm('Eliminar este item de património?')) return;
+  try { await netWorthService.deleteItem(id); await load(); } catch (error) { errorMessage.value = error.message; }
+}
+
+async function snapshot() {
+  try { await netWorthService.createSnapshot(); await load(); } catch (error) { errorMessage.value = error.message; }
+}
+
+onMounted(load);
+</script>
+
+<template>
+  <div class="space-y-6">
+    <div>
+      <h1 class="text-2xl font-bold text-ink">Património líquido</h1>
+      <p class="text-sm text-muted">Contas + bens + investimentos − passivos − dívidas, com evolução no tempo.</p>
+    </div>
+    <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative" role="alert">{{ errorMessage }}</div>
+
+    <section class="grid grid-cols-2 lg:grid-cols-3 gap-3" aria-label="Resumo do património">
+      <div v-for="card in cards" :key="card.label" class="rounded-xl border border-line bg-surface p-4">
+        <p class="text-xs font-medium text-muted">{{ card.label }}</p>
+        <p class="mt-1 text-lg font-bold tabular-nums text-ink">{{ formatCents(card.value) }}</p>
+      </div>
+    </section>
+
+    <section class="rounded-xl border border-line bg-surface p-5 space-y-3" aria-labelledby="evolucao-title">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="evolucao-title" class="text-base font-semibold text-ink">Evolução (snapshots)</h2>
+        <button type="button" class="min-h-10 rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink" @click="snapshot">Registar snapshot de hoje</button>
+      </div>
+      <svg v-if="chartPoints" viewBox="0 0 100 40" class="h-32 w-full" role="img" aria-label="Gráfico de evolução do património líquido">
+        <polyline :points="chartPoints" fill="none" stroke="currentColor" stroke-width="1.5" class="text-primary" />
+      </svg>
+      <p v-else class="text-sm text-muted">Regista snapshots em dias diferentes para veres a evolução.</p>
+      <div v-if="snapshots.length" class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <caption class="sr-only">Snapshots do património</caption>
+          <thead><tr class="text-left text-xs text-muted"><th scope="col" class="py-1 pr-3">Data</th><th scope="col" class="py-1 text-right">Total</th></tr></thead>
+          <tbody>
+            <tr v-for="snap in snapshots" :key="snap.id" class="border-t border-line">
+              <td class="py-1 pr-3 text-ink-2">{{ snap.date }}</td>
+              <td class="py-1 text-right tabular-nums text-ink">{{ formatCents(snap.total_cents) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="rounded-xl border border-line bg-surface p-5 space-y-4" aria-labelledby="bens-title">
+      <h2 id="bens-title" class="text-base font-semibold text-ink">Bens e passivos manuais</h2>
+      <form class="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end" @submit.prevent="addItem">
+        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2 sm:col-span-2">Nome
+          <input v-model="form.name" required type="text" placeholder="Ex.: Carro, casa, empréstimo familiar" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
+        </label>
+        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">Tipo
+          <select v-model="form.kind" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink">
+            <option value="ASSET">Bem (ativo)</option>
+            <option value="LIABILITY">Passivo</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">Valor (€)
+          <input v-model="form.valueEuros" required type="text" inputmode="decimal" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
+        </label>
+        <button type="submit" class="min-h-10 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink">Adicionar</button>
+      </form>
+      <ul v-if="summary && summary.items.length" class="divide-y divide-line">
+        <li v-for="item in summary.items" :key="item.id" class="flex items-center justify-between gap-3 py-2 text-sm">
+          <span class="text-ink">{{ item.name }} <span class="text-muted">({{ item.kind === 'ASSET' ? 'bem' : 'passivo' }})</span></span>
+          <span class="flex items-center gap-3">
+            <span class="tabular-nums font-medium text-ink">{{ formatCents(item.value_cents) }}</span>
+            <button type="button" class="min-h-10 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="`Eliminar ${item.name}`" @click="removeItem(item.id)">Eliminar</button>
+          </span>
+        </li>
+      </ul>
+      <p v-else class="text-sm text-muted">Sem bens/passivos manuais registados.</p>
+    </section>
+  </div>
+</template>

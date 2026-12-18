@@ -219,3 +219,28 @@ CREATE TABLE IF NOT EXISTS import_profiles (
   mapping TEXT NOT NULL DEFAULT '{}',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- 17. Património líquido: bens/passivos manuais + snapshots (PR património)
+CREATE TABLE IF NOT EXISTS net_worth_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('ASSET', 'LIABILITY')),
+  category TEXT NOT NULL DEFAULT 'OTHER',
+  value_cents INTEGER NOT NULL DEFAULT 0 CHECK (value_cents >= 0),
+  notes TEXT,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS net_worth_snapshots (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  date TEXT NOT NULL UNIQUE,
+  accounts_cents INTEGER NOT NULL DEFAULT 0,
+  assets_cents INTEGER NOT NULL DEFAULT 0,
+  investments_cents INTEGER NOT NULL DEFAULT 0,
+  liabilities_cents INTEGER NOT NULL DEFAULT 0,
+  debts_cents INTEGER NOT NULL DEFAULT 0,
+  total_cents INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);

@@ -27,7 +27,8 @@ export const modules = [
       { mount: '/automation', router: 'automationRoutes' },
       { mount: '/tags', router: 'tagRoutes' },
       { mount: '/planning', router: 'planningRoutes' },
-      { mount: '/budgets', router: 'budgetRoutes' }
+      { mount: '/budgets', router: 'budgetRoutes' },
+      { mount: '/net-worth', router: 'netWorthRoutes' }
     ]
   },
   {

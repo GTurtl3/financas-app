@@ -1,7 +1,7 @@
 // Registo de módulos (frontend). Navegação e rotas são geradas a partir
 // daqui; cada vista é carregada com import() dinâmico (code-splitting por
 // módulo/rota, sem chunk monolítico).
-import { Home, ArrowLeftRight, Users, BarChart3, CalendarClock, Settings } from 'lucide-vue-next';
+import { Home, ArrowLeftRight, Users, BarChart3, CalendarClock, Settings, Landmark } from 'lucide-vue-next';
 
 export const modules = [
   {
@@ -13,14 +13,16 @@ export const modules = [
       { to: '/movimentos', label: 'Movimentos', icon: ArrowLeftRight },
       { to: '/pessoas', label: 'Perfis', icon: Users },
       { to: '/estatisticas', label: 'Análise', icon: BarChart3 },
-      { to: '/planeamento', label: 'Planeamento', icon: CalendarClock }
+      { to: '/planeamento', label: 'Planeamento', icon: CalendarClock },
+      { to: '/patrimonio', label: 'Património', icon: Landmark }
     ],
     routes: [
       { path: '/', name: 'dashboard', title: 'Início', load: () => import('../views/DashboardView.vue') },
       { path: '/movimentos', name: 'transactions', title: 'Movimentos', load: () => import('../views/TransactionsView.vue') },
       { path: '/pessoas', name: 'people', title: 'Perfis', load: () => import('../views/PeopleDebtsView.vue') },
       { path: '/estatisticas', name: 'stats', title: 'Análise', load: () => import('../views/StatsView.vue') },
-      { path: '/planeamento', name: 'planning', title: 'Planeamento', load: () => import('../views/PlanningView.vue') }
+      { path: '/planeamento', name: 'planning', title: 'Planeamento', load: () => import('../views/PlanningView.vue') },
+      { path: '/patrimonio', name: 'net-worth', title: 'Património', load: () => import('../views/NetWorthView.vue') }
     ]
   },
   {
