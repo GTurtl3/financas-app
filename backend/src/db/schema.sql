@@ -194,3 +194,19 @@ CREATE TABLE IF NOT EXISTS budgets (
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_budgets_category ON budgets(category_id) WHERE category_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_budgets_tag ON budgets(tag_id) WHERE tag_id IS NOT NULL;
+
+-- 15. Auditoria local + definições (Fase 5)
+CREATE TABLE IF NOT EXISTS audit_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  action TEXT NOT NULL,
+  entity TEXT,
+  entity_id INTEGER,
+  details TEXT,
+  undone_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS app_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);

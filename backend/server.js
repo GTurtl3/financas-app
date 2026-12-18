@@ -3,6 +3,7 @@ import 'dotenv/config';
 import { createApp } from './src/app.js';
 import { initDatabase } from './src/db/database.js';
 import { assertSafeBindConfiguration } from './src/middleware/localAccessGuard.js';
+import { startAutoBackupScheduler } from './src/services/backupService.js';
 
 // Variables
 const HOST = process.env.HOST || '127.0.0.1';
@@ -12,6 +13,7 @@ const PORT = Number(process.env.PORT) || 3001;
 function startServer() {
   assertSafeBindConfiguration(HOST, process.env.API_TOKEN || '');
   initDatabase();
+  startAutoBackupScheduler();
   const app = createApp();
 
   app.listen(PORT, HOST, () => {

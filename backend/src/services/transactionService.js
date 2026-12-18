@@ -7,6 +7,7 @@ import * as personRepo from '../repositories/personRepository.js';
 import { matchRuleForMovement } from './ruleService.js';
 import * as tagRepo from '../repositories/tagRepository.js';
 import * as tagService from './tagService.js';
+import { logAudit } from './auditService.js';
 import {
   createHttpError,
   requireEnum,
@@ -420,6 +421,13 @@ export function getUncategorizedGroups() {
 }
 
 export function deleteTransaction(id) {
-  getTransactionById(id);
+  const existing = getTransactionById(id);
+  const tagIds = getDatabase()
+    .prepare('SELECT tag_id FROM transaction_tags WHERE transaction_id = ?')
+    .all(id).map((r) => r.tag_id);
   transactionRepo.remove(id);
+  logAudit('TRANSACTION_DELETE', 'transaction', id, {
+    snapshot: { ...existing, tag_ids: tagIds }
+  });
+  return { deleted: true, undoable: true };
 }
