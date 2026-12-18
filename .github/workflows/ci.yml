@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Instalar backend e correr testes
+        working-directory: backend
+        run: |
+          npm ci
+          npm test
+      - name: Instalar frontend e compilar
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Garantir que nenhum dado pessoal está rastreado
+        run: |
+          if git ls-files | grep -iE '\.(sqlite|sqlite3|db|csv|xlsx|xls)$|(^|/)\.env$|(^|/)data/'; then
+            echo 'Ficheiros de dados pessoais rastreados pelo Git!'
+            exit 1
+          fi
+          echo 'Sem dados pessoais rastreados.'
