@@ -33,25 +33,25 @@ function handleRowClick(item) {
 </script>
 
 <template>
-  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-    <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+  <div class="bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
+    <div class="px-5 py-4 border-b border-line flex items-center justify-between">
       <div>
-        <h2 class="text-base font-semibold text-slate-900">
+        <h2 class="text-base font-semibold text-ink">
           Comparação {{ granularity === 'MONTH' ? 'Mensal' : 'Anual' }}
         </h2>
-        <p class="text-xs text-slate-500">
+        <p class="text-xs text-muted">
           Clica numa linha com movimentos para filtrar as Despesas por Categoria.
         </p>
       </div>
     </div>
 
-    <div v-if="periods.length === 0" class="p-6 text-sm text-slate-500 text-center">
+    <div v-if="periods.length === 0" class="p-6 text-sm text-muted text-center">
       Sem períodos com movimentos registados.
     </div>
 
     <div v-else class="overflow-x-auto">
       <table class="w-full text-left text-sm">
-        <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+        <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted">
           <tr>
             <th class="px-4 py-2.5">Período</th>
             <th class="px-4 py-2.5 text-right">Receitas</th>
@@ -61,36 +61,36 @@ function handleRowClick(item) {
             <th class="px-4 py-2.5 text-right">Mov.</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-100">
+        <tbody class="divide-y divide-line">
           <tr
             v-for="item in periods"
             :key="item.period"
             class="transition-colors"
             :class="[
-              item.transaction_count > 0 ? 'cursor-pointer hover:bg-slate-50' : 'opacity-50',
-              selectedPeriod === item.period ? 'bg-indigo-50 hover:bg-indigo-50' : ''
+              item.transaction_count > 0 ? 'cursor-pointer hover:bg-surface-2' : 'opacity-50',
+              selectedPeriod === item.period ? 'bg-accent-soft hover:bg-accent-soft' : ''
             ]"
             @click="handleRowClick(item)"
           >
-            <td class="px-4 py-2.5 font-medium text-slate-900">
+            <td class="px-4 py-2.5 font-medium text-ink">
               {{ formatPeriodDisplay(item.period) }}
             </td>
-            <td class="px-4 py-2.5 text-right text-emerald-600 font-medium">
+            <td class="px-4 py-2.5 text-right text-positive font-medium">
               {{ formatCents(item.income) }}
             </td>
-            <td class="px-4 py-2.5 text-right text-rose-600 font-medium">
+            <td class="px-4 py-2.5 text-right text-negative font-medium">
               {{ formatCents(item.expense) }}
             </td>
             <td
               class="px-4 py-2.5 text-right font-bold"
-              :class="item.net >= 0 ? 'text-slate-900' : 'text-rose-600'"
+              :class="item.net >= 0 ? 'text-ink' : 'text-negative'"
             >
               {{ formatCents(item.net) }}
             </td>
-            <td class="px-4 py-2.5 text-right text-slate-600">
+            <td class="px-4 py-2.5 text-right text-ink-2">
               {{ item.savings_rate !== null ? `${item.savings_rate}%` : '—' }}
             </td>
-            <td class="px-4 py-2.5 text-right text-xs text-slate-500">
+            <td class="px-4 py-2.5 text-right text-xs text-muted">
               {{ item.transaction_count }}
             </td>
           </tr>

@@ -2,8 +2,10 @@
 // Imports
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Chart, registerables } from 'chart.js';
+import { applyChartTheme, tokenColor } from '../../utils/chartTheme.js';
 
 Chart.register(...registerables);
+applyChartTheme(Chart);
 
 // Props
 const props = defineProps({
@@ -60,14 +62,14 @@ async function renderChart() {
         {
           label: 'Receitas',
           data: props.periods.map((p) => Number((p.income / 100).toFixed(2))),
-          backgroundColor: '#10B981',
+          backgroundColor: '#059669',
           borderRadius: 5,
           order: 1
         },
         {
           label: 'Despesas',
           data: props.periods.map((p) => Number((p.expense / 100).toFixed(2))),
-          backgroundColor: '#F43F5E',
+          backgroundColor: '#E11D48',
           borderRadius: 5,
           order: 2
         }
@@ -99,9 +101,9 @@ onBeforeUnmount(destroyChart);
 
 <template>
   <div class="h-80 relative">
-    <p v-if="periods.length === 0" class="text-sm text-slate-500 text-center pt-28">
+    <p v-if="periods.length === 0" class="text-sm text-muted text-center pt-28">
       Sem dados para este período.
     </p>
-    <canvas v-show="periods.length > 0" ref="canvasRef" />
+    <canvas role="img" aria-label="Gráfico de evolução por período" v-show="periods.length > 0" ref="canvasRef" />
   </div>
 </template>

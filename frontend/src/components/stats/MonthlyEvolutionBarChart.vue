@@ -2,8 +2,10 @@
 // Imports
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Chart, registerables } from 'chart.js';
+import { applyChartTheme, tokenColor } from '../../utils/chartTheme.js';
 
 Chart.register(...registerables);
+applyChartTheme(Chart);
 
 // Props
 const props = defineProps({
@@ -39,13 +41,13 @@ async function renderChart() {
         {
           label: 'Receitas',
           data: props.months.map((m) => Number((m.income / 100).toFixed(2))),
-          backgroundColor: '#10B981',
+          backgroundColor: '#059669',
           borderRadius: 6
         },
         {
           label: 'Despesas',
           data: props.months.map((m) => Number((m.expense / 100).toFixed(2))),
-          backgroundColor: '#F43F5E',
+          backgroundColor: '#E11D48',
           borderRadius: 6
         }
       ]
@@ -76,9 +78,9 @@ onBeforeUnmount(destroyChart);
 
 <template>
   <div class="h-72 relative">
-    <p v-if="months.length === 0" class="text-sm text-slate-500 text-center pt-24">
+    <p v-if="months.length === 0" class="text-sm text-muted text-center pt-24">
       Sem dados mensais para este período.
     </p>
-    <canvas v-show="months.length > 0" ref="canvasRef" />
+    <canvas role="img" aria-label="Gráfico de barras de receitas e despesas por mês" v-show="months.length > 0" ref="canvasRef" />
   </div>
 </template>

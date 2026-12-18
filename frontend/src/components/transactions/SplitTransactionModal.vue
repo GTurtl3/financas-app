@@ -1,5 +1,6 @@
 <script setup>
 // Imports
+import { useEscapeClose } from '../../composables/useEscapeClose.js';
 import { ref, watch } from 'vue';
 import { centsToEuroInput, formatCents, parseEurosToCents } from '../../utils/formatters.js';
 
@@ -10,6 +11,7 @@ const props = defineProps({
   people: { type: Array, default: () => [] }
 });
 const emit = defineEmits(['close', 'save']);
+useEscapeClose(() => props.open, () => emit('close'));
 
 // Variables
 const errorMessage = ref('');
@@ -84,23 +86,23 @@ watch(() => props.open, (isOpen) => {
 </script>
 
 <template>
-  <div v-if="open && transaction" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-    <div class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl space-y-4">
+  <div v-if="open && transaction" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" role="dialog" aria-modal="true">
+    <div class="w-full max-w-lg rounded-2xl bg-surface p-6 shadow-xl space-y-4">
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-lg font-bold text-slate-900">Dividir Movimento com Pessoas</h2>
-          <p class="text-xs text-slate-500 mt-0.5">
+          <h2 class="text-lg font-bold text-ink">Dividir Movimento com Pessoas</h2>
+          <p class="text-xs text-muted mt-0.5">
             {{ transaction.description }} · Total: <strong>{{ formatCents(Math.abs(transaction.amount)) }}</strong>
           </p>
         </div>
-        <button type="button" class="text-slate-400 hover:text-slate-600" @click="emit('close')">✕</button>
+        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" aria-label="Fechar" @click="emit('close')">✕</button>
       </div>
 
-      <div v-if="people.length === 0" class="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
+      <div v-if="people.length === 0" class="rounded-lg bg-warning-soft border border-warning-line p-3 text-xs text-warning-ink">
         Ainda não tens pessoas registadas. Cria primeiro uma pessoa na página "Pessoas & Dívidas".
       </div>
 
-      <div v-if="errorMessage" class="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
+      <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
         {{ errorMessage }}
       </div>
 
@@ -108,18 +110,18 @@ watch(() => props.open, (isOpen) => {
         <div class="flex items-center justify-between">
           <button
             type="button"
-            class="text-xs font-medium text-indigo-600 hover:underline"
+            class="text-xs font-medium text-accent hover:underline"
             @click="divideEquallyIncludingMe"
           >
             Dividir em partes iguais (incluindo a minha parte)
           </button>
-          <button type="button" class="text-xs font-medium text-emerald-600 hover:underline" @click="addSplitRow">
+          <button type="button" class="text-xs font-medium text-positive hover:underline" @click="addSplitRow">
             + Adicionar pessoa
           </button>
         </div>
 
         <div v-for="(row, idx) in splits" :key="idx" class="grid grid-cols-12 gap-2 items-center">
-          <select v-model="row.person_id" required class="col-span-5 rounded-lg border border-slate-300 px-2.5 py-2 text-sm bg-white">
+          <select v-model="row.person_id" required class="col-span-5 rounded-lg border border-line-strong px-2.5 py-2 text-sm bg-surface">
             <option v-for="p in people" :key="p.id" :value="p.id">{{ p.name }}</option>
           </select>
 
@@ -128,20 +130,20 @@ watch(() => props.open, (isOpen) => {
             type="text"
             required
             placeholder="Valor (€)"
-            class="col-span-3 rounded-lg border border-slate-300 px-2.5 py-2 text-sm"
+            class="col-span-3 rounded-lg border border-line-strong px-2.5 py-2 text-sm"
           />
 
           <input
             v-model="row.description"
             type="text"
             placeholder="Nota (opcional)"
-            class="col-span-3 rounded-lg border border-slate-300 px-2.5 py-2 text-sm"
+            class="col-span-3 rounded-lg border border-line-strong px-2.5 py-2 text-sm"
           />
 
           <button
             v-if="splits.length > 1"
             type="button"
-            class="col-span-1 text-rose-500 hover:text-rose-700 text-sm"
+            class="col-span-1 text-negative hover:text-negative text-sm"
             @click="removeSplitRow(idx)"
           >
             ✕
@@ -149,10 +151,10 @@ watch(() => props.open, (isOpen) => {
         </div>
 
         <div class="flex justify-end gap-2 pt-2">
-          <button type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-700" @click="emit('close')">
+          <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" @click="emit('close')">
             Cancelar
           </button>
-          <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
+          <button type="submit" class="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-hover">
             Guardar Divisão
           </button>
         </div>
