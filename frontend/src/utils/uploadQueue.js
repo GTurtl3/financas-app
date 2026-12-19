@@ -82,6 +82,44 @@ function resultsForChunk(chunk, response) {
     || { filename: file.name, ok: false, error: 'Sem resposta do servidor para este ficheiro.' });
 }
 
+export function normalizeUploadFileResults(results, phase) {
+  return [...(results || [])].map((result) => {
+    const values = result.summary || result.preview || {};
+    return {
+      filename: result.filename || '',
+      ok: Boolean(result.ok),
+      phase,
+      error: result.error || '',
+      movements: Number(values.totalMovements ?? values.totalParsed) || 0,
+      importedCount: Number(values.importedCount) || 0,
+      quarantinedCount: Number(values.quarantinedCount) || 0,
+      skippedAlreadyInQuarantine: Number(values.skippedAlreadyInQuarantine) || 0,
+      ignoredLinesInFile: Number(values.ignoredLinesInFile) || 0,
+      totalParsed: Number(values.totalParsed) || 0
+    };
+  });
+}
+
+function csvCell(value) {
+  const text = String(value ?? '');
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
+
+export function failedFilesCsv(results) {
+  const rows = [['filename', 'phase', 'error']];
+  for (const result of results || []) {
+    if (!result.ok) rows.push([result.filename, result.phase, result.error]);
+  }
+  return `\uFEFF${rows.map((row) => row.map(csvCell).join(';')).join('\n')}\n`;
+}
+
+export function uploadSummaryTone(summary) {
+  if (!summary?.ok_files && summary?.failed_files) return 'error';
+  if (summary?.failed_files) return 'warning';
+  return 'success';
+}
+
 // Main Logic
 export async function processUploadQueue(files, sendChunk, { onProgress } = {}) {
   const queue = [...(files || [])];

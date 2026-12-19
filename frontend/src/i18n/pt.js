@@ -1143,4 +1143,13 @@ export default {
   "falhados": "falhados",
   "ficheiro(s) falharam e ficaram selecionados": "ficheiro(s) falharam e ficaram selecionados",
   "Ver detalhe por ficheiro": "Ver detalhe por ficheiro",
+  "Importar válidos": "Importar válidos",
+  "Resultado por ficheiro": "Resultado por ficheiro",
+  "Exportar falhados (CSV)": "Exportar falhados (CSV)",
+  "Concluído": "Concluído",
+  "Falhou": "Falhou",
+  "Pré-visualização": "Pré-visualização",
+  "Importação": "Importação",
+  "Nenhum ficheiro foi importado.": "Nenhum ficheiro foi importado.",
+  "Importação parcial: alguns ficheiros falharam.": "Importação parcial: alguns ficheiros falharam.",
 };

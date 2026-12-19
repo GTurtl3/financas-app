@@ -3,8 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   chunkUploadFiles,
+  failedFilesCsv,
+  normalizeUploadFileResults,
   processUploadQueue,
-  summarizeUploadResults
+  summarizeUploadResults,
+  uploadSummaryTone
 } from '../../frontend/src/utils/uploadQueue.js';
 
 function fakeFiles(count, size = 1024) {
@@ -79,4 +82,32 @@ test('fila de upload: resumo agrega preview e importação', () => {
   assert.equal(summary.failed_files, 1);
   assert.equal(summary.totalMovements, 3);
   assert.equal(summary.importedCount, 2);
+});
+
+test('resultados por ficheiro: preview e importação ficam claros e exportáveis', () => {
+  const preview = normalizeUploadFileResults([
+    { filename: 'ok.pdf', ok: true, preview: { totalMovements: 2238 } },
+    { filename: 'descarga.pdf', ok: false, error: 'PDF não reconhecido' }
+  ], 'preview');
+  assert.deepEqual(preview.map(({ filename, ok, phase, movements }) => ({ filename, ok, phase, movements })), [
+    { filename: 'ok.pdf', ok: true, phase: 'preview', movements: 2238 },
+    { filename: 'descarga.pdf', ok: false, phase: 'preview', movements: 0 }
+  ]);
+
+  const imported = normalizeUploadFileResults([
+    { filename: 'ok.pdf', ok: true, summary: { importedCount: 10, quarantinedCount: 2, skippedAlreadyInQuarantine: 1, ignoredLinesInFile: 3, totalParsed: 16 } },
+    { filename: '=formula.csv', ok: false, error: 'erro "grave"' }
+  ], 'import');
+  assert.equal(imported[0].importedCount, 10);
+  assert.equal(imported[0].quarantinedCount, 2);
+  const csv = failedFilesCsv(imported);
+  assert.match(csv, /"filename";"phase";"error"/);
+  assert.match(csv, /"'=formula\.csv";"import";"erro ""grave"""/);
+  assert.doesNotMatch(csv, /ok\.pdf/);
+});
+
+test('resumo de importação: falha total não é sucesso e parcial é aviso', () => {
+  assert.equal(uploadSummaryTone({ ok_files: 0, failed_files: 2 }), 'error');
+  assert.equal(uploadSummaryTone({ ok_files: 1, failed_files: 1 }), 'warning');
+  assert.equal(uploadSummaryTone({ ok_files: 2, failed_files: 0 }), 'success');
 });

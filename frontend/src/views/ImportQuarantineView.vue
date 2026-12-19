@@ -159,6 +159,7 @@ onMounted(async () => {
       :uploading="uploading"
       :last-summary="lastSummary"
       @upload="handleUpload"
+      @clear-summary="lastSummary = null"
     />
 
     <section v-if="ruleSuggestions.length" class="rounded-xl border border-line bg-surface p-4" aria-labelledby="sugestoes-regras">
