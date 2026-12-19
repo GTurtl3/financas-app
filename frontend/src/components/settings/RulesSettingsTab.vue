@@ -120,7 +120,7 @@ async function handleApplyRetroactively() {
       <button
         type="button"
         :disabled="applying"
-        class="inline-flex items-center gap-1.5 rounded-lg bg-inkbtn px-3.5 py-2 text-xs font-medium text-inkbtn-ink hover:bg-inkbtn-hover disabled:opacity-50"
+        class="inline-flex items-center gap-1.5 rounded-lg bg-inkbtn px-3.5 py-2 text-xs font-medium text-inkbtn-ink hover:bg-inkbtn-hover"
         @click="handleApplyRetroactively"
       >
         <Play class="w-3.5 h-3.5" />

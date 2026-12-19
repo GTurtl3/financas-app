@@ -84,3 +84,20 @@ test('acessibilidade: linguagem visível, 44px, aria-live e reduced-motion', () 
   assert.match(style, /prefers-reduced-motion/);
   assert.match(style, /:focus-visible/);
 });
+
+test('acessibilidade: disabled legível, ajuda, atalhos e memória de escolhas', () => {
+  const style = fs.readFileSync(path.join(rootDir, 'frontend/src/style.css'), 'utf-8');
+  const bulk = fs.readFileSync(path.join(rootDir, 'frontend/src/components/transactions/TransactionBulkBar.vue'), 'utf-8');
+  const layout = fs.readFileSync(path.join(rootDir, 'frontend/src/components/layout/AppLayout.vue'), 'utf-8');
+  const help = fs.readFileSync(path.join(rootDir, 'frontend/src/components/layout/ShortcutHelp.vue'), 'utf-8');
+  assert.match(style, /--color-disabled-ink/);
+  assert.match(style, /button:disabled[\s\S]*opacity: 1 !important/);
+  assert.doesNotMatch(bulk, /disabled:opacity/);
+  assert.match(bulk, /Categorias frequentes/);
+  assert.match(bulk, /aria-describedby/);
+  assert.match(bulk, /Alt<\/kbd>\+<kbd>C/);
+  assert.match(layout, /Secções recentes/);
+  assert.match(layout, /onGlobalShortcut/);
+  assert.match(help, /role="dialog"/);
+  assert.match(help, /aria-modal="true"/);
+});

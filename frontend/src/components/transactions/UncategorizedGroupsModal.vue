@@ -202,7 +202,7 @@ watch(() => props.open, (isOpen) => {
                 <button
                   type="button"
                   :disabled="!group.selectedCategoryId || group.applying"
-                  class="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-ink hover:bg-primary-hover disabled:opacity-40"
+                  class="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-ink hover:bg-primary-hover"
                   @click="handleApplyGroup(group)"
                 >
                   <Check class="w-3.5 h-3.5" />
