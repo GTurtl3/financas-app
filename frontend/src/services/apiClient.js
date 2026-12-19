@@ -60,6 +60,11 @@ async function handleResponse(response) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const code = errorCodeOf(data);
+    // Sessão bloqueada por inatividade: o App mostra logo o ecrã do PIN
+    // em vez de deixar o erro perdido dentro da página atual.
+    if (code === 'SESSION_LOCKED' && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('financas:session-locked'));
+    }
     if (code === 'PIN_NOT_SET') throw pinNotSetError();
     const message = code === 'REAUTH_REQUIRED'
       ? t('É necessário confirmar com PIN para concluir esta operação.')

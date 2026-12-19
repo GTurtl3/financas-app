@@ -49,7 +49,11 @@ const authSessions = ref([]);
 const securityStatus = ref(null);
 const pairingCode = ref('');
 const newPin = ref('');
+const pinSet = ref(false);
 const autoLockMinutes = ref(15);
+const savedAutoLockMinutes = ref(0);
+const pinFeedback = ref('');
+const pinFeedbackError = ref(false);
 const errorMessage = ref('');
 const successMessage = ref('');
 
@@ -92,6 +96,12 @@ async function loadStructureData() {
 
 async function loadAuthTab() {
   authSessions.value = (await authService.sessions().catch(() => ({ sessions: [] }))).sessions;
+  const status = await authService.status().catch(() => null);
+  if (status) {
+    pinSet.value = Boolean(status.pin_set);
+    autoLockMinutes.value = Number(status.auto_lock_minutes) || 0;
+    savedAutoLockMinutes.value = autoLockMinutes.value;
+  }
 }
 async function generatePairingCode() {
   try {
@@ -108,14 +118,20 @@ async function savePin() {
   try {
     await authService.setPin(newPin.value, autoLockMinutes.value);
     newPin.value = '';
-    showSuccess(t('PIN guardado.'));
-  } catch (error) { showError(error.message); }
+    await loadAuthTab();
+    pinFeedbackError.value = false;
+    pinFeedback.value = autoLockMinutes.value > 0
+      ? t('PIN guardado. A sessão bloqueia após {0} minutos sem atividade.', [autoLockMinutes.value])
+      : t('PIN guardado. O bloqueio automático está desligado (0 minutos).');
+  } catch (error) { pinFeedbackError.value = true; pinFeedback.value = error.message; }
 }
 async function removePin() {
   try {
     await authService.removePin();
-    showSuccess(t('PIN removido.'));
-  } catch (error) { showError(error.message); }
+    await loadAuthTab();
+    pinFeedbackError.value = false;
+    pinFeedback.value = t('PIN removido.');
+  } catch (error) { pinFeedbackError.value = true; pinFeedback.value = error.message; }
 }
 async function loadBackupTab() {
   autoBackup.value = await backupService.getSettings().catch(() => null);
@@ -451,7 +467,14 @@ watch(() => route.query.tab, (nextTab) => {
             <button type="button" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface-2" @click="revokeAuthSession(session.id)">{{ t('Revogar') }}</button>
           </li>
         </ul>
-        <div class="mt-4 flex flex-wrap items-end gap-3">
+        <p class="mt-4 text-sm text-muted" role="status">
+          {{ pinSet
+            ? (savedAutoLockMinutes > 0
+              ? t('PIN definido. A sessão bloqueia após {0} minutos sem atividade na app.', [savedAutoLockMinutes])
+              : t('PIN definido. O bloqueio automático está desligado (0 minutos).'))
+            : t('Ainda não há PIN definido.') }}
+        </p>
+        <div class="mt-2 flex flex-wrap items-end gap-3">
           <div>
             <label for="new-pin" class="mb-1 block text-xs font-medium text-ink-2">{{ t('PIN de bloqueio (4 a 8 dígitos)') }}</label>
             <input id="new-pin" v-model="newPin" type="password" inputmode="numeric" autocomplete="new-password" class="min-h-[44px] w-40 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
@@ -460,9 +483,12 @@ watch(() => route.query.tab, (nextTab) => {
             <label for="auto-lock" class="mb-1 block text-xs font-medium text-ink-2">{{ t('Bloquear após (minutos, 0 = nunca)') }}</label>
             <input id="auto-lock" v-model.number="autoLockMinutes" type="number" min="0" max="1440" class="min-h-[44px] w-28 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
           </div>
-          <button type="button" :disabled="!newPin" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="savePin">{{ t('Guardar PIN') }}</button>
-          <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="removePin">{{ t('Remover PIN') }}</button>
+          <button type="button" :disabled="!pinSet && !newPin" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="savePin">{{ t('Guardar PIN') }}</button>
+          <button type="button" :disabled="!pinSet" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="removePin">{{ t('Remover PIN') }}</button>
         </div>
+        <p v-if="pinSet" class="mt-2 text-xs text-muted">{{ t('Para mudar só os minutos, deixa o PIN vazio e guarda. Para trocar o PIN, escreve o novo.') }}</p>
+        <p class="mt-2 text-xs text-muted">{{ t('O PIN bloqueia a sessão e a API neste dispositivo; não encripta a base de dados. Para encriptar os dados em disco, ativa o Cofre abaixo. Um PIN de 6 a 8 dígitos é mais seguro.') }}</p>
+        <p v-if="pinFeedback" class="mt-2 text-sm font-medium" :class="pinFeedbackError ? 'text-negative' : 'text-positive-strong'" :role="pinFeedbackError ? 'alert' : 'status'">{{ pinFeedback }}</p>
       </section>
 
       <VaultSettingsSection @success="showSuccess" @error="showError" />

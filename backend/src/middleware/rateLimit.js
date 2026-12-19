@@ -3,9 +3,10 @@
 // em rotas caras ou sensíveis (upload, restauro, auth futura), não escala.
 import { createHttpError } from '../utils/validation.js';
 
-export function createRateLimiter({ windowMs = 15 * 60 * 1000, max = 60, message } = {}) {
+export function createRateLimiter({ windowMs = 15 * 60 * 1000, max = 60, message, skip } = {}) {
   const hits = new Map();
   return function rateLimiter(req, res, next) {
+    if (skip && skip(req)) return next();
     const now = Date.now();
     const key = `${req.ip || req.socket?.remoteAddress || 'local'}:${req.baseUrl || ''}${req.path || ''}`;
     let entry = hits.get(key);

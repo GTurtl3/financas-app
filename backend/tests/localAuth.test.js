@@ -9,11 +9,11 @@ import { ensureInstanceSecret, createBootstrapCode } from '../src/auth/localAuth
 import { assertSafeBindConfiguration } from '../src/middleware/localAccessGuard.js';
 
 // Helper Methods
-async function startApp(t) {
+async function startApp(t, authOptions = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'financas-auth-'));
   const databasePath = path.join(dir, 'financas.sqlite');
   const secret = ensureInstanceSecret(databasePath);
-  const app = createApp({ auth: { databasePath, secret } });
+  const app = createApp({ auth: { databasePath, secret, ...authOptions } });
   const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   t.after(() => { server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
@@ -100,4 +100,81 @@ test('cookie Secure atrás de TLS (Tailscale) e AUTH_DISABLED fail-closed', asyn
   assert.match(boot.headers.get('set-cookie'), /Secure/);
   assert.throws(() => assertSafeBindConfiguration('0.0.0.0', 'x'.repeat(16), { authDisabled: true }));
   assert.doesNotThrow(() => assertSafeBindConfiguration('127.0.0.1', '', { authDisabled: true }));
+});
+
+test('auto-lock: status bloqueia após inatividade e minutos mudam sem reescrever PIN', async (t) => {
+  let clock = Date.now();
+  const { base, secret } = await startApp(t, { now: () => clock });
+  const boot = await fetch(`${base}/auth/bootstrap?code=${encodeURIComponent(createBootstrapCode(secret, clock))}`, { redirect: 'manual' });
+  const cookie = cookieFrom(boot);
+  const post = (pathName, body, ck = cookie) => fetch(`${base}${pathName}`, {
+    method: 'POST', headers: { cookie: ck, 'content-type': 'application/json' }, body: JSON.stringify(body)
+  });
+  const status = async (ck = cookie) => (await fetch(`${base}/api/auth/status`, { headers: { cookie: ck } })).json();
+
+  assert.equal((await post('/api/auth/pin', { pin: '1234', auto_lock_minutes: 2 })).status, 200);
+  assert.deepEqual(
+    (({ pin_set, auto_lock_minutes, locked }) => ({ pin_set, auto_lock_minutes, locked }))(await status()),
+    { pin_set: true, auto_lock_minutes: 2, locked: false }
+  );
+
+  // Sem nenhum outro pedido: o próprio status tem de refletir o bloqueio.
+  clock += 3 * 60 * 1000;
+  assert.equal((await status()).locked, true);
+  const blocked = await fetch(`${base}/api/modules`, { headers: { cookie } });
+  assert.equal(blocked.status, 423);
+  assert.equal((await blocked.json()).code, 'SESSION_LOCKED');
+
+  assert.equal((await post('/api/auth/unlock', { pin: '1234' })).status, 200);
+  // Mudar só os minutos: PIN vazio mantém o PIN atual.
+  assert.equal((await post('/api/auth/pin', { pin: '', auto_lock_minutes: 30 })).status, 200);
+  assert.equal((await status()).auto_lock_minutes, 30);
+  await post('/api/auth/lock', {});
+  assert.equal((await post('/api/auth/unlock', { pin: '1234' })).status, 200);
+
+  // Remover o PIN noutra sessão desbloqueia sessões presas.
+  await post('/api/auth/lock', {});
+  const boot2 = await fetch(`${base}/auth/bootstrap?code=${encodeURIComponent(createBootstrapCode(secret, clock))}`, { redirect: 'manual' });
+  const cookie2 = cookieFrom(boot2);
+  assert.equal((await fetch(`${base}/api/auth/pin`, { method: 'DELETE', headers: { cookie: cookie2 } })).status, 200);
+  const after = await status();
+  assert.equal(after.pin_set, false);
+  assert.equal(after.locked, false);
+});
+
+test('PIN: hash scrypt forte, upgrade de hash antigo e status fora do rate-limit', async (t) => {
+  const { base, secret, dir } = await startApp(t);
+  const boot = await fetch(`${base}/auth/bootstrap?code=${encodeURIComponent(createBootstrapCode(secret))}`, { redirect: 'manual' });
+  const cookie = cookieFrom(boot);
+  await fetch(`${base}/api/auth/pin`, {
+    method: 'POST', headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ pin: '123456', auto_lock_minutes: 2 })
+  });
+  const settings = JSON.parse(fs.readFileSync(path.join(dir, 'auth-settings.json'), 'utf-8'));
+  assert.equal(settings.pinScrypt.N, 32768);
+  assert.equal(fs.statSync(path.join(dir, 'auth-settings.json')).mode & 0o777, 0o600);
+  // Polling do frontend (30s) não pode bater no limite de 20/15min.
+  for (let i = 0; i < 25; i += 1) {
+    assert.equal((await fetch(`${base}/api/auth/status`, { headers: { cookie } })).status, 200);
+  }
+});
+
+test('PIN antigo (scrypt default) continua válido e é atualizado', async (t) => {
+  const crypto = await import('node:crypto');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'financas-pin-legacy-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const databasePath = path.join(dir, 'financas.sqlite');
+  const salt = crypto.randomBytes(16);
+  fs.writeFileSync(path.join(dir, 'auth-settings.json'), JSON.stringify({
+    pinSalt: salt.toString('base64'),
+    pinHash: crypto.scryptSync('4321', salt, 32).toString('base64'),
+    autoLockMinutes: 2
+  }));
+  const { createLocalAuth } = await import('../src/auth/localAuth.js');
+  const auth = createLocalAuth({ databasePath });
+  assert.equal(auth.verifyPin('0000'), false);
+  assert.equal(auth.verifyPin('4321'), true);
+  const upgraded = JSON.parse(fs.readFileSync(path.join(dir, 'auth-settings.json'), 'utf-8'));
+  assert.equal(upgraded.pinScrypt.N, 32768);
+  assert.equal(auth.verifyPin('4321'), true);
 });

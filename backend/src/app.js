@@ -67,7 +67,12 @@ function configureMiddleware(app, auth) {
   }));
   app.use(cors({ origin: origins, credentials: true }));
   app.use(express.json({ limit: '1mb' }));
-  const authLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 20 });
+  // O GET /auth/status fica fora: o frontend verifica-o periodicamente
+  // para mostrar o ecrã de bloqueio por inatividade.
+  const authLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000, max: 20,
+    skip: (req) => req.method === 'GET' && req.path === '/status'
+  });
   app.use('/api/auth', authLimiter);
   app.use('/api/v1/auth', authLimiter);
   app.use('/auth/bootstrap', authLimiter);
