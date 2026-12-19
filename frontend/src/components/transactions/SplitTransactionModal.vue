@@ -2,7 +2,7 @@
 // Imports
 import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
-import { useEscapeClose } from '../../composables/useEscapeClose.js';
+import { useModalFocus } from '../../composables/useModalFocus.js';
 import { ref, watch } from 'vue';
 import { centsToEuroInput, formatCents, parseEurosToCents } from '../../utils/formatters.js';
 
@@ -13,7 +13,7 @@ const props = defineProps({
   people: { type: Array, default: () => [] }
 });
 const emit = defineEmits(['close', 'save']);
-useEscapeClose(() => props.open, () => emit('close'));
+const { dialogRef, titleId } = useModalFocus(() => props.open && Boolean(props.transaction), () => emit('close'));
 
 // Variables
 const errorMessage = ref('');
@@ -88,11 +88,11 @@ watch(() => props.open, (isOpen) => {
 </script>
 
 <template>
-  <div v-if="open && transaction" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" role="dialog" aria-modal="true">
-    <div class="w-full max-w-lg rounded-2xl bg-surface p-6 shadow-xl space-y-4">
+  <div v-if="open && transaction" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" ref="dialogRef" tabindex="-1" role="dialog" aria-modal="true" :aria-labelledby="titleId">
+    <div class="w-full max-w-lg rounded-2xl bg-surface p-6 shadow-xl max-h-[90dvh] overflow-y-auto space-y-4">
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-lg font-bold text-ink">{{ t('Dividir Movimento com Pessoas') }}</h2>
+          <h2 class="text-lg font-bold text-ink" :id="titleId">{{ t('Dividir Movimento com Pessoas') }}</h2>
           <p class="text-xs text-muted mt-0.5">
             {{ transaction.description }} {{ t('· Total:') }} <strong>{{ formatCents(Math.abs(transaction.amount)) }}</strong>
           </p>

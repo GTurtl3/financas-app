@@ -135,7 +135,7 @@ Telemóvel: guia passo a passo em [`docs/telemovel.md`](docs/telemovel.md).
   acrescenta uma segunda forma de desencriptar noutro computador.
 - Backup automático agendável (intervalo configurável, mantém 10, corre com
   o servidor ligado), encriptado da mesma forma, tal como o pré-restauro.
-- **Kit de Recuperação** exportável/importável no Centro de Manutenção:
+- **Kit de Recuperação** exportável/importável no Mais → Sistema:
   guarda-o fora deste computador — sem a chave ou a passphrase, o backup não
   é recuperável. Não copies a pasta de dados inteira para cloud sem
   encriptação (a chave iria junto).
@@ -348,7 +348,7 @@ API_TOKEN='o-teu-token-longo' npm run dev
 
 Antes de atualizar uma instalação com dados reais:
 
-1. Faz **backup da base de dados** (Centro de Manutenção na app, ou copia
+1. Faz **backup da base de dados** (Mais → Sistema na app, ou copia
    `data/financas.sqlite` com a app parada).
 2. Verifica o estado do clone:
 

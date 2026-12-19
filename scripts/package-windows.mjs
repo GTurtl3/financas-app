@@ -4,9 +4,20 @@
 // NOTA Smart App Control: node.exe oficial é assinado, mas o módulo nativo
 // better-sqlite3 (.node) não é — o SAC pode bloqueá-lo. Ver
 // docs/instalador-windows.md. Docker continua a via garantida.
+//
+// Segurança: cópia por allowlist + denylist (scripts/packaging-guard.mjs) e
+// scan final. Se .env/BD/WAL/SHM/backups/backup.key/instance.secret/
+// auth-settings.json/Cofre/extratos entrarem no bundle, o packaging falha e
+// o bundle é apagado — nunca fica um zip contaminado pronto a distribuir.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  assertBundleClean,
+  copyAllowlisted,
+  isAllowedBackendRel,
+  isAllowedFrontendDistRel
+} from './packaging-guard.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'dist-windows', 'FinancasApp');
@@ -15,19 +26,48 @@ if (!fs.existsSync(path.join(dist, 'index.html'))) {
   console.error('frontend/dist em falta: corre `npm run build` primeiro.');
   process.exit(1);
 }
+if (!fs.existsSync(path.join(root, 'backend', 'node_modules'))) {
+  console.error('backend/node_modules em falta: corre `npm ci --prefix backend` primeiro.');
+  process.exit(1);
+}
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 
-// Backend (código + dependências de produção já instaladas)
-fs.cpSync(path.join(root, 'backend'), path.join(out, 'backend'), {
-  recursive: true,
-  filter: (src) => !src.includes(`${path.sep}tests${path.sep}`) && !src.endsWith('.sqlite')
-});
-fs.cpSync(dist, path.join(out, 'frontend-dist'), { recursive: true });
+function reportExcluded(label, result) {
+  // Só nomes, nunca conteúdo. Lista limitada para não inundar o log.
+  const shown = result.excludedForbidden.slice(0, 20);
+  for (const item of shown) {
+    console.warn(`[packaging] excluído (${label}): ${item.path} — ${item.reason}`);
+  }
+  if (result.excludedForbidden.length > shown.length) {
+    console.warn(`[packaging] … e mais ${result.excludedForbidden.length - shown.length} ficheiros proibidos excluídos (${label}).`);
+  }
+}
 
-// Runtime Node atual (no CI Windows é o node.exe oficial assinado)
+// Backend (código + dependências de produção já instaladas), por allowlist:
+// server.js, package*.json, scripts/bootstrap-url.mjs, src/** (código) e
+// node_modules/** (sem .bin). Testes, .env*, dados e segredos ficam de fora.
+const backendResult = copyAllowlisted({
+  from: path.join(root, 'backend'),
+  to: path.join(out, 'backend'),
+  allow: isAllowedBackendRel,
+  prefix: 'backend'
+});
+reportExcluded('backend', backendResult);
+
+// Frontend compilado: só assets web (html/js/css/imagens/manifest).
+const distResult = copyAllowlisted({
+  from: dist,
+  to: path.join(out, 'frontend-dist'),
+  allow: isAllowedFrontendDistRel,
+  prefix: 'frontend-dist'
+});
+reportExcluded('frontend-dist', distResult);
+
+// Runtime Node atual (no CI Windows é o node.exe oficial assinado) + licença.
 const nodeName = process.platform === 'win32' ? 'node.exe' : 'node';
 fs.copyFileSync(process.execPath, path.join(out, nodeName));
+fs.copyFileSync(path.join(root, 'LICENSE'), path.join(out, 'LICENSE'));
 
 // Launcher: BD em %APPDATA%\FinancasApp (sobrevive a updates/desinstalação),
 // servidor só em loopback, abre o browser.
@@ -60,4 +100,21 @@ fs.writeFileSync(path.join(out, 'LEIA-ME.txt'), [
   '(README, secção Docker) — não desligues o Smart App Control.',
   ''
 ].join('\r\n'));
-console.log(`Bundle criado em ${out}`);
+
+// Scan final: qualquer segredo/dado no bundle aborta e apaga a saída.
+try {
+  assertBundleClean(out, {
+    topLevel: new Set(['backend', 'frontend-dist', nodeName, 'Financas.bat', 'LEIA-ME.txt', 'LICENSE']),
+    required: ['backend/server.js', 'backend/scripts/bootstrap-url.mjs', 'frontend-dist/index.html', nodeName, 'Financas.bat']
+  });
+} catch (error) {
+  fs.rmSync(out, { recursive: true, force: true });
+  console.error(error.message);
+  console.error('[packaging] Bundle apagado. Corrige a origem e volta a empacotar.');
+  process.exit(1);
+}
+console.log(
+  `Bundle criado em ${out} ` +
+  `(backend: ${backendResult.copied.length} ficheiros, frontend-dist: ${distResult.copied.length}; ` +
+  `proibidos excluídos: ${backendResult.excludedForbidden.length + distResult.excludedForbidden.length}; scan final limpo)`
+);

@@ -2,7 +2,7 @@
 // Imports
 import { useI18n } from '../i18n/index.js';
 const { t, intlLocale } = useI18n();
-import { onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { UploadCloud, Sparkles, Sliders, ShieldCheck, Download } from 'lucide-vue-next';
 import { accountService } from '../services/accountService.js';
@@ -21,12 +21,16 @@ import TagsSettingsTab from '../components/settings/TagsSettingsTab.vue';
 import AccountsSettingsTab from '../components/settings/AccountsSettingsTab.vue';
 import LanguageSwitcher from '../components/layout/LanguageSwitcher.vue';
 
+// --- Public API ---
+const props = defineProps({
+  section: { type: String, default: 'system' }
+});
+
 // Variables
 const route = useRoute();
 const router = useRouter();
-const ALLOWED_TABS = ['IMPORT', 'CLEANUP', 'STRUCTURE', 'BACKUP'];
-
-const activeTab = ref(ALLOWED_TABS.includes(route.query.tab) ? route.query.tab : 'IMPORT');
+const ALLOWED_TABS = computed(() => props.section === 'organize' ? ['IMPORT', 'CLEANUP', 'STRUCTURE'] : ['BACKUP']);
+const activeTab = ref(ALLOWED_TABS.value.includes(route.query.tab) ? route.query.tab : ALLOWED_TABS.value[0]);
 const structureSubTab = ref('RULES'); // 'RULES' | 'TAGS' | 'CATEGORIES' | 'ACCOUNTS'
 
 const accounts = ref([]);
@@ -183,7 +187,7 @@ async function handleImportKit() {
 // Lifecycle
 onMounted(() => { loadStructureData(); loadBackupTab(); loadAuthTab(); });
 watch(() => route.query.tab, (nextTab) => {
-  if (ALLOWED_TABS.includes(nextTab)) {
+  if (ALLOWED_TABS.value.includes(nextTab)) {
     activeTab.value = nextTab;
   }
 });
@@ -192,16 +196,16 @@ watch(() => route.query.tab, (nextTab) => {
 <template>
   <div class="space-y-6">
     <div>
-      <h1 class="text-2xl font-bold text-ink">{{ t('Centro de Manutenção') }}</h1>
+      <h1 class="text-2xl font-bold text-ink">{{ props.section === 'organize' ? t('Organizar') : t('Sistema') }}</h1>
       <div class="flex items-center gap-3">
         <span class="text-sm font-medium text-ink-2">{{ t('Idioma') }}</span>
         <LanguageSwitcher />
       </div>
-      <p class="text-sm text-muted">{{ t('Importação, limpeza automática, estrutura (Categorias, Tags, Regras 2.0, Contas) e Backup') }}</p>
+      <p class="text-sm text-muted">{{ props.section === 'organize' ? t('Importa extratos, revê duplicados e trata do que falta categorizar.') : t('Backup, segurança, sessões e recuperação da base de dados local.') }}</p>
     </div>
 
     <!-- 4 Separadores Principais -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+    <div v-if="props.section === 'organize'" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
       <button
         type="button"
         class="min-h-[44px] px-3 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors"

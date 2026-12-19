@@ -4,7 +4,7 @@ import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
-import { Settings, CalendarClock } from 'lucide-vue-next';
+import { Plus } from 'lucide-vue-next';
 import AppSidebar from './AppSidebar.vue';
 import LanguageSwitcher from './LanguageSwitcher.vue';
 import MobileBottomNav from './MobileBottomNav.vue';
@@ -22,7 +22,6 @@ import { tagService } from '../../services/tagService.js';
 // Variables
 const route = useRoute();
 const router = useRouter();
-const recentRoutes = ref([]);
 const quarantineCount = ref(0);
 const showQuickAddModal = ref(false);
 const quickAccounts = ref([]);
@@ -74,18 +73,6 @@ async function handleSaveQuickTransaction({ payload }) {
 function isTypingTarget(target) {
   return target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable);
 }
-function rememberRoute(path) {
-  const item = navItems.find((nav) => nav.to === path);
-  if (!item) return;
-  recentRoutes.value = [item, ...recentRoutes.value.filter((nav) => nav.to !== path)].slice(0, 3);
-  try { localStorage.setItem('financas-recent-routes', JSON.stringify(recentRoutes.value.map((nav) => nav.to))); } catch { /* opcional */ }
-}
-function loadRecentRoutes() {
-  try {
-    const paths = JSON.parse(localStorage.getItem('financas-recent-routes') || '[]');
-    recentRoutes.value = paths.map((path) => navItems.find((nav) => nav.to === path)).filter(Boolean).slice(0, 3);
-  } catch { recentRoutes.value = []; }
-}
 function onGlobalShortcut(event) {
   if (isTypingTarget(event.target)) return;
   if (event.key === '?' && !event.altKey && !event.ctrlKey && !event.metaKey) {
@@ -102,8 +89,6 @@ function onGlobalShortcut(event) {
 // Lifecycle
 onMounted(() => {
   refreshQuarantineCount();
-  loadRecentRoutes();
-  rememberRoute(route.path);
   window.addEventListener('quarantine-updated', refreshQuarantineCount);
   window.addEventListener('keydown', onGlobalShortcut);
 });
@@ -114,7 +99,7 @@ onUnmounted(() => {
   clearTimeout(quickToastTimer);
 });
 
-watch(() => route.fullPath, () => { refreshQuarantineCount(); rememberRoute(route.path); });
+watch(() => route.fullPath, refreshQuarantineCount);
 watch(() => route.meta?.title, (title) => { document.title = `${t(title || 'FinançasApp')} · ${t('Finanças Pessoais')}`; }, { immediate: true });
 </script>
 
@@ -129,36 +114,23 @@ watch(() => route.meta?.title, (title) => { document.title = `${t(title || 'Fina
       <div class="flex items-center">
       <LanguageSwitcher />
       <ShortcutHelp />
-      <RouterLink
-        to="/planeamento"
-        :aria-label="t('Planeamento')"
-        class="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-ink-2 hover:bg-surface-2"
+      <button
+        type="button"
+        :aria-label="t('Novo movimento rápido')"
+        class="flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-primary text-primary-ink"
+        @click="openQuickAdd"
       >
-        <CalendarClock class="h-5 w-5" aria-hidden="true" />
-      </RouterLink>
-      <RouterLink
-        to="/manutencao"
-        :aria-label="t('Centro de Manutenção')"
-        class="relative flex min-h-11 min-w-11 items-center justify-center rounded-lg text-ink-2 hover:bg-surface-2"
-      >
-        <Settings class="h-5 w-5" aria-hidden="true" />
-        <span
-          v-if="quarantineCount > 0"
-          class="absolute right-1.5 top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-warning-solid px-1 text-xs font-bold text-warning-solid-ink"
-          :aria-label="t('{0} movimentos em quarentena', [quarantineCount])"
-        >
-          {{ quarantineCount }}
-        </span>
-      </RouterLink>
+        <Plus class="h-5 w-5" aria-hidden="true" />
+      </button>
       </div>
     </header>
 
     <!-- Sidebar em ecrãs grandes -->
-    <AppSidebar :quarantine-count="quarantineCount" />
+    <AppSidebar :quarantine-count="quarantineCount" @quick-add="openQuickAdd" />
 
     <!-- Conteúdo principal -->
     <main id="conteudo" tabindex="-1" class="min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 lg:p-8 lg:pb-8">
-      <div class="mx-auto max-w-7xl">
+      <div class="mx-auto max-w-6xl">
         <div
           v-if="quickToast"
           role="status"
@@ -174,7 +146,7 @@ watch(() => route.meta?.title, (title) => { document.title = `${t(title || 'Fina
 
     <AccessibilityPanel />
     <!-- Barra inferior em ecrãs pequenos -->
-    <MobileBottomNav @quick-add="openQuickAdd" />
+    <MobileBottomNav :quarantine-count="quarantineCount" />
 
     <!-- Modal rápido do botão '+' -->
     <TransactionFormModal

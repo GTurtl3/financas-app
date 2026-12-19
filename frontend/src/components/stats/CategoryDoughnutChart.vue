@@ -70,9 +70,18 @@ onBeforeUnmount(destroyChart);
 </script>
 
 <template>
+  <div>
   <div class="h-72 relative">
     <p v-if="categories.length === 0" class="text-sm text-muted text-center pt-24">
 {{ t('Sem despesas registadas para este período.') }} </p>
     <canvas role="img" :aria-label="t('Gráfico circular de despesas por categoria')" v-show="categories.length > 0" ref="canvasRef" />
+  </div>
+  <details v-if="categories.length" class="mt-2">
+    <summary class="cursor-pointer py-2 text-sm font-medium text-ink">{{ t('Ver dados em tabela') }}</summary>
+    <table class="w-full text-left text-sm">
+      <thead><tr><th class="py-2 pr-3">{{ t('Categoria') }}</th><th class="py-2 text-right">{{ t('Valor') }}</th></tr></thead>
+      <tbody><tr v-for="c in categories" :key="c.category_name" class="border-t border-line"><td class="py-2 pr-3">{{ c.category_name }}</td><td class="py-2 text-right tabular-nums">{{ formatEuroTooltip(c.total_amount / 100) }}</td></tr></tbody>
+    </table>
+  </details>
   </div>
 </template>

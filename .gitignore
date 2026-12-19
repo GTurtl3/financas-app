@@ -1,40 +1,71 @@
-# Dependências e Variáveis de Ambiente
-node_modules/
-.env
-.env.local
-!.env.example
+# Segredos e dados pessoais: padrões ** apanham qualquer profundidade.
+# Ordem importa (último padrão que casa decide):
+#   1) pastas de dados em qualquer profundidade;
+#   2) negação para código-fonte em src/ (ex.: frontend/src/components/imports/
+#      é código, não extratos — uma regra solta "imports/" escondia-o);
+#   3) ficheiros de segredo/dados, que voltam a bloquear mesmo dentro de src/.
 
-# Bases de Dados SQLite Locais (Privacidade)
-# Ancorado à raiz: uma regra "data/" sem barra apanharia também pastas de código.
-*.db
-*.sqlite
-*.sqlite3
-*.sqlite-wal
-*.sqlite-shm
-*.sqlite.enc
-backup.key
-financas-kit-recuperacao.json
-/data/
+# 1) Pastas de dados/runtime
+**/data/**
+**/uploads/**
+**/backups/**
+**/imports/**
 
-# Extratos Bancários e Ficheiros Importados (Privacidade)
-# Ancorado à raiz: "imports/" sem barra escondia frontend/src/components/imports/
-# (código-fonte) do Git. Extratos soltos continuam bloqueados pelas extensões.
-*.csv
-*.xlsx
-*.xls
-/uploads/
-/imports/
+# 2) Código-fonte nunca é dado pessoal só pelo nome da pasta
+!**/src/**/data/**
+!**/src/**/uploads/**
+!**/src/**/backups/**
+!**/src/**/imports/**
+!frontend/src/components/imports/**
 
-# Builds e Logs
+# 3) Segredos (qualquer profundidade)
+**/.env
+**/.env.*
+!**/.env.example
+**/backup.key
+**/instance.secret
+**/auth-settings.json
+**/financas-kit-recuperacao.json
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+
+# Bases de dados SQLite + WAL/SHM/journal + Cofre + backups encriptados
+**/*.sqlite
+**/*.sqlite3
+**/*.sqlite-wal
+**/*.sqlite-shm
+**/*.sqlite-journal
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.db-journal
+**/*.sqlite.enc
+**/*.enc
+**/*.vault
+**/*.vault.prev
+**/*.pre-vault.bak
+
+# Extratos bancários (formatos de importação da app; PDF incluído de propósito:
+# extrato Santander é PDF e o repo não tem PDFs legítimos — force-add se um dia houver)
+**/*.csv
+**/*.tsv
+**/*.xls
+**/*.xlsx
+**/*.ofx
+**/*.qfx
+**/*.qif
+**/*.mt940
+**/*.sta
+**/*.pdf
+
+# Dependências, builds e logs
+**/node_modules/
 dist/
 build/
 logs/
-*.log
+**/*.log
 .DS_Store
 frontend/public/icons/*.png
 dist-windows/
-instance.secret
-auth-settings.json
-*.vault
-*.vault.prev
-*.pre-vault.bak

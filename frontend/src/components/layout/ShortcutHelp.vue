@@ -1,34 +1,27 @@
 <script setup>
 // Imports
-import { nextTick, ref } from 'vue';
+import { ref } from 'vue';
 import { CircleHelp, X } from 'lucide-vue-next';
 import { useI18n } from '../../i18n/index.js';
+import { useModalFocus } from '../../composables/useModalFocus.js';
 const { t } = useI18n();
 
 // Variables
 const open = ref(false);
-const closeButton = ref(null);
-const openButton = ref(null);
+const { dialogRef, titleId } = useModalFocus(() => open.value, () => { open.value = false; });
 
 // Helper Methods
-async function show() {
-  open.value = true;
-  await nextTick();
-  closeButton.value?.focus();
-}
-function hide() {
-  open.value = false;
-  openButton.value?.focus();
-}
+function show() { open.value = true; }
+function hide() { open.value = false; }
 </script>
 
 <template>
   <button
-    ref="openButton"
     type="button"
     class="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium text-current hover:bg-surface-2"
     :aria-label="t('Ajuda e atalhos de teclado')"
     aria-haspopup="dialog"
+    :aria-expanded="open"
     @click="show"
   >
     <CircleHelp class="h-5 w-5" aria-hidden="true" />
@@ -37,18 +30,19 @@ function hide() {
 
   <div v-if="open" class="fixed inset-0 z-[70] flex items-end justify-center bg-overlay/60 p-3 sm:items-center" @click.self="hide">
     <section
+      ref="dialogRef"
+      tabindex="-1"
       role="dialog"
       aria-modal="true"
-      :aria-label="t('Ajuda e atalhos de teclado')"
+      :aria-labelledby="titleId"
       class="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-surface p-5 text-ink shadow-xl"
-      @keydown.esc="hide"
     >
       <div class="flex items-start justify-between gap-4">
         <div>
-          <h2 class="text-lg font-bold">{{ t('Ajuda e atalhos de teclado') }}</h2>
+          <h2 :id="titleId" class="text-lg font-bold">{{ t('Ajuda e atalhos de teclado') }}</h2>
           <p class="mt-1 text-sm text-muted">{{ t('Os atalhos funcionam fora de campos de texto.') }}</p>
         </div>
-        <button ref="closeButton" type="button" class="btn-icon" :aria-label="t('Fechar ajuda')" @click="hide">
+        <button type="button" class="btn-icon" :aria-label="t('Fechar ajuda')" @click="hide">
           <X class="h-5 w-5" aria-hidden="true" />
         </button>
       </div>

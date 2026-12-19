@@ -33,15 +33,16 @@ async function removeGoal(goal) {
   try { await goalService.delete(goal.id); await load(); } catch (error) { errorMessage.value = error.message; }
 }
 onMounted(load);
+import PageHeader from '../components/layout/PageHeader.vue';
+import ErrorSummary from '../components/layout/ErrorSummary.vue';
 </script>
 <template>
   <div class="space-y-6">
-    <div>
-      <h1 class="text-2xl font-bold text-ink">{{ t('Objetivos de poupança') }}</h1>
-      <p class="text-sm text-muted">{{ t('Metas com prazo, contribuições, progresso e previsão ao ritmo atual.') }}</p>
-    </div>
-    <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative" role="alert">{{ errorMessage }}</div>
-    <form class="rounded-xl border border-line bg-surface p-5 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end" @submit.prevent="addGoal">
+    <PageHeader :title="t('Objetivos de poupança')" :description="t('Metas com prazo, contribuições, progresso e previsão ao ritmo atual.')" />
+    <ErrorSummary :message="errorMessage" />
+    <details class="rounded-xl border border-line bg-surface px-5 py-2">
+      <summary class="cursor-pointer py-2 font-semibold text-ink">{{ t('Criar objetivo') }}</summary>
+      <form class="grid pb-4 pt-2 grid-cols-1 sm:grid-cols-5 gap-3 items-end" @submit.prevent="addGoal">
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2 sm:col-span-2">{{ t('Nome') }} <input v-model="form.name" required type="text" :placeholder="t('Ex.: Fundo de emergência')" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
       </label>
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Meta (€)') }} <input v-model="form.targetEuros" required type="text" inputmode="decimal" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
@@ -55,6 +56,7 @@ onMounted(load);
       </label>
       <button type="submit" class="min-h-10 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink">{{ t('Criar objetivo') }}</button>
     </form>
+    </details>
     <section v-for="goal in goals" :key="goal.id" class="rounded-xl border border-line bg-surface p-5 space-y-3" :aria-label="t('Objetivo {0}', [goal.name])">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>

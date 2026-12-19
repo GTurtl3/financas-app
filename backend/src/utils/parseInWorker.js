@@ -15,6 +15,9 @@ function runWorker({ mode, fileBuffer, originalName, mapping }) {
   const { parseTimeoutMs } = importLimits();
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./importParseWorker.js', import.meta.url), {
+      // Sem herdar execArgv do processo pai (--watch/--input-type/etc.
+      // partem o arranque do worker); o ficheiro é ESM por package.json.
+      execArgv: [],
       workerData: { mode, buffer: fileBuffer, originalName, mapping },
       resourceLimits: { maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 64 }
     });

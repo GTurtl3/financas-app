@@ -1,26 +1,70 @@
+# Contexto Docker: segredos/dados nunca entram, em qualquer profundidade (**).
+# Ordem importa (último padrão que casa decide), como no .gitignore:
+#   1) pastas de dados; 2) negação para código em src/ (components/imports é
+#   código e o build precisa dele); 3) segredos/dados outra vez por cima.
+# Sem negação para .env.example: o build não precisa dele e COPY backend/
+# levá-lo-ia para a imagem.
+
 .git
 .github
+.clinerules
 **/node_modules
 frontend/dist
-data
-uploads
-imports
-backups
-*.db
-*.sqlite
-*.sqlite3
-*.csv
-*.xlsx
-*.xls
-.env
-.env.*
-!.env.example
-.clinerules
-*.sqlite.enc
-backup.key
-financas-kit-recuperacao.json
-instance.secret
-auth-settings.json
-*.vault
-*.vault.prev
-*.pre-vault.bak
+dist-windows
+backend/tests
+**/*.log
+.DS_Store
+
+# 1) Pastas de dados/runtime
+**/data/**
+**/uploads/**
+**/backups/**
+**/imports/**
+
+# 2) Código-fonte em src/ não é dado pessoal
+!**/src/**/data/**
+!**/src/**/uploads/**
+!**/src/**/backups/**
+!**/src/**/imports/**
+!frontend/src/components/imports/
+!frontend/src/components/imports/**
+
+# 3) Segredos (qualquer profundidade, sem exceções)
+**/.env
+**/.env.*
+**/backup.key
+**/instance.secret
+**/auth-settings.json
+**/financas-kit-recuperacao.json
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+
+# Bases de dados SQLite + WAL/SHM/journal + Cofre + backups encriptados
+**/*.sqlite
+**/*.sqlite3
+**/*.sqlite-wal
+**/*.sqlite-shm
+**/*.sqlite-journal
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.db-journal
+**/*.sqlite.enc
+**/*.enc
+**/*.vault
+**/*.vault.prev
+**/*.pre-vault.bak
+
+# Extratos bancários (formatos de importação da app)
+**/*.csv
+**/*.tsv
+**/*.xls
+**/*.xlsx
+**/*.ofx
+**/*.qfx
+**/*.qif
+**/*.mt940
+**/*.sta
+**/*.pdf

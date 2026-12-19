@@ -36,11 +36,14 @@ import InternalTransferModal from '../components/transactions/InternalTransferMo
 import SplitTransactionModal from '../components/transactions/SplitTransactionModal.vue';
 import LinkTransactionsModal from '../components/transactions/LinkTransactionsModal.vue';
 import UncategorizedGroupsModal from '../components/transactions/UncategorizedGroupsModal.vue';
+import PageHeader from '../components/layout/PageHeader.vue';
+import ErrorSummary from '../components/layout/ErrorSummary.vue';
 
 // Variables
 const route = useRoute();
 const transactions = ref([]);
 const totalCount = ref(0);
+const filteredSummary = ref({ income: 0, expense: 0, net: 0 });
 const accounts = ref([]);
 const categories = ref([]);
 const people = ref([]);
@@ -197,6 +200,7 @@ async function loadTransactions(clear = false) {
     const res = await transactionService.getAll(buildApiFilters());
     transactions.value = res.items;
     totalCount.value = res.total;
+    filteredSummary.value = res.summary || { income: 0, expense: 0, net: 0 };
   } catch (error) {
     errorMessage.value = error.message;
   } finally {
@@ -492,7 +496,7 @@ onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
           @click="handleAutoOrganizeAll"
         >
           <Sparkles class="w-4 h-4 text-primary-bright" />
-          {{ autoOrganizing ? 'A organizar...' : 'Auto-Organizar Tudo' }}
+          {{ autoOrganizing ? t('A organizar...') : t('Auto-Organizar Tudo') }}
         </button>
 
         <button
@@ -510,7 +514,7 @@ onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
           @click="handleAutoLinkTransfers"
         >
           <Wand2 class="w-4 h-4" />
-          {{ autoLinking ? 'A procurar pares...' : t('Auto-ligar Transferências') }}
+          {{ autoLinking ? t('A procurar pares...') : t('Auto-ligar Transferências') }}
         </button>
 
         <button
@@ -542,6 +546,11 @@ onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
       @apply="applyFilters"
       @reset="resetFilters"
     />
+    <section class="grid grid-cols-3 gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-center sm:text-left" :aria-label="t('Totais dos movimentos filtrados')">
+      <div><p class="text-xs text-muted">{{ t('Receitas') }}</p><p class="font-bold tabular-nums text-positive">{{ formatCents(filteredSummary.income) }}</p></div>
+      <div><p class="text-xs text-muted">{{ t('Despesas') }}</p><p class="font-bold tabular-nums text-negative">{{ formatCents(filteredSummary.expense) }}</p></div>
+      <div><p class="text-xs text-muted">{{ t('Balanço Líquido') }}</p><p class="font-bold tabular-nums" :class="filteredSummary.net >= 0 ? 'text-positive' : 'text-negative'">{{ formatCents(filteredSummary.net) }}</p></div>
+    </section>
     <div class="flex flex-wrap items-center gap-2 text-sm">
       <label>{{ t('Por página') }}
         <select v-model.number="pagination.limit" class="min-h-11 rounded-lg border border-line-strong bg-surface px-2" @change="applyFilters">
@@ -578,9 +587,7 @@ onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
       <button v-if="lastBulkBatchId" type="button" class="min-h-11 rounded-lg border border-positive-line bg-surface px-3 font-medium text-ink" @click="undoBulk">{{ t('Desfazer lote') }}</button>
     </div>
 
-    <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative" role="alert">
-      {{ errorMessage }}
-    </div>
+    <ErrorSummary :message="errorMessage" />
 
     <!-- Cartões em ecrãs pequenos -->
     <div class="space-y-3 md:hidden">
@@ -601,7 +608,7 @@ onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
         @delete="handleDeleteTransaction"
       />
       <div class="flex items-center justify-between text-xs text-ink-2">
-        <span>{{ transactions.length }} de {{ totalCount }} movimentos</span>
+        <span>{{ t('{0} de {1} movimentos', [transactions.length, totalCount]) }}</span>
         <div class="flex gap-2">
           <button
             type="button"
@@ -763,7 +770,7 @@ onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
       </div>
 
       <div class="px-4 py-3 border-t border-line flex items-center justify-between text-xs text-ink-2">
-        <span>{{ t('A mostrar') }} {{ transactions.length }} de {{ totalCount }} movimentos</span>
+        <span>{{ t('A mostrar {0} de {1} movimentos', [transactions.length, totalCount]) }}</span>
         <div class="flex gap-2">
           <button
             type="button"

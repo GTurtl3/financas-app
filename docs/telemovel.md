@@ -52,12 +52,11 @@ Isto serve `https://o-meu-pc.tail1234.ts.net` → `localhost:3001`, visível
 `tailscale serve --https=443 off`.
 
 ### 4. Instalar a PWA no telemóvel
-1. No PC, abre a app pelo launcher/instalador e vai a Centro de
-   Manutenção → Backup & Segurança Local → **Gerar código de
+1. No PC, abre a app pelo launcher/instalador e vai a Mais → Sistema → Backup & Segurança Local → **Gerar código de
    emparelhamento** (válido 2 minutos, uso único).
 2. Abre `https://o-meu-pc.tail1234.ts.net` no browser do telemóvel e
    escreve o código. A sessão fica guardada num cookie HttpOnly; podes
-   revogá-la a qualquer momento no Centro de Manutenção.
+   revogá-la a qualquer momento no Mais → Sistema.
 3. **Android/Chrome:** menu ⋮ → "Instalar app" / "Adicionar ao ecrã principal".
 4. **iOS/Safari:** Partilhar → "Adicionar ao ecrã principal".
 

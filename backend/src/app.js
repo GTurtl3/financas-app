@@ -1,5 +1,6 @@
 // Imports
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
@@ -9,11 +10,11 @@ import accountRoutes from './routes/accountRoutes.js';
 import categoryRoutes from './routes/categoryRoutes.js';
 import ruleRoutes from './routes/ruleRoutes.js';
 import transactionRoutes from './routes/transactionRoutes.js';
-import importRoutes from './routes/importRoutes.js';
+import { createImportRouter } from './routes/importRoutes.js';
 import personRoutes from './routes/personRoutes.js';
 import debtRoutes from './routes/debtRoutes.js';
 import statsRoutes from './routes/statsRoutes.js';
-import backupRoutes from './routes/backupRoutes.js';
+import { createBackupRouter } from './routes/backupRoutes.js';
 import auditRoutes from './routes/auditRoutes.js';
 import insightsRoutes from './routes/insightsRoutes.js';
 import automationRoutes from './routes/automationRoutes.js';
@@ -53,6 +54,12 @@ function configureMiddleware(app, auth) {
   const origins = extraOrigin ? [allowedOrigin, extraOrigin] : [allowedOrigin];
   if (process.env.TRUST_PROXY === 'loopback') app.set('trust proxy', 'loopback');
   app.use(helmet());
+  app.use((req, res, next) => {
+    req.requestId = crypto.randomUUID();
+    res.setHeader('X-Request-Id', req.requestId);
+    if (req.path.startsWith('/api')) res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   app.use(createLocalAccessGuard({
     configuredOrigin: origins,
     apiToken: process.env.API_TOKEN || '',
@@ -95,7 +102,7 @@ function configureMiddleware(app, auth) {
             res.statusCode = 500;
             res.setHeader('Content-Type', 'application/json');
             return originalEnd(JSON.stringify({
-              error: `Falha ao persistir o Cofre: ${error.message}`
+              error: 'A alteração ficou em memória, mas a persistência do Cofre está pendente. Não repitas a operação; verifica o disco e tenta guardar outra vez.'
             }));
           }
         }
@@ -109,14 +116,20 @@ function configureMiddleware(app, auth) {
   app.use(`/api/${API_VERSION}/security`, securityRouter);
 }
 
-const routersByName = {
-  healthRoutes, accountRoutes, categoryRoutes, ruleRoutes, transactionRoutes,
-  importRoutes, personRoutes, debtRoutes, statsRoutes, backupRoutes,
-  auditRoutes, insightsRoutes, automationRoutes, tagRoutes, planningRoutes,
-  budgetRoutes, netWorthRoutes, goalRoutes, investmentRoutes, loanRoutes, reportRoutes
-};
+// Backup/importação são factories: backup precisa do auth para o
+// step-up (requireRecentAuth) das operações sensíveis.
+function routersByName(auth) {
+  return {
+    healthRoutes, accountRoutes, categoryRoutes, ruleRoutes, transactionRoutes,
+    importRoutes: createImportRouter(), personRoutes, debtRoutes, statsRoutes,
+    backupRoutes: createBackupRouter(auth),
+    auditRoutes, insightsRoutes, automationRoutes, tagRoutes, planningRoutes,
+    budgetRoutes, netWorthRoutes, goalRoutes, investmentRoutes, loanRoutes, reportRoutes
+  };
+}
 
-function registerRoutes(app) {
+function registerRoutes(app, auth) {
+  const routers = routersByName(auth);
   // Rotas atuais em /api/* e alias versionado /api/v1/* (mesmos routers),
   // para o agente e clientes futuros terem um contrato estável.
   for (const prefix of ['/api', `/api/${API_VERSION}`]) {
@@ -126,7 +139,7 @@ function registerRoutes(app) {
     for (const mod of modules) {
       if (!mod.enabled) continue;
       for (const route of mod.routes) {
-        app.use(`${prefix}${route.mount}`, routersByName[route.router]);
+        app.use(`${prefix}${route.mount}`, routers[route.router]);
       }
     }
   }
@@ -174,10 +187,12 @@ function registerErrorHandlers(app) {
   });
 
   app.use((err, req, res, next) => {
-    console.error('[Erro API]:', err.message);
-    res.status(err.status || 500).json({
-      error: databaseErrorMessage(err) || err.message || 'Erro interno do servidor.',
-      ...(err.code ? { code: err.code } : {})
+    const status = err.status || 500;
+    console.error(`[Erro API ${req.requestId || '-'}]:`, err.message);
+    res.status(status).json({
+      error: databaseErrorMessage(err) || (status < 500 ? err.message : 'Erro interno do servidor.'),
+      request_id: req.requestId || null,
+      ...(status < 500 && err.code ? { code: err.code } : {})
     });
   });
 }
@@ -193,7 +208,7 @@ export function createApp(options = {}) {
   });
   app.locals.auth = auth;
   configureMiddleware(app, auth);
-  registerRoutes(app);
+  registerRoutes(app, auth);
   registerStaticFrontend(app);
   registerErrorHandlers(app);
   return app;

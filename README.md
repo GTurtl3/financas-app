@@ -134,7 +134,7 @@ Phone: step-by-step guide in [`docs/phone.md`](docs/phone.md).
   `BACKUP_PASSPHRASE`) adds a second way to decrypt on another computer.
 - Schedulable automatic backup (configurable interval, keeps 10, runs while
   the server is on), encrypted the same way, as is the pre-restore backup.
-- **Recovery Kit** export/import in the Maintenance Centre: keep it off this
+- **Recovery Kit** export/import in the More → System: keep it off this
   computer — without the key or passphrase, a backup cannot be recovered.
   Do not copy the whole data folder to unencrypted cloud storage (the key
   would go with it).
@@ -146,7 +146,7 @@ Phone: step-by-step guide in [`docs/phone.md`](docs/phone.md).
   atomically on every change. Enabling migrates the current DB with a
   verified pre-Vault backup (`.pre-vault.bak`, removed after the first
   successful unlock). Disable/export-to-plain are available in the
-  Maintenance Centre with credential + typed confirmation. Backups stay
+  More → System with credential + typed confirmation. Backups stay
   encrypted separately and restore works in Vault mode.
 - Local audit log and undo for transaction deletion.
 
@@ -350,7 +350,7 @@ API_TOKEN='your-long-token' npm run dev
 
 Before updating an install with real data:
 
-1. **Back up the database** (Maintenance Center in the app, or copy
+1. **Back up the database** (More → System in the app, or copy
    `data/financas.sqlite` with the app stopped).
 2. Check the clone's state:
 

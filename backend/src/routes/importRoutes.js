@@ -6,9 +6,9 @@ import * as importController from '../controllers/importController.js';
 import { createHttpError } from '../utils/validation.js';
 import { createRateLimiter } from '../middleware/rateLimit.js';
 import { importLimits } from '../utils/importSecurity.js';
+import { sensitiveOperations } from '../middleware/idempotency.js';
 
 // Variables
-const router = Router();
 const MAX_FILE_SIZE_BYTES = importLimits().maxFileBytes;
 const ALLOWED_EXTENSIONS = ['.csv', '.tsv', '.txt', '.xls', '.xlsx', '.ofx', '.qfx', '.qif', '.mt940', '.sta', '.pdf'];
 
@@ -48,21 +48,26 @@ function handleStatementUpload(req, res, next) {
   });
 }
 
-// Routes
-const uploadLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 120 });
-const previewLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 120 });
-router.post('/upload', uploadLimiter, handleStatementUpload, importController.uploadStatement);
-router.post('/preview', previewLimiter, handleStatementUpload, importController.previewStatement);
-router.post('/upload-batch', uploadLimiter, handleStatementUpload, importController.uploadBatch);
-router.post('/preview-batch', previewLimiter, handleStatementUpload, importController.previewBatch);
-router.get('/profiles', importController.getProfiles);
-router.post('/profiles', importController.createProfile);
-router.delete('/profiles/:id', importController.removeProfile);
-router.get('/rule-suggestions', importController.getRuleSuggestions);
-router.get('/quarantine', importController.getQuarantine);
-router.get('/quarantine/count', importController.getQuarantineCount);
-router.post('/quarantine/bulk-resolve', importController.bulkResolve);
-router.post('/quarantine/bulk-undo', importController.bulkUndo);
-router.post('/quarantine/:id/resolve', importController.resolveItem);
+// --- Public API ---
+export function createImportRouter() {
+  const router = Router();
+  const uploadLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 120 });
+  // Upload/batch passam pelo mutex+cache de idempotência (Idempotency-Key);
+  // preview é só leitura e fica de fora.
+  const previewLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 120 });
+  router.post('/upload', uploadLimiter, handleStatementUpload, sensitiveOperations.middleware('imports.upload'), importController.uploadStatement);
+  router.post('/preview', previewLimiter, handleStatementUpload, importController.previewStatement);
+  router.post('/upload-batch', uploadLimiter, handleStatementUpload, sensitiveOperations.middleware('imports.upload-batch'), importController.uploadBatch);
+  router.post('/preview-batch', previewLimiter, handleStatementUpload, importController.previewBatch);
+  router.get('/profiles', importController.getProfiles);
+  router.post('/profiles', importController.createProfile);
+  router.delete('/profiles/:id', importController.removeProfile);
+  router.get('/rule-suggestions', importController.getRuleSuggestions);
+  router.get('/quarantine', importController.getQuarantine);
+  router.get('/quarantine/count', importController.getQuarantineCount);
+  router.post('/quarantine/bulk-resolve', importController.bulkResolve);
+  router.post('/quarantine/bulk-undo', importController.bulkUndo);
+  router.post('/quarantine/:id/resolve', importController.resolveItem);
 
-export default router;
+  return router;
+}

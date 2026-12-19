@@ -29,15 +29,16 @@ async function remove(loan) {
   try { await loanService.delete(loan.id); await load(); } catch (e) { errorMessage.value = e.message; }
 }
 onMounted(load);
+import PageHeader from '../components/layout/PageHeader.vue';
+import ErrorSummary from '../components/layout/ErrorSummary.vue';
 </script>
 <template>
   <div class="space-y-6">
-    <div>
-      <h1 class="text-2xl font-bold text-ink">{{ t('Empréstimos e créditos') }}</h1>
-      <p class="text-sm text-muted">{{ t('Amortização com prestação constante, custo total e saldo em dívida.') }}</p>
-    </div>
-    <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative" role="alert">{{ errorMessage }}</div>
-    <form class="rounded-xl border border-line bg-surface p-5 grid grid-cols-1 sm:grid-cols-6 gap-3 items-end" @submit.prevent="addLoan">
+    <PageHeader :title="t('Empréstimos e créditos')" :description="t('Amortização com prestação constante, custo total e saldo em dívida.')" />
+    <ErrorSummary :message="errorMessage" />
+    <details class="rounded-xl border border-line bg-surface px-5 py-2">
+      <summary class="cursor-pointer py-2 font-semibold text-ink">{{ t('Adicionar crédito') }}</summary>
+      <form class="grid pb-4 pt-2 grid-cols-1 sm:grid-cols-6 gap-3 items-end" @submit.prevent="addLoan">
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2 sm:col-span-2">{{ t('Nome') }} <input v-model="form.name" required type="text" :placeholder="t('Ex.: Crédito automóvel')" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Capital (€)') }} <input v-model="form.principalEuros" required type="text" inputmode="decimal" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Taxa anual (%)') }} <input v-model="form.ratePercent" required type="text" inputmode="decimal" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
@@ -45,6 +46,7 @@ onMounted(load);
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Início') }} <input v-model="form.startDate" required type="date" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
       <button type="submit" class="min-h-10 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink">{{ t('Adicionar crédito') }}</button>
     </form>
+    </details>
     <section v-for="loan in loans" :key="loan.id" class="rounded-xl border border-line bg-surface p-5 space-y-3" :aria-label="t('Crédito {0}', [loan.name])">
       <div class="flex flex-wrap justify-between gap-3">
         <div>

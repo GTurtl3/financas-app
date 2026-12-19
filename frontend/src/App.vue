@@ -4,6 +4,7 @@ import { onMounted, ref } from 'vue';
 import { RouterView } from 'vue-router';
 import AppLayout from './components/layout/AppLayout.vue';
 import LanguageSwitcher from './components/layout/LanguageSwitcher.vue';
+import ReauthModal from './components/layout/ReauthModal.vue';
 import { authService } from './services/authService.js';
 import { vaultService } from './services/vaultService.js';
 import { useI18n } from './i18n/index.js';
@@ -70,6 +71,7 @@ onMounted(checkStatus);
 </script>
 
 <template>
+  <ReauthModal />
   <AppLayout v-if="ready && authenticated && !locked && !vaultLocked">
     <RouterView />
   </AppLayout>
@@ -101,7 +103,7 @@ onMounted(checkStatus);
     </form>
     <form v-else class="space-y-3" @submit.prevent="handlePair">
       <p class="text-sm text-muted">
-        {{ t('Este dispositivo ainda não está emparelhado. No computador, corre outra vez o instalador/launcher (abre um link válido 60 segundos); com Docker, esse link está nos logs do contentor. Para o telemóvel, gera um código no Centro de Manutenção e escreve-o aqui (válido 2 minutos).') }}
+        {{ t('Este dispositivo ainda não está emparelhado. No computador, corre outra vez o instalador/launcher (abre um link válido 60 segundos); com Docker, esse link está nos logs do contentor. Para o telemóvel, gera um código em Mais → Sistema e escreve-o aqui (válido 2 minutos).') }}
       </p>
       <label class="block text-sm font-medium text-ink" for="pair-code">{{ t('Código de emparelhamento') }}</label>
       <input id="pair-code" v-model="pairCode" type="text" autocomplete="one-time-code" autocapitalize="characters"

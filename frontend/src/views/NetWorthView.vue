@@ -53,15 +53,14 @@ async function snapshot() {
 }
 
 onMounted(load);
+import PageHeader from '../components/layout/PageHeader.vue';
+import ErrorSummary from '../components/layout/ErrorSummary.vue';
 </script>
 
 <template>
   <div class="space-y-6">
-    <div>
-      <h1 class="text-2xl font-bold text-ink">{{ t('Património líquido') }}</h1>
-      <p class="text-sm text-muted">{{ t('Contas + bens + investimentos − passivos − dívidas, com evolução no tempo.') }}</p>
-    </div>
-    <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative" role="alert">{{ errorMessage }}</div>
+    <PageHeader :title="t('Património líquido')" :description="t('Contas + bens + investimentos − passivos − dívidas, com evolução no tempo.')" />
+    <ErrorSummary :message="errorMessage" />
 
     <section class="grid grid-cols-2 lg:grid-cols-3 gap-3" :aria-label="t('Resumo do património')">
       <div v-for="card in cards" :key="card.label" class="rounded-xl border border-line bg-surface p-4">

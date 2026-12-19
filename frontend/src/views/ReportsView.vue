@@ -38,14 +38,13 @@ onMounted(async () => {
   subscriptions.value = await reportService.subscriptionsCost().catch(() => null);
   await runSimulation();
 });
+import PageHeader from '../components/layout/PageHeader.vue';
+import ErrorSummary from '../components/layout/ErrorSummary.vue';
 </script>
 <template>
   <div class="space-y-6">
-    <div>
-      <h1 class="text-2xl font-bold text-ink">{{ t('Relatórios e simuladores') }}</h1>
-      <p class="text-sm text-muted">{{ t('Relatório mensal/anual, export CSV, resumo tipo IRS e simulações locais.') }}</p>
-    </div>
-    <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative" role="alert">{{ errorMessage }}</div>
+    <PageHeader :title="t('Relatórios e simuladores')" :description="t('Relatório mensal/anual, export CSV, resumo tipo IRS e simulações locais.')" />
+    <ErrorSummary :message="errorMessage" />
     <section class="rounded-xl border border-line bg-surface p-5 space-y-4" aria-labelledby="relatorio-title">
       <div class="flex flex-wrap gap-3 items-end">
         <h2 id="relatorio-title" class="text-base font-semibold text-ink mr-auto">{{ t('Relatório') }}</h2>
@@ -57,7 +56,7 @@ onMounted(async () => {
       </div>
       <div v-if="report" class="space-y-3">
         <p class="text-sm text-ink">
-          <strong>{{ report.period }}</strong> {{ t('· receitas') }} {{ formatCents(report.income_cents) }} {{ t('· despesas') }} {{ formatCents(report.expenses_cents) }} {{ t('· saldo') }} {{ formatSignedCents(report.net_cents) }} {{ t('· taxa de poupança') }} {{ report.savings_rate_percent }}% · {{ report.transactions_count }} movimentos
+          <strong>{{ report.period }}</strong> {{ t('· receitas') }} {{ formatCents(report.income_cents) }} {{ t('· despesas') }} {{ formatCents(report.expenses_cents) }} {{ t('· saldo') }} {{ formatSignedCents(report.net_cents) }} {{ t('· taxa de poupança') }} {{ report.savings_rate_percent }}% · {{ t('{0} movimentos', [report.transactions_count]) }}
         </p>
         <div class="overflow-x-auto">
           <table class="w-full text-sm">

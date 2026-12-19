@@ -9,11 +9,14 @@ export function requireNonEmptyString(value, fieldName) {
   if (typeof value !== 'string' || value.trim().length === 0) {
     throw createHttpError(400, `O campo "${fieldName}" é obrigatório.`);
   }
+  if (value.trim().length > 2000) {
+    throw createHttpError(400, `O campo "${fieldName}" é demasiado longo.`);
+  }
   return value.trim();
 }
 
 export function requireInteger(value, fieldName) {
-  if (!Number.isInteger(value)) {
+  if (!Number.isSafeInteger(value) || Math.abs(value) > 900000000000000) {
     throw createHttpError(400, `O campo "${fieldName}" deve ser um número inteiro (cêntimos).`);
   }
   return value;
@@ -31,6 +34,11 @@ export function requireValidDate(value, fieldName) {
   const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
   if (typeof value !== 'string' || !dateRegex.test(value)) {
     throw createHttpError(400, `O campo "${fieldName}" deve estar no formato YYYY-MM-DD.`);
+  }
+  const [year, month, day] = value.split('-').map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) {
+    throw createHttpError(400, `O campo "${fieldName}" não é uma data real.`);
   }
   return value;
 }

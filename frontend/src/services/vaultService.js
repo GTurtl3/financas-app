@@ -1,21 +1,21 @@
 // Imports
-import { apiClient } from './apiClient.js';
+import { apiClient, fetchWithReauth, newIdempotencyKey } from './apiClient.js';
 import { t } from '../i18n/index.js';
 
 // --- Public API ---
 export const vaultService = {
   status: () => apiClient.get('/vault/status'),
-  prepare: () => apiClient.post('/vault/prepare', {}),
-  enable: (payload) => apiClient.post('/vault/enable', payload),
-  unlock: (payload) => apiClient.post('/vault/unlock', payload),
-  lock: () => apiClient.post('/vault/lock', {}),
-  disable: (payload) => apiClient.post('/vault/disable', payload),
-  changePassphrase: (payload) => apiClient.post('/vault/change-passphrase', payload),
-  deletePreVaultBackup: (payload) => apiClient.post('/vault/delete-pre-vault-backup', payload),
+  prepare: () => apiClient.post('/vault/prepare', {}, { idempotencyKey: true }),
+  enable: (payload) => apiClient.post('/vault/enable', payload, { idempotencyKey: true }),
+  unlock: (payload) => apiClient.post('/vault/unlock', payload, { idempotencyKey: true }),
+  lock: () => apiClient.post('/vault/lock', {}, { idempotencyKey: true }),
+  disable: (payload) => apiClient.post('/vault/disable', payload, { idempotencyKey: true }),
+  changePassphrase: (payload) => apiClient.post('/vault/change-passphrase', payload, { idempotencyKey: true }),
+  deletePreVaultBackup: (payload) => apiClient.post('/vault/delete-pre-vault-backup', payload, { idempotencyKey: true }),
   async exportPlain(payload) {
-    const response = await fetch('/api/vault/export-plain', {
+    const response = await fetchWithReauth('/api/vault/export-plain', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': newIdempotencyKey() },
       body: JSON.stringify(payload)
     });
     if (!response.ok) {

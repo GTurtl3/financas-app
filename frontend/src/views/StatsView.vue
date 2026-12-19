@@ -158,10 +158,15 @@ onMounted(async () => {
 insightsService.getInsights().then((data) => { insights.value = data; }).catch(() => {});
   await loadAllStats(true);
 });
+import PageHeader from '../components/layout/PageHeader.vue';
+import ErrorSummary from '../components/layout/ErrorSummary.vue';
 </script>
 
 <template>
   <div class="space-y-6">
+    <PageHeader :title="t('Análise')" :description="t('Como o dinheiro entra, sai e muda ao longo do tempo.')" />
+    <details v-if="insights && (insights.price_rises.length || insights.anomalies.length || insights.person_costs.length)" class="rounded-xl border border-line bg-surface px-4 py-2">
+      <summary class="cursor-pointer py-2 font-semibold text-ink">{{ t('Insights') }}</summary>
     <section v-if="insights && (insights.price_rises.length || insights.anomalies.length || insights.person_costs.length)" class="rounded-xl border border-line bg-surface p-4" aria-labelledby="insights-titulo">
       <h2 id="insights-titulo" class="text-lg font-semibold text-ink">{{ t('Insights') }}</h2>
       <ul v-if="insights.price_rises.length" class="mt-2 space-y-1 text-sm text-ink">
@@ -189,17 +194,10 @@ insightsService.getInsights().then((data) => { insights.value = data; }).catch((
         <span class="text-muted"> {{ t('— exportação local genérica, não é documento fiscal oficial.') }}</span>
       </p>
     </section>
+    </details>
 
     <!-- Cabeçalho e Alternadores -->
     <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
-      <div>
-        <h1 class="text-2xl font-bold text-ink">{{ t('Estatísticas') }}</h1>
-        <p class="text-sm text-muted">
-          {{ filters.mode === 'REAL_COST'
-            ? t('Modo Custo Real: desconta partes devidas por terceiros, acertos de dívida e reembolsos.')
-            : t('Modo Fluxo de Caixa: mostra todas as entradas e saídas reais das contas (exceto transferências internas).') }}
-        </p>
-      </div>
 
       <div class="flex flex-wrap items-center gap-3">
         <!-- Vista Temporal -->
@@ -289,9 +287,7 @@ insightsService.getInsights().then((data) => { insights.value = data; }).catch((
       </div>
     </div>
 
-    <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative" role="alert">
-      {{ errorMessage }}
-    </div>
+    <ErrorSummary :message="errorMessage" />
 
     <div v-if="loading" class="text-sm text-muted">{{ t('A calcular estatísticas...') }}</div>
 

@@ -1,28 +1,20 @@
 <script setup>
-// Imports
+// --- Imports ---
 import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
 import { RouterLink, useRoute } from 'vue-router';
-import { Home, ArrowLeftRight, Users, BarChart3, Plus } from 'lucide-vue-next';
+import { navItems } from './navItems.js';
 
-// Emits
-const emit = defineEmits(['quick-add']);
+// --- Public API ---
+defineProps({ quarantineCount: { type: Number, default: 0 } });
 
-// Variables
+// --- Variables ---
 const route = useRoute();
+const morePaths = ['/mais', '/pessoas', '/planeamento', '/patrimonio', '/objetivos', '/investimentos', '/creditos', '/relatorios', '/manutencao'];
 
-const leftItems = [
-  { to: '/', label: 'Início', icon: Home },
-  { to: '/movimentos', label: 'Movimentos', icon: ArrowLeftRight }
-];
-
-const rightItems = [
-  { to: '/pessoas', label: 'Perfis', icon: Users },
-  { to: '/estatisticas', label: 'Análise', icon: BarChart3 }
-];
-
-// Helper Methods
+// --- Helper Methods ---
 function isActive(path) {
+  if (path === '/mais') return morePaths.includes(route.path);
   return route.path === path;
 }
 </script>
@@ -30,40 +22,24 @@ function isActive(path) {
 <template>
   <nav
     :aria-label="t('Navegação principal')"
-    class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface border-t border-line px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_10px_rgba(15,23,42,0.06)]"
+    class="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_10px_rgba(15,23,42,0.06)] lg:hidden"
   >
-    <div class="flex items-center justify-around h-16 max-w-lg mx-auto">
+    <div class="mx-auto flex h-16 max-w-lg items-stretch">
       <RouterLink
-        v-for="item in leftItems"
+        v-for="item in navItems"
         :key="item.to"
         :to="item.to"
         :aria-current="isActive(item.to) ? 'page' : undefined"
-        class="flex-1 min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-xs font-semibold transition-colors"
-        :class="isActive(item.to) ? 'text-positive' : 'text-muted'"
+        class="relative flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-semibold"
+        :class="isActive(item.to) ? 'text-positive-strong' : 'text-muted'"
       >
-        <component :is="item.icon" class="w-5 h-5" aria-hidden="true" />
+        <component :is="item.icon" class="h-5 w-5" aria-hidden="true" />
         <span>{{ t(item.label) }}</span>
-      </RouterLink>
-
-      <button
-        type="button"
-        :aria-label="t('Novo movimento rápido')"
-        class="mx-2 -mt-5 w-14 h-14 rounded-full bg-primary text-primary-ink shadow-lg flex items-center justify-center hover:bg-primary-hover active:scale-95 transition-transform shrink-0"
-        @click="emit('quick-add')"
-      >
-        <Plus class="w-6 h-6" aria-hidden="true" />
-      </button>
-
-      <RouterLink
-        v-for="item in rightItems"
-        :key="item.to"
-        :to="item.to"
-        :aria-current="isActive(item.to) ? 'page' : undefined"
-        class="flex-1 min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-xs font-semibold transition-colors"
-        :class="isActive(item.to) ? 'text-positive' : 'text-muted'"
-      >
-        <component :is="item.icon" class="w-5 h-5" aria-hidden="true" />
-        <span>{{ t(item.label) }}</span>
+        <span
+          v-if="item.showQuarantineBadge && quarantineCount > 0"
+          class="absolute right-2 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-warning-solid px-1 text-xs font-bold text-warning-solid-ink"
+          :aria-label="t('{0} movimentos em quarentena', [quarantineCount])"
+        >{{ quarantineCount }}</span>
       </RouterLink>
     </div>
   </nav>

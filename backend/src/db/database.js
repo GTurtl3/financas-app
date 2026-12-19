@@ -355,6 +355,23 @@ export function validateDatabaseBuffer(buffer) {
         throw new Error('A base de dados não tem a estrutura esperada da app.');
       }
     }
+    const unexpected = db.prepare(
+      "SELECT name FROM sqlite_master WHERE type IN ('trigger', 'view') AND name NOT LIKE 'sqlite_%'"
+    ).all();
+    if (unexpected.length) throw new Error('A base de dados contém triggers/views inesperados.');
+    const requiredColumns = {
+      accounts: ['id', 'name', 'type'],
+      transactions: ['id', 'account_id', 'date', 'amount', 'description', 'type']
+    };
+    for (const [table, columns] of Object.entries(requiredColumns)) {
+      const present = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((r) => r.name));
+      if (columns.some((column) => !present.has(column))) {
+        throw new Error('A base de dados não tem as colunas esperadas da app.');
+      }
+    }
+    if (db.pragma('foreign_key_check').length) {
+      throw new Error('A base de dados tem referências quebradas.');
+    }
     return {
       accounts: db.prepare('SELECT COUNT(*) AS n FROM accounts').get().n,
       transactions: db.prepare('SELECT COUNT(*) AS n FROM transactions').get().n
