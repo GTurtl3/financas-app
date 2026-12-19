@@ -22,9 +22,19 @@ const loading = ref(false);
 const saving = ref(false);
 const errorMessage = ref('');
 const candidates = ref([]);
+const searchTerm = ref('');
+const page = ref(1);
+const pageSize = 100;
+const lastBatch = ref(null);
+const filteredCandidates = computed(() => {
+  const term = searchTerm.value.trim().toLowerCase();
+  if (!term) return candidates.value;
+  return candidates.value.filter((c) => `${c.name} ${c.sampleDescription}`.toLowerCase().includes(term));
+});
+const pageCount = computed(() => Math.max(1, Math.ceil(filteredCandidates.value.length / pageSize)));
 const { sortKey, sortDir, toggleSort, sortedRows: sortedCandidates } = useSortable({
   key: 'discover-profiles',
-  rows: candidates,
+  rows: filteredCandidates,
   columns: {
     name: {}, type: {}, count: { defaultDir: 'desc' },
     totalAmount: { defaultDir: 'desc' }, sampleDescription: {}
@@ -32,6 +42,9 @@ const { sortKey, sortDir, toggleSort, sortedRows: sortedCandidates } = useSortab
   defaultSort: { key: 'count', dir: 'desc' }
 });
 
+const pagedCandidates = computed(() =>
+  sortedCandidates.value.slice((page.value - 1) * pageSize, page.value * pageSize)
+);
 const selectedItems = computed(() =>
   candidates.value
     .filter((c) => c.selected && c.name.trim())
@@ -54,6 +67,9 @@ function selectOnlyPeople() {
 function selectAll() {
   candidates.value.forEach((c) => { c.selected = true; });
 }
+function selectFiltered() {
+  filteredCandidates.value.forEach((c) => { c.selected = true; });
+}
 
 function clearAll() {
   candidates.value.forEach((c) => { c.selected = false; });
@@ -65,6 +81,8 @@ async function loadCandidates() {
   try {
     const res = await personService.discover();
     candidates.value = res.candidates.map(decorateCandidate);
+    page.value = 1;
+    lastBatch.value = null;
   } catch (error) {
     errorMessage.value = error.message;
   } finally {
@@ -80,7 +98,8 @@ async function handleCreateSelected() {
 
   try {
     const res = await personService.bulkCreate(selectedItems.value);
-    emit('created', res.createdCount);
+    lastBatch.value = res;
+    candidates.value = candidates.value.filter((c) => !c.selected);
   } catch (error) {
     errorMessage.value = error.message;
   } finally {
@@ -88,7 +107,26 @@ async function handleCreateSelected() {
   }
 }
 
+async function undoLastBatch() {
+  if (!lastBatch.value?.batch_id) return;
+  saving.value = true;
+  try {
+    await personService.bulkUndo(lastBatch.value.batch_id);
+    lastBatch.value = null;
+    await loadCandidates();
+  } catch (error) {
+    errorMessage.value = error.message;
+  } finally {
+    saving.value = false;
+  }
+}
+function finish() {
+  if (lastBatch.value) emit('created', lastBatch.value.createdCount);
+  else emit('close');
+}
+
 // Lifecycle
+watch(searchTerm, () => { page.value = 1; });
 watch(() => props.open, (isOpen) => {
   if (isOpen) loadCandidates();
 });
@@ -119,11 +157,14 @@ watch(() => props.open, (isOpen) => {
         <span class="text-ink-2">
 {{ t('Encontrados') }} <strong>{{ candidates.length }}</strong> {{ t('candidatos · Selecionados:') }} <strong>{{ selectedItems.length }}</strong>
         </span>
+        <input v-model="searchTerm" type="search" :placeholder="t('Pesquisar candidatos...')" :aria-label="t('Pesquisar candidatos...')" class="rounded-md border border-line-strong px-2.5 py-1 text-ink" />
         <div class="flex gap-2">
           <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-ink-2 hover:bg-surface-2" @click="selectOnlyPeople">
 {{ t('Só Pessoas') }} </button>
           <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-ink-2 hover:bg-surface-2" @click="selectAll">
 {{ t('Selecionar Todos') }} </button>
+          <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-ink-2 hover:bg-surface-2" @click="selectFiltered">
+{{ t('Selecionar Filtrados') }} </button>
           <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-ink-2 hover:bg-surface-2" @click="clearAll">
 {{ t('Limpar') }} </button>
         </div>
@@ -148,7 +189,7 @@ watch(() => props.open, (isOpen) => {
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
-            <tr v-for="(cand, idx) in sortedCandidates" :key="idx" class="hover:bg-surface-2">
+            <tr v-for="(cand, idx) in pagedCandidates" :key="idx" class="hover:bg-surface-2">
               <td class="px-3 py-2.5">
                 <input v-model="cand.selected" type="checkbox" class="rounded border-line-strong text-positive" />
               </td>
@@ -179,9 +220,18 @@ watch(() => props.open, (isOpen) => {
         </table>
       </div>
 
+      <div v-if="lastBatch" class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-positive-soft border border-positive-line p-3 text-xs text-positive" role="status">
+        <span>{{ t('{0} perfil(is) criado(s). Podes desfazer o lote.', [lastBatch.createdCount]) }}</span>
+        <button type="button" class="btn-secondary" :disabled="saving" @click="undoLastBatch">{{ t('Desfazer lote') }}</button>
+      </div>
+      <div v-if="pageCount > 1" class="flex items-center justify-between text-xs text-ink-2">
+        <button type="button" class="btn-secondary" :disabled="page <= 1" @click="page -= 1">{{ t('Anterior') }}</button>
+        <span>{{ t('Página {0} de {1} · a mostrar {2} de {3}', [page, pageCount, pagedCandidates.length, filteredCandidates.length]) }}</span>
+        <button type="button" class="btn-secondary" :disabled="page >= pageCount" @click="page += 1">{{ t('Seguinte') }}</button>
+      </div>
       <div class="flex justify-end gap-2">
-        <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" @click="emit('close')">
-{{ t('Cancelar') }} </button>
+        <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" @click="finish">
+{{ t('Fechar') }} </button>
         <button
           type="button"
           :disabled="saving || selectedItems.length === 0"

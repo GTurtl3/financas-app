@@ -243,14 +243,17 @@ export function getPersonDetails(id) {
   };
 }
 
-export function getLinkableTransactionsForPerson(personId, searchQuery) {
+export function getLinkableTransactionsForPerson(personId, searchQuery, { limit = 100, offset = 0 } = {}) {
   const person = personRepo.findById(personId);
   if (!person) {
     throw createHttpError(404, 'Perfil não encontrado.');
   }
 
   const search = searchQuery !== undefined ? String(searchQuery).trim() : person.name;
-  return transactionRepo.findLinkableTransactions({ search, limit: 100 });
+  const pageSize = Math.min(Math.max(Number(limit) || 100, 1), 500);
+  const pageOffset = Math.max(Number(offset) || 0, 0);
+  const items = transactionRepo.findLinkableTransactions({ search, limit: pageSize + 1, offset: pageOffset });
+  return { items: items.slice(0, pageSize), has_more: items.length > pageSize, limit: pageSize, offset: pageOffset };
 }
 
 export function linkTransactionsToPerson(personId, payload) {
@@ -262,8 +265,8 @@ export function linkTransactionsToPerson(personId, payload) {
   if (!Array.isArray(payload.transactionIds) || payload.transactionIds.length === 0) {
     throw createHttpError(400, 'Indica pelo menos um ID em "transactionIds".');
   }
-  if (payload.transactionIds.length > 500) {
-    throw createHttpError(400, 'O máximo permitido por associação em lote é de 500 movimentos.');
+  if (payload.transactionIds.length > 10000) {
+    throw createHttpError(400, 'O máximo permitido por associação em lote é de 10000 movimentos.');
   }
 
   const uniqueIds = [...new Set(payload.transactionIds.map((id) => requirePositiveInteger(Number(id), 'transactionIds')))];
@@ -308,8 +311,8 @@ export function bulkCreateProfiles(payload) {
   if (!Array.isArray(payload.items) || payload.items.length === 0) {
     throw createHttpError(400, 'Indica uma lista não vazia de perfis em "items".');
   }
-  if (payload.items.length > 100) {
-    throw createHttpError(400, 'O máximo permitido por lote é de 100 perfis.');
+  if (payload.items.length > 10000) {
+    throw createHttpError(400, 'O máximo permitido por lote é de 10000 perfis.');
   }
 
   const validItems = payload.items.map((item) => ({
@@ -338,10 +341,46 @@ export function bulkCreateProfiles(payload) {
     return inserted;
   })();
 
+  let batchId = null;
+  if (created.length) {
+    const audit = db.prepare("INSERT INTO audit_log (action, entity, details) VALUES ('PEOPLE_BULK', 'person', ?)")
+      .run(JSON.stringify({ created_ids: created.map((profile) => profile.id) }));
+    batchId = Number(audit.lastInsertRowid);
+  }
   return {
     createdCount: created.length,
-    created
+    skippedCount: validItems.length - created.length,
+    created,
+    batch_id: batchId
   };
+}
+
+export function undoBulkCreateProfiles(batchId) {
+  const db = getDatabase();
+  const entry = db.prepare('SELECT * FROM audit_log WHERE id = ?').get(Number(batchId));
+  if (!entry || entry.action !== 'PEOPLE_BULK' || entry.undone_at) {
+    throw createHttpError(400, 'Esta ação não pode ser desfeita.');
+  }
+  const { created_ids: createdIds = [] } = JSON.parse(entry.details || '{}');
+  return db.transaction(() => {
+    let undone = 0;
+    let kept = 0;
+    for (const id of createdIds) {
+      const refs = db.prepare(`
+        SELECT
+          (SELECT COUNT(*) FROM debts WHERE person_id = ?) +
+          (SELECT COUNT(*) FROM debt_settlements WHERE person_id = ?) +
+          (SELECT COUNT(*) FROM recurring_payments WHERE person_id = ?) +
+          (SELECT COUNT(*) FROM bills WHERE person_id = ?) +
+          (SELECT COUNT(*) FROM transactions WHERE person_id = ?) +
+          (SELECT COUNT(*) FROM categorization_rules WHERE person_id = ?) AS total
+      `).get(id, id, id, id, id, id).total;
+      if (refs > 0) { kept += 1; continue; }
+      undone += db.prepare('DELETE FROM people WHERE id = ?').run(id).changes;
+    }
+    db.prepare("UPDATE audit_log SET undone_at = datetime('now') WHERE id = ?").run(entry.id);
+    return { undone, kept, batch_id: entry.id };
+  })();
 }
 
 export function createPerson(payload) {

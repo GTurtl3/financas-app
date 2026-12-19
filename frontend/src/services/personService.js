@@ -15,8 +15,11 @@ export const personService = {
   bulkCreate(items) {
     return apiClient.post('/people/bulk', { items });
   },
-  getLinkableTransactions(personId, search = '') {
-    return apiClient.get(`/people/${personId}/linkable-transactions`, { search });
+  bulkUndo(batchId) {
+    return apiClient.post('/people/bulk-undo', { batch_id: batchId });
+  },
+  getLinkableTransactions(personId, search = '', { limit = 100, offset = 0 } = {}) {
+    return apiClient.get(`/people/${personId}/linkable-transactions`, { search, limit, offset });
   },
   linkTransactions(personId, transactionIds) {
     return apiClient.post(`/people/${personId}/link-transactions`, { transactionIds });

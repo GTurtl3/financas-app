@@ -44,11 +44,11 @@ export function getSuggestions(req, res, next) {
 
 export function getLinkableTransactions(req, res, next) {
   try {
-    const items = personService.getLinkableTransactionsForPerson(
+    res.json(personService.getLinkableTransactionsForPerson(
       Number(req.params.id),
-      req.query.search
-    );
-    res.json(items);
+      req.query.search,
+      { limit: req.query.limit, offset: req.query.offset }
+    ));
   } catch (error) {
     next(error);
   }
@@ -86,6 +86,13 @@ export function remove(req, res, next) {
   try {
     personService.deletePerson(Number(req.params.id));
     res.status(204).send();
+  } catch (error) {
+    next(error);
+  }
+}
+export function bulkUndo(req, res, next) {
+  try {
+    res.json(personService.undoBulkCreateProfiles(req.body?.batch_id));
   } catch (error) {
     next(error);
   }
