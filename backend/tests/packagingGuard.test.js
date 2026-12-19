@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import {
   assertBundleClean,
   copyAllowlisted,
@@ -15,7 +16,8 @@ import {
   scanBundle
 } from '../../scripts/packaging-guard.mjs';
 
-const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+// fileURLToPath trata de D:\ no Windows; URL.pathname daria /D:/... e path.resolve duplicava a drive.
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 test('denylist apanha segredos/dados em qualquer profundidade', () => {
   const forbidden = [
@@ -173,9 +175,15 @@ test('scan final falha com contaminação plantada, symlink e topo fora da allow
 test('.gitignore ** bloqueia dados sem esconder código imports', (t) => {
   const probe = spawnSync('git', ['--version'], { encoding: 'utf-8' });
   if (probe.status !== 0) return t.skip('git indisponível');
-  const ignored = (rel) => spawnSync(
-    'git', ['check-ignore', '-q', '--no-index', rel], { cwd: repoRoot }
-  ).status === 0;
+  const ignored = (rel) => {
+    // git espera separadores / mesmo no Windows; status >1 é erro, não "não ignorado".
+    const result = spawnSync(
+      'git', ['check-ignore', '-q', '--no-index', rel.replaceAll('\\', '/')],
+      { cwd: repoRoot, encoding: 'utf-8' }
+    );
+    assert.ok(result.status === 0 || result.status === 1, `${rel}: ${result.stderr}`);
+    return result.status === 0;
+  };
   for (const rel of [
     'backend/.env', 'a/b/.env.production', 'a/b/backup.key',
     'a/b/instance.secret', 'a/b/auth-settings.json', 'a/b/financas.sqlite',

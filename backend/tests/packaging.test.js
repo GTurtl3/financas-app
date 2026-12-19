@@ -12,6 +12,10 @@ import {
 } from '../src/middleware/localAccessGuard.js';
 import { createApp, databaseErrorMessage } from '../src/app.js';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+// fileURLToPath trata de D:\ no Windows; URL.pathname daria /D:/... e path.resolve duplicava a drive.
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
 // Empacotamento: hosts permitidos explícitos (Tailscale) e bind em contentor
 test('ALLOWED_HOSTS é lista exata, sem wildcard', () => {
@@ -67,8 +71,9 @@ test('erro readonly da BD vira mensagem legível PT-PT (i18n EN)', () => {
   assert.equal(databaseErrorMessage(new Error('outro')), null);
 });
 
-test('entrypoint corrige volume root-owned e larga para node; falha de chown é clara', () => {
-  const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+test('entrypoint corrige volume root-owned e larga para node; falha de chown é clara', (t) => {
+  // Entrypoint POSIX (sh/chown/setpriv); no Windows só os checks estáticos abaixo correm.
+  if (process.platform === 'win32') return t.skip('POSIX only');
   const entrypoint = path.join(repoRoot, 'docker-entrypoint.sh');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'financas-entry-'));
   const dataDir = path.join(dir, 'data');
@@ -109,7 +114,6 @@ test('entrypoint corrige volume root-owned e larga para node; falha de chown é 
 });
 
 test('composes e instaladores trazem caps do entrypoint e force-recreate', () => {
-  const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
   for (const file of ['docker-compose.yml', 'compose.release.yml', 'install.sh', 'install.ps1']) {
     const content = fs.readFileSync(path.join(repoRoot, file), 'utf-8');
     assert.match(content, /cap_add: \[CHOWN, DAC_READ_SEARCH, SETUID, SETGID\]/, file);
@@ -123,7 +127,6 @@ test('composes e instaladores trazem caps do entrypoint e force-recreate', () =>
 });
 
 test('entrypoint sem CRLF: .gitattributes eol=lf e Dockerfile normaliza CR', () => {
-  const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
   const attrs = fs.readFileSync(path.join(repoRoot, '.gitattributes'), 'utf-8');
   assert.match(attrs, /^\*\.sh text eol=lf$/m);
   assert.match(attrs, /^Dockerfile text eol=lf$/m);
