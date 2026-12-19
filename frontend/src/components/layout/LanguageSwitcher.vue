@@ -7,17 +7,22 @@ const { t, locale, setLocale, LOCALES } = useI18n();
 </script>
 
 <template>
-  <label class="flex items-center gap-2 text-sm">
-    <span class="sr-only">{{ t(t('Idioma')) }}</span>
-    <select
-      :value="locale"
-      :aria-label="t(t('Idioma'))"
-      class="min-h-11 rounded-lg border border-line bg-surface px-2 py-1.5 text-sm text-ink"
-      @change="setLocale($event.target.value)"
-    >
-      <option v-for="option in LOCALES" :key="option.id" :value="option.id">
+  <div class="inline-flex items-center gap-2" role="group" :aria-label="t('Idioma')">
+    <span class="text-sm font-semibold text-current" aria-hidden="true">{{ t('Idioma') }}</span>
+    <span class="inline-flex overflow-hidden rounded-lg border border-line-strong bg-surface">
+      <button
+        v-for="option in LOCALES"
+        :key="option.id"
+        type="button"
+        class="min-h-11 min-w-11 px-3 text-sm font-bold"
+        :class="locale === option.id ? 'bg-primary text-primary-ink' : 'bg-surface text-ink hover:bg-surface-2'"
+        :aria-pressed="locale === option.id"
+        :aria-label="option.label"
+        :lang="option.intl"
+        @click="setLocale(option.id)"
+      >
         {{ option.id === 'pt' ? 'PT' : 'EN' }}
-      </option>
-    </select>
-  </label>
+      </button>
+    </span>
+  </div>
 </template>

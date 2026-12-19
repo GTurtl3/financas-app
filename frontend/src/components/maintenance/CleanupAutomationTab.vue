@@ -8,6 +8,7 @@ import { automationService } from '../../services/automationService.js';
 import { transactionService } from '../../services/transactionService.js';
 import UncategorizedGroupsModal from '../transactions/UncategorizedGroupsModal.vue';
 import DiscoverProfilesModal from '../people/DiscoverProfilesModal.vue';
+import OrganizationSuggestions from './OrganizationSuggestions.vue';
 
 // Props & Emits
 defineProps({
@@ -65,16 +66,16 @@ function handleProfilesCreated(count) {
 </script>
 
 <template>
-  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+  <div class="space-y-4"><OrganizationSuggestions @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" /><div class="grid grid-cols-1 md:grid-cols-2 gap-4">
     <div class="bg-surface rounded-xl border border-line p-5 shadow-sm flex flex-col justify-between gap-4">
       <div class="flex items-start gap-3">
         <div class="w-10 h-10 rounded-lg bg-inkbtn text-primary-bright flex items-center justify-center shrink-0">
           <Sparkles class="w-5 h-5" />
         </div>
         <div>
-          <h3 class="text-sm font-bold text-ink">{{ t('Auto-Organizar Tudo (1 Clique)') }}</h3>
+          <h3 class="text-sm font-bold text-ink">{{ t('Aplicar regras explícitas') }}</h3>
           <p class="text-xs text-muted mt-1">
-{{ t('Aplica Regras 2.0 (não-destrutivo), categoriza entidades PT conhecidas, adiciona #MBWAY, deteta pessoas, associa movimentos e liga transferências internas.') }} </p>
+{{ t('Aplica apenas regras explícitas criadas por ti. Heurísticas aparecem acima como sugestões para confirmares.') }} </p>
         </div>
       </div>
       <button
@@ -83,7 +84,7 @@ function handleProfilesCreated(count) {
         class="w-full min-h-[44px] rounded-lg bg-inkbtn text-inkbtn-ink text-sm font-semibold hover:bg-inkbtn-hover disabled:opacity-50"
         @click="handleAutoOrganize"
       >
-        {{ runningOrganize ? 'A executar...' : 'Executar Auto-Organizar Tudo' }}
+        {{ runningOrganize ? t('A executar...') : t('Aplicar regras explícitas') }}
       </button>
     </div>
 
@@ -123,7 +124,7 @@ function handleProfilesCreated(count) {
         class="w-full min-h-[44px] rounded-lg border border-accent-line bg-accent-soft text-accent text-sm font-semibold hover:bg-accent-soft disabled:opacity-50"
         @click="handleAutoLinkTransfers"
       >
-        {{ runningAutoLink ? 'A procurar pares...' : t('Procurar e Ligar Pares') }}
+        {{ runningAutoLink ? t('A procurar pares...') : t('Procurar e Ligar Pares') }}
       </button>
     </div>
 
@@ -146,6 +147,7 @@ function handleProfilesCreated(count) {
 {{ t('Abrir Detetor de Perfis') }} </button>
     </div>
 
+    </div>
     <UncategorizedGroupsModal
       :open="showGroupsModal"
       :categories="categories"

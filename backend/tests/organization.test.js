@@ -1,0 +1,86 @@
+// Imports
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const backendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const rootDir = path.resolve(backendDir, '..');
+
+function runScenario(code) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'financas-org-'));
+  const out = execFileSync(process.execPath, ['--input-type=module', '-e', code], {
+    cwd: backendDir,
+    env: { ...process.env, DB_PATH: path.join(dir, 'test.sqlite') },
+    encoding: 'utf-8'
+  });
+  return JSON.parse(out.trim().split('\n').at(-1));
+}
+
+test('sugestões com confiança, lote, aprender regra e desfazer', () => {
+  const result = runScenario(`
+    import { initDatabase } from './src/db/database.js';
+    import { getOrganizationSuggestions, applyOrganizationSuggestions, undoOrganizationBatch } from './src/services/organizationService.js';
+    const db = initDatabase();
+    const account = db.prepare("INSERT INTO accounts (name, type) VALUES ('Conta Sintética', 'BANK')").run().lastInsertRowid;
+    db.prepare("INSERT OR IGNORE INTO categories (name, type) VALUES ('Supermercado', 'EXPENSE')").run();
+    const category = db.prepare("SELECT id FROM categories WHERE name = 'Supermercado'").get().id;
+    const person = db.prepare("INSERT INTO people (name, type, match_keywords) VALUES ('Loja Exemplo', 'ENTITY', 'LOJA EXEMPLO')").run().lastInsertRowid;
+    const insert = db.prepare("INSERT INTO transactions (account_id, category_id, person_id, date, amount, description, type) VALUES (?, ?, ?, ?, ?, ?, 'EXPENSE')");
+    insert.run(account, category, person, '2026-01-01', -1000, 'LOJA EXEMPLO LISBOA');
+    insert.run(account, category, person, '2026-01-08', -1000, 'LOJA EXEMPLO LISBOA');
+    insert.run(account, category, person, '2026-01-15', -1000, 'LOJA EXEMPLO LISBOA');
+    const target = Number(insert.run(account, null, null, '2026-01-16', -1000, 'LOJA EXEMPLO LISBOA').lastInsertRowid);
+    const before = getOrganizationSuggestions();
+    const suggestion = before.suggestions.find((s) => s.transaction_id === target);
+    const applied = applyOrganizationSuggestions({ items: [suggestion], learn: true });
+    const after = db.prepare('SELECT category_id, person_id FROM transactions WHERE id = ?').get(target);
+    const rules = db.prepare('SELECT COUNT(*) AS n FROM categorization_rules').get().n;
+    undoOrganizationBatch(applied.batch_id);
+    const undone = db.prepare('SELECT category_id, person_id FROM transactions WHERE id = ?').get(target);
+    const rulesAfterUndo = db.prepare('SELECT COUNT(*) AS n FROM categorization_rules').get().n;
+    console.log(JSON.stringify({ suggestion, duplicates: before.duplicates.length, recurring: before.recurring_candidates, applied, after, rules, undone, rulesAfterUndo, category: Number(category), person: Number(person) }));
+  `);
+  assert.equal(result.suggestion.category_id, result.category);
+  assert.equal(result.suggestion.person_id, result.person);
+  assert.ok(result.suggestion.confidence >= 0.8);
+  assert.ok(result.duplicates >= 1);
+  assert.ok(result.recurring.some((r) => r.periodicity === 'WEEKLY'));
+  assert.deepEqual(result.after, { category_id: result.category, person_id: result.person });
+  assert.equal(result.rules, 1);
+  assert.deepEqual(result.undone, { category_id: null, person_id: null });
+  assert.equal(result.rulesAfterUndo, 0);
+});
+
+test('auto-organizar só aplica regras explícitas', () => {
+  const result = runScenario(`
+    import { initDatabase } from './src/db/database.js';
+    import { autoOrganize } from './src/services/automationService.js';
+    const db = initDatabase();
+    const account = db.prepare("INSERT INTO accounts (name, type) VALUES ('Conta Sintética', 'BANK')").run().lastInsertRowid;
+    db.prepare("INSERT INTO transactions (account_id, date, amount, description, type) VALUES (?, '2026-01-01', -500, 'CONTINENTE EXEMPLO', 'EXPENSE')").run(account);
+    const summary = autoOrganize();
+    const tx = db.prepare('SELECT category_id FROM transactions').get();
+    console.log(JSON.stringify({ summary, tx }));
+  `);
+  assert.equal(result.summary.autoCategorized, 0);
+  assert.equal(result.tx.category_id, null);
+});
+
+test('acessibilidade: linguagem visível, 44px, aria-live e reduced-motion', () => {
+  const switcher = fs.readFileSync(path.join(rootDir, 'frontend/src/components/layout/LanguageSwitcher.vue'), 'utf-8');
+  const app = fs.readFileSync(path.join(rootDir, 'frontend/src/App.vue'), 'utf-8');
+  const layout = fs.readFileSync(path.join(rootDir, 'frontend/src/components/layout/AppLayout.vue'), 'utf-8');
+  const style = fs.readFileSync(path.join(rootDir, 'frontend/src/style.css'), 'utf-8');
+  assert.match(switcher, /aria-pressed/);
+  assert.match(switcher, /min-h-11 min-w-11/);
+  assert.match(app, /<LanguageSwitcher \/>/);
+  assert.match(app, /aria-live="assertive"/);
+  assert.match(layout, /aria-live="polite"/);
+  assert.match(style, /min-height: 2\.75rem/);
+  assert.match(style, /prefers-reduced-motion/);
+  assert.match(style, /:focus-visible/);
+});

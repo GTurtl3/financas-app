@@ -78,6 +78,7 @@ onUnmounted(() => {
 });
 
 watch(() => route.fullPath, refreshQuarantineCount);
+watch(() => route.meta?.title, (title) => { document.title = `${t(title || 'FinançasApp')} · ${t('Finanças Pessoais')}`; }, { immediate: true });
 </script>
 
 <template>
@@ -127,6 +128,7 @@ watch(() => route.fullPath, refreshQuarantineCount);
         >
           {{ quickToast }}
         </div>
+        <p class="sr-only" role="status" aria-live="polite">{{ t(pageTitle) }}</p>
         <slot />
       </div>
     </main>

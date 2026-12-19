@@ -3,6 +3,7 @@
 import { onMounted, ref } from 'vue';
 import { RouterView } from 'vue-router';
 import AppLayout from './components/layout/AppLayout.vue';
+import LanguageSwitcher from './components/layout/LanguageSwitcher.vue';
 import { authService } from './services/authService.js';
 import { vaultService } from './services/vaultService.js';
 import { useI18n } from './i18n/index.js';
@@ -73,8 +74,8 @@ onMounted(checkStatus);
     <RouterView />
   </AppLayout>
   <main v-else-if="ready" class="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-6">
-    <h1 class="text-2xl font-bold text-ink">{{ t('Finanças Pessoais') }}</h1>
-    <div v-if="errorMessage" role="alert" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative">
+    <div class="flex items-center justify-between gap-3"><h1 class="text-2xl font-bold text-ink">{{ t('Finanças Pessoais') }}</h1><LanguageSwitcher /></div>
+    <div v-if="errorMessage" role="alert" aria-live="assertive" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative">
       {{ errorMessage }}
     </div>
     <form v-if="authenticated && vaultLocked && !locked" class="space-y-3" @submit.prevent="handleVaultUnlock">

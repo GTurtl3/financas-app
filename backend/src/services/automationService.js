@@ -120,7 +120,7 @@ function resolveOrCreateCategoryId(spec, categoryLookup) {
   return created.id;
 }
 
-function matchPortugueseEntitySpec(normalizedDescription) {
+export function matchPortugueseEntitySpec(normalizedDescription) {
   for (const spec of PT_ENTITY_SPECS) {
     if (spec.keywords.some((kw) => normalizedDescription.includes(kw))) {
       return spec;
@@ -234,20 +234,17 @@ function autoTagMbWayMovements() {
 }
 
 // Main Logic
+// Só regras explícitas do utilizador são aplicadas sem confirmação.
+// Heurísticas (entidades, pessoas, tags, transferências) vivem em
+// organizationService como sugestões com confiança para rever.
 export function autoOrganize() {
   const rulesSummary = ruleService.applyRulesToUncategorized();
-  const autoCategorized = autoCategorizeCommonEntities();
-  const profilesCreated = autoCreateDetectedPeople();
-  const transactionsLinkedToProfiles = autoLinkTransactionsToProfiles();
-  const mbwayTagsAdded = autoTagMbWayMovements();
-  const transferResult = transactionService.autoLinkTransferPairs();
-
   return {
     rulesApplied: rulesSummary.updated,
-    tagsAdded: (rulesSummary.tagsAdded || 0) + mbwayTagsAdded,
-    autoCategorized,
-    profilesCreated,
-    transactionsLinkedToProfiles,
-    transfersLinked: transferResult.linkedPairsCount
+    tagsAdded: rulesSummary.tagsAdded || 0,
+    autoCategorized: 0,
+    profilesCreated: 0,
+    transactionsLinkedToProfiles: 0,
+    transfersLinked: 0
   };
 }
