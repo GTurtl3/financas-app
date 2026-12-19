@@ -6,6 +6,8 @@ import { computed, ref } from 'vue';
 import { Pencil, Trash2, PlusCircle, CheckCircle2, Link2, Unlink, ChevronDown, ChevronUp } from 'lucide-vue-next';
 import { formatCents, formatDatePt, getTransactionTypeMeta } from '../../utils/formatters.js';
 import SuggestedMatchesCard from './SuggestedMatchesCard.vue';
+import SortableTh from '../SortableTh.vue';
+import { useSortable } from '../../composables/useSortable.js';
 
 // Props & Emits
 const props = defineProps({
@@ -28,6 +30,16 @@ const emit = defineEmits([
 
 // Variables
 const showEntityDebts = ref(false);
+const { sortKey, sortDir, toggleSort, sortedRows: sortedTransactions } = useSortable({
+  key: 'person-detail-transactions',
+  rows: () => props.person.linked_transactions ?? [],
+  columns: {
+    date: { defaultDir: 'desc' }, description: {}, account_name: {},
+    category_name: { get: (tx) => tx.category_name || null }, type: {},
+    amount: { defaultDir: 'desc' }
+  },
+  defaultSort: { key: 'date', dir: 'desc' }
+});
 
 const statusBadge = {
   OPEN: 'bg-negative-soft text-negative border-negative-line',
@@ -206,17 +218,17 @@ const balanceLabel = computed(() => {
         <table class="w-full text-left text-sm">
           <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted">
             <tr>
-              <th class="px-4 py-2.5">{{ t('Data') }}</th>
-              <th class="px-4 py-2.5">{{ t('Descrição') }}</th>
-              <th class="px-4 py-2.5">{{ t('Conta') }}</th>
-              <th class="px-4 py-2.5">{{ t('Categoria') }}</th>
-              <th class="px-4 py-2.5">{{ t('Tipo') }}</th>
-              <th class="px-4 py-2.5 text-right">{{ t('Valor') }}</th>
+              <SortableTh class="px-4 py-2.5" column="date" :label="t('Data')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="px-4 py-2.5" column="description" :label="t('Descrição')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="px-4 py-2.5" column="account_name" :label="t('Conta')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="px-4 py-2.5" column="category_name" :label="t('Categoria')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="px-4 py-2.5" column="type" :label="t('Tipo')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="px-4 py-2.5" column="amount" align="right" :label="t('Valor')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
               <th class="px-4 py-2.5 text-right">{{ t('Ações') }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
-            <tr v-for="tx in person.linked_transactions" :key="tx.id" class="hover:bg-surface-2">
+            <tr v-for="tx in sortedTransactions" :key="tx.id" class="hover:bg-surface-2">
               <td class="px-4 py-2.5 whitespace-nowrap text-xs text-ink-2">{{ formatDatePt(tx.date) }}</td>
               <td class="px-4 py-2.5 text-xs font-medium text-ink max-w-xs truncate" :title="tx.description">
                 {{ tx.description }}

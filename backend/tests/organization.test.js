@@ -145,12 +145,36 @@ test('badge Organizar = quarentena + sem categoria; desce ao aplicar, sobe ao de
     const afterUndo = getQuarantineCount();
     console.log(JSON.stringify({ before, afterApply, afterUndo }));
   `);
-  assert.deepEqual(result.before, { pending: 1, uncategorized: 1, organize_pending: 2 });
-  assert.deepEqual(result.afterApply, { pending: 1, uncategorized: 0, organize_pending: 1 });
-  assert.deepEqual(result.afterUndo, { pending: 1, uncategorized: 1, organize_pending: 2 });
+  assert.deepEqual(result.before, { pending: 1, uncategorized: 1, suggestions: 1, organize_pending: 2 });
+  assert.deepEqual(result.afterApply, { pending: 1, uncategorized: 0, suggestions: 0, organize_pending: 1 });
+  assert.deepEqual(result.afterUndo, { pending: 1, uncategorized: 1, suggestions: 1, organize_pending: 2 });
   const api = fs.readFileSync(path.join(rootDir, 'frontend/src/services/apiClient.js'), 'utf-8');
   const layout = fs.readFileSync(path.join(rootDir, 'frontend/src/components/layout/AppLayout.vue'), 'utf-8');
   assert.match(api, /organize-updated/);
   assert.match(layout, /organize_pending/);
   assert.match(layout, /addEventListener\('organize-updated'/);
+});
+
+test('aplicar todas selecionáveis além de 200, exclusões, 409 e undo', () => {
+  const result = runScenario(`
+    import { initDatabase } from './src/db/database.js';
+    import { getOrganizationSuggestions, applyOrganizationSuggestions, undoOrganizationBatch } from './src/services/organizationService.js';
+    const db = initDatabase();
+    const account = db.prepare("INSERT INTO accounts (name, type) VALUES ('Conta Sintética', 'BANK')").run().lastInsertRowid;
+    db.prepare("INSERT OR IGNORE INTO categories (name, type) VALUES ('Supermercado', 'EXPENSE')").run();
+    const insert = db.prepare("INSERT INTO transactions (account_id, date, amount, description, type) VALUES (?, '2026-01-01', -1000, 'CONTINENTE EXEMPLO', 'EXPENSE')");
+    for (let i = 0; i < 264; i += 1) insert.run(account);
+    const before = getOrganizationSuggestions();
+    let conflict = null;
+    try { applyOrganizationSuggestions({ apply_all: true, expected_total: 999 }); } catch (e) { conflict = e.statusCode || e.status; }
+    const excluded = before.suggestions[0].transaction_id;
+    const applied = applyOrganizationSuggestions({ apply_all: true, excluded_ids: [excluded], expected_total: 263, learn: false });
+    const after = getOrganizationSuggestions();
+    undoOrganizationBatch(applied.batch_id);
+    const undone = getOrganizationSuggestions();
+    console.log(JSON.stringify({ total: before.total_suggestions, selectable: before.selectable_suggestions, conflict, applied: applied.applied, after: after.total_suggestions, undone: undone.total_suggestions }));
+  `);
+  assert.equal(result.total, 264); assert.equal(result.selectable, 264);
+  assert.equal(result.conflict, 409); assert.equal(result.applied, 263);
+  assert.equal(result.after, 1); assert.equal(result.undone, 264);
 });

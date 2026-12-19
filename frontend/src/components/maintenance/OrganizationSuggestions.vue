@@ -19,6 +19,7 @@ const learn = ref(true);
 const lastBatchId = ref(null);
 const status = ref('');
 const totalSuggestions = ref(0);
+const selectableSuggestions = ref(0);
 
 // Helper Methods
 function periodicityLabel(value) { return { WEEKLY: t('Semanal'), MONTHLY: t('Mensal'), QUARTERLY: t('Trimestral'), YEARLY: t('Anual') }[value] || value; }
@@ -39,6 +40,7 @@ async function load(preserveStatus = false) {
     const result = await automationService.getSuggestions();
     suggestions.value = result.suggestions || [];
     totalSuggestions.value = result.total_suggestions ?? suggestions.value.length;
+    selectableSuggestions.value = result.selectable_suggestions ?? suggestions.value.filter((x) => x.confidence >= 0.8).length;
     duplicates.value = result.duplicates || [];
     recurring.value = result.recurring_candidates || [];
     selected.value = new Set(suggestions.value.filter((s) => s.confidence >= 0.8).map((s) => s.transaction_id));
@@ -72,6 +74,20 @@ async function applySelected() {
   } finally {
     applying.value = false;
   }
+}
+
+async function applyAll() {
+  const excluded = suggestions.value.filter((x) => x.confidence >= 0.8 && !selected.value.has(x.transaction_id)).map((x) => x.transaction_id);
+  const expected = selectableSuggestions.value - excluded.length;
+  if (!window.confirm(t('Aplicar {0} sugestões selecionáveis (confiança ≥ 80%)? Podes desfazer o lote.', [expected]))) return;
+  applying.value = true;
+  try {
+    const result = await automationService.applySuggestions({ apply_all: true, min_confidence: 0.8, excluded_ids: excluded, expected_total: expected, learn: learn.value });
+    lastBatchId.value = result.batch_id;
+    await load(true);
+    status.value = t('{0} sugestões aplicadas. Restam {1}.', [result.applied, totalSuggestions.value]);
+    emit('success', status.value); emit('refresh');
+  } catch (error) { emit('error', error.message); } finally { applying.value = false; }
 }
 
 async function undoLast() {
@@ -115,6 +131,7 @@ onMounted(() => load());
         <button type="button" class="btn-primary" :disabled="applying || selected.size === 0" @click="applySelected">
           {{ t('Aplicar selecionadas ({0})', [selected.size]) }}
         </button>
+        <button v-if="totalSuggestions > suggestions.length" type="button" class="btn-secondary" :disabled="applying" @click="applyAll">{{ t('Aplicar todas as selecionáveis ({0})', [selectableSuggestions]) }}</button>
         <button v-if="lastBatchId" type="button" class="btn-secondary" @click="undoLast">{{ t('Desfazer lote') }}</button>
       </div>
 

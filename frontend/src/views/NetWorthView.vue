@@ -9,6 +9,12 @@ const summary = ref(null);
 const snapshots = ref([]);
 const errorMessage = ref('');
 const form = reactive({ name: '', kind: 'ASSET', category: 'OTHER', valueEuros: '0.00' });
+const { sortKey, sortDir, toggleSort, sortedRows: sortedSnapshots } = useSortable({
+  key: 'networth-snapshots',
+  rows: snapshots,
+  columns: { date: { defaultDir: 'desc' }, total_cents: { defaultDir: 'desc' } },
+  defaultSort: { key: 'date', dir: 'asc' }
+});
 
 const cards = computed(() => summary.value ? [
   { label: 'Contas', value: summary.value.accounts_cents },
@@ -54,6 +60,8 @@ async function snapshot() {
 
 onMounted(load);
 import PageHeader from '../components/layout/PageHeader.vue';
+import SortableTh from '../components/SortableTh.vue';
+import { useSortable } from '../composables/useSortable.js';
 import ErrorSummary from '../components/layout/ErrorSummary.vue';
 </script>
 
@@ -81,9 +89,9 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
       <div v-if="snapshots.length" class="overflow-x-auto">
         <table class="w-full text-sm">
           <caption class="sr-only">{{ t('Snapshots do património') }}</caption>
-          <thead><tr class="text-left text-xs text-muted"><th scope="col" class="py-1 pr-3">{{ t('Data') }}</th><th scope="col" class="py-1 text-right">{{ t('Total') }}</th></tr></thead>
+          <thead><tr class="text-left text-xs text-muted"><SortableTh class="py-1 pr-3" column="date" :label="t('Data')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-1" column="total_cents" align="right" :label="t('Total')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /></tr></thead>
           <tbody>
-            <tr v-for="snap in snapshots" :key="snap.id" class="border-t border-line">
+            <tr v-for="snap in sortedSnapshots" :key="snap.id" class="border-t border-line">
               <td class="py-1 pr-3 text-ink-2">{{ snap.date }}</td>
               <td class="py-1 text-right tabular-nums text-ink">{{ formatCents(snap.total_cents) }}</td>
             </tr>

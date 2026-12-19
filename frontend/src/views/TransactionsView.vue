@@ -13,10 +13,7 @@ import {
   Link2,
   Wand2,
   Layers,
-  Sparkles,
-  ArrowUp,
-  ArrowDown,
-  ArrowUpDown
+  Sparkles
 } from 'lucide-vue-next';
 import { transactionService } from '../services/transactionService.js';
 import { accountService } from '../services/accountService.js';
@@ -37,6 +34,8 @@ import SplitTransactionModal from '../components/transactions/SplitTransactionMo
 import LinkTransactionsModal from '../components/transactions/LinkTransactionsModal.vue';
 import UncategorizedGroupsModal from '../components/transactions/UncategorizedGroupsModal.vue';
 import PageHeader from '../components/layout/PageHeader.vue';
+import SortableTh from '../components/SortableTh.vue';
+import { useSortable } from '../composables/useSortable.js';
 import ErrorSummary from '../components/layout/ErrorSummary.vue';
 
 // Variables
@@ -53,8 +52,15 @@ const feedbackMessage = ref('');
 const errorMessage = ref('');
 
 const pagination = reactive({ limit: 40, offset: 0 });
-const sortBy = ref('date');
-const sortDir = ref('desc');
+const { sortKey: sortBy, sortDir, toggleSort, setSort } = useSortable({
+  key: 'transactions',
+  columns: {
+    date: { defaultDir: 'desc' }, description: {}, account: {},
+    category: {}, type: {}, amount: { defaultDir: 'desc' }
+  },
+  defaultSort: { key: 'date', dir: 'desc' },
+  onChange: () => { pagination.offset = 0; loadTransactions(true); }
+});
 
 const filters = reactive({
   search: '',
@@ -166,17 +172,6 @@ function toggleRowSelection(txId) {
   } else {
     selectedIds.value = [...selectedIds.value, txId];
   }
-}
-
-function toggleSort(column) {
-  if (sortBy.value === column) {
-    sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc';
-  } else {
-    sortBy.value = column;
-    sortDir.value = column === 'description' ? 'asc' : 'desc';
-  }
-  pagination.offset = 0;
-  loadTransactions(true);
 }
 
 async function loadReferenceData() {
@@ -558,8 +553,8 @@ onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
         </select>
       </label>
       <div class="inline-flex rounded-lg border border-line-strong bg-surface p-1" role="group" :aria-label="t('Ordenar por data')">
-        <button type="button" :aria-pressed="sortBy==='date' && sortDir==='desc'" :class="['min-h-11 rounded-md px-3', sortBy==='date' && sortDir==='desc' ? 'bg-primary font-semibold text-primary-ink' : 'text-ink']" @click="sortBy='date'; sortDir='desc'; applyFilters()">{{ t('Mais recentes primeiro') }}</button>
-        <button type="button" :aria-pressed="sortBy==='date' && sortDir==='asc'" :class="['min-h-11 rounded-md px-3', sortBy==='date' && sortDir==='asc' ? 'bg-primary font-semibold text-primary-ink' : 'text-ink']" @click="sortBy='date'; sortDir='asc'; applyFilters()">{{ t('Mais antigos primeiro') }}</button>
+        <button type="button" :aria-pressed="sortBy==='date' && sortDir==='desc'" :class="['min-h-11 rounded-md px-3', sortBy==='date' && sortDir==='desc' ? 'bg-primary font-semibold text-primary-ink' : 'text-ink']" @click="setSort('date', 'desc'); applyFilters()">{{ t('Mais recentes primeiro') }}</button>
+        <button type="button" :aria-pressed="sortBy==='date' && sortDir==='asc'" :class="['min-h-11 rounded-md px-3', sortBy==='date' && sortDir==='asc' ? 'bg-primary font-semibold text-primary-ink' : 'text-ink']" @click="setSort('date', 'asc'); applyFilters()">{{ t('Mais antigos primeiro') }}</button>
       </div>
       <span role="status">{{ totalCount }} {{ t('movimentos no total') }}</span>
       <button v-if="totalCount > transactions.length && !allFilteredSelected" type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 font-medium text-ink" @click="selectAllFiltered">{{ t('Selecionar todos os {0} filtrados', [totalCount]) }}</button>
@@ -642,33 +637,12 @@ onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
                   @change="toggleSelectAll"
                 />
               </th>
-              <th class="px-4 py-3">
-                <button type="button" class="inline-flex items-center gap-1 hover:text-ink uppercase" @click="toggleSort('date')">
-                  <span>{{ t('Data') }}</span>
-                  <ArrowUp v-if="sortBy === 'date' && sortDir === 'asc'" class="w-3.5 h-3.5 text-positive" />
-                  <ArrowDown v-else-if="sortBy === 'date' && sortDir === 'desc'" class="w-3.5 h-3.5 text-positive" />
-                  <ArrowUpDown v-else class="w-3.5 h-3.5 text-muted" />
-                </button>
-              </th>
-              <th class="px-4 py-3">
-                <button type="button" class="inline-flex items-center gap-1 hover:text-ink uppercase" @click="toggleSort('description')">
-                  <span>{{ t('Descrição') }}</span>
-                  <ArrowUp v-if="sortBy === 'description' && sortDir === 'asc'" class="w-3.5 h-3.5 text-positive" />
-                  <ArrowDown v-else-if="sortBy === 'description' && sortDir === 'desc'" class="w-3.5 h-3.5 text-positive" />
-                  <ArrowUpDown v-else class="w-3.5 h-3.5 text-muted" />
-                </button>
-              </th>
-              <th class="px-4 py-3">{{ t('Conta') }}</th>
-              <th class="px-4 py-3">{{ t('Categoria') }}</th>
-              <th class="px-4 py-3">{{ t('Tipo') }}</th>
-              <th class="px-4 py-3 text-right">
-                <button type="button" class="inline-flex items-center justify-end gap-1 hover:text-ink uppercase" @click="toggleSort('amount')">
-                  <span>{{ t('Valor') }}</span>
-                  <ArrowUp v-if="sortBy === 'amount' && sortDir === 'asc'" class="w-3.5 h-3.5 text-positive" />
-                  <ArrowDown v-else-if="sortBy === 'amount' && sortDir === 'desc'" class="w-3.5 h-3.5 text-positive" />
-                  <ArrowUpDown v-else class="w-3.5 h-3.5 text-muted" />
-                </button>
-              </th>
+              <SortableTh class="px-4 py-3" column="date" :label="t('Data')" :active-key="sortBy" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="px-4 py-3" column="description" :label="t('Descrição')" :active-key="sortBy" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="px-4 py-3" column="account" :label="t('Conta')" :active-key="sortBy" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="px-4 py-3" column="category" :label="t('Categoria')" :active-key="sortBy" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="px-4 py-3" column="type" :label="t('Tipo')" :active-key="sortBy" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="px-4 py-3" column="amount" align="right" :label="t('Valor')" :active-key="sortBy" :direction="sortDir" @sort="toggleSort" />
               <th class="px-4 py-3 text-right">{{ t('Ações') }}</th>
             </tr>
           </thead>

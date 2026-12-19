@@ -23,6 +23,7 @@ import { tagService } from '../../services/tagService.js';
 const route = useRoute();
 const router = useRouter();
 const organizeCount = ref(0);
+const organizeBreakdown = ref(null);
 const showQuickAddModal = ref(false);
 const quickAccounts = ref([]);
 const quickCategories = ref([]);
@@ -38,6 +39,7 @@ async function refreshOrganizeCount() {
   try {
     const res = await importService.getQuarantineCount();
     organizeCount.value = res.organize_pending ?? res.pending ?? 0;
+    organizeBreakdown.value = res;
   } catch {
     organizeCount.value = 0;
   }
@@ -128,7 +130,7 @@ watch(() => route.meta?.title, (title) => { document.title = `${t(title || 'Fina
     </header>
 
     <!-- Sidebar em ecrãs grandes -->
-    <AppSidebar :organize-count="organizeCount" @quick-add="openQuickAdd" />
+    <AppSidebar :organize-count="organizeCount" :organize-breakdown="organizeBreakdown" @quick-add="openQuickAdd" />
 
     <!-- Conteúdo principal -->
     <main id="conteudo" tabindex="-1" class="min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 lg:p-8 lg:pb-8">
@@ -148,7 +150,7 @@ watch(() => route.meta?.title, (title) => { document.title = `${t(title || 'Fina
 
     <AccessibilityPanel />
     <!-- Barra inferior em ecrãs pequenos -->
-    <MobileBottomNav :organize-count="organizeCount" />
+    <MobileBottomNav :organize-count="organizeCount" :organize-breakdown="organizeBreakdown" />
 
     <!-- Modal rápido do botão '+' -->
     <TransactionFormModal

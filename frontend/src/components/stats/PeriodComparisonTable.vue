@@ -3,6 +3,8 @@
 import { useI18n } from '../../i18n/index.js';
 const { t, intlLocale, locale } = useI18n();
 import { formatCents } from '../../utils/formatters.js';
+import SortableTh from '../SortableTh.vue';
+import { useSortable } from '../../composables/useSortable.js';
 
 // Props & Emits
 const props = defineProps({
@@ -13,6 +15,16 @@ const props = defineProps({
 const emit = defineEmits(['select-period']);
 
 // Variables
+const { sortKey, sortDir, toggleSort, sortedRows: sortedPeriods } = useSortable({
+  key: 'stats-period-comparison',
+  rows: () => props.periods,
+  columns: {
+    period: {}, income: { defaultDir: 'desc' }, expense: { defaultDir: 'desc' },
+    net: { defaultDir: 'desc' }, savings_rate: { defaultDir: 'desc' },
+    transaction_count: { defaultDir: 'desc' }
+  },
+  defaultSort: { key: 'period', dir: 'asc' }
+});
 
 // Helper Methods
 function formatPeriodDisplay(period) {
@@ -49,17 +61,17 @@ function handleRowClick(item) {
       <table class="w-full text-left text-sm">
         <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted">
           <tr>
-            <th class="px-4 py-2.5">{{ t('Período') }}</th>
-            <th class="px-4 py-2.5 text-right">{{ t('Receitas') }}</th>
-            <th class="px-4 py-2.5 text-right">{{ t('Despesas') }}</th>
-            <th class="px-4 py-2.5 text-right">{{ t('Saldo Líquido') }}</th>
-            <th class="px-4 py-2.5 text-right">{{ t('Poupança') }}</th>
-            <th class="px-4 py-2.5 text-right">{{ t('Mov.') }}</th>
+            <SortableTh class="px-4 py-2.5" column="period" :label="t('Período')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+            <SortableTh class="px-4 py-2.5" column="income" align="right" :label="t('Receitas')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+            <SortableTh class="px-4 py-2.5" column="expense" align="right" :label="t('Despesas')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+            <SortableTh class="px-4 py-2.5" column="net" align="right" :label="t('Saldo Líquido')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+            <SortableTh class="px-4 py-2.5" column="savings_rate" align="right" :label="t('Poupança')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+            <SortableTh class="px-4 py-2.5" column="transaction_count" align="right" :label="t('Mov.')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
           </tr>
         </thead>
         <tbody class="divide-y divide-line">
           <tr
-            v-for="item in periods"
+            v-for="item in sortedPeriods"
             :key="item.period"
             class="transition-colors"
             :class="[

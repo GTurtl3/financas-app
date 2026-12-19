@@ -5,6 +5,8 @@ const { t, intlLocale, locale } = useI18n();
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Chart, registerables } from 'chart.js';
 import { applyChartTheme, tokenColor } from '../../utils/chartTheme.js';
+import SortableTh from '../SortableTh.vue';
+import { useSortable } from '../../composables/useSortable.js';
 
 Chart.register(...registerables);
 applyChartTheme(Chart);
@@ -15,6 +17,12 @@ const props = defineProps({
 });
 
 // Variables
+const { sortKey, sortDir, toggleSort, sortedRows: sortedCategories } = useSortable({
+  key: 'stats-category-doughnut',
+  rows: () => props.categories,
+  columns: { category_name: {}, total_amount: { defaultDir: 'desc' } },
+  defaultSort: { key: 'total_amount', dir: 'desc' }
+});
 const canvasRef = ref(null);
 let chartInstance = null;
 
@@ -79,8 +87,8 @@ onBeforeUnmount(destroyChart);
   <details v-if="categories.length" class="mt-2">
     <summary class="cursor-pointer py-2 text-sm font-medium text-ink">{{ t('Ver dados em tabela') }}</summary>
     <table class="w-full text-left text-sm">
-      <thead><tr><th class="py-2 pr-3">{{ t('Categoria') }}</th><th class="py-2 text-right">{{ t('Valor') }}</th></tr></thead>
-      <tbody><tr v-for="c in categories" :key="c.category_name" class="border-t border-line"><td class="py-2 pr-3">{{ c.category_name }}</td><td class="py-2 text-right tabular-nums">{{ formatEuroTooltip(c.total_amount / 100) }}</td></tr></tbody>
+      <thead><tr><SortableTh class="py-2 pr-3" column="category_name" :label="t('Categoria')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-2" column="total_amount" align="right" :label="t('Valor')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /></tr></thead>
+      <tbody><tr v-for="c in sortedCategories" :key="c.category_name" class="border-t border-line"><td class="py-2 pr-3">{{ c.category_name }}</td><td class="py-2 text-right tabular-nums">{{ formatEuroTooltip(c.total_amount / 100) }}</td></tr></tbody>
     </table>
   </details>
   </div>

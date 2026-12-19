@@ -57,3 +57,8 @@ export function getCurrentYearMonth() {
 export function getTransactionTypeMeta(type) {
   return TYPE_LABELS[type] || { label: type, badgeClass: 'bg-surface-2 text-ink-2 border-line' };
 }
+export function formatCompactCount(value) {
+  const n = Number(value) || 0;
+  if (Math.abs(n) < 1000) return String(n);
+  return new Intl.NumberFormat(intlLocale.value, { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+}

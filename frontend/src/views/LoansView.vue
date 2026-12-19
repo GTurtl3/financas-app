@@ -5,6 +5,15 @@ import { onMounted, reactive, ref } from 'vue';
 import { loanService } from '../services/loanService.js';
 import { formatCents, parseEurosToCents } from '../utils/formatters.js';
 const loans = ref([]); const errorMessage = ref('');
+const { sortKey, sortDir, toggleSort, sortRows: sortSchedule } = useSortable({
+  key: 'loans-schedule',
+  columns: {
+    month: {}, date: {},
+    payment_cents: { defaultDir: 'desc' }, interest_cents: { defaultDir: 'desc' },
+    principal_cents: { defaultDir: 'desc' }, balance_cents: { defaultDir: 'desc' }
+  },
+  defaultSort: { key: 'month', dir: 'asc' }
+});
 const form = reactive({ name: '', principalEuros: '', ratePercent: '', termMonths: '', startDate: new Date().toISOString().slice(0, 10) });
 async function load() { try { loans.value = await loanService.list(); } catch (e) { errorMessage.value = e.message; } }
 async function addLoan() {
@@ -30,6 +39,8 @@ async function remove(loan) {
 }
 onMounted(load);
 import PageHeader from '../components/layout/PageHeader.vue';
+import SortableTh from '../components/SortableTh.vue';
+import { useSortable } from '../composables/useSortable.js';
 import ErrorSummary from '../components/layout/ErrorSummary.vue';
 </script>
 <template>
@@ -65,12 +76,12 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
           <table class="w-full text-sm">
             <caption class="sr-only">{{ t('Amortização de') }} {{ loan.name }}</caption>
             <thead><tr class="text-left text-xs text-muted">
-              <th scope="col" class="py-1 pr-3">{{ t('Mês') }}</th><th scope="col" class="py-1 pr-3">{{ t('Data') }}</th>
-              <th scope="col" class="py-1 pr-3 text-right">{{ t('Prestação') }}</th><th scope="col" class="py-1 pr-3 text-right">{{ t('Juros') }}</th>
-              <th scope="col" class="py-1 pr-3 text-right">{{ t('Capital') }}</th><th scope="col" class="py-1 text-right">{{ t('Saldo') }}</th>
+              <SortableTh class="py-1 pr-3" column="month" :label="t('Mês')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-1 pr-3" column="date" :label="t('Data')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="py-1 pr-3" column="payment_cents" align="right" :label="t('Prestação')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-1 pr-3" column="interest_cents" align="right" :label="t('Juros')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="py-1 pr-3" column="principal_cents" align="right" :label="t('Capital')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-1" column="balance_cents" align="right" :label="t('Saldo')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
             </tr></thead>
             <tbody>
-              <tr v-for="row in loan.schedule" :key="row.month" class="border-t border-line tabular-nums">
+              <tr v-for="row in sortSchedule(loan.schedule)" :key="row.month" class="border-t border-line tabular-nums">
                 <td class="py-1 pr-3">{{ row.month }}</td><td class="py-1 pr-3">{{ row.date }}</td>
                 <td class="py-1 pr-3 text-right">{{ formatCents(row.payment_cents) }}</td>
                 <td class="py-1 pr-3 text-right">{{ formatCents(row.interest_cents) }}</td>

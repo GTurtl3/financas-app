@@ -13,6 +13,8 @@ import CategoryDoughnutChart from '../components/stats/CategoryDoughnutChart.vue
 import MonthlyEvolutionBarChart from '../components/stats/MonthlyEvolutionBarChart.vue';
 import PeriodEvolutionChart from '../components/stats/PeriodEvolutionChart.vue';
 import PeriodComparisonTable from '../components/stats/PeriodComparisonTable.vue';
+import SortableTh from '../components/SortableTh.vue';
+import { useSortable } from '../composables/useSortable.js';
 
 // Variables
 const accounts = ref([]);
@@ -32,6 +34,20 @@ const filters = reactive({
   startDate: '',
   endDate: '',
   accountId: ''
+});
+
+const { sortKey: peopleSortKey, sortDir: peopleSortDir, toggleSort: togglePeopleSort, sortedRows: sortedPeople } = useSortable({
+  key: 'stats-people',
+  rows: () => overviewData.value?.people_breakdown ?? [],
+  columns: {
+    name: {},
+    owed_to_me_total: { defaultDir: 'desc' },
+    paid_me_total: { defaultDir: 'desc' },
+    i_owe_total: { defaultDir: 'desc' },
+    i_paid_total: { defaultDir: 'desc' },
+    net_balance: { defaultDir: 'desc' }
+  },
+  defaultSort: { key: 'name', dir: 'asc' }
 });
 
 const activeTotals = computed(() =>
@@ -378,16 +394,16 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
         <table v-else class="w-full text-left text-sm">
           <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted">
             <tr>
-              <th class="px-4 py-2.5">{{ t('Pessoa') }}</th>
-              <th class="px-4 py-2.5 text-right">{{ t('Devem-me') }}</th>
-              <th class="px-4 py-2.5 text-right">{{ t('Já Pagou') }}</th>
-              <th class="px-4 py-2.5 text-right">{{ t('Eu Devo') }}</th>
-              <th class="px-4 py-2.5 text-right">{{ t('Já Paguei') }}</th>
-              <th class="px-4 py-2.5 text-right">{{ t('Saldo Líquido') }}</th>
+              <SortableTh class="px-4 py-2.5" column="name" :label="t('Pessoa')" :active-key="peopleSortKey" :direction="peopleSortDir" @sort="togglePeopleSort" />
+              <SortableTh class="px-4 py-2.5" column="owed_to_me_total" align="right" :label="t('Devem-me')" :active-key="peopleSortKey" :direction="peopleSortDir" @sort="togglePeopleSort" />
+              <SortableTh class="px-4 py-2.5" column="paid_me_total" align="right" :label="t('Já Pagou')" :active-key="peopleSortKey" :direction="peopleSortDir" @sort="togglePeopleSort" />
+              <SortableTh class="px-4 py-2.5" column="i_owe_total" align="right" :label="t('Eu Devo')" :active-key="peopleSortKey" :direction="peopleSortDir" @sort="togglePeopleSort" />
+              <SortableTh class="px-4 py-2.5" column="i_paid_total" align="right" :label="t('Já Paguei')" :active-key="peopleSortKey" :direction="peopleSortDir" @sort="togglePeopleSort" />
+              <SortableTh class="px-4 py-2.5" column="net_balance" align="right" :label="t('Saldo Líquido')" :active-key="peopleSortKey" :direction="peopleSortDir" @sort="togglePeopleSort" />
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
-            <tr v-for="p in overviewData.people_breakdown" :key="p.id">
+            <tr v-for="p in sortedPeople" :key="p.id">
               <td class="px-4 py-2.5 font-medium text-ink">{{ p.name }}</td>
               <td class="px-4 py-2.5 text-right text-ink-2">{{ formatCents(p.owed_to_me_total) }}</td>
               <td class="px-4 py-2.5 text-right text-ink-2">{{ formatCents(p.paid_me_total) }}</td>
