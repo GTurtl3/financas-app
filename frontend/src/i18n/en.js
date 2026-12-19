@@ -925,7 +925,7 @@ export default {
   "O PIN deve ter 4 a 8 dígitos.": "The PIN must be 4 to 8 digits.",
   "PIN": "PIN",
   "Desbloquear": "Unlock",
-  "Este dispositivo ainda não está emparelhado. No computador, abre a app pelo launcher; para o telemóvel, gera um código de emparelhamento no Centro de Manutenção e escreve-o aqui (válido 2 minutos).": "This device is not paired yet. On the computer, open the app from the launcher; for your phone, generate a pairing code in the Maintenance Center and enter it here (valid for 2 minutes).",
+  "Este dispositivo ainda não está emparelhado. No computador, corre outra vez o instalador/launcher (abre um link válido 60 segundos); com Docker, esse link está nos logs do contentor. Para o telemóvel, gera um código no Centro de Manutenção e escreve-o aqui (válido 2 minutos).": "This device is not paired yet. On the computer, run the installer/launcher again (it opens a link valid for 60 seconds); with Docker, that link is in the container logs. For your phone, generate a code in the Maintenance Center and enter it here (valid for 2 minutes).",
   "Código de emparelhamento": "Pairing code",
   "Emparelhar dispositivo": "Pair device",
   "Sessões e emparelhamento": "Sessions and pairing",

@@ -100,7 +100,7 @@ onMounted(checkStatus);
     </form>
     <form v-else class="space-y-3" @submit.prevent="handlePair">
       <p class="text-sm text-muted">
-        {{ t('Este dispositivo ainda não está emparelhado. No computador, abre a app pelo launcher; para o telemóvel, gera um código de emparelhamento no Centro de Manutenção e escreve-o aqui (válido 2 minutos).') }}
+        {{ t('Este dispositivo ainda não está emparelhado. No computador, corre outra vez o instalador/launcher (abre um link válido 60 segundos); com Docker, esse link está nos logs do contentor. Para o telemóvel, gera um código no Centro de Manutenção e escreve-o aqui (válido 2 minutos).') }}
       </p>
       <label class="block text-sm font-medium text-ink" for="pair-code">{{ t('Código de emparelhamento') }}</label>
       <input id="pair-code" v-model="pairCode" type="text" autocomplete="one-time-code" autocapitalize="characters"
