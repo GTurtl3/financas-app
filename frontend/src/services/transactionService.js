@@ -21,6 +21,9 @@ export const transactionService = {
   bulkUpdate(payload) {
     return apiClient.patch('/transactions/bulk', payload);
   },
+  bulkUndo(batchId) {
+    return apiClient.post('/transactions/bulk-undo', { batch_id: batchId });
+  },
   autoLinkTransfers() {
     return apiClient.post('/transactions/auto-link-transfers', {});
   },
