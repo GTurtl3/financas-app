@@ -166,7 +166,7 @@ export function findTransactionsWithoutPerson() {
   `).all();
 }
 
-export function findLinkableTransactions({ search = '', limit = 100 } = {}) {
+export function findLinkableTransactions({ search = '', limit = 100, offset = 0 } = {}) {
   const db = getDatabase();
   if (search) {
     const term = `%${search}%`;
@@ -181,8 +181,8 @@ export function findLinkableTransactions({ search = '', limit = 100 } = {}) {
       WHERE t.person_id IS NULL
         AND (t.description LIKE ? OR t.notes LIKE ?)
       ORDER BY t.date DESC, t.id DESC
-      LIMIT ?
-    `).all(term, term, limit);
+      LIMIT ? OFFSET ?
+    `).all(term, term, limit, offset);
   }
 
   return db.prepare(`
@@ -195,8 +195,8 @@ export function findLinkableTransactions({ search = '', limit = 100 } = {}) {
     LEFT JOIN categories c ON c.id = t.category_id
     WHERE t.person_id IS NULL
     ORDER BY t.date DESC, t.id DESC
-    LIMIT ?
-  `).all(limit);
+    LIMIT ? OFFSET ?
+  `).all(limit, offset);
 }
 
 export function assignPersonToTransactions(personId, transactionIds) {
@@ -295,8 +295,8 @@ export function findUnlinkedSettlementCandidates(limit = 300) {
         SELECT transaction_id FROM debt_settlements WHERE transaction_id IS NOT NULL
       )
     ORDER BY t.date DESC, t.id DESC
-    LIMIT ?
-  `).all(limit);
+    LIMIT ? OFFSET ?
+  `).all(limit, offset);
 }
 
 export function findAutoLinkTransferCandidates() {

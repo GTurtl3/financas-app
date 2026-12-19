@@ -265,8 +265,8 @@ export function createBulkSettlements(payload) {
   if (!Array.isArray(payload.transactionIds) || payload.transactionIds.length === 0) {
     throw createHttpError(400, 'Indica pelo menos um ID em "transactionIds".');
   }
-  if (payload.transactionIds.length > 200) {
-    throw createHttpError(400, 'O máximo permitido por lote é de 200 acertos.');
+  if (payload.transactionIds.length > 10000) {
+    throw createHttpError(400, 'O máximo permitido por lote é de 10000 acertos.');
   }
 
   const uniqueTxIds = [...new Set(payload.transactionIds.map((id) => requirePositiveInteger(Number(id), 'transactionIds')))];

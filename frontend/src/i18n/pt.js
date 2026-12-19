@@ -1215,4 +1215,12 @@ export default {
   "Aplicar {0} sugestões selecionáveis (confiança ≥ 80%)? Podes desfazer o lote.": "Aplicar {0} sugestões selecionáveis (confiança ≥ 80%)? Podes desfazer o lote.",
   "Aplicar todas as selecionáveis ({0})": "Aplicar todas as selecionáveis ({0})",
   "Quarentena": "Quarentena",
+  "Pesquisar candidatos...": "Pesquisar candidatos...",
+  "Selecionar Filtrados": "Selecionar Filtrados",
+  "{0} perfil(is) criado(s). Podes desfazer o lote.": "{0} perfil(is) criado(s). Podes desfazer o lote.",
+  "Página {0} de {1} · a mostrar {2} de {3}": "Página {0} de {1} · a mostrar {2} de {3}",
+  "Carregar mais movimentos": "Carregar mais movimentos",
+  "O máximo permitido por lote é de 10000 perfis.": "O máximo permitido por lote é de 10000 perfis.",
+  "O máximo permitido por lote é de 10000 acertos.": "O máximo permitido por lote é de 10000 acertos.",
+  "O máximo permitido por associação em lote é de 10000 movimentos.": "O máximo permitido por associação em lote é de 10000 movimentos.",
 };

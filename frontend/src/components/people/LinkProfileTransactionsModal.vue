@@ -25,6 +25,7 @@ const selectedIds = ref([]);
 const loading = ref(false);
 const saving = ref(false);
 const errorMessage = ref('');
+const hasMore = ref(false);
 const { sortKey, sortDir, toggleSort, sortedRows: sortedCandidates } = useSortable({
   key: 'link-profile-transactions',
   rows: candidates,
@@ -56,16 +57,20 @@ function toggleRow(txId) {
   }
 }
 
-async function fetchCandidates() {
+async function fetchCandidates(append = false) {
   if (!props.person) return;
   loading.value = true;
   errorMessage.value = '';
-  selectedIds.value = [];
+  if (!append) selectedIds.value = [];
   try {
-    candidates.value = await personService.getLinkableTransactions(
+    const res = await personService.getLinkableTransactions(
       props.person.id,
-      searchTerm.value.trim()
+      searchTerm.value.trim(),
+      { limit: 100, offset: append ? candidates.value.length : 0 }
     );
+    const items = Array.isArray(res) ? res : res.items;
+    candidates.value = append ? [...candidates.value, ...items] : items;
+    hasMore.value = Boolean(res.has_more);
   } catch (error) {
     errorMessage.value = error.message;
   } finally {
@@ -120,7 +125,7 @@ watch(() => props.open, (isOpen) => {
           type="text"
           :placeholder="t('Pesquisar por descrição (ou deixa vazio para ver todos os não associados)...')"
           class="flex-1 rounded-lg border border-line-strong px-3 py-2 text-sm focus:border-primary focus:outline-none"
-          @keyup.enter="fetchCandidates"
+          @keyup.enter="fetchCandidates()"
         />
         <button
           type="button"
@@ -193,6 +198,7 @@ watch(() => props.open, (isOpen) => {
         </table>
       </div>
 
+      <button v-if="hasMore" type="button" class="btn-secondary self-center" :disabled="loading" @click="fetchCandidates(true)">{{ t('Carregar mais movimentos') }}</button>
       <div class="flex justify-end gap-2">
         <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" @click="emit('close')">
 {{ t('Cancelar') }} </button>

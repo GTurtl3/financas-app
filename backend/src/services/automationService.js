@@ -157,7 +157,6 @@ function autoCreateDetectedPeople() {
   const { candidates } = personService.discoverProfiles();
   const personItems = candidates
     .filter((c) => c.suggestedType === 'PERSON')
-    .slice(0, 100)
     .map((c) => ({ name: c.name, type: 'PERSON' }));
 
   if (personItems.length === 0) return 0;

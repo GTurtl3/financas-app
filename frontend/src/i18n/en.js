@@ -1215,4 +1215,12 @@ export default {
   "Aplicar {0} sugestões selecionáveis (confiança ≥ 80%)? Podes desfazer o lote.": "Apply {0} selectable suggestions (confidence ≥ 80%)? You can undo the batch.",
   "Aplicar todas as selecionáveis ({0})": "Apply all selectable ({0})",
   "Quarentena": "Quarantine",
+  "Pesquisar candidatos...": "Search candidates...",
+  "Selecionar Filtrados": "Select Filtered",
+  "{0} perfil(is) criado(s). Podes desfazer o lote.": "{0} profile(s) created. You can undo the batch.",
+  "Página {0} de {1} · a mostrar {2} de {3}": "Page {0} of {1} · showing {2} of {3}",
+  "Carregar mais movimentos": "Load more transactions",
+  "O máximo permitido por lote é de 10000 perfis.": "The maximum allowed per batch is 10000 profiles.",
+  "O máximo permitido por lote é de 10000 acertos.": "The maximum allowed per batch is 10000 settlements.",
+  "O máximo permitido por associação em lote é de 10000 movimentos.": "The maximum allowed per batch association is 10000 transactions.",
 };
