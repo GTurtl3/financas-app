@@ -482,6 +482,9 @@ onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
+        <details class="relative">
+          <summary class="flex min-h-11 cursor-pointer list-none items-center rounded-lg border border-line-strong bg-surface px-3.5 py-2 text-sm font-medium text-ink">{{ t('Organizar') }}</summary>
+          <div class="absolute right-0 z-20 mt-2 flex w-64 flex-col gap-2 rounded-xl border border-line bg-surface p-2 shadow-lg">
         <button
           type="button"
           :disabled="autoOrganizing"
@@ -518,6 +521,8 @@ onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
           <ArrowLeftRight class="w-4 h-4" />
 {{ t('Transferência Interna') }} </button>
 
+          </div>
+        </details>
         <button
           type="button"
           class="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover"
@@ -543,7 +548,10 @@ onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
           <option :value="40">40</option><option :value="100">100</option><option :value="200">200</option>
         </select>
       </label>
-      <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3" @click="sortBy='date'; sortDir='asc'; applyFilters()">{{ t('Mais antigos primeiro') }}</button>
+      <div class="inline-flex rounded-lg border border-line-strong bg-surface p-1" role="group" :aria-label="t('Ordenar por data')">
+        <button type="button" :aria-pressed="sortBy==='date' && sortDir==='desc'" :class="['min-h-11 rounded-md px-3', sortBy==='date' && sortDir==='desc' ? 'bg-primary font-semibold text-primary-ink' : 'text-ink']" @click="sortBy='date'; sortDir='desc'; applyFilters()">{{ t('Mais recentes primeiro') }}</button>
+        <button type="button" :aria-pressed="sortBy==='date' && sortDir==='asc'" :class="['min-h-11 rounded-md px-3', sortBy==='date' && sortDir==='asc' ? 'bg-primary font-semibold text-primary-ink' : 'text-ink']" @click="sortBy='date'; sortDir='asc'; applyFilters()">{{ t('Mais antigos primeiro') }}</button>
+      </div>
       <span role="status">{{ totalCount }} {{ t('movimentos no total') }}</span>
       <button v-if="totalCount > transactions.length && !allFilteredSelected" type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 font-medium text-ink" @click="selectAllFiltered">{{ t('Selecionar todos os {0} filtrados', [totalCount]) }}</button>
     </div>

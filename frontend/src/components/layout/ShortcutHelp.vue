@@ -33,7 +33,6 @@ function hide() {
   >
     <CircleHelp class="h-5 w-5" aria-hidden="true" />
     <span class="hidden xl:inline">{{ t('Ajuda') }}</span>
-    <kbd aria-hidden="true">?</kbd>
   </button>
 
   <div v-if="open" class="fixed inset-0 z-[70] flex items-end justify-center bg-overlay/60 p-3 sm:items-center" @click.self="hide">

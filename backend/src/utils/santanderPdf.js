@@ -27,6 +27,16 @@ function yearFor(dayMonth, period) {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+function extractPeriod(clean) {
+  const iso = clean.match(/PER[ÍI]ODO(?: DE)?\s*(\d{4})-(\d{2})-(\d{2})\s*A\s*(\d{4})-(\d{2})-(\d{2})/i);
+  if (iso) return { start: `${iso[1]}-${iso[2]}-${iso[3]}`, end: `${iso[4]}-${iso[5]}-${iso[6]}`,
+    startYear: +iso[1], startMonth: +iso[2], endYear: +iso[4], endMonth: +iso[5] };
+  const pt = clean.match(/PER[ÍI]ODO(?: DE)?\s*(\d{2})[-\/.](\d{2})[-\/.](\d{4})\s*A\s*(\d{2})[-\/.](\d{2})[-\/.](\d{4})/i);
+  if (pt) return { start: `${pt[3]}-${pt[2]}-${pt[1]}`, end: `${pt[6]}-${pt[5]}-${pt[4]}`,
+    startYear: +pt[3], startMonth: +pt[2], endYear: +pt[6], endMonth: +pt[5] };
+  return null;
+}
+
 // --- Public API ---
 export function parseSantanderPdfText(text) {
   const clean = String(text || '').replace(/\r/g, '');
@@ -34,11 +44,10 @@ export function parseSantanderPdfText(text) {
     throw createHttpError(422, 'PDF não reconhecido como extrato Santander. Exporta CSV/OFX do banco ou usa outro formato.');
   }
 
-  const periodMatch = clean.match(/PER[ÍI]ODO DE (\d{4})-(\d{2})-(\d{2}) A (\d{4})-(\d{2})-(\d{2})/i);
-  const period = periodMatch ? {
-    startYear: Number(periodMatch[1]), startMonth: Number(periodMatch[2]),
-    endYear: Number(periodMatch[4]), endMonth: Number(periodMatch[5])
-  } : null;
+  const period = extractPeriod(clean);
+  if (!period) {
+    throw createHttpError(422, 'Não foi possível identificar o período (com ano) deste extrato Santander. Sem o ano, os movimentos não são importados para não ficarem com data errada.');
+  }
 
   const iban = clean.match(/IBAN:\s*([A-Z]{2}\d{2}[\d ]{10,})/i)?.[1];
   const account = clean.match(/CONTA Nº\s*([\d.]+)/i)?.[1];
@@ -103,6 +112,7 @@ export function parseSantanderPdfText(text) {
       account_masked: maskTail(account),
       suggested_name: `Santander ${maskTail(account) || maskTail(iban) || ''}`.trim()
     },
+    statementPeriod: { start: period.start, end: period.end },
     confidence: movements.length > 0 && balanceValidation.ok ? 0.98 : 0.6,
     warning: balanceValidation.ok ? null
       : 'Saldo inicial + movimentos não confere com o saldo final do PDF. Revê a pré-visualização antes de importar.'

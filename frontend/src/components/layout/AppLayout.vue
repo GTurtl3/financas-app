@@ -9,6 +9,7 @@ import AppSidebar from './AppSidebar.vue';
 import LanguageSwitcher from './LanguageSwitcher.vue';
 import MobileBottomNav from './MobileBottomNav.vue';
 import ShortcutHelp from './ShortcutHelp.vue';
+import AccessibilityPanel from './AccessibilityPanel.vue';
 import { navItems } from './navItems.js';
 import TransactionFormModal from '../transactions/TransactionFormModal.vue';
 import { importService } from '../../services/importService.js';
@@ -166,18 +167,12 @@ watch(() => route.meta?.title, (title) => { document.title = `${t(title || 'Fina
           {{ quickToast }}
         </div>
         <p class="sr-only" role="status" aria-live="polite">{{ t(pageTitle) }}</p>
-        <div class="mb-4 hidden flex-wrap items-center justify-between gap-3 lg:flex">
-          <nav v-if="recentRoutes.length" :aria-label="t('Secções recentes')" class="flex flex-wrap items-center gap-2 text-sm">
-            <span class="font-semibold text-muted">{{ t('Recentes') }}:</span>
-            <RouterLink v-for="item in recentRoutes" :key="item.to" :to="item.to" class="inline-flex min-h-11 items-center rounded-full border border-line-strong bg-surface px-3 font-medium text-ink hover:bg-surface-2">{{ t(item.label) }}</RouterLink>
-          </nav>
-          <span v-else></span>
-          <ShortcutHelp />
-        </div>
+        <div class="mb-2 hidden justify-end lg:flex"><ShortcutHelp /></div>
         <slot />
       </div>
     </main>
 
+    <AccessibilityPanel />
     <!-- Barra inferior em ecrãs pequenos -->
     <MobileBottomNav @quick-add="openQuickAdd" />
 

@@ -94,3 +94,15 @@ test('lote: erro isolado, anti-duplicados entre ficheiros, conta detetada criada
   closeDatabase();
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
+
+test('parser PDF Santander: período PT atravessa dez->jan e expõe período', () => {
+  const parsed = parseSantanderPdfText(SAMPLE
+    .replace('PERÍODO DE 2026-01-01 A 2026-01-31', 'PERÍODO DE 01-12-2017 A 31-01-2018')
+    .replace('02-01 02-01', '02-12 02-12').replace('03-01 03-01', '03-01 03-01').replace('04-01 04-01', '04-01 04-01'));
+  assert.deepEqual(parsed.movements.map((m) => m.date), ['2017-12-02', '2018-01-03', '2018-01-04']);
+  assert.deepEqual(parsed.statementPeriod, { start: '2017-12-01', end: '2018-01-31' });
+});
+
+test('parser PDF Santander: sem período com ano recusa (não inventa ano)', () => {
+  assert.throws(() => parseSantanderPdfText(SAMPLE.replace(/PERÍODO DE .*? PÁGINA/, 'PÁGINA')), /período \(com ano\)/);
+});

@@ -82,15 +82,15 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut));
   <section
     v-if="selectedCount > 0"
     :aria-label="t('Ações em lote')"
-    class="rounded-xl bg-inkbtn px-4 py-3 text-inkbtn-ink shadow-sm"
+    class="rounded-xl border border-line bg-surface px-4 py-3 text-ink shadow-sm"
   >
     <div class="flex flex-wrap items-center justify-between gap-3">
       <p class="flex items-center gap-2 text-sm font-semibold" role="status">
         <CheckSquare class="h-5 w-5 text-primary-bright" aria-hidden="true" />
         {{ selectedCount }} {{ t('movimento(s) selecionado(s)') }}
       </p>
-      <button type="button" class="inline-flex min-h-11 items-center gap-1 rounded-lg border border-line-strong px-3 text-sm font-medium hover:bg-inkbtn-hover" @click="emit('clear')">
-        <X class="h-4 w-4" aria-hidden="true" /> {{ t('Limpar seleção') }} <kbd>Esc</kbd>
+      <button type="button" class="inline-flex min-h-11 items-center gap-1 rounded-lg border border-line-strong px-3 text-sm font-medium hover:bg-surface-2" @click="emit('clear')">
+        <X class="h-4 w-4" aria-hidden="true" /> {{ t('Limpar seleção') }}
       </button>
     </div>
 
@@ -104,7 +104,7 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut));
         v-for="cat in recentCategories"
         :key="cat.id"
         type="button"
-        class="min-h-11 rounded-full border border-line-strong px-3 text-sm font-medium hover:bg-inkbtn-hover"
+        class="min-h-11 rounded-full border border-line-strong px-3 text-sm font-medium hover:bg-surface-2"
         :aria-pressed="String(bulkCategoryId) === String(cat.id)"
         @click="bulkCategoryId = String(cat.id)"
       >{{ cat.name }}</button>
@@ -115,7 +115,7 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut));
 
     <div class="mt-3 grid gap-3 md:grid-cols-3">
       <div>
-        <label for="bulk-category" class="mb-1 flex items-center justify-between text-sm font-semibold">{{ t('Categoria') }} <span><kbd>Alt</kbd>+<kbd>C</kbd></span></label>
+        <label for="bulk-category" class="mb-1 flex items-center justify-between text-sm font-semibold">{{ t('Categoria') }}</label>
         <div class="flex gap-2">
           <select id="bulk-category" ref="categorySelect" v-model="bulkCategoryId" class="min-w-0 flex-1 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink">
             <option value="">{{ t('Escolher categoria...') }}</option>
@@ -127,7 +127,7 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut));
       </div>
 
       <div>
-        <label for="bulk-type" class="mb-1 flex items-center justify-between text-sm font-semibold">{{ t('Tipo') }} <span><kbd>Alt</kbd>+<kbd>T</kbd></span></label>
+        <label for="bulk-type" class="mb-1 flex items-center justify-between text-sm font-semibold">{{ t('Tipo') }}</label>
         <div class="flex gap-2">
           <select id="bulk-type" ref="typeSelect" v-model="bulkType" class="min-w-0 flex-1 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink">
             <option value="">{{ t('Alterar tipo...') }}</option>
@@ -142,7 +142,7 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut));
       </div>
 
       <div v-if="tags.length > 0">
-        <label for="bulk-tag" class="mb-1 flex items-center justify-between text-sm font-semibold">Tag <span><kbd>Alt</kbd>+<kbd>G</kbd></span></label>
+        <label for="bulk-tag" class="mb-1 flex items-center justify-between text-sm font-semibold">Tag</label>
         <div class="flex gap-2">
           <select id="bulk-tag" ref="tagSelect" v-model="bulkTagId" class="min-w-0 flex-1 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink">
             <option value="">{{ t('Adicionar tag...') }}</option>

@@ -84,6 +84,8 @@ function triggerReset() {
       </div>
     </div>
 
+    <details>
+      <summary class="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-ink">{{ t('Mais filtros') }}</summary>
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
       <select
         v-model="props.filters.personId"
@@ -143,5 +145,6 @@ function triggerReset() {
         />
 {{ t('Apenas sem categoria') }} </label>
     </div>
+    </details>
   </div>
 </template>

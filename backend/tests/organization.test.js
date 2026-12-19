@@ -95,8 +95,14 @@ test('acessibilidade: disabled legível, ajuda, atalhos e memória de escolhas',
   assert.doesNotMatch(bulk, /disabled:opacity/);
   assert.match(bulk, /Categorias frequentes/);
   assert.match(bulk, /aria-describedby/);
-  assert.match(bulk, /Alt<\/kbd>\+<kbd>C/);
-  assert.match(layout, /Secções recentes/);
+  assert.doesNotMatch(bulk, /<kbd>/);
+  assert.match(bulk, /onShortcut/);
+  const panel = fs.readFileSync(path.join(rootDir, 'frontend/src/components/layout/AccessibilityPanel.vue'), 'utf-8');
+  assert.match(layout, /<AccessibilityPanel \/>/);
+  assert.match(panel, /financas-accessibility/);
+  assert.match(panel, /aria-expanded/);
+  assert.match(style, /data-text-size/);
+  assert.match(style, /data-contrast/);
   assert.match(layout, /onGlobalShortcut/);
   assert.match(help, /role="dialog"/);
   assert.match(help, /aria-modal="true"/);

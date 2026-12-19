@@ -1,0 +1,76 @@
+<script setup>
+// Imports
+import { onMounted, onUnmounted, reactive, ref } from 'vue';
+import { Accessibility, X } from 'lucide-vue-next';
+import { useI18n } from '../../i18n/index.js';
+const { t } = useI18n();
+
+// Variables
+const open = ref(false);
+const defaults = { theme: 'auto', contrast: 'normal', text: '100', density: 'comfortable', motion: 'auto', focus: 'normal' };
+const settings = reactive({ ...defaults });
+
+// Helper Methods
+function apply() {
+  const root = document.documentElement;
+  root.dataset.theme = settings.theme;
+  root.dataset.contrast = settings.contrast;
+  root.dataset.textSize = settings.text;
+  root.dataset.density = settings.density;
+  root.dataset.motion = settings.motion;
+  root.dataset.focus = settings.focus;
+  try { localStorage.setItem('financas-accessibility', JSON.stringify(settings)); } catch { /* opcional */ }
+}
+function set(key, value) { settings[key] = value; apply(); }
+function reset() { Object.assign(settings, defaults); apply(); }
+function onKey(event) { if (event.key === 'Escape') open.value = false; }
+
+// Lifecycle
+onMounted(() => {
+  try { Object.assign(settings, defaults, JSON.parse(localStorage.getItem('financas-accessibility') || '{}')); } catch { /* defaults */ }
+  apply();
+  window.addEventListener('keydown', onKey);
+});
+onUnmounted(() => window.removeEventListener('keydown', onKey));
+
+const groups = [
+  { key: 'theme', label: 'Tema', options: [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']] },
+  { key: 'contrast', label: 'Contraste', options: [['normal', 'Normal'], ['high', 'Alto']] },
+  { key: 'text', label: 'Tamanho do texto', options: [['100', '100%'], ['112', '112%'], ['125', '125%']] },
+  { key: 'density', label: 'Densidade', options: [['comfortable', 'Confortável'], ['compact', 'Compacta']] },
+  { key: 'motion', label: 'Movimento', options: [['auto', 'Automático'], ['reduced', 'Reduzido']] },
+  { key: 'focus', label: 'Foco do teclado', options: [['normal', 'Normal'], ['strong', 'Reforçado']] }
+];
+</script>
+
+<template>
+  <div class="fixed bottom-20 right-4 z-50 lg:bottom-6">
+    <section v-if="open" id="accessibility-panel" :aria-label="t('Acessibilidade')"
+      class="mb-3 max-h-[75dvh] w-[min(92vw,22rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-4 text-ink shadow-xl">
+      <div class="mb-3 flex items-center justify-between gap-3">
+        <h2 class="text-base font-bold">{{ t('Acessibilidade') }}</h2>
+        <button type="button" class="btn-icon" :aria-label="t('Fechar')" @click="open = false">
+          <X class="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
+      <fieldset v-for="group in groups" :key="group.key" class="mb-4">
+        <legend class="mb-2 text-sm font-semibold">{{ t(group.label) }}</legend>
+        <div class="flex flex-wrap gap-2" role="group" :aria-label="t(group.label)">
+          <button v-for="[value, label] in group.options" :key="value" type="button"
+            :aria-pressed="settings[group.key] === value"
+            :class="['min-h-11 rounded-lg border px-3 text-sm', settings[group.key] === value
+              ? 'border-primary bg-primary font-semibold text-primary-ink'
+              : 'border-line-strong bg-surface text-ink hover:bg-surface-2']"
+            @click="set(group.key, value)">{{ t(label) }}</button>
+        </div>
+      </fieldset>
+      <button type="button" class="btn-secondary w-full" @click="reset">{{ t('Repor predefinições') }}</button>
+    </section>
+    <button type="button" class="ml-auto flex min-h-12 items-center gap-2 rounded-full bg-primary px-4 font-semibold text-primary-ink shadow-lg hover:bg-primary-hover"
+      :aria-expanded="open" aria-controls="accessibility-panel" :aria-label="t('Abrir opções de acessibilidade')"
+      @click="open = !open">
+      <Accessibility class="h-6 w-6" aria-hidden="true" />
+      <span class="hidden sm:inline">{{ t('Acessibilidade') }}</span>
+    </button>
+  </div>
+</template>
