@@ -10,7 +10,7 @@ services:
     restart: unless-stopped
     cap_drop: [ALL]
     # Só para o entrypoint corrigir ownership do volume e largar para node
-    cap_add: [CHOWN, SETUID, SETGID]
+    cap_add: [CHOWN, DAC_READ_SEARCH, SETUID, SETGID]
     security_opt: ["no-new-privileges:true"]
     read_only: true
     tmpfs: ["/tmp"]

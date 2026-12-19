@@ -43,7 +43,7 @@ repositório. Resposta best-effort de um projeto pessoal.
 ## Supply chain e atualizações
 
 - Node 24 LTS; imagem base Docker pinada por digest; contentor não-root,
-  `cap_drop: [ALL]` + `cap_add: [CHOWN, SETUID, SETGID]` (o entrypoint corrige o ownership do volume e larga para `node`; a app nunca corre como root), `no-new-privileges`, rootfs read-only (escrita só
+  `cap_drop: [ALL]` + `cap_add: [CHOWN, DAC_READ_SEARCH, SETUID, SETGID]` (o entrypoint corrige o ownership do volume e larga para `node`; a app nunca corre como root), `no-new-privileges`, rootfs read-only (escrita só
   no volume `/data` e tmpfs `/tmp`).
 - GitHub Actions pinadas por SHA; Dependabot agrupado (npm, Docker,
   Actions); CodeQL; imagem GHCR com attestation de provenance e

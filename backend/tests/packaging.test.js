@@ -82,7 +82,7 @@ test('entrypoint corrige volume root-owned e larga para node; falha de chown é 
   };
   stub('id', 'echo 0');
   stub('chown', 'echo "chown $@" >> "$STUB_LOG"; [ "$CHOWN_FAIL" = "1" ] && exit 1; exit 0');
-  stub('setpriv', 'echo "setpriv $@" >> "$STUB_LOG"; while [ "$1" != "--clear-groups" ]; do shift; done; shift; exec "$@"');
+  stub('setpriv', 'echo "setpriv $@" >> "$STUB_LOG"; while [ "${1#--}" != "$1" ]; do shift; done; exec "$@"');
   const env = {
     ...process.env,
     PATH: `${binDir}:${process.env.PATH}`,
@@ -97,7 +97,7 @@ test('entrypoint corrige volume root-owned e larga para node; falha de chown é 
   assert.match(ok.stdout, /app-arrancou/);
   const log = fs.readFileSync(env.STUB_LOG, 'utf-8');
   assert.match(log, /chown -R nobody:nobody/);
-  assert.match(log, /setpriv --reuid=nobody --regid=nobody --clear-groups/);
+  assert.match(log, /setpriv --reuid=nobody --regid=nobody --clear-groups --inh-caps=-all --ambient-caps=-all --bounding-set=-all/);
 
   const fail = spawnSync('sh', [entrypoint, 'echo', 'nao-devia'], {
     env: { ...env, CHOWN_FAIL: '1' }, encoding: 'utf-8'
@@ -112,7 +112,7 @@ test('composes e instaladores trazem caps do entrypoint e force-recreate', () =>
   const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
   for (const file of ['docker-compose.yml', 'compose.release.yml', 'install.sh', 'install.ps1']) {
     const content = fs.readFileSync(path.join(repoRoot, file), 'utf-8');
-    assert.match(content, /cap_add: \[CHOWN, SETUID, SETGID\]/, file);
+    assert.match(content, /cap_add: \[CHOWN, DAC_READ_SEARCH, SETUID, SETGID\]/, file);
   }
   for (const file of ['install.sh', 'install.ps1']) {
     assert.match(fs.readFileSync(path.join(repoRoot, file), 'utf-8'), /up -d --force-recreate/, file);
