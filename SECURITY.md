@@ -35,7 +35,10 @@ this repository. Best-effort response from a personal project.
   encryption. Forgetting both the Vault passphrase and Recovery Key is
   unrecoverable by design.
 - Per-device local sessions (HttpOnly cookie, single-use pairing code,
-  revocable, optional PIN). Whoever can read the disk/volume can mint a
+  revocable, optional PIN). Sessions persist across restarts for up to
+  30 days; only the SHA-256 hash of each token is stored
+  (`auth-sessions.json`, 0600), and sensitive-operation re-authentication
+  does not survive a restart. Whoever can read the disk/volume can mint a
   startup code — the OS remains the trust boundary.
   Do not expose it to the open internet or port-forward it.
 

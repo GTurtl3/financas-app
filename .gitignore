@@ -25,6 +25,7 @@
 **/backup.key
 **/instance.secret
 **/auth-settings.json
+**/auth-sessions.json
 **/financas-kit-recuperacao.json
 **/*.key
 **/*.pem

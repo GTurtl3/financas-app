@@ -456,7 +456,7 @@ watch(() => route.query.tab, (nextTab) => {
 
       <section class="border-t border-line pt-4" aria-labelledby="auth-titulo">
         <h3 id="auth-titulo" class="text-sm font-bold text-ink">{{ t('Sessões e emparelhamento') }}</h3>
-        <p class="text-sm text-muted mt-1">{{ t('Cada dispositivo precisa de sessão própria. Gera um código (válido 2 minutos, uso único) e escreve-o no telemóvel. Revoga sessões que já não reconheças.') }}</p>
+        <p class="text-sm text-muted mt-1">{{ t('Cada dispositivo precisa de sessão própria, válida 30 dias e mantida após reiniciar a app (o PIN pode voltar a bloquear). Gera um código (válido 2 minutos, uso único) e escreve-o no telemóvel. Revoga sessões que já não reconheças.') }}</p>
         <div class="mt-3 flex flex-wrap items-center gap-3">
           <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="generatePairingCode">{{ t('Gerar código de emparelhamento') }}</button>
           <strong v-if="pairingCode" class="text-lg tracking-widest text-ink">{{ pairingCode }}</strong>

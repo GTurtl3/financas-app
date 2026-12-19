@@ -1,7 +1,7 @@
 // Guarda de empacotamento: allowlist de cópia + denylist + scan final do bundle.
 // Objetivo: um bundle distribuível (zip Windows) nunca pode conter segredos nem
 // dados pessoais — .env, BD SQLite/WAL/SHM, backups, backup.key, instance.secret,
-// auth-settings.json, Cofre (.vault/.pre-vault.bak), Kit de Recuperação ou extratos.
+// auth-settings.json, auth-sessions.json, Cofre (.vault/.pre-vault.bak), Kit de Recuperação ou extratos.
 // Fail-closed: o que não está na allowlist não entra; o scan final falha (e o
 // chamador apaga o bundle) se algo proibido tiver entrado na mesma.
 import fs from 'node:fs';
@@ -21,6 +21,7 @@ const FORBIDDEN_BASENAMES = new Set([
   'backup.key',
   'instance.secret',
   'auth-settings.json',
+  'auth-sessions.json',
   'financas-kit-recuperacao.json'
 ]);
 

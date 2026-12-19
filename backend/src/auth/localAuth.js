@@ -8,6 +8,8 @@ export const SESSION_COOKIE = 'financas_session';
 const BOOTSTRAP_TTL_MS = 60 * 1000;
 const PAIRING_TTL_MS = 2 * 60 * 1000;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const MAX_SESSIONS = 50;
+const PERSIST_LAST_SEEN_MS = 60 * 1000;
 // Janela de reautenticação (step-up): operações sensíveis exigem prova
 // recente de presença — bootstrap/pairing/unlock/PIN nos últimos 5 min.
 export const REAUTH_WINDOW_MS = 5 * 60 * 1000;
@@ -82,6 +84,7 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
   const usedBootstrap = new Map(); // hash -> expiração
   const pairingCodes = new Map(); // codeHash -> expiração
   const settingsPath = databasePath ? path.join(path.dirname(databasePath), 'auth-settings.json') : null;
+  const sessionsPath = databasePath ? path.join(path.dirname(databasePath), 'auth-sessions.json') : null;
 
   function loadSettings() {
     if (!settingsPath || !fs.existsSync(settingsPath)) return {};
@@ -103,6 +106,98 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
     fs.renameSync(staging, settingsPath);
     restrict(settingsPath, 0o600);
   }
+
+  // Sessões persistentes: só o hash SHA-256 do token (256 bits aleatórios)
+  // vai para disco, em auth-sessions.json 0600 junto à BD. Assim reiniciar
+  // PC/app não pede novo emparelhamento. Expiração absoluta de 30 dias
+  // desde a criação (igual ao Max-Age do cookie); revogar/logout apaga do
+  // ficheiro. A janela de reautenticação NÃO persiste: após restart,
+  // operações sensíveis voltam a exigir PIN/bootstrap recente.
+  function saveSessions() {
+    if (!sessionsPath) return;
+    fs.mkdirSync(path.dirname(sessionsPath), { recursive: true });
+    restrict(path.dirname(sessionsPath), 0o700);
+    const payload = JSON.stringify({
+      version: 1,
+      sessions: [...sessions.entries()].map(([tokenHash, session]) => ({
+        tokenHash,
+        id: session.id,
+        label: session.label,
+        createdAt: session.createdAt,
+        lastSeenAt: session.lastSeenAt,
+        expiresAt: session.expiresAt,
+        locked: session.locked
+      }))
+    });
+    const staging = `${sessionsPath}.tmp-${crypto.randomUUID()}`;
+    const fd = fs.openSync(staging, 'w', 0o600);
+    try {
+      fs.writeFileSync(fd, payload);
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    restrict(staging, 0o600);
+    fs.renameSync(staging, sessionsPath);
+    restrict(sessionsPath, 0o600);
+    for (const session of sessions.values()) session.persistedLastSeenAt = session.lastSeenAt;
+  }
+  function saveSessionsBestEffort() {
+    try { saveSessions(); } catch { /* RAM continua; restart falha para o lado seguro */ }
+  }
+  function pruneExpiredSessions() {
+    let changed = false;
+    for (const [hash, session] of sessions) {
+      if (session.expiresAt <= now()) { sessions.delete(hash); changed = true; }
+    }
+    return changed;
+  }
+  function loadSessions() {
+    if (!sessionsPath || !fs.existsSync(sessionsPath)) return;
+    restrict(path.dirname(sessionsPath), 0o700);
+    restrict(sessionsPath, 0o600);
+    let parsed;
+    try {
+      parsed = JSON.parse(fs.readFileSync(sessionsPath, 'utf-8'));
+    } catch {
+      return; // corrompido: nenhuma sessão é aceite (fail-closed), sem brickar a app
+    }
+    if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.sessions)) return;
+    const pinConfigured = Boolean(loadSettings().pinHash);
+    const seenIds = new Set();
+    const candidates = [];
+    for (const entry of parsed.sessions) {
+      const valid = entry && typeof entry === 'object'
+        && /^[a-f0-9]{64}$/.test(String(entry.tokenHash || ''))
+        && typeof entry.id === 'string' && entry.id.length > 0 && entry.id.length <= 100
+        && !seenIds.has(entry.id)
+        && Number.isFinite(entry.createdAt) && Number.isFinite(entry.lastSeenAt)
+        && Number.isFinite(entry.expiresAt)
+        && entry.createdAt <= now() + 5 * 60 * 1000
+        && entry.lastSeenAt >= entry.createdAt
+        && entry.expiresAt > now()
+        && entry.expiresAt - entry.createdAt <= SESSION_TTL_MS;
+      if (!valid) continue;
+      seenIds.add(entry.id);
+      candidates.push(entry);
+    }
+    candidates.sort((a, b) => b.createdAt - a.createdAt);
+    for (const entry of candidates.slice(0, MAX_SESSIONS)) {
+      sessions.set(entry.tokenHash, {
+        id: entry.id,
+        label: String(entry.label || 'Dispositivo').slice(0, 80),
+        createdAt: entry.createdAt,
+        lastSeenAt: entry.lastSeenAt,
+        expiresAt: entry.expiresAt,
+        reauthenticatedAt: 0,
+        // Sem PIN, locked persistido não pode prender a sessão para sempre.
+        locked: pinConfigured && entry.locked === true,
+        persistedLastSeenAt: entry.lastSeenAt
+      });
+    }
+    if (candidates.length !== parsed.sessions.length) saveSessionsBestEffort();
+  }
+  loadSessions();
 
   function verifyBootstrapCode(code) {
     const parts = String(code || '').split('.');
@@ -126,12 +221,26 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
       label: String(label || req?.headers?.['user-agent'] || 'Dispositivo').slice(0, 80),
       createdAt: now(),
       lastSeenAt: now(),
+      expiresAt: now() + SESSION_TTL_MS,
+      persistedLastSeenAt: now(),
       // Bootstrap e pairing são prova de presença: a sessão nasce
       // reautenticada e a janela de 5 min conta daqui.
       reauthenticatedAt: now(),
       locked: false
     };
-    sessions.set(sha256(token), session);
+    const hash = sha256(token);
+    sessions.set(hash, session);
+    pruneExpiredSessions();
+    if (sessions.size > MAX_SESSIONS) {
+      const oldest = [...sessions.entries()].sort((a, b) => a[1].createdAt - b[1].createdAt);
+      for (const [oldHash] of oldest.slice(0, sessions.size - MAX_SESSIONS)) sessions.delete(oldHash);
+    }
+    try {
+      saveSessions();
+    } catch (error) {
+      sessions.delete(hash);
+      throw error;
+    }
     return { token, session };
   }
   function sessionFromRequest(req) {
@@ -141,8 +250,9 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
     const token = decodeURIComponent(match.slice(SESSION_COOKIE.length + 1));
     const session = sessions.get(sha256(token));
     if (!session) return null;
-    if (now() - session.lastSeenAt > SESSION_TTL_MS) {
+    if (session.expiresAt <= now()) {
       sessions.delete(sha256(token));
+      saveSessionsBestEffort();
       return null;
     }
     return session;
@@ -163,8 +273,10 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
   function maybeAutoLock(session) {
     const settings = loadSettings();
     const minutes = Number(settings.autoLockMinutes) || 0;
-    if (settings.pinHash && minutes > 0 && now() - session.lastSeenAt > minutes * 60 * 1000) {
+    if (settings.pinHash && minutes > 0 && !session.locked
+      && now() - session.lastSeenAt > minutes * 60 * 1000) {
       session.locked = true;
+      saveSessionsBestEffort();
     }
   }
 
@@ -180,11 +292,17 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
     if (!session) return res.status(401).json({ error: 'Sessão necessária. Abre a app pelo launcher ou emparelha este dispositivo.' });
     maybeAutoLock(session);
     if (session.locked) return res.status(423).json({ error: 'Sessão bloqueada. Introduz o PIN.', code: 'SESSION_LOCKED' });
-    session.lastSeenAt = now();
+    touchSession(session);
     req.session = session;
     return next();
   }
 
+  function touchSession(session) {
+    session.lastSeenAt = now();
+    if (now() - (session.persistedLastSeenAt || 0) >= PERSIST_LAST_SEEN_MS) {
+      saveSessionsBestEffort();
+    }
+  }
   function pinSet() {
     return Boolean(loadSettings().pinHash);
   }
@@ -217,6 +335,7 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
     if (!session) return null;
     session.reauthenticatedAt = now();
     session.lastSeenAt = now();
+    saveSessionsBestEffort();
     return session.reauthenticatedAt + REAUTH_WINDOW_MS;
   }
   // Estado step-up de uma sessão: 'ok' | 'REAUTH_REQUIRED' | 'PIN_NOT_SET'.
@@ -320,23 +439,54 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
       return true;
     },
     listSessions(current) {
+      if (pruneExpiredSessions()) saveSessionsBestEffort();
       return [...sessions.values()].map((s) => ({
         id: s.id, label: s.label,
         created_at: new Date(s.createdAt).toISOString(),
         last_seen_at: new Date(s.lastSeenAt).toISOString(),
+        expires_at: new Date(s.expiresAt).toISOString(),
         current: current?.id === s.id, locked: s.locked
       }));
     },
     revokeSession(id) {
       for (const [hash, session] of sessions) {
-        if (session.id === id) { sessions.delete(hash); return true; }
+        if (session.id === id) {
+          sessions.delete(hash);
+          try {
+            saveSessions();
+          } catch (error) {
+            sessions.set(hash, session);
+            throw error;
+          }
+          return true;
+        }
       }
       return false;
+    },
+    lockSession(session) {
+      if (!session) return;
+      const wasLocked = session.locked;
+      session.locked = true;
+      try {
+        saveSessions();
+      } catch (error) {
+        session.locked = wasLocked;
+        throw error;
+      }
     },
     logout(req, res) {
       const session = sessionFromRequest(req);
       if (session) {
-        for (const [hash, s] of sessions) if (s.id === session.id) sessions.delete(hash);
+        const removed = [];
+        for (const [hash, s] of sessions) {
+          if (s.id === session.id) { sessions.delete(hash); removed.push([hash, s]); }
+        }
+        try {
+          saveSessions();
+        } catch (error) {
+          for (const [hash, s] of removed) sessions.set(hash, s);
+          throw error;
+        }
       }
       clearSessionCookie(res);
     },
@@ -364,6 +514,7 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
       saveSettings({});
       // Sem PIN, uma sessão bloqueada nunca conseguiria desbloquear.
       for (const session of sessions.values()) session.locked = false;
+      saveSessionsBestEffort();
     },
     verifyPin: verifyPinValue,
     autoLockMinutes: () => Number(loadSettings().autoLockMinutes) || 0
