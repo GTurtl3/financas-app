@@ -49,8 +49,8 @@ function handleStatementUpload(req, res, next) {
 }
 
 // Routes
-const uploadLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 30 });
-const previewLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 60 });
+const uploadLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 120 });
+const previewLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 120 });
 router.post('/upload', uploadLimiter, handleStatementUpload, importController.uploadStatement);
 router.post('/preview', previewLimiter, handleStatementUpload, importController.previewStatement);
 router.post('/upload-batch', uploadLimiter, handleStatementUpload, importController.uploadBatch);

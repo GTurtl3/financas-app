@@ -70,13 +70,11 @@ function selectItems(items) { selectedIds.value = [...new Set([...selectedIds.va
 function selectRecommendedIgnore() { selectItems(filteredItems.value.filter((i) => i.recommendation === 'IGNORE')); }
 
 // Main Logic
-async function handleUpload({ accountId, file, files, options }) {
+async function handleUpload(summary) {
   uploading.value = true;
   errorMessage.value = '';
   try {
-    lastSummary.value = files?.length
-      ? await importService.uploadBatch(accountId, files, options || {})
-      : await importService.uploadStatement(accountId, file, options || {});
+    lastSummary.value = summary;
     await loadQuarantine();
     ruleSuggestions.value = await importService.getRuleSuggestions().catch(() => []);
     notifySidebarUpdate();

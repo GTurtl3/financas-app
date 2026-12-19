@@ -563,7 +563,7 @@ export async function importBatchAsync({
       results.push({ filename: file.originalName, ok: false, error: error.message });
     }
   }
-  const totals = { importedCount: 0, quarantinedCount: 0, skippedAlreadyInQuarantine: 0, totalParsed: 0 };
+  const totals = { importedCount: 0, quarantinedCount: 0, skippedAlreadyInQuarantine: 0, ignoredLinesInFile: 0, totalParsed: 0 };
   for (const result of results.filter((r) => r.ok)) {
     for (const key of Object.keys(totals)) totals[key] += result.summary[key] || 0;
   }
