@@ -206,7 +206,7 @@ test('.dockerignore usa ** e reabre código imports', () => {
     '**/data/**', '**/backups/**', '**/uploads/**', '**/imports/**',
     '!frontend/src/components/imports/**', '**/*.csv', '**/*.xlsx', '**/*.pdf'
   ]) {
-    assert.ok(content.split('\n').includes(pattern), pattern);
+    assert.ok(content.split(/\r?\n/).includes(pattern), pattern);
   }
   // Sem negação do .env.example no contexto Docker (COPY backend/ levá-lo-ia).
   assert.equal(content.includes('!.env.example'), false);

@@ -3,14 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const frontendSrc = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)), '../../frontend/src'
 );
 
 async function loadDict(name) {
-  const mod = await import(path.join(frontendSrc, 'i18n', name));
+  const mod = await import(pathToFileURL(path.join(frontendSrc, 'i18n', name)).href);
   return mod.default;
 }
 
