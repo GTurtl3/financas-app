@@ -21,7 +21,36 @@ chamadas externas.
 
 ---
 
-## Instalar em 1 clique (para toda a gente)
+## Descarregar e abrir
+
+[![Descarregar](https://img.shields.io/badge/⬇_Descarregar-última_release-green)](https://github.com/GTurtl3/financas-app/releases/latest)
+
+- **Windows, sem Docker/terminal:** descarrega
+  `FinancasApp-windows-portable.zip` da release, extrai e faz duplo clique
+  em `Financas.bat` — servidor e web abrem juntos, dados em
+  `%APPDATA%\FinancasApp`.
+- **App desktop:** instalador Tauri da mesma release (cliente emparelhado;
+  o servidor acima/Docker tem de estar a correr).
+- **Android:** `app-debug.apk` da release (sideload, emparelhado via
+  Tailscale) ou instala a PWA — ver [`docs/telemovel.md`](docs/telemovel.md).
+
+Limites honestos: os builds **não são assinados** (ainda sem certificado),
+por isso SmartScreen/Smart App Control no Windows e Gatekeeper no macOS
+podem avisar ou bloquear; o APK é de debug, não é release da Play Store.
+Verifica os downloads com o `SHA256SUMS.txt` da release. Se ainda não
+houver release publicada ou o sistema bloquear o bundle portátil, usa o
+instalador Docker 1 clique abaixo — é a via garantida.
+
+## Instalar — escolhe uma forma
+
+| Queres | Forma mais fácil | Onde ficam os dados |
+|---|---|---|
+| **Só usar neste computador** | Instalador 1 clique abaixo (Docker) | Neste computador |
+| **Usar no browser / telemóvel** | Mesmo instalador, depois PWA via Tailscale | Neste computador/servidor |
+| **App desktop ou mobile** | Shells nativas (Tauri/Capacitor), emparelhadas ao servidor | Neste computador/servidor |
+| **Desenvolver / contribuir** | Setup Node 24 mais abaixo | No teu clone |
+
+### Instalar em 1 clique (para toda a gente)
 
 Sem compilar nada, sem Node: só precisas do Docker (o instalador ajuda a
 instalá-lo se faltar).
@@ -38,12 +67,23 @@ Telemóvel: guia passo a passo em [`docs/telemovel.md`](docs/telemovel.md).
 
 > A imagem GHCR é pública: instala sem login nem conta GitHub.
 
+### Apps desktop e mobile
+
+A mesma interface também compila como **app desktop (Tauri)** e **app
+mobile (Capacitor)**. São clientes emparelhados: a base de dados fica no
+teu PC/servidor caseiro, por isso o servidor tem de estar ligado.
+Instaladores assinados e releases nas lojas **ainda não existem** — hoje,
+compilar exige Rust (desktop) ou Android Studio/Xcode (mobile). Guia:
+[`docs/apps-nativas.md`](docs/apps-nativas.md). Se não quiseres app nativa,
+a via browser/PWA acima não precisa de instalação extra.
+
 ## Funcionalidades
 
 ### Contas e movimentos
 - Contas genéricas — qualquer banco, cartão ou dinheiro físico — cada uma
-  com a sua moeda (ISO). Seed inicial: `Santander`, `Revolut` e `Dinheiro`
-  a 0 €, mais categorias base.
+  com a sua moeda (ISO). Seed inicial: só `Dinheiro`
+  a 0 €, mais categorias base — nenhuma conta bancária é pré-criada;
+  contas detetadas só são criadas com a tua confirmação.
 - Criação manual, edição, filtros combinados, ordenação por
   data/descrição/valor, categorização inline, transferências internas e
   ligação de pares existentes (transferência interna ou despesa ↔ reembolso).
@@ -279,7 +319,7 @@ não desligues o Smart App Control.
 
 ## Pré-requisitos (só para desenvolvimento sem Docker)
 
-- **Node.js ≥ 20** (CI corre em Node 20) e **npm**.
+- **Node.js ≥ 24** (CI corre em Node 24) e **npm**.
 - Windows, Linux ou macOS.
 
 ## Instalação e arranque
@@ -445,7 +485,7 @@ financas-app/
 
 - `npm test` corre a suite do backend (Node test runner, dados sintéticos,
   incluindo migração de BD antiga e importação universal por formato).
-- O CI (`.github/workflows/ci.yml`, Node 20) corre em push para `main` e em
+- O CI (`.github/workflows/ci.yml`, Node 24) corre em push para `main` e em
   pull requests: instala e testa o backend, instala e compila o frontend e
   falha se houver dados pessoais rastreados pelo Git.
 

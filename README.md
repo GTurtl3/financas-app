@@ -20,7 +20,35 @@ The app makes no external calls.
 
 ---
 
-## One-click install (for everyone)
+## Download and open
+
+[![Download](https://img.shields.io/badge/⬇_Download-latest_release-green)](https://github.com/GTurtl3/financas-app/releases/latest)
+
+- **Windows, no Docker/terminal:** download `FinancasApp-windows-portable.zip`
+  from the release, extract it and double-click `Financas.bat` — server and
+  web app open together, data in `%APPDATA%\FinancasApp`.
+- **Desktop app:** Tauri installer from the same release (paired client;
+  the server above/Docker must be running).
+- **Android:** `app-debug.apk` from the release (sideload, paired via
+  Tailscale) or install the PWA — see [`docs/phone.md`](docs/phone.md).
+
+Honest limits: builds are **unsigned** (no signing certificate yet), so
+Windows SmartScreen/Smart App Control and macOS Gatekeeper may warn or
+block; the APK is a debug build, not a Play Store release. Verify downloads
+against `SHA256SUMS.txt` in the release. If no release is published yet or
+your system blocks the portable bundle, use the one-click Docker installer
+below — it is the guaranteed route.
+
+## Install — choose one way
+
+| You want | Easiest way | Where the data lives |
+|---|---|---|
+| **Just use it on this computer** | One-click installer below (Docker) | This computer |
+| **Use it in the browser / phone** | Same installer, then PWA via Tailscale | This computer/server |
+| **Desktop or mobile app** | Native shells (Tauri/Capacitor), paired to the server | This computer/server |
+| **Develop / contribute** | Node 24 setup further down | Your clone |
+
+### One-click install (for everyone)
 
 No building, no Node: you only need Docker (the installer helps install it
 if missing).
@@ -37,12 +65,23 @@ Phone: step-by-step guide in [`docs/phone.md`](docs/phone.md).
 
 > The GHCR image is public: install without a GitHub login.
 
+### Desktop and mobile apps
+
+The same interface also builds as a **desktop app (Tauri)** and a
+**mobile app (Capacitor)**. They are paired clients: the database stays on
+your PC/home server, so the server must be on. Signed installers and store
+releases are **not available yet** — building them today needs Rust
+(desktop) or Android Studio/Xcode (mobile). Guide:
+[`docs/native-apps.md`](docs/native-apps.md). If you do not want a native
+app, the browser/PWA route above needs no extra install.
+
 ## Features
 
 ### Accounts and transactions
 - Generic accounts — any bank, card or physical cash — each with its own
-  currency (ISO). Initial seed: `Santander`, `Revolut` and `Dinheiro`
-  (cash) at €0, plus base categories.
+  currency (ISO). Initial seed: only `Dinheiro`
+  (cash) at €0, plus base categories — no bank accounts are pre-created;
+  detected accounts are created only with your confirmation.
 - Manual creation, editing, combined filters, sorting by
   date/description/amount, inline categorisation, internal transfers and
   linking of existing pairs (internal transfer or expense ↔ refund).
@@ -281,7 +320,7 @@ do not disable Smart App Control.
 
 ## Prerequisites (development without Docker only)
 
-- **Node.js ≥ 20** (CI runs Node 20) and **npm**.
+- **Node.js ≥ 24** (CI runs Node 24) and **npm**.
 - Windows, Linux or macOS.
 
 ## Install and run
@@ -439,9 +478,9 @@ financas-app/
     └── src/
         ├── i18n/              # PT-PT / EN dictionaries + composable
         ├── modules/           # Module manifest (frontend)
-        ├── views/             # Dashboard, Transactions, Profiles, Analysis,
-        │                      # Planning, Net worth, Goals,
-        │                      # Investments, Loans, Reports, Maintenance
+        ├── views/             # Home, Transactions, Organize, Analysis, More
+        │                      # (+ Planning, Net worth, Goals, Investments,
+        │                      # Loans, Reports, System under More)
         ├── components/  services/  router/  utils/
 ```
 
@@ -450,7 +489,7 @@ financas-app/
 - `npm test` runs the backend suite (Node test runner, synthetic data,
   including old-DB migration, universal import per format, and PT/EN
   translation-key parity).
-- CI (`.github/workflows/ci.yml`, Node 20) runs on pushes to `main` and on
+- CI (`.github/workflows/ci.yml`, Node 24) runs on pushes to `main` and on
   pull requests: installs and tests the backend, installs and builds the
   frontend, and fails if personal data is tracked by Git.
 
