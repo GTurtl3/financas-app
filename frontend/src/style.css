@@ -161,18 +161,18 @@
     border-radius: 4px;
   }
 
-  /* Alvos de toque mínimos de 40px em controlos. */
+  /* Alvos de toque mínimos de 44px em controlos (WCAG 2.5.8). */
   button,
   [role='button'],
   input:not([type='checkbox']):not([type='radio']),
   select,
   textarea {
-    min-height: 2.5rem;
+    min-height: 2.75rem;
   }
 
-  /* Botões só com ícone: alvo mínimo de 40x40px. */
+  /* Botões só com ícone: alvo mínimo de 44x44px. */
   button:has(> svg:only-child) {
-    min-width: 2.5rem;
+    min-width: 2.75rem;
   }
 
   button:disabled,
@@ -184,7 +184,7 @@
 
   input[type='checkbox'],
   input[type='radio'] {
-    @apply h-4 w-4 shrink-0 accent-emerald-700;
+    @apply h-5 w-5 shrink-0 accent-emerald-700;
     accent-color: rgb(var(--color-primary));
   }
 
@@ -224,7 +224,7 @@
     @apply btn bg-negative-solid text-white hover:opacity-90;
   }
   .btn-icon {
-    @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink;
+    @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink;
   }
 
   .input {
