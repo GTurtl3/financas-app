@@ -8,7 +8,9 @@ import { Layers, Check } from 'lucide-vue-next';
 import { transactionService } from '../../services/transactionService.js';
 import { ruleService } from '../../services/ruleService.js';
 import { personService } from '../../services/personService.js';
-import { formatCents } from '../../utils/formatters.js';
+import { formatCents, formatDatePt } from '../../utils/formatters.js';
+import SortableTh from '../SortableTh.vue';
+import { useSortable } from '../../composables/useSortable.js';
 
 // Props & Emits
 const props = defineProps({
@@ -24,6 +26,15 @@ const errorMessage = ref('');
 const feedbackMessage = ref('');
 const totalUncategorized = ref(0);
 const groups = ref([]);
+const { sortKey, sortDir, toggleSort, sortedRows: sortedGroups } = useSortable({
+  key: 'uncategorized-groups',
+  rows: groups,
+  columns: {
+    entityKey: {}, count: { defaultDir: 'desc' },
+    totalAmount: { defaultDir: 'desc' }, lastDate: { defaultDir: 'desc' }
+  },
+  defaultSort: { key: 'count', dir: 'desc' }
+});
 
 // Helper Methods
 function toEntityTitleCase(text) {
@@ -121,7 +132,7 @@ watch(() => props.open, (isOpen) => {
           <div>
             <h2 class="text-lg font-bold text-ink" :id="titleId">{{ t('Categorizar Backlog por Entidade') }}</h2>
             <p class="text-xs text-muted">
-              {{ totalUncategorized }} {{ t('movimento(s) sem categoria agrupados em') }} {{ groups.length }} {{ t('entidade(s)') }} </p>
+              {{ totalUncategorized }} {{ t('movimento(s) sem categoria agrupados em') }} {{ groups.length }} {{ t('entidade(s)') }} · {{ t('escolhe a categoria de cada grupo e aplica em lote') }} </p>
           </div>
         </div>
         <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" @click="emit('close')">✕</button>
@@ -145,9 +156,10 @@ watch(() => props.open, (isOpen) => {
         <table v-else class="w-full text-left text-sm">
           <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted sticky top-0">
             <tr>
-              <th class="px-4 py-2.5">{{ t('Entidade') }}</th>
-              <th class="px-4 py-2.5 text-center">{{ t('Qtd.') }}</th>
-              <th class="px-4 py-2.5 text-right">{{ t('Total') }}</th>
+              <SortableTh class="px-4 py-2.5" column="entityKey" :label="t('Entidade')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="px-4 py-2.5" column="count" align="center" :label="t('Qtd.')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="px-4 py-2.5" column="totalAmount" align="right" :label="t('Total')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="px-4 py-2.5" column="lastDate" :label="t('Última data')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
               <th class="px-4 py-2.5">{{ t('Categoria') }}</th>
               <th class="px-4 py-2.5 text-center">{{ t('Regra Auto') }}</th>
               <th class="px-4 py-2.5 text-center">{{ t('Criar Entidade') }}</th>
@@ -155,7 +167,7 @@ watch(() => props.open, (isOpen) => {
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
-            <tr v-for="group in groups" :key="group.entityKey" class="hover:bg-surface-2">
+            <tr v-for="group in sortedGroups" :key="group.entityKey" class="hover:bg-surface-2">
               <td class="px-4 py-3 max-w-xs">
                 <p class="font-semibold text-ink">{{ group.entityKey }}</p>
                 <p class="text-xs text-muted truncate" :title="group.sampleDescription">
@@ -173,6 +185,7 @@ watch(() => props.open, (isOpen) => {
               >
                 {{ formatCents(group.totalAmount) }}
               </td>
+              <td class="px-4 py-3 whitespace-nowrap text-xs text-ink-2">{{ group.lastDate ? formatDatePt(group.lastDate) : '—' }}</td>
               <td class="px-4 py-3">
                 <select
                   v-model="group.selectedCategoryId"

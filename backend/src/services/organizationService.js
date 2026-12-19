@@ -205,7 +205,7 @@ function findRecurringCandidates(db, transactions) {
   return candidates.sort((a, b) => b.confidence - a.confidence).slice(0, 50);
 }
 
-export function getOrganizationSuggestions(limit = 200) {
+function computeAllSuggestions() {
   const db = getDatabase();
   const transactions = loadTransactions(db);
   const tagsByTx = loadTagsByTransaction(db);
@@ -221,10 +221,20 @@ export function getOrganizationSuggestions(limit = 200) {
   const allSuggestions = transactions
     .map((tx) => suggestForTransaction(tx, ctx)).filter(Boolean)
     .sort((a, b) => b.confidence - a.confidence);
+  return { db, transactions, allSuggestions };
+}
+
+export function countOrganizationSuggestions() {
+  return computeAllSuggestions().allSuggestions.length;
+}
+
+export function getOrganizationSuggestions(limit = 200) {
+  const { db, transactions, allSuggestions } = computeAllSuggestions();
   const suggestions = allSuggestions.slice(0, Math.min(Math.max(limit, 1), 500));
   return {
     suggestions,
     total_suggestions: allSuggestions.length,
+    selectable_suggestions: allSuggestions.filter((s) => s.confidence >= 0.8).length,
     duplicates: findDuplicates(transactions),
     recurring_candidates: findRecurringCandidates(db, transactions)
   };
@@ -262,7 +272,17 @@ function learnRule(db, item, learned) {
 }
 
 export function applyOrganizationSuggestions(payload = {}) {
-  const items = Array.isArray(payload.items) ? payload.items.slice(0, 500) : [];
+  let items = Array.isArray(payload.items) ? payload.items.slice(0, 500) : [];
+  if (payload.apply_all) {
+    const excluded = new Set((payload.excluded_ids || []).map(Number));
+    const minConfidence = Math.min(Math.max(Number(payload.min_confidence) || 0.8, 0), 1);
+    items = computeAllSuggestions().allSuggestions
+      .filter((s) => s.confidence >= minConfidence && !excluded.has(s.transaction_id));
+    if (items.length > 5000) throw createHttpError(400, 'Demasiadas sugestões para um lote. Aplica em lotes menores.');
+    if (payload.expected_total !== undefined && Number(payload.expected_total) !== items.length) {
+      throw createHttpError(409, 'As sugestões mudaram entretanto. Atualiza a lista e tenta outra vez.');
+    }
+  }
   if (items.length === 0) throw createHttpError(400, 'Seleciona pelo menos uma sugestão.');
   const db = getDatabase();
   return db.transaction(() => {

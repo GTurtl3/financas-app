@@ -5,6 +5,8 @@ const { t, intlLocale, locale } = useI18n();
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Chart, registerables } from 'chart.js';
 import { applyChartTheme, tokenColor } from '../../utils/chartTheme.js';
+import SortableTh from '../SortableTh.vue';
+import { useSortable } from '../../composables/useSortable.js';
 
 Chart.register(...registerables);
 applyChartTheme(Chart);
@@ -16,6 +18,15 @@ const props = defineProps({
 });
 
 // Variables
+const { sortKey, sortDir, toggleSort, sortedRows: sortedPeriods } = useSortable({
+  key: 'stats-period-evolution',
+  rows: () => props.periods,
+  columns: {
+    period: {}, income: { defaultDir: 'desc' },
+    expense: { defaultDir: 'desc' }, net: { defaultDir: 'desc' }
+  },
+  defaultSort: { key: 'period', dir: 'asc' }
+});
 const canvasRef = ref(null);
 let chartInstance = null;
 
@@ -110,8 +121,8 @@ onBeforeUnmount(destroyChart);
   <details v-if="periods.length" class="mt-2">
     <summary class="cursor-pointer py-2 text-sm font-medium text-ink">{{ t('Ver dados em tabela') }}</summary>
     <div class="overflow-x-auto"><table class="w-full text-left text-sm">
-      <thead><tr><th class="py-2 pr-3">{{ t('Período') }}</th><th class="py-2 pr-3">{{ t('Receitas') }}</th><th class="py-2 pr-3">{{ t('Despesas') }}</th><th class="py-2">{{ t('Balanço Líquido') }}</th></tr></thead>
-      <tbody><tr v-for="p in periods" :key="p.period" class="border-t border-line"><td class="py-2 pr-3">{{ formatPeriodLabel(p.period) }}</td><td class="py-2 pr-3 tabular-nums">{{ formatEuroTooltip(p.income / 100) }}</td><td class="py-2 pr-3 tabular-nums">{{ formatEuroTooltip(p.expense / 100) }}</td><td class="py-2 tabular-nums">{{ formatEuroTooltip(p.net / 100) }}</td></tr></tbody>
+      <thead><tr><SortableTh class="py-2 pr-3" column="period" :label="t('Período')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-2 pr-3" column="income" :label="t('Receitas')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-2 pr-3" column="expense" :label="t('Despesas')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-2" column="net" :label="t('Balanço Líquido')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /></tr></thead>
+      <tbody><tr v-for="p in sortedPeriods" :key="p.period" class="border-t border-line"><td class="py-2 pr-3">{{ formatPeriodLabel(p.period) }}</td><td class="py-2 pr-3 tabular-nums">{{ formatEuroTooltip(p.income / 100) }}</td><td class="py-2 pr-3 tabular-nums">{{ formatEuroTooltip(p.expense / 100) }}</td><td class="py-2 tabular-nums">{{ formatEuroTooltip(p.net / 100) }}</td></tr></tbody>
     </table></div>
   </details>
   </div>

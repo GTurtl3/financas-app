@@ -13,6 +13,12 @@ const subscriptions = ref(null);
 const errorMessage = ref('');
 const sim = reactive({ initialEuros: '1000', monthlyEuros: '100', ratePercent: '5', years: '10' });
 const simResult = ref(null);
+const { sortKey, sortDir, toggleSort, sortedRows: sortedCategories } = useSortable({
+  key: 'reports-categories',
+  rows: () => report.value?.by_category ?? [],
+  columns: { category: {}, type: {}, total_cents: { defaultDir: 'desc' } },
+  defaultSort: { key: 'category', dir: 'asc' }
+});
 async function loadMonthly() {
   try { report.value = await reportService.monthly(year.value, month.value); }
   catch (e) { errorMessage.value = e.message; }
@@ -39,6 +45,8 @@ onMounted(async () => {
   await runSimulation();
 });
 import PageHeader from '../components/layout/PageHeader.vue';
+import SortableTh from '../components/SortableTh.vue';
+import { useSortable } from '../composables/useSortable.js';
 import ErrorSummary from '../components/layout/ErrorSummary.vue';
 </script>
 <template>
@@ -61,9 +69,9 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
         <div class="overflow-x-auto">
           <table class="w-full text-sm">
             <caption class="sr-only">{{ t('Totais por categoria') }}</caption>
-            <thead><tr class="text-left text-xs text-muted"><th scope="col" class="py-1 pr-3">{{ t('Categoria') }}</th><th scope="col" class="py-1 pr-3">{{ t('Tipo') }}</th><th scope="col" class="py-1 text-right">{{ t('Total') }}</th></tr></thead>
+            <thead><tr class="text-left text-xs text-muted"><SortableTh class="py-1 pr-3" column="category" :label="t('Categoria')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-1 pr-3" column="type" :label="t('Tipo')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-1" column="total_cents" align="right" :label="t('Total')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /></tr></thead>
             <tbody>
-              <tr v-for="(row, idx) in report.by_category" :key="idx" class="border-t border-line">
+              <tr v-for="(row, idx) in sortedCategories" :key="idx" class="border-t border-line">
                 <td class="py-1 pr-3 text-ink">{{ row.category }}</td>
                 <td class="py-1 pr-3 text-muted">{{ row.type }}</td>
                 <td class="py-1 text-right tabular-nums text-ink">{{ formatSignedCents(row.total_cents) }}</td>

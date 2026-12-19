@@ -7,6 +7,7 @@ import * as statsRepo from '../repositories/statsRepository.js';
 import { matchRuleForMovement } from './ruleService.js';
 import * as tagRepo from '../repositories/tagRepository.js';
 import { autoOrganize } from './automationService.js';
+import { countOrganizationSuggestions } from './organizationService.js';
 import { readRowsFromBuffer } from '../utils/fileReader.js';
 import { parseSantanderRows } from '../utils/parsers/santanderParser.js';
 import { parseRevolutRows } from '../utils/parsers/revolutParser.js';
@@ -383,7 +384,7 @@ export function getQuarantineCount() {
   const uncategorized = statsRepo.countUncategorizedTransactions();
   // Badge "Organizar": tudo o que espera revisão — quarentena + sem categoria.
   // Aplicar sugestões categoriza movimentos, logo tem de fazer o badge descer.
-  return { pending, uncategorized, organize_pending: pending + uncategorized };
+  return { pending, uncategorized, suggestions: countOrganizationSuggestions(), organize_pending: pending + uncategorized };
 }
 
 export function resolveQuarantineItem(id, action, overrides = {}) {

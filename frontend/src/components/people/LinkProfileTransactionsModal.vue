@@ -7,6 +7,8 @@ import { computed, ref, watch } from 'vue';
 import { Link2, Search } from 'lucide-vue-next';
 import { personService } from '../../services/personService.js';
 import { formatCents, formatDatePt, getTransactionTypeMeta } from '../../utils/formatters.js';
+import SortableTh from '../SortableTh.vue';
+import { useSortable } from '../../composables/useSortable.js';
 
 // Props & Emits
 const props = defineProps({
@@ -23,6 +25,15 @@ const selectedIds = ref([]);
 const loading = ref(false);
 const saving = ref(false);
 const errorMessage = ref('');
+const { sortKey, sortDir, toggleSort, sortedRows: sortedCandidates } = useSortable({
+  key: 'link-profile-transactions',
+  rows: candidates,
+  columns: {
+    date: { defaultDir: 'desc' }, description: {}, account_name: {}, type: {},
+    amount: { defaultDir: 'desc' }
+  },
+  defaultSort: { key: 'date', dir: 'desc' }
+});
 
 const allSelected = computed(() =>
   candidates.value.length > 0 && candidates.value.every((t) => selectedIds.value.includes(t.id))
@@ -142,16 +153,16 @@ watch(() => props.open, (isOpen) => {
               <th class="px-3 py-2.5 w-10">
                 <input type="checkbox" :checked="allSelected" class="rounded border-line-strong" @change="toggleSelectAll" />
               </th>
-              <th class="px-3 py-2.5">{{ t('Data') }}</th>
-              <th class="px-3 py-2.5">{{ t('Descrição') }}</th>
-              <th class="px-3 py-2.5">{{ t('Conta') }}</th>
-              <th class="px-3 py-2.5">{{ t('Tipo') }}</th>
-              <th class="px-3 py-2.5 text-right">{{ t('Valor') }}</th>
+              <SortableTh class="px-3 py-2.5" column="date" :label="t('Data')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="px-3 py-2.5" column="description" :label="t('Descrição')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="px-3 py-2.5" column="account_name" :label="t('Conta')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="px-3 py-2.5" column="type" :label="t('Tipo')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="px-3 py-2.5" column="amount" align="right" :label="t('Valor')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
             <tr
-              v-for="tx in candidates"
+              v-for="tx in sortedCandidates"
               :key="tx.id"
               class="hover:bg-surface-2 cursor-pointer"
               @click="toggleRow(tx.id)"

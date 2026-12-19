@@ -20,6 +20,7 @@ import CategoriesSettingsTab from '../components/settings/CategoriesSettingsTab.
 import TagsSettingsTab from '../components/settings/TagsSettingsTab.vue';
 import AccountsSettingsTab from '../components/settings/AccountsSettingsTab.vue';
 import LanguageSwitcher from '../components/layout/LanguageSwitcher.vue';
+import { importService } from '../services/importService.js';
 
 // --- Public API ---
 const props = defineProps({
@@ -55,6 +56,7 @@ const savedAutoLockMinutes = ref(0);
 const pinFeedback = ref('');
 const pinFeedbackError = ref(false);
 const errorMessage = ref('');
+const organizeBreakdown = ref(null);
 const successMessage = ref('');
 
 // Helper Methods
@@ -201,7 +203,8 @@ async function handleImportKit() {
 }
 
 // Lifecycle
-onMounted(() => { loadStructureData(); loadBackupTab(); loadAuthTab(); });
+async function loadOrganizeBreakdown() { organizeBreakdown.value = await importService.getQuarantineCount().catch(() => null); }
+onMounted(() => { loadStructureData(); loadBackupTab(); loadAuthTab(); loadOrganizeBreakdown(); window.addEventListener('organize-updated', loadOrganizeBreakdown); });
 watch(() => route.query.tab, (nextTab) => {
   if (ALLOWED_TABS.value.includes(nextTab)) {
     activeTab.value = nextTab;
@@ -213,11 +216,13 @@ watch(() => route.query.tab, (nextTab) => {
   <div class="space-y-6">
     <div>
       <h1 class="text-2xl font-bold text-ink">{{ props.section === 'organize' ? t('Organizar') : t('Sistema') }}</h1>
-      <div class="flex items-center gap-3">
-        <span class="text-sm font-medium text-ink-2">{{ t('Idioma') }}</span>
-        <LanguageSwitcher />
-      </div>
+      <LanguageSwitcher />
       <p class="text-sm text-muted">{{ props.section === 'organize' ? t('Importa extratos, revê duplicados e trata do que falta categorizar.') : t('Backup, segurança, sessões e recuperação da base de dados local.') }}</p>
+      <ul v-if="props.section === 'organize' && organizeBreakdown" class="mt-3 flex flex-wrap gap-2 text-sm" :aria-label="t('Resumo por organizar')">
+        <li class="rounded-full border border-line bg-surface px-3 py-1.5">{{ t('Quarentena') }}: <strong>{{ organizeBreakdown.pending }}</strong></li>
+        <li class="rounded-full border border-line bg-surface px-3 py-1.5">{{ t('Sem categoria') }}: <strong>{{ organizeBreakdown.uncategorized }}</strong></li>
+        <li class="rounded-full border border-line bg-surface px-3 py-1.5">{{ t('Sugestões') }}: <strong>{{ organizeBreakdown.suggestions ?? 0 }}</strong></li>
+      </ul>
     </div>
 
     <!-- 4 Separadores Principais -->

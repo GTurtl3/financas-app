@@ -3,10 +3,14 @@ import { getDatabase } from '../db/database.js';
 import * as tagRepo from './tagRepository.js';
 
 // Variables
+// Whitelist de ordenação: a chave vem do cliente, a expressão SQL nunca.
 const SORT_COLUMN_MAP = {
   date: 't.date',
   description: 'LOWER(t.description)',
-  amount: 't.amount'
+  amount: 't.amount',
+  account: 'LOWER(a.name)',
+  category: 'LOWER(c.name)',
+  type: 't.type'
 };
 
 // Helper Methods
@@ -16,6 +20,11 @@ function buildOrderByClause(sortBy, sortDir) {
     return 'ORDER BY t.date DESC, t.id DESC';
   }
   const direction = String(sortDir || '').toLowerCase() === 'asc' ? 'ASC' : 'DESC';
+  if (sortBy === 'account' || sortBy === 'category' || sortBy === 'type') {
+    // Sem categoria fica sempre no fim; dentro do grupo, mais recentes primeiro.
+    const nullsLast = sortBy === 'category' ? '(c.name IS NULL) ASC, ' : '';
+    return `ORDER BY ${nullsLast}${column} ${direction}, t.date DESC, t.id DESC`;
+  }
   return `ORDER BY ${column} ${direction}, t.id ${direction}`;
 }
 

@@ -5,6 +5,8 @@ const { t } = useI18n();
 import { computed, onMounted, ref, watch } from 'vue';
 import { importService } from '../../services/importService.js';
 import { formatSignedCents } from '../../utils/formatters.js';
+import SortableTh from '../SortableTh.vue';
+import { useSortable } from '../../composables/useSortable.js';
 import {
   UPLOAD_QUEUE_LIMITS,
   dedupeUploadFiles,
@@ -30,6 +32,12 @@ const batchPreview = ref(null);
 const createDetected = ref(false);
 const localError = ref('');
 const preview = ref(null);
+const { sortKey: previewSortKey, sortDir: previewSortDir, toggleSort: togglePreviewSort, sortedRows: sortedPreview } = useSortable({
+  key: 'statement-preview',
+  rows: () => preview.value?.preview ?? [],
+  columns: { date: { defaultDir: 'desc' }, description: {}, amount: { defaultDir: 'desc' } },
+  defaultSort: { key: 'date', dir: 'asc' }
+});
 const previewing = ref(false);
 const profiles = ref([]);
 const selectedProfileId = ref('');
@@ -382,13 +390,13 @@ onMounted(async () => {
           <caption class="sr-only">{{ t('Primeiros movimentos detetados') }}</caption>
           <thead>
             <tr class="text-left text-xs text-muted">
-              <th scope="col" class="py-1 pr-3">{{ t('Data') }}</th>
-              <th scope="col" class="py-1 pr-3">{{ t('Descrição') }}</th>
-              <th scope="col" class="py-1 text-right">{{ t('Valor') }}</th>
+              <SortableTh class="py-1 pr-3" column="date" :label="t('Data')" :active-key="previewSortKey" :direction="previewSortDir" @sort="togglePreviewSort" />
+              <SortableTh class="py-1 pr-3" column="description" :label="t('Descrição')" :active-key="previewSortKey" :direction="previewSortDir" @sort="togglePreviewSort" />
+              <SortableTh class="py-1" column="amount" align="right" :label="t('Valor')" :active-key="previewSortKey" :direction="previewSortDir" @sort="togglePreviewSort" />
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(movement, idx) in preview.preview" :key="idx" class="border-t border-line">
+            <tr v-for="(movement, idx) in sortedPreview" :key="idx" class="border-t border-line">
               <td class="py-1 pr-3 text-ink-2">{{ movement.date }}</td>
               <td class="py-1 pr-3 text-ink">{{ movement.description }}</td>
               <td class="py-1 text-right tabular-nums text-ink">{{ formatSignedCents(movement.amount) }}</td>

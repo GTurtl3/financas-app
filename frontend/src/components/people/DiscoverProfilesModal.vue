@@ -7,6 +7,8 @@ import { computed, ref, watch } from 'vue';
 import { Sparkles, UserCheck } from 'lucide-vue-next';
 import { personService } from '../../services/personService.js';
 import { formatCents } from '../../utils/formatters.js';
+import SortableTh from '../SortableTh.vue';
+import { useSortable } from '../../composables/useSortable.js';
 
 // Props & Emits
 const props = defineProps({
@@ -20,6 +22,15 @@ const loading = ref(false);
 const saving = ref(false);
 const errorMessage = ref('');
 const candidates = ref([]);
+const { sortKey, sortDir, toggleSort, sortedRows: sortedCandidates } = useSortable({
+  key: 'discover-profiles',
+  rows: candidates,
+  columns: {
+    name: {}, type: {}, count: { defaultDir: 'desc' },
+    totalAmount: { defaultDir: 'desc' }, sampleDescription: {}
+  },
+  defaultSort: { key: 'count', dir: 'desc' }
+});
 
 const selectedItems = computed(() =>
   candidates.value
@@ -129,15 +140,15 @@ watch(() => props.open, (isOpen) => {
           <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted sticky top-0">
             <tr>
               <th class="px-3 py-2.5 w-10"></th>
-              <th class="px-3 py-2.5">{{ t('Nome do Perfil') }}</th>
-              <th class="px-3 py-2.5">{{ t('Tipo') }}</th>
-              <th class="px-3 py-2.5 text-center">{{ t('Mov.') }}</th>
-              <th class="px-3 py-2.5 text-right">{{ t('Total') }}</th>
-              <th class="px-3 py-2.5">{{ t('Exemplo no Extrato') }}</th>
+              <SortableTh class="px-3 py-2.5" column="name" :label="t('Nome do Perfil')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="px-3 py-2.5" column="type" :label="t('Tipo')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="px-3 py-2.5" column="count" align="center" :label="t('Mov.')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="px-3 py-2.5" column="totalAmount" align="right" :label="t('Total')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="px-3 py-2.5" column="sampleDescription" :label="t('Exemplo no Extrato')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
             </tr>
           </thead>
           <tbody class="divide-y divide-line">
-            <tr v-for="(cand, idx) in candidates" :key="idx" class="hover:bg-surface-2">
+            <tr v-for="(cand, idx) in sortedCandidates" :key="idx" class="hover:bg-surface-2">
               <td class="px-3 py-2.5">
                 <input v-model="cand.selected" type="checkbox" class="rounded border-line-strong text-positive" />
               </td>
