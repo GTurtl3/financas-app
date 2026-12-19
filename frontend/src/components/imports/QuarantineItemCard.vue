@@ -8,10 +8,11 @@ import { formatCents, formatDatePt, getTransactionTypeMeta } from '../../utils/f
 // Props & Emits
 const props = defineProps({
   item: { type: Object, required: true },
-  categories: { type: Array, default: () => [] }
+  categories: { type: Array, default: () => [] },
+  selected: { type: Boolean, default: false }
 });
 
-const emit = defineEmits(['resolve']);
+const emit = defineEmits(['resolve', 'toggle-select']);
 
 // Variables
 const TYPES = ['EXPENSE', 'INCOME', 'TRANSFER', 'REFUND', 'DEBT_SETTLEMENT'];
@@ -41,11 +42,16 @@ function resolve(action) {
 <template>
   <div class="bg-surface rounded-xl border border-warning-line shadow-sm p-5 space-y-4">
     <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
-      <div class="min-w-0">
+      <div class="min-w-0 flex gap-3">
+        <input type="checkbox" class="mt-1 h-5 w-5 shrink-0" :checked="selected"
+          :aria-label="t('Selecionar movimento em quarentena')" @change="emit('toggle-select', item.id)" />
+        <div class="min-w-0">
         <p class="text-sm font-semibold text-ink">{{ item.description }}</p>
         <p class="text-xs text-muted mt-1">
           {{ formatDatePt(item.date) }} · {{ item.account_name }} · {{ reasonLabel }}
         </p>
+        <p class="text-xs mt-1"><strong>{{ item.duplicate_confidence }}%</strong> {{ t('confiança de duplicado') }} · {{ item.recommendation === 'IGNORE' ? t('Recomendado ignorar') : t('Rever manualmente') }}</p>
+        </div>
       </div>
       <p
         class="text-base font-semibold whitespace-nowrap"

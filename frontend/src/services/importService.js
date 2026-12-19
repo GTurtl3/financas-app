@@ -44,8 +44,8 @@ export const importService = {
 
   getRuleSuggestions() { return apiClient.get('/imports/rule-suggestions'); },
 
-  getQuarantine(accountId = null) {
-    return apiClient.get('/imports/quarantine', { accountId });
+  getQuarantine(filters = {}) {
+    return apiClient.get('/imports/quarantine', typeof filters === 'object' ? filters : { accountId: filters });
   },
 
   getQuarantineCount() {
@@ -58,5 +58,9 @@ export const importService = {
 
   bulkResolve(ids, action) {
     return apiClient.post('/imports/quarantine/bulk-resolve', { ids, action });
+  },
+
+  bulkUndo(batchId) {
+    return apiClient.post('/imports/quarantine/bulk-undo', { batch_id: batchId });
   }
 };

@@ -62,6 +62,7 @@ router.get('/rule-suggestions', importController.getRuleSuggestions);
 router.get('/quarantine', importController.getQuarantine);
 router.get('/quarantine/count', importController.getQuarantineCount);
 router.post('/quarantine/bulk-resolve', importController.bulkResolve);
+router.post('/quarantine/bulk-undo', importController.bulkUndo);
 router.post('/quarantine/:id/resolve', importController.resolveItem);
 
 export default router;
