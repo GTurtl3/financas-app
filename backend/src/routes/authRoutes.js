@@ -1,13 +1,13 @@
 // Imports
 import { Router } from 'express';
 import { getVaultStatus } from '../services/vaultService.js';
-import { createRateLimiter } from '../middleware/rateLimit.js';
+import { rateLimit } from 'express-rate-limit';
 
 // --- Public API ---
 export function createAuthRouter(auth) {
   const router = Router();
   const recentAuth = auth.requireRecentAuth();
-  const pinLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 20 });
+  const pinLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
   // O router monta antes do requireAuth geral (status/pair são entrada),
   // por isso os restantes endpoints exigem sessão aqui. API_TOKEN de
   // máquina não substitui a sessão neste router: emparelhar, revogar e
