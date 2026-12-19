@@ -35,7 +35,10 @@ repositório. Resposta best-effort de um projeto pessoal.
   encriptação de disco do SO. Esquecer a passphrase do Cofre e a Recovery
   Key é irrecuperável por desenho.
 - Sessões locais por dispositivo (cookie HttpOnly, emparelhamento por
-  código de uso único, revogáveis, PIN opcional). Quem tem acesso ao
+  código de uso único, revogáveis, PIN opcional). As sessões persistem
+  após reiniciar, até 30 dias; só o hash SHA-256 de cada token é guardado
+  (`auth-sessions.json`, 0600) e a reautenticação para operações
+  sensíveis não sobrevive ao reinício. Quem tem acesso ao
   disco/volume consegue gerar um código de arranque — o SO continua a ser
   a fronteira de confiança. Não exponhas à internet aberta nem faças
   port-forwarding.

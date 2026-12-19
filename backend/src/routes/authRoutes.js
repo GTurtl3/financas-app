@@ -70,7 +70,7 @@ export function createAuthRouter(auth) {
   });
 
   router.post('/lock', (req, res) => {
-    if (req.session) req.session.locked = true;
+    if (req.session) auth.lockSession(req.session);
     return res.json({ locked: true });
   });
 

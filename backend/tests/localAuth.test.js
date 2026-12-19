@@ -178,3 +178,83 @@ test('PIN antigo (scrypt default) continua válido e é atualizado', async (t) =
   assert.equal(upgraded.pinScrypt.N, 32768);
   assert.equal(auth.verifyPin('4321'), true);
 });
+
+test('sessão persiste após restart: hash em disco, PIN bloqueia, reauth não persiste, revogação persiste', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'financas-sessions-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const databasePath = path.join(dir, 'financas.sqlite');
+  const secret = ensureInstanceSecret(databasePath);
+  async function start() {
+    const app = createApp({ auth: { databasePath, secret } });
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    return { server, base: `http://127.0.0.1:${server.address().port}` };
+  }
+  const close = (server) => new Promise((resolve) => server.close(resolve));
+
+  let { server, base } = await start();
+  const boot = await fetch(`${base}/auth/bootstrap?code=${encodeURIComponent(createBootstrapCode(secret))}`, { redirect: 'manual' });
+  const cookie = cookieFrom(boot);
+  const token = decodeURIComponent(cookie.split('=')[1]);
+  const sessionsFile = path.join(dir, 'auth-sessions.json');
+  const stored = fs.readFileSync(sessionsFile, 'utf-8');
+  assert.equal(fs.statSync(sessionsFile).mode & 0o777, 0o600);
+  assert.ok(!stored.includes(token), 'token em claro nunca vai para disco');
+  assert.match(stored, /"tokenHash": ?"[a-f0-9]{64}"/);
+  const post = (route, body = {}) => fetch(`${base}${route}`, {
+    method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(body)
+  });
+  assert.equal((await post('/api/auth/pin', { pin: '123456', auto_lock_minutes: 2 })).status, 200);
+  assert.equal((await post('/api/auth/lock')).status, 200);
+  await close(server);
+
+  // Restart com sessão bloqueada: continua autenticada mas bloqueada por PIN.
+  ({ server, base } = await start());
+  const status = await (await fetch(`${base}/api/auth/status`, { headers: { cookie } })).json();
+  assert.deepEqual(
+    { authenticated: status.authenticated, locked: status.locked },
+    { authenticated: true, locked: true }
+  );
+  assert.equal((await fetch(`${base}/api/modules`, { headers: { cookie } })).status, 423);
+  assert.equal((await post('/api/auth/unlock', { pin: '123456' })).status, 200);
+  assert.equal((await fetch(`${base}/api/modules`, { headers: { cookie } })).status, 200);
+  await close(server);
+
+  // Restart desbloqueado: sessão válida, mas step-up exige PIN outra vez.
+  ({ server, base } = await start());
+  assert.equal((await fetch(`${base}/api/modules`, { headers: { cookie } })).status, 200);
+  const sensitive = await post('/api/auth/pairing-code');
+  assert.equal(sensitive.status, 403);
+  assert.equal((await sensitive.json()).code, 'REAUTH_REQUIRED');
+  assert.equal((await post('/api/auth/reauthenticate', { pin: '123456' })).status, 200);
+  const sessions = (await (await fetch(`${base}/api/auth/sessions`, { headers: { cookie } })).json()).sessions;
+  assert.equal(sessions.length, 1);
+  assert.ok(sessions[0].expires_at);
+  assert.equal((await fetch(`${base}/api/auth/sessions/${sessions[0].id}`, {
+    method: 'DELETE', headers: { cookie }
+  })).status, 200);
+  await close(server);
+
+  // Revogação sobrevive ao restart.
+  ({ server, base } = await start());
+  assert.equal((await fetch(`${base}/api/modules`, { headers: { cookie } })).status, 401);
+  await close(server);
+
+  // Expirada e corrompida: fail-closed sem rebentar o arranque.
+  const boot2app = await start();
+  server = boot2app.server; base = boot2app.base;
+  const boot2 = await fetch(`${base}/auth/bootstrap?code=${encodeURIComponent(createBootstrapCode(secret))}`, { redirect: 'manual' });
+  const cookie2 = cookieFrom(boot2);
+  await close(server);
+  const parsed = JSON.parse(fs.readFileSync(sessionsFile, 'utf-8'));
+  parsed.sessions[0].expiresAt = Date.now() - 1000;
+  fs.writeFileSync(sessionsFile, JSON.stringify(parsed));
+  ({ server, base } = await start());
+  assert.equal((await fetch(`${base}/api/modules`, { headers: { cookie: cookie2 } })).status, 401);
+  await close(server);
+  fs.writeFileSync(sessionsFile, '{corrompido');
+  ({ server, base } = await start());
+  assert.equal((await fetch(`${base}/api/modules`, { headers: { cookie: cookie2 } })).status, 401);
+  assert.equal((await fetch(`${base}/api/health`)).status, 200);
+  await close(server);
+});

@@ -930,7 +930,7 @@ export default {
   "Código de emparelhamento": "Código de emparelhamento",
   "Emparelhar dispositivo": "Emparelhar dispositivo",
   "Sessões e emparelhamento": "Sessões e emparelhamento",
-  "Cada dispositivo precisa de sessão própria. Gera um código (válido 2 minutos, uso único) e escreve-o no telemóvel. Revoga sessões que já não reconheças.": "Cada dispositivo precisa de sessão própria. Gera um código (válido 2 minutos, uso único) e escreve-o no telemóvel. Revoga sessões que já não reconheças.",
+  "Cada dispositivo precisa de sessão própria, válida 30 dias e mantida após reiniciar a app (o PIN pode voltar a bloquear). Gera um código (válido 2 minutos, uso único) e escreve-o no telemóvel. Revoga sessões que já não reconheças.": "Cada dispositivo precisa de sessão própria, válida 30 dias e mantida após reiniciar a app (o PIN pode voltar a bloquear). Gera um código (válido 2 minutos, uso único) e escreve-o no telemóvel. Revoga sessões que já não reconheças.",
   "Gerar código de emparelhamento": "Gerar código de emparelhamento",
   "esta sessão": "esta sessão",
   "Revogar": "Revogar",
