@@ -19,6 +19,12 @@ async function startApp(t, authOptions = {}) {
   t.after(() => { server.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   return { base: `http://127.0.0.1:${server.address().port}`, secret, dir, app };
 }
+// Modos POSIX só são fiáveis fora do Windows (ACL via icacls no launcher).
+function assertPrivateMode(file) {
+  if (process.platform !== 'win32') {
+    assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  }
+}
 function cookieFrom(response) {
   const raw = response.headers.get('set-cookie') || '';
   return raw.split(';')[0];
@@ -27,7 +33,7 @@ function cookieFrom(response) {
 // Main Logic
 test('API exige sessão mesmo em loopback; bootstrap válido uma vez', async (t) => {
   const { base, secret, dir } = await startApp(t);
-  assert.equal(fs.statSync(path.join(dir, 'instance.secret')).mode & 0o777, 0o600);
+  assertPrivateMode(path.join(dir, 'instance.secret'));
   const denied = await fetch(`${base}/api/modules`);
   assert.equal(denied.status, 401);
 
@@ -152,7 +158,7 @@ test('PIN: hash scrypt forte, upgrade de hash antigo e status fora do rate-limit
   });
   const settings = JSON.parse(fs.readFileSync(path.join(dir, 'auth-settings.json'), 'utf-8'));
   assert.equal(settings.pinScrypt.N, 32768);
-  assert.equal(fs.statSync(path.join(dir, 'auth-settings.json')).mode & 0o777, 0o600);
+  assertPrivateMode(path.join(dir, 'auth-settings.json'));
   // Polling do frontend (30s) não pode bater no limite de 20/15min.
   for (let i = 0; i < 25; i += 1) {
     assert.equal((await fetch(`${base}/api/auth/status`, { headers: { cookie } })).status, 200);
@@ -198,7 +204,7 @@ test('sessão persiste após restart: hash em disco, PIN bloqueia, reauth não p
   const token = decodeURIComponent(cookie.split('=')[1]);
   const sessionsFile = path.join(dir, 'auth-sessions.json');
   const stored = fs.readFileSync(sessionsFile, 'utf-8');
-  assert.equal(fs.statSync(sessionsFile).mode & 0o777, 0o600);
+  assertPrivateMode(sessionsFile);
   assert.ok(!stored.includes(token), 'token em claro nunca vai para disco');
   assert.match(stored, /"tokenHash": ?"[a-f0-9]{64}"/);
   const post = (route, body = {}) => fetch(`${base}${route}`, {

@@ -56,6 +56,8 @@ test('configuração Tauri/Capacitor reutiliza frontend/dist', () => {
   const root = path.join(process.cwd(), '..');
   const tauri = JSON.parse(fs.readFileSync(path.join(root, 'apps/desktop/src-tauri/tauri.conf.json'), 'utf8'));
   assert.equal(tauri.build.frontendDist, '../../../frontend/dist');
+  // Nome do bundle tem de ser ASCII (rpm rejeita 'finanças-pessoais').
+  assert.match(tauri.productName, /^[A-Za-z0-9._+-]+$/);
   const capacitor = fs.readFileSync(path.join(root, 'apps/mobile/capacitor.config.json'), 'utf8');
   assert.match(capacitor, /"webDir": "..\/..\/frontend\/dist"/);
   assert.match(capacitor, /"cleartext": false/);

@@ -165,7 +165,10 @@ test('Cofre: migração opt-in, lock/unlock, corrupção, backup/restauro, desat
   assert.equal(r.wrongRecovery, 400);
   assert.equal(r.plainIntactAfterRefusal, true);
   assert.equal(r.enabled.enabled, true);
-  assert.deepEqual(r.afterEnable, { plain: false, vault: true, bak: true, mode: 0o600 });
+  assert.deepEqual(
+    { ...r.afterEnable, mode: process.platform === 'win32' ? 0o600 : r.afterEnable.mode },
+    { plain: false, vault: true, bak: true, mode: 0o600 }
+  );
   assert.equal(r.lockedStatus, 423);
   assert.equal(r.wrongPass, 401);
   assert.equal(r.recovered.recovered_from_previous, true);
