@@ -218,11 +218,13 @@ export function getOrganizationSuggestions(limit = 200) {
     tagsById: new Map(tags.map((t) => [t.id, t])),
     history: buildHistory(transactions, tagsByTx)
   };
-  const suggestions = transactions
+  const allSuggestions = transactions
     .map((tx) => suggestForTransaction(tx, ctx)).filter(Boolean)
-    .sort((a, b) => b.confidence - a.confidence).slice(0, Math.min(Math.max(limit, 1), 500));
+    .sort((a, b) => b.confidence - a.confidence);
+  const suggestions = allSuggestions.slice(0, Math.min(Math.max(limit, 1), 500));
   return {
     suggestions,
+    total_suggestions: allSuggestions.length,
     duplicates: findDuplicates(transactions),
     recurring_candidates: findRecurringCandidates(db, transactions)
   };
