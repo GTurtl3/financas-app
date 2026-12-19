@@ -1037,6 +1037,8 @@ export default {
   "Aplicar selecionadas ({0})": "Apply selected ({0})",
   "Desfazer lote": "Undo batch",
   "{0} sugestões aplicadas.": "{0} suggestions applied.",
+  "{0} sugestões aplicadas. Restam {1}.": "{0} suggestions applied. {1} remaining.",
+  "A mostrar {0} de {1} sugestões. Aplica este lote para ver as seguintes.": "Showing {0} of {1} suggestions. Apply this batch to see the next ones.",
   "Selecionar sugestão para {0}": "Select suggestion for {0}",
   "Confiança {0}%": "Confidence {0}%",
   "Regra explícita": "Explicit rule",

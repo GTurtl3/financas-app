@@ -18,6 +18,7 @@ const selected = ref(new Set());
 const learn = ref(true);
 const lastBatchId = ref(null);
 const status = ref('');
+const totalSuggestions = ref(0);
 
 // Helper Methods
 function periodicityLabel(value) { return { WEEKLY: t('Semanal'), MONTHLY: t('Mensal'), QUARTERLY: t('Trimestral'), YEARLY: t('Anual') }[value] || value; }
@@ -32,15 +33,16 @@ function reasonLabel(reason) {
   }[reason] || reason;
 }
 
-async function load() {
+async function load(preserveStatus = false) {
   loading.value = true;
   try {
     const result = await automationService.getSuggestions();
     suggestions.value = result.suggestions || [];
+    totalSuggestions.value = result.total_suggestions ?? suggestions.value.length;
     duplicates.value = result.duplicates || [];
     recurring.value = result.recurring_candidates || [];
     selected.value = new Set(suggestions.value.filter((s) => s.confidence >= 0.8).map((s) => s.transaction_id));
-    status.value = t('{0} sugestões encontradas.', [suggestions.value.length]);
+    if (!preserveStatus) status.value = t('{0} sugestões encontradas.', [totalSuggestions.value]);
   } catch (error) {
     emit('error', error.message);
   } finally {
@@ -61,10 +63,10 @@ async function applySelected() {
   try {
     const result = await automationService.applySuggestions({ items, learn: learn.value });
     lastBatchId.value = result.batch_id;
-    status.value = t('{0} sugestões aplicadas.', [result.applied]);
+    await load(true);
+    status.value = t('{0} sugestões aplicadas. Restam {1}.', [result.applied, totalSuggestions.value]);
     emit('success', status.value);
     emit('refresh');
-    await load();
   } catch (error) {
     emit('error', error.message);
   } finally {
@@ -78,15 +80,15 @@ async function undoLast() {
     await automationService.undoBatch(lastBatchId.value);
     lastBatchId.value = null;
     status.value = t('Ação desfeita.');
+    await load(true);
     emit('success', status.value);
     emit('refresh');
-    await load();
   } catch (error) {
     emit('error', error.message);
   }
 }
 
-onMounted(load);
+onMounted(() => load());
 </script>
 
 <template>
@@ -96,12 +98,13 @@ onMounted(load);
         <h3 id="org-suggestions-title" class="text-base font-bold text-ink">{{ t('Sugestões de organização') }}</h3>
         <p class="mt-1 text-sm text-muted">{{ t('Nada é aplicado sem confirmares, exceto regras explícitas criadas por ti.') }}</p>
       </div>
-      <button type="button" class="btn-secondary" :disabled="loading" @click="load">
+      <button type="button" class="btn-secondary" :disabled="loading" @click="() => load()">
         {{ loading ? t('A carregar...') : t('Atualizar sugestões') }}
       </button>
     </div>
 
-    <p class="sr-only" role="status" aria-live="polite">{{ status }}</p>
+    <p v-if="status" class="mt-3 text-sm font-medium text-ink" role="status" aria-live="polite">{{ status }}</p>
+    <p v-if="totalSuggestions > suggestions.length" class="mt-1 text-sm text-muted">{{ t('A mostrar {0} de {1} sugestões. Aplica este lote para ver as seguintes.', [suggestions.length, totalSuggestions]) }}</p>
 
     <div v-if="suggestions.length" class="mt-4 space-y-3">
       <div class="flex flex-wrap items-center gap-3">

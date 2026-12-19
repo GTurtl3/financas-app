@@ -1037,6 +1037,8 @@ export default {
   "Aplicar selecionadas ({0})": "Aplicar selecionadas ({0})",
   "Desfazer lote": "Desfazer lote",
   "{0} sugestões aplicadas.": "{0} sugestões aplicadas.",
+  "{0} sugestões aplicadas. Restam {1}.": "{0} sugestões aplicadas. Restam {1}.",
+  "A mostrar {0} de {1} sugestões. Aplica este lote para ver as seguintes.": "A mostrar {0} de {1} sugestões. Aplica este lote para ver as seguintes.",
   "Selecionar sugestão para {0}": "Selecionar sugestão para {0}",
   "Confiança {0}%": "Confiança {0}%",
   "Regra explícita": "Regra explícita",

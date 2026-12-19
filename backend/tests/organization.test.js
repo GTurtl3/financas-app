@@ -107,3 +107,24 @@ test('acessibilidade: disabled legível, ajuda, atalhos e memória de escolhas',
   assert.match(help, /role="dialog"/);
   assert.match(help, /aria-modal="true"/);
 });
+
+test('mais de 200 sugestões: total e próximo lote sem repetir aplicadas', () => {
+  const result = runScenario(`
+    import { initDatabase } from './src/db/database.js';
+    import { getOrganizationSuggestions, applyOrganizationSuggestions } from './src/services/organizationService.js';
+    const db = initDatabase();
+    const account = db.prepare("INSERT INTO accounts (name, type) VALUES ('Conta Sintética', 'BANK')").run().lastInsertRowid;
+    db.prepare("INSERT OR IGNORE INTO categories (name, type) VALUES ('Supermercado', 'EXPENSE')").run();
+    const insert = db.prepare("INSERT INTO transactions (account_id, date, amount, description, type) VALUES (?, '2026-01-01', -1000, 'CONTINENTE EXEMPLO', 'EXPENSE')");
+    for (let i = 0; i < 205; i += 1) insert.run(account);
+    const before = getOrganizationSuggestions();
+    const appliedIds = before.suggestions.map((s) => s.transaction_id);
+    applyOrganizationSuggestions({ items: before.suggestions, learn: false });
+    const after = getOrganizationSuggestions();
+    console.log(JSON.stringify({ beforeTotal: before.total_suggestions, beforeShown: before.suggestions.length, afterTotal: after.total_suggestions, repeated: after.suggestions.filter((s) => appliedIds.includes(s.transaction_id)).length }));
+  `);
+  assert.equal(result.beforeTotal, 205);
+  assert.equal(result.beforeShown, 200);
+  assert.equal(result.afterTotal, 5);
+  assert.equal(result.repeated, 0);
+});
