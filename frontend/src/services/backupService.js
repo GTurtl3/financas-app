@@ -1,5 +1,6 @@
 import { t } from '../i18n/index.js';
 import { apiClient, fetchWithReauth } from './apiClient.js';
+import { apiUrl } from './runtimeConfig.js';
 
 // Helper Methods
 function extractFilenameFromHeader(headerValue) {
@@ -22,7 +23,7 @@ function triggerBrowserDownload(blob, filename) {
 // Main Logic
 export const backupService = {
   async downloadSqliteBackup(passphrase = '') {
-    const response = await fetchWithReauth('/api/backup/download', {
+    const response = await fetchWithReauth(apiUrl('/backup/download'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(passphrase ? { passphrase } : {})
@@ -51,7 +52,7 @@ export const backupService = {
     return apiClient.uploadFormData('/backup/restore', formData, { idempotencyKey: true });
   },
   async downloadRecoveryKit() {
-    const response = await fetchWithReauth('/api/backup/recovery-kit');
+    const response = await fetchWithReauth(apiUrl('/backup/recovery-kit'));
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
       throw new Error(data.error ? t(data.error) : t('Falha ao gerar o Kit de Recuperação.'));

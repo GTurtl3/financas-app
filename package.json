@@ -10,7 +10,10 @@
     "dev": "node scripts/dev.mjs",
     "setup": "npm ci --prefix backend && npm ci --prefix frontend",
     "test": "npm test --prefix backend",
-    "package:windows": "node scripts/package-windows.mjs"
+    "package:windows": "node scripts/package-windows.mjs",
+    "desktop:dev": "npm run dev --prefix apps/desktop",
+    "desktop:build": "npm run build --prefix apps/desktop",
+    "mobile:sync": "npm run sync --prefix apps/mobile"
   },
   "type": "module",
   "version": "1.0.0",

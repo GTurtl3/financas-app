@@ -244,10 +244,13 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
     return { token, session };
   }
   function sessionFromRequest(req) {
+    // Shells nativas não partilham cookie SameSite=Strict cross-origin:
+    // usam o mesmo token de sessão em header próprio (hash no servidor).
+    const headerToken = String(req.headers['x-session-token'] || '');
     const cookie = String(req.headers.cookie || '');
     const match = cookie.split(';').map((p) => p.trim()).find((p) => p.startsWith(`${SESSION_COOKIE}=`));
-    if (!match) return null;
-    const token = decodeURIComponent(match.slice(SESSION_COOKIE.length + 1));
+    if (!headerToken && !match) return null;
+    const token = headerToken || decodeURIComponent(match.slice(SESSION_COOKIE.length + 1));
     const session = sessions.get(sha256(token));
     if (!session) return null;
     if (session.expiresAt <= now()) {
@@ -436,7 +439,7 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
       pairingCodes.delete(hash);
       const { token } = createSession(req);
       setSessionCookie(req, res, token);
-      return true;
+      return req.headers['x-financas-client'] === 'native' ? token : true;
     },
     listSessions(current) {
       if (pruneExpiredSessions()) saveSessionsBestEffort();

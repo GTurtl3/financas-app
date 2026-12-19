@@ -1,6 +1,7 @@
 // Imports
 import { apiClient, fetchWithReauth, newIdempotencyKey } from './apiClient.js';
 import { t } from '../i18n/index.js';
+import { apiUrl } from './runtimeConfig.js';
 
 // --- Public API ---
 export const vaultService = {
@@ -13,7 +14,7 @@ export const vaultService = {
   changePassphrase: (payload) => apiClient.post('/vault/change-passphrase', payload, { idempotencyKey: true }),
   deletePreVaultBackup: (payload) => apiClient.post('/vault/delete-pre-vault-backup', payload, { idempotencyKey: true }),
   async exportPlain(payload) {
-    const response = await fetchWithReauth('/api/vault/export-plain', {
+    const response = await fetchWithReauth(apiUrl('/vault/export-plain'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Idempotency-Key': newIdempotencyKey() },
       body: JSON.stringify(payload)

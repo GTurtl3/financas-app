@@ -1,8 +1,8 @@
 import { t } from '../i18n/index.js';
 import { ensureReauthenticated, errorCodeOf, pinNotSetError } from './reauthService.js';
+import { apiUrl, nativeHeaders } from './runtimeConfig.js';
 
 // Variables
-const BASE_URL = '/api';
 
 // Helper Methods
 export function newIdempotencyKey() {
@@ -20,7 +20,7 @@ export function newIdempotencyKey() {
 }
 
 function buildHeaders(options = {}, json = false) {
-  const headers = { ...(json ? { 'Content-Type': 'application/json' } : {}), ...options.headers };
+  const headers = { ...(json ? { 'Content-Type': 'application/json' } : {}), ...nativeHeaders(), ...options.headers };
   // idempotencyKey: true gera um UUID por operação; uma string é usada tal
   // e qual. O retry após reauth reutiliza o mesmo init, logo a mesma chave.
   if (options.idempotencyKey) {
@@ -41,6 +41,7 @@ async function peekErrorCode(response) {
 // (POST /auth/reauthenticate) e repete o mesmo pedido uma única vez,
 // com o mesmo corpo e a mesma Idempotency-Key.
 export async function fetchWithReauth(url, init = {}) {
+  init = { credentials: 'include', ...init, headers: { ...nativeHeaders(), ...(init.headers || {}) } };
   let response = await fetch(url, init);
   const code = await peekErrorCode(response);
   if (code === 'PIN_NOT_SET') throw pinNotSetError();
@@ -94,7 +95,7 @@ function notifyOrganizeUpdated() {
 }
 
 function jsonRequest(method, path, body, options) {
-  return fetchWithReauth(`${BASE_URL}${path}`, {
+  return fetchWithReauth(apiUrl(path), {
     method,
     headers: buildHeaders(options, true),
     body: JSON.stringify(body)
@@ -104,7 +105,7 @@ function jsonRequest(method, path, body, options) {
 // Main Logic
 export const apiClient = {
   get(path, params, options) {
-    return fetchWithReauth(`${BASE_URL}${path}${buildQueryString(params)}`, {
+    return fetchWithReauth(apiUrl(`${path}${buildQueryString(params)}`), {
       headers: buildHeaders(options)
     }).then(handleResponse);
   },
@@ -122,14 +123,14 @@ export const apiClient = {
   },
 
   delete(path, options) {
-    return fetchWithReauth(`${BASE_URL}${path}`, {
+    return fetchWithReauth(apiUrl(path), {
       method: 'DELETE',
       headers: buildHeaders(options)
     }).then(handleResponse).then((data) => { notifyOrganizeUpdated(); return data; });
   },
 
   uploadFormData(path, formData, options) {
-    return fetchWithReauth(`${BASE_URL}${path}`, {
+    return fetchWithReauth(apiUrl(path), {
       method: 'POST',
       headers: buildHeaders(options),
       body: formData

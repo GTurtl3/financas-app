@@ -1,0 +1,9 @@
+{
+  "appId": "pt.gturtl3.financas",
+  "appName": "Finanças Pessoais",
+  "webDir": "../../frontend/dist",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  }
+}
