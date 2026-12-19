@@ -86,6 +86,8 @@ export function getAutoBackupSettings() {
     enabled: getSetting('auto_backup_enabled', '0') === '1',
     interval_hours: Number(getSetting('auto_backup_interval_hours', '24')),
     last_run_at: getSetting('auto_backup_last_run_at'),
+    last_error: getSetting('auto_backup_last_error'),
+    last_verified_at: getSetting('auto_backup_last_verified_at'),
     encrypted: true,
     encryption: 'v2',
     key_present: hasBackupKey(),
@@ -129,13 +131,24 @@ export async function runAutoBackup({ force = false } = {}) {
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     const filename = `financas-auto-${stamp}.sqlite.enc`;
     const target = path.join(backupsDirectory(), filename);
-    await fs.writeFile(target, encryptCurrentBackup(plain), { mode: 0o600 });
+    const encrypted = encryptCurrentBackup(plain);
+    await fs.writeFile(target, encrypted, { mode: 0o600 });
     try { fsSync.chmodSync(target, 0o600); } catch { /* Windows */ }
+    const written = await fs.readFile(target);
+    const key = readBackupKey(resolveDatabasePath());
+    validateDatabaseBuffer(decryptAnyBackupBuffer(written, { key, passphrase: process.env.BACKUP_PASSPHRASE || '' }));
+    setSetting('auto_backup_last_verified_at', new Date().toISOString());
+    setSetting('auto_backup_last_error', '');
 
     // Manter os 10 backups automáticos mais recentes
     const files = fsSync.readdirSync(backupsDirectory())
       .filter((f) => f.startsWith('financas-auto-')).sort();
     for (const old of files.slice(0, Math.max(0, files.length - 10))) {
+      fsSync.unlinkSync(path.join(backupsDirectory(), old));
+    }
+    const preRestoreFiles = fsSync.readdirSync(backupsDirectory())
+      .filter((f) => f.startsWith('pre-restore-')).sort();
+    for (const old of preRestoreFiles.slice(0, Math.max(0, preRestoreFiles.length - 10))) {
       fsSync.unlinkSync(path.join(backupsDirectory(), old));
     }
 
@@ -144,12 +157,13 @@ export async function runAutoBackup({ force = false } = {}) {
     flushVault();
     return { skipped: false, filename, encrypted: true };
   } catch (error) {
+    try { setSetting('auto_backup_last_error', String(error.message || error).slice(0, 500)); } catch { /* BD indisponível */ }
     throw error;
   }
 }
 
 export function startAutoBackupScheduler() {
-  const tick = () => { runAutoBackup().catch(() => {}); };
+  const tick = () => { runAutoBackup().catch((error) => console.error('[Backup automático]:', error.message)); };
   tick();
   const timer = setInterval(tick, 30 * 60 * 1000);
   timer.unref?.();
@@ -192,12 +206,25 @@ export async function restoreBackup(buffer, passphrase = '') {
   const staging = `${dbPath}.restore-tmp`;
   await fs.writeFile(staging, plain, { mode: 0o600 });
   try { fsSync.chmodSync(staging, 0o600); } catch { /* Windows */ }
+  const rollbackPath = `${dbPath}.pre-restore-rollback`;
   closeDatabase();
-  for (const suffix of ['-wal', '-shm']) {
-    try { fsSync.unlinkSync(dbPath + suffix); } catch { /* não existe */ }
+  try {
+    if (fsSync.existsSync(dbPath)) fsSync.renameSync(dbPath, rollbackPath);
+    for (const suffix of ['-wal', '-shm']) {
+      try { fsSync.unlinkSync(dbPath + suffix); } catch { /* não existe */ }
+    }
+    fsSync.renameSync(staging, dbPath);
+    try { fsSync.chmodSync(dbPath, 0o600); } catch { /* Windows */ }
+    initDatabase();
+    validateDatabaseBuffer(serializeDatabase());
+    try { fsSync.unlinkSync(rollbackPath); } catch { /* já removido */ }
+  } catch (error) {
+    try { closeDatabase(); } catch { /* já fechada */ }
+    try { fsSync.unlinkSync(dbPath); } catch { /* parcial */ }
+    if (fsSync.existsSync(rollbackPath)) fsSync.renameSync(rollbackPath, dbPath);
+    initDatabase();
+    throw createHttpError(400, 'O restauro falhou e a base de dados anterior foi reposta.');
   }
-  fsSync.renameSync(staging, dbPath);
-  initDatabase();
   logAudit('RESTORE', 'backup', null, { pre_restore_backup: path.basename(preRestore) });
   return { restored: true, pre_restore_backup: path.basename(preRestore) };
 }

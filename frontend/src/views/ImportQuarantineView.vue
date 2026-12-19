@@ -99,7 +99,7 @@ async function handleResolveItem({ id, action, category_id, type }) {
 async function handleBulkAction(action, ids = selectedIds.value) {
   if (!ids.length) return;
   const label = action === 'IGNORE' ? t('ignorar selecionados como duplicados') : t('importar selecionados');
-  if (!window.confirm(`Confirmas ${label} (${ids.length} itens)?`)) return;
+  if (!window.confirm(t('Confirmas {0} ({1} itens)?', [label, ids.length]))) return;
   try {
     const result = await importService.bulkResolve(ids, action);
     lastBatchId.value = result.batch_id;
@@ -168,7 +168,7 @@ onMounted(async () => {
       <ul class="mt-3 space-y-2">
         <li v-for="suggestion in ruleSuggestions" :key="suggestion.keyword" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3">
           <span class="text-sm text-ink">
-            <strong>{{ suggestion.keyword }}</strong> — {{ suggestion.count }} movimentos
+            <strong>{{ suggestion.keyword }}</strong> — {{ t('{0} movimentos', [suggestion.count]) }}
             <span v-if="suggestion.suggested_category_name" class="text-muted">{{ t('· categoria sugerida:') }} {{ suggestion.suggested_category_name }}</span>
           </span>
           <button

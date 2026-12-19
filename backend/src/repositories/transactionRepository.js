@@ -87,7 +87,10 @@ export function findAll(filters = {}, { limit = 50, offset = 0, sortBy = 'date',
   `).all(...params, limit, offset);
 
   const countRow = db.prepare(`
-    SELECT COUNT(*) AS total
+    SELECT
+      COUNT(*) AS total,
+      COALESCE(SUM(CASE WHEN t.amount > 0 AND t.type != 'TRANSFER' THEN t.amount ELSE 0 END), 0) AS income,
+      COALESCE(SUM(CASE WHEN t.amount < 0 AND t.type != 'TRANSFER' THEN -t.amount ELSE 0 END), 0) AS expense
     FROM transactions t
     ${whereClause}
   `).get(...params);
@@ -95,7 +98,7 @@ export function findAll(filters = {}, { limit = 50, offset = 0, sortBy = 'date',
   const tagMap = tagRepo.findTagsForTransactions(items.map((tx) => tx.id));
   const hydratedItems = items.map((tx) => ({ ...tx, tags: tagMap.get(tx.id) || [] }));
 
-  return { items: hydratedItems, total: countRow.total };
+  return { items: hydratedItems, total: countRow.total, summary: { income: countRow.income, expense: countRow.expense, net: countRow.income - countRow.expense } };
 }
 
 export function findIdsByFilters(filters = {}) {

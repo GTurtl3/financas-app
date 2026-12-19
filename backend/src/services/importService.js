@@ -277,6 +277,8 @@ function importParsed({ accountId, parserOverride, effectiveMapping, saveProfile
 
   runBatch();
 
+  const warnings = [];
+  try {
   if (saveProfileName && detection) {
     const headers = detection.headers || [];
     const nameAt = (idx) => (idx !== undefined && idx >= 0 ? headers[idx] : undefined);
@@ -297,7 +299,15 @@ function importParsed({ accountId, parserOverride, effectiveMapping, saveProfile
     });
   }
 
-  const automation = autoOrganize();
+  } catch (error) {
+    warnings.push(`Perfil de importação não guardado: ${error.message}`);
+  }
+  let automation = null;
+  try {
+    automation = autoOrganize();
+  } catch (error) {
+    warnings.push(`Organização automática não concluída: ${error.message}`);
+  }
   let balanceCheck = checkStatementBalance(movements, accountId);
   if (!balanceCheck && statementBalance !== null && statementBalance !== undefined) {
     const accountBalance = transactionRepo.accountBalance(accountId);
@@ -305,7 +315,7 @@ function importParsed({ accountId, parserOverride, effectiveMapping, saveProfile
       difference: accountBalance - statementBalance, matches: accountBalance === statementBalance,
       internal_mismatches: 0 };
   }
-  return { ...counters, automation, balance_check: balanceCheck, detection };
+  return { ...counters, committed: true, warnings, automation, balance_check: balanceCheck, detection };
 }
 
 export function importStatementFile({

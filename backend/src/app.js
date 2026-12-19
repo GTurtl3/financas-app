@@ -1,5 +1,6 @@
 // Imports
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
@@ -53,6 +54,12 @@ function configureMiddleware(app, auth) {
   const origins = extraOrigin ? [allowedOrigin, extraOrigin] : [allowedOrigin];
   if (process.env.TRUST_PROXY === 'loopback') app.set('trust proxy', 'loopback');
   app.use(helmet());
+  app.use((req, res, next) => {
+    req.requestId = crypto.randomUUID();
+    res.setHeader('X-Request-Id', req.requestId);
+    if (req.path.startsWith('/api')) res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   app.use(createLocalAccessGuard({
     configuredOrigin: origins,
     apiToken: process.env.API_TOKEN || '',
@@ -95,7 +102,7 @@ function configureMiddleware(app, auth) {
             res.statusCode = 500;
             res.setHeader('Content-Type', 'application/json');
             return originalEnd(JSON.stringify({
-              error: `Falha ao persistir o Cofre: ${error.message}`
+              error: 'A alteração ficou em memória, mas a persistência do Cofre está pendente. Não repitas a operação; verifica o disco e tenta guardar outra vez.'
             }));
           }
         }
@@ -174,10 +181,12 @@ function registerErrorHandlers(app) {
   });
 
   app.use((err, req, res, next) => {
-    console.error('[Erro API]:', err.message);
-    res.status(err.status || 500).json({
-      error: databaseErrorMessage(err) || err.message || 'Erro interno do servidor.',
-      ...(err.code ? { code: err.code } : {})
+    const status = err.status || 500;
+    console.error(`[Erro API ${req.requestId || '-'}]:`, err.message);
+    res.status(status).json({
+      error: databaseErrorMessage(err) || (status < 500 ? err.message : 'Erro interno do servidor.'),
+      request_id: req.requestId || null,
+      ...(status < 500 && err.code ? { code: err.code } : {})
     });
   });
 }

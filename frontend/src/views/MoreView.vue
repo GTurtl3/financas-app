@@ -1,0 +1,62 @@
+<script setup>
+// --- Imports ---
+import { useI18n } from '../i18n/index.js';
+const { t } = useI18n();
+import { RouterLink } from 'vue-router';
+import { Users, CalendarClock, Landmark, Target, TrendingUp, CreditCard, Calculator, Settings, ChevronRight } from 'lucide-vue-next';
+import PageHeader from '../components/layout/PageHeader.vue';
+
+// --- Variables ---
+const groups = [
+  {
+    title: 'Pessoas',
+    items: [
+      { to: '/pessoas', label: 'Perfis', description: 'Pessoas, entidades e saldos partilhados.', icon: Users }
+    ]
+  },
+  {
+    title: 'Futuro',
+    items: [
+      { to: '/planeamento', label: 'Planeamento', description: 'Recorrentes, faturas, orçamentos e previsão.', icon: CalendarClock },
+      { to: '/patrimonio', label: 'Património', description: 'Bens, passivos e evolução do património.', icon: Landmark },
+      { to: '/objetivos', label: 'Objetivos', description: 'Metas de poupança e contribuições.', icon: Target },
+      { to: '/investimentos', label: 'Investimentos', description: 'Posições, preços e dividendos.', icon: TrendingUp },
+      { to: '/creditos', label: 'Créditos', description: 'Empréstimos, prestações e amortização.', icon: CreditCard }
+    ]
+  },
+  {
+    title: 'Sistema',
+    items: [
+      { to: '/relatorios', label: 'Relatórios', description: 'Relatórios, exportações e simuladores.', icon: Calculator },
+      { to: '/manutencao', label: 'Sistema', description: 'Backup, segurança, sessões e recuperação.', icon: Settings }
+    ]
+  }
+];
+</script>
+
+<template>
+  <div class="mx-auto max-w-3xl space-y-8">
+    <PageHeader
+      :title="t('Mais')"
+      :description="t('Áreas que usas menos vezes, agrupadas por tema.')"
+    />
+
+    <section v-for="group in groups" :key="group.title" :aria-labelledby="`mais-${group.title}`">
+      <h2 :id="`mais-${group.title}`" class="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">
+        {{ t(group.title) }}
+      </h2>
+      <ul class="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+        <li v-for="item in group.items" :key="item.to">
+          <RouterLink :to="item.to" class="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-surface-2">
+            <component :is="item.icon" class="h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
+            <span class="min-w-0 flex-1">
+              <span class="block font-medium text-ink">{{ t(item.label) }}</span>
+              <span class="block text-sm text-muted">{{ t(item.description) }}</span>
+            </span>
+            <ChevronRight class="h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
+          </RouterLink>
+        </li>
+      </ul>
+    </section>
+  </div>
+</template>

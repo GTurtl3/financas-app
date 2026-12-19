@@ -1,24 +1,23 @@
 <script setup>
-// Imports
+// --- Imports ---
 import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
 import { RouterLink, useRoute } from 'vue-router';
-import { navItems, maintenanceItem } from './navItems.js';
+import { Plus } from 'lucide-vue-next';
+import { navItems } from './navItems.js';
 import LanguageSwitcher from './LanguageSwitcher.vue';
 
-// Props
-defineProps({
-  quarantineCount: {
-    type: Number,
-    default: 0
-  }
-});
+// --- Public API ---
+defineProps({ quarantineCount: { type: Number, default: 0 } });
+const emit = defineEmits(['quick-add']);
 
-// Variables
+// --- Variables ---
 const route = useRoute();
+const morePaths = ['/mais', '/pessoas', '/planeamento', '/patrimonio', '/objetivos', '/investimentos', '/creditos', '/relatorios', '/manutencao'];
 
-// Helper Methods
+// --- Helper Methods ---
 function isActive(path) {
+  if (path === '/mais') return morePaths.includes(route.path);
   return route.path === path;
 }
 </script>
@@ -30,6 +29,13 @@ function isActive(path) {
       <p class="mt-0.5 text-xs text-sidebar-muted">{{ t('Centro Financeiro Pessoal') }}</p>
     </div>
 
+    <div class="px-3 pt-4">
+      <button type="button" class="btn-primary w-full" @click="emit('quick-add')">
+        <Plus class="h-5 w-5" aria-hidden="true" />
+        {{ t('Novo movimento') }}
+      </button>
+    </div>
+
     <nav :aria-label="t('Navegação principal')" class="flex-1 space-y-1 px-3 py-4">
       <RouterLink
         v-for="item in navItems"
@@ -37,39 +43,21 @@ function isActive(path) {
         :to="item.to"
         :aria-current="isActive(item.to) ? 'page' : undefined"
         class="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors"
-        :class="isActive(item.to)
-          ? 'bg-primary text-primary-ink'
-          : 'text-sidebar-ink/80 hover:bg-sidebar-hover hover:text-sidebar-ink'"
+        :class="isActive(item.to) ? 'bg-primary text-primary-ink' : 'text-sidebar-ink/80 hover:bg-sidebar-hover hover:text-sidebar-ink'"
       >
         <component :is="item.icon" class="h-5 w-5 shrink-0" aria-hidden="true" />
-        <span>{{ t(item.label) }}</span>
+        <span class="flex-1">{{ t(item.label) }}</span>
+        <span
+          v-if="item.showQuarantineBadge && quarantineCount > 0"
+          class="rounded-full bg-warning-solid px-2 py-0.5 text-xs font-semibold text-warning-solid-ink"
+          :aria-label="t('{0} movimentos em quarentena', [quarantineCount])"
+        >{{ quarantineCount }}</span>
       </RouterLink>
     </nav>
 
     <div class="space-y-3 border-t border-sidebar-line px-3 py-4">
-      <RouterLink
-        :to="maintenanceItem.to"
-        :aria-current="isActive(maintenanceItem.to) ? 'page' : undefined"
-        class="flex min-h-11 items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors"
-        :class="isActive(maintenanceItem.to)
-          ? 'bg-primary text-primary-ink'
-          : 'text-sidebar-ink/80 hover:bg-sidebar-hover hover:text-sidebar-ink'"
-      >
-        <span class="flex items-center gap-3">
-          <component :is="maintenanceItem.icon" class="h-5 w-5 shrink-0" aria-hidden="true" />
-          <span>{{ t(maintenanceItem.label) }}</span>
-        </span>
-        <span
-          v-if="quarantineCount > 0"
-          class="rounded-full bg-warning-solid px-2 py-0.5 text-xs font-semibold text-warning-solid-ink"
-          :aria-label="t('{0} movimentos em quarentena', [quarantineCount])"
-        >
-          {{ quarantineCount }}
-        </span>
-      </RouterLink>
-
       <p class="px-3 text-xs text-sidebar-muted">{{ t('Base de dados local · EUR') }}</p>
+      <LanguageSwitcher />
     </div>
-      <div class="border-t border-sidebar-line px-3 py-3"><LanguageSwitcher /></div>
   </aside>
 </template>

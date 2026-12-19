@@ -48,21 +48,22 @@ async function remove(position) {
   try { await investmentService.delete(position.id); await load(); } catch (error) { errorMessage.value = error.message; }
 }
 onMounted(load);
+import PageHeader from '../components/layout/PageHeader.vue';
+import ErrorSummary from '../components/layout/ErrorSummary.vue';
 </script>
 <template>
   <div class="space-y-6">
-    <div>
-      <h1 class="text-2xl font-bold text-ink">{{ t('Investimentos') }}</h1>
-      <p class="text-sm text-muted">{{ t('Posições e dividendos locais. Preços manuais/importados — sem chamadas externas.') }}</p>
-    </div>
-    <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative" role="alert">{{ errorMessage }}</div>
+    <PageHeader :title="t('Investimentos')" :description="t('Posições e dividendos locais. Preços manuais/importados — sem chamadas externas.')" />
+    <ErrorSummary :message="errorMessage" />
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3" :aria-label="t('Totais de investimentos')">
       <div class="rounded-xl border border-line bg-surface p-4"><p class="text-xs text-muted">{{ t('Valor atual') }}</p><p class="text-lg font-bold tabular-nums text-ink">{{ formatCents(data.totals.value_cents || 0) }}</p></div>
       <div class="rounded-xl border border-line bg-surface p-4"><p class="text-xs text-muted">{{ t('Custo') }}</p><p class="text-lg font-bold tabular-nums text-ink">{{ formatCents(data.totals.cost_basis_cents || 0) }}</p></div>
       <div class="rounded-xl border border-line bg-surface p-4"><p class="text-xs text-muted">{{ t('Mais/menos-valia') }}</p><p class="text-lg font-bold tabular-nums text-ink">{{ formatSignedCents(data.totals.gain_cents || 0) }}</p></div>
       <div class="rounded-xl border border-line bg-surface p-4"><p class="text-xs text-muted">{{ t('Dividendos') }}</p><p class="text-lg font-bold tabular-nums text-ink">{{ formatCents(data.totals.dividends_cents || 0) }}</p></div>
     </section>
-    <form class="rounded-xl border border-line bg-surface p-5 grid grid-cols-1 sm:grid-cols-6 gap-3 items-end" @submit.prevent="addPosition">
+    <details class="rounded-xl border border-line bg-surface px-5 py-2">
+      <summary class="cursor-pointer py-2 font-semibold text-ink">{{ t('Adicionar posição') }}</summary>
+      <form class="grid pb-4 pt-2 grid-cols-1 sm:grid-cols-6 gap-3 items-end" @submit.prevent="addPosition">
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Símbolo') }} <input v-model="form.symbol" required type="text" :placeholder="t('VWCE')" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink uppercase" /></label>
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2 sm:col-span-2">{{ t('Nome') }} <input v-model="form.name" type="text" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Quantidade') }} <input v-model="form.quantity" required type="text" inputmode="decimal" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
@@ -70,6 +71,7 @@ onMounted(load);
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Preço atual (€)') }} <input v-model="form.currentPriceEuros" required type="text" inputmode="decimal" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
       <button type="submit" class="min-h-10 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink">{{ t('Adicionar posição') }}</button>
     </form>
+    </details>
     <section class="rounded-xl border border-line bg-surface p-5 space-y-3" aria-labelledby="precos-title">
       <h2 id="precos-title" class="text-base font-semibold text-ink">{{ t('Importar preços (colar CSV)') }}</h2>
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Linhas SIMBOLO;preço') }} <textarea v-model="pricesCsv" rows="3" :placeholder="t('VWCE;125,40')" class="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>

@@ -1,24 +1,30 @@
 <script setup>
-// Imports
+// --- Imports ---
 import { useI18n } from '../i18n/index.js';
 const { t } = useI18n();
-import { onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import { AlertTriangle, Tag } from 'lucide-vue-next';
+import { AlertTriangle, CheckCircle2, Tag, UploadCloud } from 'lucide-vue-next';
 import { statsService } from '../services/statsService.js';
 import { formatCents, getCurrentYearMonth } from '../utils/formatters.js';
-import SummaryStatCard from '../components/dashboard/SummaryStatCard.vue';
-import AccountBalanceCard from '../components/dashboard/AccountBalanceCard.vue';
-import TopRankingsPanel from '../components/dashboard/TopRankingsPanel.vue';
-import RecentTransactionsList from '../components/dashboard/RecentTransactionsList.vue';
+import PageHeader from '../components/layout/PageHeader.vue';
+import EmptyState from '../components/layout/EmptyState.vue';
+import ErrorSummary from '../components/layout/ErrorSummary.vue';
 
-// Variables
+// --- Variables ---
 const selectedMonth = ref(getCurrentYearMonth());
 const loading = ref(false);
 const errorMessage = ref('');
 const dashboard = ref(null);
 
-// Main Logic
+const needsAttention = computed(() => dashboard.value
+  ? dashboard.value.quarantine_pending + dashboard.value.uncategorized_count
+  : 0);
+const isEmpty = computed(() => dashboard.value
+  && dashboard.value.recent_transactions.length === 0
+  && dashboard.value.total_net_worth === 0);
+
+// --- Main Logic ---
 async function loadDashboard() {
   loading.value = true;
   errorMessage.value = '';
@@ -31,117 +37,129 @@ async function loadDashboard() {
   }
 }
 
-// Lifecycle
+// --- Lifecycle ---
 onMounted(() => {
   loadDashboard();
   window.addEventListener('transactions-updated', loadDashboard);
 });
-
-onUnmounted(() => {
-  window.removeEventListener('transactions-updated', loadDashboard);
-});
+onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboard));
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-      <div>
-        <h1 class="text-2xl font-bold text-ink">{{ t('Início') }}</h1>
-        <p class="text-sm text-muted">{{ t('Resumo atual das tuas finanças (Custo Real)') }}</p>
-      </div>
-
-      <div class="flex items-center gap-2">
-        <label for="month-picker" class="text-xs font-semibold text-ink-2">{{ t('Mês:') }}</label>
+  <div class="mx-auto max-w-4xl space-y-6">
+    <PageHeader
+      :title="t('Início')"
+      :description="t('Quanto tens, como vai o mês e o que precisa de ti.')"
+    >
+      <template #actions>
+        <label for="month-picker" class="text-sm font-medium text-ink-2">{{ t('Mês:') }}</label>
         <input
           id="month-picker"
           v-model="selectedMonth"
           type="month"
-          class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm shadow-sm focus:border-primary focus:outline-none"
+          class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm shadow-sm"
           @change="loadDashboard"
         />
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
-    <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-4 text-sm text-negative" role="alert">
-      {{ errorMessage }}
-    </div>
-
-    <div v-if="loading" class="text-sm text-muted">{{ t('A carregar resumo...') }}</div>
+    <ErrorSummary :message="errorMessage" />
+    <p v-if="loading" class="text-sm text-muted" role="status">{{ t('A carregar resumo...') }}</p>
 
     <template v-else-if="dashboard">
-      <!-- Alertas Rápidos -->
-      <div class="space-y-2">
-        <RouterLink
-          v-if="dashboard.quarantine_pending > 0"
-          to="/importar"
-          class="flex items-center justify-between rounded-xl bg-warning-soft border border-warning-line px-4 py-3 text-sm text-warning-ink hover:bg-warning-soft transition-colors"
-        >
-          <span class="flex items-center gap-2 font-medium">
-            <AlertTriangle class="w-4 h-4 text-warning-ink" />
-{{ t('Tens') }} {{ dashboard.quarantine_pending }} {{ t('movimento(s) em Quarentena à espera de confirmação.') }} </span>
-          <span class="text-xs font-semibold underline">{{ t('Rever agora →') }}</span>
-        </RouterLink>
+      <EmptyState
+        v-if="isEmpty"
+        :title="t('Ainda não há movimentos')"
+        :description="t('Importa um extrato ou regista o primeiro movimento para veres aqui o resumo.')"
+      >
+        <template #actions>
+          <RouterLink to="/organizar" class="btn-primary">
+            <UploadCloud class="h-5 w-5" aria-hidden="true" />
+            {{ t('Importar extrato') }}
+          </RouterLink>
+          <RouterLink to="/movimentos" class="btn-secondary">{{ t('Ver movimentos') }}</RouterLink>
+        </template>
+      </EmptyState>
 
-        <RouterLink
-          v-if="dashboard.uncategorized_count > 0"
-          to="/movimentos?uncategorized=true"
-          class="flex items-center justify-between rounded-xl bg-info-soft border border-info-line px-4 py-3 text-sm text-info-ink hover:bg-info-soft transition-colors"
-        >
-          <span class="flex items-center gap-2 font-medium">
-            <Tag class="w-4 h-4 text-info-ink" />
-{{ t('Existem') }} {{ dashboard.uncategorized_count }} {{ t('movimento(s) sem categoria atribuída.') }} </span>
-          <span class="text-xs font-semibold underline">{{ t('Categorizar →') }}</span>
-        </RouterLink>
-      </div>
+      <template v-else>
+        <section aria-labelledby="precisa-de-ti" class="space-y-2">
+          <h2 id="precisa-de-ti" class="text-base font-semibold text-ink">{{ t('O que precisa de ti') }}</h2>
+          <p v-if="needsAttention === 0" class="flex items-center gap-2 rounded-xl border border-positive-line bg-positive-soft px-4 py-3 text-sm font-medium text-positive-strong">
+            <CheckCircle2 class="h-5 w-5 shrink-0" aria-hidden="true" />
+            {{ t('Está tudo organizado. Nada à espera de revisão.') }}
+          </p>
+          <RouterLink
+            v-if="dashboard.quarantine_pending > 0"
+            to="/organizar"
+            class="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-ink"
+          >
+            <span class="flex items-center gap-2 font-medium">
+              <AlertTriangle class="h-5 w-5 shrink-0" aria-hidden="true" />
+              {{ t('{0} movimento(s) em quarentena', [dashboard.quarantine_pending]) }}
+            </span>
+            <span class="font-semibold underline">{{ t('Rever agora →') }}</span>
+          </RouterLink>
+          <RouterLink
+            v-if="dashboard.uncategorized_count > 0"
+            to="/movimentos?uncategorized=true"
+            class="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-info-line bg-info-soft px-4 py-3 text-sm text-info-ink"
+          >
+            <span class="flex items-center gap-2 font-medium">
+              <Tag class="h-5 w-5 shrink-0" aria-hidden="true" />
+              {{ t('{0} movimento(s) sem categoria', [dashboard.uncategorized_count]) }}
+            </span>
+            <span class="font-semibold underline">{{ t('Categorizar →') }}</span>
+          </RouterLink>
+        </section>
 
-      <!-- KPIs Principais -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <SummaryStatCard
-          :title="t('Património Total')"
-          :value="formatCents(dashboard.total_net_worth)"
-          :tone="dashboard.total_net_worth >= 0 ? 'neutral' : 'negative'"
-          :subtitle="t('Soma de todas as contas ativas')"
-        />
-        <SummaryStatCard
-          :title="t('Receitas do Mês')"
-          :value="formatCents(dashboard.current_month.income)"
-          tone="positive"
-          :subtitle="t('Mês {0}', [dashboard.current_month.month])"
-        />
-        <SummaryStatCard
-          :title="t('Despesas Reais')"
-          :value="formatCents(dashboard.current_month.expense)"
-          tone="negative"
-          :subtitle="t('Já descontando divisões e reembolsos')"
-        />
-        <SummaryStatCard
-          :title="t('Saldo com Pessoas')"
-          :value="formatCents(dashboard.people_summary.net_balance)"
-          :tone="dashboard.people_summary.net_balance >= 0 ? 'accent' : 'negative'"
-          :subtitle="t('Devem-te {0} · Deves {1}', [formatCents(dashboard.people_summary.total_owed_to_me), formatCents(dashboard.people_summary.total_i_owe)])"
-        />
-      </div>
+        <section aria-labelledby="quanto-tenho" class="rounded-xl border border-line bg-surface p-5 shadow-sm">
+          <h2 id="quanto-tenho" class="text-sm font-medium text-muted">{{ t('Quanto tenho') }}</h2>
+          <p class="mt-1 text-4xl font-bold tabular-nums tracking-tight text-ink">
+            {{ formatCents(dashboard.total_net_worth) }}
+          </p>
+          <p class="mt-1 text-sm text-muted">{{ t('Soma de todas as contas ativas') }}</p>
 
-      <!-- Contas -->
-      <div>
-        <h2 class="text-base font-semibold text-ink mb-3">{{ t('Saldos por Conta') }}</h2>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <AccountBalanceCard
-            v-for="account in dashboard.accounts"
-            :key="account.id"
-            :account="account"
-          />
-        </div>
-      </div>
+          <details class="mt-4 border-t border-line pt-3">
+            <summary class="cursor-pointer py-2 text-sm font-semibold text-ink">{{ t('Saldos por Conta') }}</summary>
+            <ul class="divide-y divide-line">
+              <li v-for="account in dashboard.accounts" :key="account.id" class="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <span class="font-medium text-ink">{{ account.name }}</span>
+                <span class="tabular-nums font-semibold" :class="account.current_balance >= 0 ? 'text-ink' : 'text-negative'">
+                  {{ formatCents(account.current_balance) }}
+                </span>
+              </li>
+            </ul>
+          </details>
+        </section>
 
-      <!-- Top 5 Categorias e Top 5 Perfis do Mês -->
-      <TopRankingsPanel
-        :top-categories="dashboard.top_categories || []"
-        :top-profiles="dashboard.top_profiles || []"
-      />
-
-      <!-- Últimos Movimentos -->
-      <RecentTransactionsList :transactions="dashboard.recent_transactions" />
+        <section aria-labelledby="como-vai-mes" class="rounded-xl border border-line bg-surface p-5 shadow-sm">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="como-vai-mes" class="text-base font-semibold text-ink">{{ t('Como vai o mês') }}</h2>
+            <RouterLink to="/estatisticas" class="text-sm font-medium text-accent underline">{{ t('Ver análise') }}</RouterLink>
+          </div>
+          <dl class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <dt class="text-sm text-muted">{{ t('Receitas do Mês') }}</dt>
+              <dd class="mt-1 text-xl font-bold tabular-nums text-positive">{{ formatCents(dashboard.current_month.income) }}</dd>
+            </div>
+            <div>
+              <dt class="text-sm text-muted">{{ t('Despesas Reais') }}</dt>
+              <dd class="mt-1 text-xl font-bold tabular-nums text-negative">{{ formatCents(dashboard.current_month.expense) }}</dd>
+            </div>
+            <div>
+              <dt class="text-sm text-muted">{{ t('Balanço Líquido') }}</dt>
+              <dd class="mt-1 text-xl font-bold tabular-nums" :class="dashboard.current_month.net >= 0 ? 'text-positive' : 'text-negative'">
+                {{ formatCents(dashboard.current_month.net) }}
+              </dd>
+            </div>
+          </dl>
+          <p v-if="dashboard.people_summary.net_balance !== 0" class="mt-4 border-t border-line pt-3 text-sm text-muted">
+            {{ t('Saldo com Pessoas') }}:
+            <strong class="tabular-nums text-ink">{{ formatCents(dashboard.people_summary.net_balance) }}</strong>
+            · {{ t('Devem-te {0} · Deves {1}', [formatCents(dashboard.people_summary.total_owed_to_me), formatCents(dashboard.people_summary.total_i_owe)]) }}
+          </p>
+        </section>
+      </template>
     </template>
   </div>
 </template>

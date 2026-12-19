@@ -66,12 +66,19 @@ export function createBootstrapCode(secret, now = Date.now()) {
 export function createLocalAuth({ databasePath, secret, disabled = false, apiToken = '', now = () => Date.now() } = {}) {
   const instanceSecret = secret || (databasePath ? readInstanceSecret(databasePath) : null) || crypto.randomBytes(32);
   const sessions = new Map(); // tokenHash -> sessão
-  const usedBootstrap = new Set();
+  const usedBootstrap = new Map(); // hash -> expiração
   const pairingCodes = new Map(); // codeHash -> expiração
   const settingsPath = databasePath ? path.join(path.dirname(databasePath), 'auth-settings.json') : null;
 
   function loadSettings() {
-    try { return JSON.parse(fs.readFileSync(settingsPath, 'utf-8')); } catch { return {}; }
+    if (!settingsPath || !fs.existsSync(settingsPath)) return {};
+    try {
+      const parsed = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('formato inválido');
+      return parsed;
+    } catch {
+      throw new Error('auth-settings.json corrompido. O PIN não foi desativado; corrige ou remove o ficheiro manualmente.');
+    }
   }
   function saveSettings(settings) {
     if (!settingsPath) return;
@@ -92,9 +99,10 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
     if (!Number.isFinite(exp) || exp <= now() || exp - now() > BOOTSTRAP_TTL_MS + 5000) return false;
     const expected = crypto.createHmac('sha256', instanceSecret).update(`${expText}.${nonce}`).digest('base64url');
     if (!safeEqual(sig, expected)) return false;
+    for (const [usedHash, usedExp] of usedBootstrap) if (usedExp <= now()) usedBootstrap.delete(usedHash);
     const hash = sha256(code);
     if (usedBootstrap.has(hash)) return false;
-    usedBootstrap.add(hash);
+    usedBootstrap.set(hash, exp);
     return true;
   }
 
@@ -176,6 +184,7 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
       return true;
     },
     issuePairingCode() {
+      pairingCodes.clear();
       const code = crypto.randomBytes(4).toString('hex').toUpperCase();
       pairingCodes.set(sha256(code), now() + PAIRING_TTL_MS);
       return { code, expiresInSeconds: PAIRING_TTL_MS / 1000 };

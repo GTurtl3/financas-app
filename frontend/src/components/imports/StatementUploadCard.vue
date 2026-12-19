@@ -353,7 +353,7 @@ onMounted(async () => {
     <section v-if="preview" class="rounded-lg border border-line bg-surface-2 p-4 space-y-3" aria-labelledby="preview-title">
       <h3 id="preview-title" class="text-sm font-semibold text-ink">
 {{ t('Deteção:') }} {{ preview.format }}<span v-if="preview.encoding"> · {{ preview.encoding }}</span>
-{{ t('· confiança') }} {{ Math.round((preview.confidence || 0) * 100) }}% · {{ preview.totalMovements }} movimentos
+{{ t('· confiança') }} {{ Math.round((preview.confidence || 0) * 100) }}% · {{ t('{0} movimentos', [preview.totalMovements]) }}
       </h3>
       <p v-if="preview.statementPeriod" class="text-sm font-medium text-ink" role="status">{{ t('Período do extrato:') }} {{ preview.statementPeriod.start }} → {{ preview.statementPeriod.end }}</p>
       <p v-if="preview.warning" class="text-sm text-warning-ink" role="status">{{ preview.warning }}</p>

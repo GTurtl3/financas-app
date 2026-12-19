@@ -214,6 +214,16 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 1rem;
+    scroll-padding-bottom: 7rem;
+  }
+
+  main {
+    scroll-padding-bottom: 7rem;
+  }
+
+  summary {
+    min-height: 2.75rem;
   }
 
   body {

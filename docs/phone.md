@@ -53,7 +53,7 @@ This serves `https://my-pc.tail1234.ts.net` → `localhost:3001`, visible
 
 ### 4. Install the PWA on the phone
 1. Open `https://my-pc.tail1234.ts.net` in the phone's browser.
-2. On the PC, open the app from the launcher, go to Maintenance Center →
+2. On the PC, open the app from the launcher, go to More → System →
    Backup & Local Security → **Generate pairing code** (valid 2 minutes,
    single use), then enter it on the phone. Sessions are revocable there.
 3. **Android/Chrome:** ⋮ menu → "Install app" / "Add to Home screen".
