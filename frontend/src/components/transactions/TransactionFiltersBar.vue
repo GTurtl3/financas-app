@@ -11,6 +11,7 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['apply', 'reset']);
+const years = Array.from({ length: new Date().getFullYear() - 2009 }, (_, i) => new Date().getFullYear() - i);
 
 // Helper Methods
 function triggerApply() {
@@ -104,6 +105,11 @@ function triggerReset() {
         <option v-for="t in tags" :key="t.id" :value="t.id">#{{ t.name }}</option>
       </select>
 
+      <select v-model="props.filters.year" :aria-label="t('Filtrar por ano')"
+        class="min-h-[44px] rounded-lg border border-line-strong px-3 py-1.5 text-sm bg-surface" @change="triggerApply">
+        <option value="">{{ t('Todos os anos') }}</option>
+        <option v-for="year in years" :key="year" :value="year">{{ year }}</option>
+      </select>
       <div class="flex items-center gap-2">
         <span class="text-xs text-muted shrink-0">{{ t('De:') }}</span>
         <input

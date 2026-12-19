@@ -333,8 +333,38 @@ export async function importStatementFileAsync({
     rawRows: needsRows ? await readRowsInWorker(fileBuffer, originalName) : null });
 }
 
-export function listQuarantine(accountId = null) {
-  return quarantineRepo.findAllPending(accountId);
+// --- Quarentena inteligente: confiança, recomendação e grupos ---
+function quarantineGroupKey(item) {
+  const keyword = extractKeyword(item.description) || 'SEM DESCRICAO';
+  return `${item.reason}|${keyword}|${item.amount < 0 ? 'OUT' : 'IN'}`;
+}
+
+export function enrichQuarantineItem(item) {
+  const similarity = item.matched_description
+    ? descriptionSimilarity(item.description, item.matched_description) : 0;
+  const sameDate = item.matched_date === item.date;
+  const duplicateConfidence = item.reason === 'EXACT_HASH'
+    ? 100
+    : Math.min(95, Math.round(55 + (similarity * 35) + (sameDate ? 10 : 0)));
+  return {
+    ...item,
+    year: Number(String(item.date).slice(0, 4)) || null,
+    duplicate_confidence: duplicateConfidence,
+    recommendation: duplicateConfidence >= 85 ? 'IGNORE' : 'REVIEW',
+    group_key: quarantineGroupKey(item),
+    group_label: extractKeyword(item.description) || item.description
+  };
+}
+
+export function listQuarantine(filters = {}) {
+  const options = typeof filters === 'number' || filters === null ? { accountId: filters } : filters;
+  return quarantineRepo.findAllPending(options.accountId || null)
+    .map(enrichQuarantineItem)
+    .filter((item) => !options.year || item.year === Number(options.year))
+    .filter((item) => !options.minConfidence || item.duplicate_confidence >= Number(options.minConfidence))
+    .filter((item) => !options.recommendation || item.recommendation === options.recommendation)
+    .filter((item) => !options.search || normalizeText(item.description).toLowerCase()
+      .includes(normalizeText(options.search).toLowerCase()));
 }
 
 export function getQuarantineCount() {
@@ -378,15 +408,43 @@ export function resolveQuarantineItem(id, action, overrides = {}) {
 
 export function bulkResolveQuarantine(ids, action) {
   requireEnum(action, RESOLVE_ACTIONS, 'action');
-  if (!Array.isArray(ids) || ids.length === 0) {
+  const uniqueIds = [...new Set((Array.isArray(ids) ? ids : []).map(Number).filter(Boolean))].slice(0, 2000);
+  if (uniqueIds.length === 0) {
     throw createHttpError(400, 'Indica pelo menos um ID para resolver em lote.');
   }
+  const db = getDatabase();
+  return db.transaction(() => {
+    const snapshot = [];
+    for (const id of uniqueIds) {
+      const result = resolveQuarantineItem(id, action);
+      snapshot.push({ quarantine_id: id, transaction_id: result.transaction?.id || null });
+    }
+    const audit = db.prepare(
+      "INSERT INTO audit_log (action, entity, details) VALUES ('QUARANTINE_BULK', 'import_quarantine', ?)"
+    ).run(JSON.stringify({ action, snapshot }));
+    return { processed: snapshot.length, batch_id: Number(audit.lastInsertRowid), action };
+  })();
+}
 
-  const results = [];
-  for (const id of ids) {
-    results.push(resolveQuarantineItem(Number(id), action));
+export function undoQuarantineBulk(batchId) {
+  const db = getDatabase();
+  const entry = db.prepare('SELECT * FROM audit_log WHERE id = ?').get(Number(batchId));
+  if (!entry || entry.action !== 'QUARANTINE_BULK' || entry.undone_at) {
+    throw createHttpError(400, 'Esta ação não pode ser desfeita.');
   }
-  return { processed: results.length };
+  const { snapshot = [] } = JSON.parse(entry.details || '{}');
+  return db.transaction(() => {
+    for (const item of [...snapshot].reverse()) {
+      if (item.transaction_id) {
+        db.prepare('DELETE FROM transaction_tags WHERE transaction_id = ?').run(item.transaction_id);
+        db.prepare('DELETE FROM transactions WHERE id = ?').run(item.transaction_id);
+      }
+      db.prepare("UPDATE import_quarantine SET status = 'PENDING', resolved_at = NULL WHERE id = ?")
+        .run(item.quarantine_id);
+    }
+    db.prepare("UPDATE audit_log SET undone_at = datetime('now') WHERE id = ?").run(entry.id);
+    return { undone: snapshot.length, batch_id: entry.id };
+  })();
 }
 
 // Sugestões de regras: padrões repetidos sem categoria (sugerir, nunca aplicar)

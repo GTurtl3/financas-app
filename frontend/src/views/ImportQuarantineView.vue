@@ -2,7 +2,7 @@
 // Imports
 import { useI18n } from '../i18n/index.js';
 const { t } = useI18n();
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { importService } from '../services/importService.js';
 import { accountService } from '../services/accountService.js';
 import { categoryService } from '../services/categoryService.js';
@@ -20,6 +20,14 @@ const loadingQuarantine = ref(false);
 const lastSummary = ref(null);
 const errorMessage = ref('');
 const ruleSuggestions = ref([]);
+const selectedIds = ref([]);
+const yearFilter = ref('');
+const confidenceFilter = ref('');
+const recommendationFilter = ref('');
+const searchFilter = ref('');
+const visibleLimit = ref(100);
+const lastBatchId = ref(null);
+const feedbackMessage = ref('');
 
 // Helper Methods
 function notifySidebarUpdate() {
@@ -29,14 +37,37 @@ function notifySidebarUpdate() {
 async function loadQuarantine() {
   loadingQuarantine.value = true;
   try {
-    const accountId = selectedAccountFilter.value ? Number(selectedAccountFilter.value) : null;
-    quarantineItems.value = await importService.getQuarantine(accountId);
+    quarantineItems.value = await importService.getQuarantine({
+      accountId: selectedAccountFilter.value || undefined
+    });
+    selectedIds.value = selectedIds.value.filter((id) => quarantineItems.value.some((item) => item.id === id));
   } catch (error) {
     errorMessage.value = error.message;
   } finally {
     loadingQuarantine.value = false;
   }
 }
+
+const years = computed(() => [...new Set(quarantineItems.value.map((i) => i.year).filter(Boolean))].sort((a, b) => b - a));
+const filteredItems = computed(() => quarantineItems.value.filter((item) =>
+  (!yearFilter.value || item.year === Number(yearFilter.value)) &&
+  (!confidenceFilter.value || item.duplicate_confidence >= Number(confidenceFilter.value)) &&
+  (!recommendationFilter.value || item.recommendation === recommendationFilter.value) &&
+  (!searchFilter.value || item.description.toLowerCase().includes(searchFilter.value.toLowerCase()))));
+const groupedItems = computed(() => {
+  const groups = new Map();
+  for (const item of filteredItems.value.slice(0, visibleLimit.value)) {
+    const group = groups.get(item.group_key) || { key: item.group_key, label: item.group_label, items: [] };
+    group.items.push(item); groups.set(item.group_key, group);
+  }
+  return [...groups.values()].sort((a, b) => b.items.length - a.items.length);
+});
+function toggleSelect(id) {
+  selectedIds.value = selectedIds.value.includes(id)
+    ? selectedIds.value.filter((x) => x !== id) : [...selectedIds.value, id];
+}
+function selectItems(items) { selectedIds.value = [...new Set([...selectedIds.value, ...items.map((i) => i.id)])]; }
+function selectRecommendedIgnore() { selectItems(filteredItems.value.filter((i) => i.recommendation === 'IGNORE')); }
 
 // Main Logic
 async function handleUpload({ accountId, file, files, options }) {
@@ -67,19 +98,24 @@ async function handleResolveItem({ id, action, category_id, type }) {
   }
 }
 
-async function handleBulkAction(action) {
-  if (quarantineItems.value.length === 0) return;
-  const label = action === 'IGNORE' ? t('ignorar todos como duplicados') : t('importar todos os pendentes');
-  if (!window.confirm(`Confirmas ${label} (${quarantineItems.value.length} itens)?`)) return;
-
+async function handleBulkAction(action, ids = selectedIds.value) {
+  if (!ids.length) return;
+  const label = action === 'IGNORE' ? t('ignorar selecionados como duplicados') : t('importar selecionados');
+  if (!window.confirm(`Confirmas ${label} (${ids.length} itens)?`)) return;
   try {
-    const ids = quarantineItems.value.map((item) => item.id);
-    await importService.bulkResolve(ids, action);
-    await loadQuarantine();
-    notifySidebarUpdate();
-  } catch (error) {
-    errorMessage.value = error.message;
-  }
+    const result = await importService.bulkResolve(ids, action);
+    lastBatchId.value = result.batch_id;
+    feedbackMessage.value = t('Lote aplicado. Podes desfazer.');
+    selectedIds.value = [];
+    await loadQuarantine(); notifySidebarUpdate();
+  } catch (error) { errorMessage.value = error.message; }
+}
+async function undoLastBatch() {
+  try {
+    await importService.bulkUndo(lastBatchId.value);
+    lastBatchId.value = null; feedbackMessage.value = t('Lote desfeito.');
+    await loadQuarantine(); notifySidebarUpdate();
+  } catch (error) { errorMessage.value = error.message; }
 }
 
 async function acceptSuggestion(suggestion) {
@@ -164,38 +200,44 @@ onMounted(async () => {
           </select>
         </div>
 
-        <div v-if="quarantineItems.length > 0" class="flex items-center gap-2">
-          <button
-            type="button"
-            class="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink-2 hover:bg-surface-2"
-            @click="handleBulkAction('IGNORE')"
-          >
-{{ t('Ignorar Todos') }} </button>
-          <button
-            type="button"
-            class="rounded-lg bg-inkbtn px-3 py-1.5 text-xs font-medium text-inkbtn-ink hover:bg-inkbtn-hover"
-            @click="handleBulkAction('IMPORT')"
-          >
-{{ t('Importar Todos') }} </button>
+        <div v-if="quarantineItems.length > 0" class="flex flex-wrap items-center gap-2">
+          <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" @click="selectRecommendedIgnore">{{ t('Selecionar recomendados ignorar') }}</button>
+          <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" @click="selectItems(filteredItems)">{{ t('Selecionar filtrados') }}</button>
+          <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" :disabled="!selectedIds.length" @click="selectedIds = []">{{ t('Limpar seleção') }} ({{ selectedIds.length }})</button>
+          <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" :disabled="!selectedIds.length" @click="handleBulkAction('IGNORE')">{{ t('Ignorar selecionados') }}</button>
+          <button type="button" class="min-h-11 rounded-lg bg-inkbtn px-3 text-xs font-medium text-inkbtn-ink" :disabled="!selectedIds.length" @click="handleBulkAction('IMPORT')">{{ t('Importar selecionados') }}</button>
+          <button v-if="lastBatchId" type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" @click="undoLastBatch">{{ t('Desfazer lote') }}</button>
         </div>
       </div>
 
+      <p v-if="feedbackMessage" class="text-sm text-positive-strong" role="status">{{ feedbackMessage }}</p>
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-2" :aria-label="t('Filtros da quarentena')">
+        <select v-model="yearFilter" class="min-h-11 rounded-lg border border-line-strong bg-surface px-2 text-sm" :aria-label="t('Filtrar por ano')"><option value="">{{ t('Todos os anos') }}</option><option v-for="year in years" :key="year" :value="year">{{ year }} ({{ quarantineItems.filter((i) => i.year === year).length }})</option></select>
+        <select v-model="confidenceFilter" class="min-h-11 rounded-lg border border-line-strong bg-surface px-2 text-sm" :aria-label="t('Confiança mínima')"><option value="">{{ t('Qualquer confiança') }}</option><option value="85">≥85%</option><option value="95">≥95%</option><option value="100">100%</option></select>
+        <select v-model="recommendationFilter" class="min-h-11 rounded-lg border border-line-strong bg-surface px-2 text-sm" :aria-label="t('Recomendação')"><option value="">{{ t('Todas as recomendações') }}</option><option value="IGNORE">{{ t('Recomendado ignorar') }}</option><option value="REVIEW">{{ t('Rever manualmente') }}</option></select>
+        <input v-model="searchFilter" type="search" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-sm lg:col-span-2" :placeholder="t('Pesquisar na quarentena')" :aria-label="t('Pesquisar na quarentena')" />
+      </div>
+      <p class="text-xs text-muted" role="status">{{ filteredItems.length }} / {{ quarantineItems.length }} {{ t('movimentos') }}</p>
       <div v-if="loadingQuarantine" class="text-sm text-muted">{{ t('A carregar quarentena...') }}</div>
 
       <div
-        v-else-if="quarantineItems.length === 0"
+        v-else-if="filteredItems.length === 0"
         class="bg-surface rounded-xl border border-line p-8 text-center text-sm text-muted"
       >
 {{ t('Sem movimentos pendentes em quarentena. Tudo limpo!') }} </div>
 
-      <div v-else class="space-y-3">
-        <QuarantineItemCard
-          v-for="item in quarantineItems"
-          :key="item.id"
-          :item="item"
-          :categories="categories"
-          @resolve="handleResolveItem"
-        />
+      <div v-else class="space-y-4">
+        <section v-for="group in groupedItems" :key="group.key" class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-ink">{{ group.label }} · {{ group.items.length }}</h3>
+            <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs" @click="selectItems(group.items)">{{ t('Selecionar grupo') }}</button>
+          </div>
+          <QuarantineItemCard v-for="item in group.items" :key="item.id" :item="item" :categories="categories"
+            :selected="selectedIds.includes(item.id)" @resolve="handleResolveItem" @toggle-select="toggleSelect" />
+        </section>
+        <button v-if="visibleLimit < filteredItems.length" type="button" class="min-h-11 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm" @click="visibleLimit += 100">
+          {{ t('Mostrar mais') }} ({{ Math.min(visibleLimit, filteredItems.length) }}/{{ filteredItems.length }})
+        </button>
       </div>
     </div>
   </div>

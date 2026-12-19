@@ -2,6 +2,7 @@
 import { getDatabase } from '../db/database.js';
 import { createHttpError } from '../utils/validation.js';
 import { undoOrganizationBatch } from './organizationService.js';
+import { undoQuarantineBulk } from './importService.js';
 
 // Main Logic
 // Registo de auditoria local. Nunca guardar segredos/passphrases em details.
@@ -21,7 +22,7 @@ export function listAudit(limit = 50) {
   ).all(Math.min(Math.max(limit, 1), 200)).map((row) => ({
     ...row,
     details: row.details ? JSON.parse(row.details) : null,
-    undoable: ['TRANSACTION_DELETE', 'ORGANIZATION_BATCH'].includes(row.action) && !row.undone_at
+    undoable: ['TRANSACTION_DELETE', 'ORGANIZATION_BATCH', 'QUARANTINE_BULK'].includes(row.action) && !row.undone_at
   }));
 }
 
@@ -30,6 +31,7 @@ export function undoAuditEntry(id) {
   const entry = db.prepare('SELECT * FROM audit_log WHERE id = ?').get(id);
   if (!entry) throw createHttpError(404, 'Registo de auditoria não encontrado.');
   if (entry.action === 'ORGANIZATION_BATCH' && !entry.undone_at) return undoOrganizationBatch(id);
+  if (entry.action === 'QUARANTINE_BULK' && !entry.undone_at) return undoQuarantineBulk(id);
   if (entry.action !== 'TRANSACTION_DELETE' || entry.undone_at) {
     throw createHttpError(400, 'Esta ação não pode ser desfeita.');
   }

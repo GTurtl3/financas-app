@@ -58,8 +58,13 @@ export async function uploadStatement(req, res, next) {
 
 export function getQuarantine(req, res, next) {
   try {
-    const accountId = req.query.accountId ? Number(req.query.accountId) : null;
-    res.json(importService.listQuarantine(accountId));
+    res.json(importService.listQuarantine({
+      accountId: req.query.accountId ? Number(req.query.accountId) : null,
+      year: req.query.year || null,
+      minConfidence: req.query.minConfidence || null,
+      recommendation: req.query.recommendation || null,
+      search: req.query.search || null
+    }));
   } catch (error) {
     next(error);
   }
@@ -128,4 +133,8 @@ export async function uploadBatch(req, res, next) {
     });
     res.status(201).json(summary);
   } catch (error) { next(error); }
+}
+
+export function bulkUndo(req, res, next) {
+  try { res.json(importService.undoQuarantineBulk(req.body?.batch_id)); } catch (error) { next(error); }
 }

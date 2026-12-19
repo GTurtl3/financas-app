@@ -62,7 +62,8 @@ const filters = reactive({
   tagId: '',
   startDate: '',
   endDate: '',
-  uncategorized: route.query.uncategorized === 'true'
+  uncategorized: route.query.uncategorized === 'true',
+  year: ''
 });
 
 const selectedIds = ref([]);
@@ -86,8 +87,11 @@ const allOnPageSelected = computed(() =>
 
 // Helper Methods
 function buildApiFilters() {
+  const { year, ...rest } = filters;
   return {
-    ...filters,
+    ...rest,
+    startDate: year ? `${year}-01-01` : filters.startDate,
+    endDate: year ? `${year}-12-31` : filters.endDate,
     uncategorized: filters.uncategorized ? 'true' : undefined,
     sortBy: sortBy.value,
     sortDir: sortDir.value,
@@ -187,6 +191,7 @@ function resetFilters() {
   filters.startDate = '';
   filters.endDate = '';
   filters.uncategorized = false;
+  filters.year = '';
   applyFilters();
 }
 
@@ -461,6 +466,15 @@ onMounted(async () => {
       @apply="applyFilters"
       @reset="resetFilters"
     />
+    <div class="flex flex-wrap items-center gap-2 text-sm">
+      <label>{{ t('Por página') }}
+        <select v-model.number="pagination.limit" class="min-h-11 rounded-lg border border-line-strong bg-surface px-2" @change="applyFilters">
+          <option :value="40">40</option><option :value="100">100</option><option :value="200">200</option>
+        </select>
+      </label>
+      <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3" @click="sortBy='date'; sortDir='asc'; applyFilters()">{{ t('Mais antigos primeiro') }}</button>
+      <span role="status">{{ totalCount }} {{ t('movimentos no total') }}</span>
+    </div>
 
     <RuleSuggestionBanner
       :suggestion="ruleSuggestion"
