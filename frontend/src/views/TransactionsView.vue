@@ -2,7 +2,7 @@
 // Imports
 import { useI18n } from '../i18n/index.js';
 const { t } = useI18n();
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import {
   Plus,
@@ -451,10 +451,18 @@ async function handleDeleteTransaction(tx) {
 }
 
 // Lifecycle
+function onEscapeClear(event) {
+  if (event.key !== 'Escape' || selectedCount.value === 0) return;
+  if (event.target instanceof HTMLElement && event.target.matches('input, textarea, select')) return;
+  clearSelection();
+  showTemporaryFeedback(t('Seleção limpa.'));
+}
 onMounted(async () => {
+  window.addEventListener('keydown', onEscapeClear);
   await loadReferenceData();
   await loadTransactions();
 });
+onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
 </script>
 
 <template>
@@ -463,13 +471,21 @@ onMounted(async () => {
       <div>
         <h1 class="text-2xl font-bold text-ink">{{ t('Movimentos') }}</h1>
         <p class="text-sm text-muted">{{ t('Consulta, categoriza e divide despesas ou transferências') }}</p>
+        <details class="mt-2 max-w-2xl rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink-2">
+          <summary class="min-h-11 cursor-pointer py-2 font-semibold text-ink">{{ t('Como organizar estes movimentos?') }}</summary>
+          <ol class="list-decimal space-y-1 pb-2 pl-5">
+            <li>{{ t('Filtra, por exemplo, só sem categoria.') }}</li>
+            <li>{{ t('Seleciona a página ou todos os filtrados.') }}</li>
+            <li>{{ t('Na barra de lote, escolhe categoria, tipo ou tag e aplica.') }}</li>
+          </ol>
+        </details>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
         <button
           type="button"
           :disabled="autoOrganizing"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-inkbtn px-3.5 py-2 text-sm font-medium text-inkbtn-ink hover:bg-inkbtn-hover disabled:opacity-50"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-inkbtn px-3.5 py-2 text-sm font-medium text-inkbtn-ink hover:bg-inkbtn-hover"
           @click="handleAutoOrganizeAll"
         >
           <Sparkles class="w-4 h-4 text-primary-bright" />
@@ -487,7 +503,7 @@ onMounted(async () => {
         <button
           type="button"
           :disabled="autoLinking"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-accent-line bg-accent-soft px-3.5 py-2 text-sm font-medium text-accent hover:bg-accent-soft disabled:opacity-50"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-accent-line bg-accent-soft px-3.5 py-2 text-sm font-medium text-accent hover:bg-accent-soft"
           @click="handleAutoLinkTransfers"
         >
           <Wand2 class="w-4 h-4" />
@@ -582,14 +598,14 @@ onMounted(async () => {
           <button
             type="button"
             :disabled="pagination.offset === 0"
-            class="min-h-[40px] rounded-md border border-line-strong px-3 disabled:opacity-40"
+            class="min-h-[40px] rounded-md border border-line-strong px-3"
             @click="prevPage"
           >
 {{ t('Anterior') }} </button>
           <button
             type="button"
             :disabled="pagination.offset + pagination.limit >= totalCount"
-            class="min-h-[40px] rounded-md border border-line-strong px-3 disabled:opacity-40"
+            class="min-h-[40px] rounded-md border border-line-strong px-3"
             @click="nextPage"
           >
 {{ t('Seguinte') }} </button>
@@ -744,14 +760,14 @@ onMounted(async () => {
           <button
             type="button"
             :disabled="pagination.offset === 0"
-            class="rounded-md border border-line-strong px-3 py-1 disabled:opacity-40"
+            class="rounded-md border border-line-strong px-3 py-1"
             @click="prevPage"
           >
 {{ t('Anterior') }} </button>
           <button
             type="button"
             :disabled="pagination.offset + pagination.limit >= totalCount"
-            class="rounded-md border border-line-strong px-3 py-1 disabled:opacity-40"
+            class="rounded-md border border-line-strong px-3 py-1"
             @click="nextPage"
           >
 {{ t('Seguinte') }} </button>

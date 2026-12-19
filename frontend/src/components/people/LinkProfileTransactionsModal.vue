@@ -188,7 +188,7 @@ watch(() => props.open, (isOpen) => {
         <button
           type="button"
           :disabled="saving || selectedIds.length === 0"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover disabled:opacity-50"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover"
           @click="handleLinkSelected"
         >
           <Link2 class="w-4 h-4" />

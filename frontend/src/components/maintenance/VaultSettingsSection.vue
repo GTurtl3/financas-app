@@ -145,7 +145,7 @@ onMounted(loadStatus);
           <input id="vault-passphrase-confirm" v-model="passphraseConfirm" type="password" autocomplete="new-password" class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </div>
       </div>
-      <button type="button" :disabled="busy || passphrase.length < 12" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2 disabled:opacity-50" @click="prepareEnable">
+      <button type="button" :disabled="busy || passphrase.length < 12" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="prepareEnable">
         {{ t('Gerar Recovery Key') }}
       </button>
       <div v-if="recoveryKeyShown" class="space-y-3 rounded-lg border border-negative-line bg-negative-soft p-3">
@@ -159,7 +159,7 @@ onMounted(loadStatus);
           <label for="vault-enable-confirm" class="mb-1 block text-xs font-medium text-ink-2">{{ t('Escreve {0} para ativar', [enablePhrase()]) }}</label>
           <input id="vault-enable-confirm" v-model="enableConfirm" type="text" autocomplete="off" autocapitalize="characters" class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </div>
-        <button type="button" :disabled="busy || !recoveryKeyInput || !enableConfirm" class="min-h-[44px] rounded-lg bg-inkbtn px-5 py-2.5 text-sm font-semibold text-inkbtn-ink disabled:opacity-50" @click="enableVault">
+        <button type="button" :disabled="busy || !recoveryKeyInput || !enableConfirm" class="min-h-[44px] rounded-lg bg-inkbtn px-5 py-2.5 text-sm font-semibold text-inkbtn-ink" @click="enableVault">
           {{ t('Ativar Cofre') }}
         </button>
       </div>
@@ -172,10 +172,10 @@ onMounted(loadStatus);
         <span v-if="status.plain_present">{{ t('Atenção: existe uma base de dados em claro junto ao Cofre.') }}</span>
       </p>
       <div class="flex flex-wrap gap-3">
-        <button type="button" :disabled="busy || status.locked" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2 disabled:opacity-50" @click="lockVault">
+        <button type="button" :disabled="busy || status.locked" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="lockVault">
           {{ t('Bloquear Cofre agora') }}
         </button>
-        <button v-if="status.pre_vault_backup_present && !status.locked" type="button" :disabled="busy" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2 disabled:opacity-50" @click="deletePreVaultBackup">
+        <button v-if="status.pre_vault_backup_present && !status.locked" type="button" :disabled="busy" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="deletePreVaultBackup">
           {{ t('Apagar backup pré-Cofre') }}
         </button>
       </div>
@@ -194,7 +194,7 @@ onMounted(loadStatus);
           <input id="vault-new-passphrase-confirm" v-model="newPassphraseConfirm" type="password" autocomplete="new-password" class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </div>
       </div>
-      <button type="button" :disabled="busy || !currentPassphrase || newPassphrase.length < 12" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2 disabled:opacity-50" @click="changePassphrase">
+      <button type="button" :disabled="busy || !currentPassphrase || newPassphrase.length < 12" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="changePassphrase">
         {{ t('Mudar passphrase do Cofre') }}
       </button>
 
@@ -208,7 +208,7 @@ onMounted(loadStatus);
           <input id="vault-export-confirm" v-model="exportConfirm" type="text" autocomplete="off" autocapitalize="characters" class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </div>
       </div>
-      <button type="button" :disabled="busy || !exportPassphrase || !exportConfirm" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2 disabled:opacity-50" @click="exportPlain">
+      <button type="button" :disabled="busy || !exportPassphrase || !exportConfirm" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="exportPlain">
         {{ t('Exportar base de dados em claro (.sqlite)') }}
       </button>
 
@@ -222,7 +222,7 @@ onMounted(loadStatus);
           <input id="vault-disable-confirm" v-model="disableConfirm" type="text" autocomplete="off" autocapitalize="characters" class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </div>
       </div>
-      <button type="button" :disabled="busy || !disableCredential || !disableConfirm" class="min-h-[44px] rounded-lg bg-negative px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50" @click="disableVault">
+      <button type="button" :disabled="busy || !disableCredential || !disableConfirm" class="min-h-[44px] rounded-lg bg-negative px-5 py-2.5 text-sm font-semibold text-white" @click="disableVault">
         {{ t('Desativar Cofre') }}
       </button>
     </div>

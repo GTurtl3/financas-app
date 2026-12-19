@@ -379,7 +379,7 @@ watch(() => route.query.tab, (nextTab) => {
         <button
           type="button"
           :disabled="downloadingBackup"
-          class="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-inkbtn px-5 py-2.5 text-sm font-semibold text-inkbtn-ink hover:bg-inkbtn-hover disabled:opacity-50"
+          class="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-inkbtn px-5 py-2.5 text-sm font-semibold text-inkbtn-ink hover:bg-inkbtn-hover"
           @click="handleDownloadBackup"
         >
           <Download class="w-4 h-4" aria-hidden="true" />
@@ -413,7 +413,7 @@ watch(() => route.query.tab, (nextTab) => {
             <label for="recovery-kit" class="mb-1 block text-xs font-medium text-ink-2">{{ t('Colar kit para importar (JSON ou chave)') }}</label>
             <input id="recovery-kit" v-model="recoveryKitText" type="password" autocomplete="off" class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
           </div>
-          <button type="button" :disabled="!recoveryKitText" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2 disabled:opacity-50" @click="handleImportKit">{{ t('Importar kit') }}</button>
+          <button type="button" :disabled="!recoveryKitText" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="handleImportKit">{{ t('Importar kit') }}</button>
         </div>
       </section>
 
@@ -429,7 +429,7 @@ watch(() => route.query.tab, (nextTab) => {
             <label for="restore-passphrase" class="mb-1 block text-xs font-medium text-ink-2">{{ t('Passphrase (se encriptado)') }}</label>
             <input id="restore-passphrase" v-model="restorePassphrase" type="password" autocomplete="current-password" class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
           </div>
-          <button type="button" :disabled="!restoreFile" class="min-h-[44px] rounded-lg bg-negative px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50" @click="handleRestore">{{ t('Restaurar') }}</button>
+          <button type="button" :disabled="!restoreFile" class="min-h-[44px] rounded-lg bg-negative px-5 py-2.5 text-sm font-semibold text-white" @click="handleRestore">{{ t('Restaurar') }}</button>
         </div>
       </section>
 
@@ -456,7 +456,7 @@ watch(() => route.query.tab, (nextTab) => {
             <label for="auto-lock" class="mb-1 block text-xs font-medium text-ink-2">{{ t('Bloquear após (minutos, 0 = nunca)') }}</label>
             <input id="auto-lock" v-model.number="autoLockMinutes" type="number" min="0" max="1440" class="min-h-[44px] w-28 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
           </div>
-          <button type="button" :disabled="!newPin" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2 disabled:opacity-50" @click="savePin">{{ t('Guardar PIN') }}</button>
+          <button type="button" :disabled="!newPin" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="savePin">{{ t('Guardar PIN') }}</button>
           <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="removePin">{{ t('Remover PIN') }}</button>
         </div>
       </section>

@@ -81,7 +81,7 @@ function handleProfilesCreated(count) {
       <button
         type="button"
         :disabled="runningOrganize"
-        class="w-full min-h-[44px] rounded-lg bg-inkbtn text-inkbtn-ink text-sm font-semibold hover:bg-inkbtn-hover disabled:opacity-50"
+        class="w-full min-h-[44px] rounded-lg bg-inkbtn text-inkbtn-ink text-sm font-semibold hover:bg-inkbtn-hover"
         @click="handleAutoOrganize"
       >
         {{ runningOrganize ? t('A executar...') : t('Aplicar regras explícitas') }}
@@ -121,7 +121,7 @@ function handleProfilesCreated(count) {
       <button
         type="button"
         :disabled="runningAutoLink"
-        class="w-full min-h-[44px] rounded-lg border border-accent-line bg-accent-soft text-accent text-sm font-semibold hover:bg-accent-soft disabled:opacity-50"
+        class="w-full min-h-[44px] rounded-lg border border-accent-line bg-accent-soft text-accent text-sm font-semibold hover:bg-accent-soft"
         @click="handleAutoLinkTransfers"
       >
         {{ runningAutoLink ? t('A procurar pares...') : t('Procurar e Ligar Pares') }}
