@@ -4,13 +4,14 @@ import App from './App.vue';
 import router from './router/index.js';
 import './style.css';
 import { locale, setLocale, t } from './i18n/index.js';
+import { isNativeShell } from './services/runtimeConfig.js';
 
 // Main Logic
 setLocale(locale.value);
 document.title = t('Finanças Pessoais');
 createApp(App).use(router).mount('#app');
 // PWA: service worker só em produção (Docker/instalador), nunca em dev.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+if (import.meta.env.PROD && !isNativeShell() && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     // updateViaCache none: o browser vai sempre buscar o sw.js novo, para
     // uma atualização da app não ficar presa na UI antiga.

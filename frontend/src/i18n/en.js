@@ -1223,4 +1223,6 @@ export default {
   "O máximo permitido por lote é de 10000 perfis.": "The maximum allowed per batch is 10000 profiles.",
   "O máximo permitido por lote é de 10000 acertos.": "The maximum allowed per batch is 10000 settlements.",
   "O máximo permitido por associação em lote é de 10000 movimentos.": "The maximum allowed per batch association is 10000 transactions.",
+  "Endereço do servidor": "Server address",
+  "Endereço do servidor inválido. Usa HTTPS (Tailscale) ou http://localhost.": "Invalid server address. Use HTTPS (Tailscale) or http://localhost."
 };

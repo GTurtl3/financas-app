@@ -8,6 +8,7 @@ import ReauthModal from './components/layout/ReauthModal.vue';
 import { authService } from './services/authService.js';
 import { vaultService } from './services/vaultService.js';
 import { useI18n } from './i18n/index.js';
+import { getApiBase, isNativeShell, setApiBase } from './services/runtimeConfig.js';
 const { t } = useI18n();
 
 // Variables
@@ -15,6 +16,8 @@ const ready = ref(false);
 const authenticated = ref(false);
 const locked = ref(false);
 const pairCode = ref('');
+const nativeShell = isNativeShell();
+const serverUrl = ref(getApiBase());
 const pin = ref('');
 const vaultLocked = ref(false);
 const vaultPassphrase = ref('');
@@ -39,6 +42,7 @@ async function checkStatus() {
 }
 async function handlePair() {
   errorMessage.value = '';
+  if (nativeShell && !setApiBase(serverUrl.value)) { errorMessage.value = t('Endereço do servidor inválido. Usa HTTPS (Tailscale) ou http://localhost.'); return; }
   try {
     await authService.pair(pairCode.value);
     pairCode.value = '';
@@ -138,6 +142,11 @@ onUnmounted(() => {
       <p class="text-sm text-muted">
         {{ t('Este dispositivo ainda não está emparelhado. No computador, corre outra vez o instalador/launcher (abre um link válido 60 segundos); com Docker, esse link está nos logs do contentor. Para o telemóvel, gera um código em Mais → Sistema e escreve-o aqui (válido 2 minutos).') }}
       </p>
+      <template v-if="nativeShell">
+        <label class="block text-sm font-medium text-ink" for="server-url">{{ t('Endereço do servidor') }}</label>
+        <input id="server-url" v-model="serverUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://o-teu-pc.ts.net"
+          class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-ink" />
+      </template>
       <label class="block text-sm font-medium text-ink" for="pair-code">{{ t('Código de emparelhamento') }}</label>
       <input id="pair-code" v-model="pairCode" type="text" autocomplete="one-time-code" autocapitalize="characters"
         class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-ink" />

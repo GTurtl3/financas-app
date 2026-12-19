@@ -26,7 +26,7 @@ import goalRoutes from './routes/goalRoutes.js';
 import investmentRoutes from './routes/investmentRoutes.js';
 import loanRoutes from './routes/loanRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
-import { createLocalAccessGuard, parseAllowedHosts } from './middleware/localAccessGuard.js';
+import { createLocalAccessGuard, parseAllowedHosts, NATIVE_ORIGINS } from './middleware/localAccessGuard.js';
 import { createRateLimiter } from './middleware/rateLimit.js';
 import { createLocalAuth } from './auth/localAuth.js';
 import { createAuthRouter } from './routes/authRoutes.js';
@@ -51,7 +51,7 @@ function configureMiddleware(app, auth) {
   if (extraOrigin === '*') {
     throw new Error('Configuração insegura: ALLOWED_ORIGIN não pode ser "*".');
   }
-  const origins = extraOrigin ? [allowedOrigin, extraOrigin] : [allowedOrigin];
+  const origins = [...new Set([allowedOrigin, ...(extraOrigin ? [extraOrigin] : []), ...NATIVE_ORIGINS])];
   if (process.env.TRUST_PROXY === 'loopback') app.set('trust proxy', 'loopback');
   app.use(helmet());
   app.use((req, res, next) => {

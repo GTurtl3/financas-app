@@ -3,6 +3,13 @@ import crypto from 'node:crypto';
 
 // Variables
 const LOOPBACK_HOSTNAMES = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+// Origens fixas das shells nativas (Capacitor Android/iOS, Tauri).
+// Não são wildcard: a sessão continua obrigatória e o cliente nativo
+// envia header próprio, o que força preflight CORS.
+export const NATIVE_ORIGINS = new Set([
+  'https://localhost', 'capacitor://localhost',
+  'http://tauri.localhost', 'https://tauri.localhost', 'tauri://localhost'
+]);
 
 // Helper Methods
 export function hostnameFromHostHeader(hostHeader) {
@@ -31,7 +38,7 @@ export function isAllowedHostname(hostname, allowedHosts = []) {
 export function isAllowedOrigin(origin, configuredOrigin, allowedHosts = []) {
   if (!origin) return true; // Pedidos sem Origin (ex.: curl local) são filtrados por Host/token.
   const configuredOrigins = Array.isArray(configuredOrigin) ? configuredOrigin : [configuredOrigin];
-  if (configuredOrigins.includes(origin)) return true;
+  if (configuredOrigins.includes(origin) || NATIVE_ORIGINS.has(origin)) return true;
   let parsed;
   try {
     parsed = new URL(origin);
@@ -84,7 +91,9 @@ export function createLocalAccessGuard({ configuredOrigin, apiToken = '', allowe
       return forbidden(res, 'Origem não autorizada para esta API local.');
     }
 
-    if (req.headers['sec-fetch-site'] === 'cross-site') {
+    const nativeClient = NATIVE_ORIGINS.has(req.headers.origin)
+      && (req.method === 'OPTIONS' || req.headers['x-financas-client'] === 'native');
+    if (req.headers['sec-fetch-site'] === 'cross-site' && !nativeClient) {
       return forbidden(res, 'Pedidos cross-site não são permitidos nesta API local.');
     }
 

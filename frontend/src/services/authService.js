@@ -1,14 +1,15 @@
 // Imports
 import { apiClient } from './apiClient.js';
+import { setSessionToken } from './runtimeConfig.js';
 
 // --- Public API ---
 export const authService = {
   status: () => apiClient.get('/auth/status'),
-  pair: (code) => apiClient.post('/auth/pair', { code }),
+  pair: async (code) => { const result = await apiClient.post('/auth/pair', { code }); if (result.session_token) setSessionToken(result.session_token); return result; },
   pairingCode: () => apiClient.post('/auth/pairing-code', {}),
   sessions: () => apiClient.get('/auth/sessions'),
   revokeSession: (id) => apiClient.delete(`/auth/sessions/${id}`),
-  logout: () => apiClient.post('/auth/logout', {}),
+  logout: async () => { try { return await apiClient.post('/auth/logout', {}); } finally { setSessionToken(''); } },
   lock: () => apiClient.post('/auth/lock', {}),
   unlock: (pin) => apiClient.post('/auth/unlock', { pin }),
   reauthenticate: (pin) => apiClient.post('/auth/reauthenticate', { pin }),

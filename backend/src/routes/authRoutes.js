@@ -47,10 +47,11 @@ export function createAuthRouter(auth) {
   });
 
   router.post('/pair', (req, res) => {
-    if (!auth.redeemPairing(req, res, req.body?.code)) {
+    const result = auth.redeemPairing(req, res, req.body?.code);
+    if (!result) {
       return res.status(401).json({ error: 'Código de emparelhamento inválido ou expirado.' });
     }
-    return res.json({ paired: true });
+    return res.json(typeof result === 'string' ? { paired: true, session_token: result } : { paired: true });
   });
 
   router.post('/pairing-code', recentAuth, (req, res) => res.json(auth.issuePairingCode()));

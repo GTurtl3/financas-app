@@ -1,4 +1,5 @@
 import { apiClient } from './apiClient.js';
+import { apiUrl } from './runtimeConfig.js';
 export const reportService = {
   monthly(year, month) { return apiClient.get('/reports/monthly', { year, month }); },
   annual(year) { return apiClient.get('/reports/annual', { year }); },
@@ -8,6 +9,6 @@ export const reportService = {
   exportCsvUrl(year, month) {
     const params = new URLSearchParams({ year: String(year) });
     if (month) params.set('month', String(month));
-    return `/api/reports/export.csv?${params.toString()}`;
+    return apiUrl(`/reports/export.csv?${params.toString()}`);
   }
 };

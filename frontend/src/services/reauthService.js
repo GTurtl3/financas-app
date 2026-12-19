@@ -1,6 +1,7 @@
 // Imports
 import { reactive } from 'vue';
 import { t } from '../i18n/index.js';
+import { apiUrl, nativeHeaders } from './runtimeConfig.js';
 
 // --- Variables ---
 // Estado do modal de confirmação por PIN (montado uma vez em App.vue).
@@ -54,9 +55,10 @@ async function confirmWithPin() {
       reauthState.busy = true;
       let response;
       try {
-        response = await fetch('/api/auth/reauthenticate', {
+        response = await fetch(apiUrl('/auth/reauthenticate'), {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...nativeHeaders() },
+          credentials: 'include',
           body: JSON.stringify({ pin })
         });
       } catch {

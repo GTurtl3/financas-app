@@ -1,0 +1,20 @@
+name: Native shells
+on:
+  pull_request:
+    paths:
+      - 'apps/**'
+      - 'frontend/**'
+      - 'packaging/native/**'
+permissions:
+  contents: read
+jobs:
+  config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --prefix frontend
+      - run: npm run build --prefix frontend
+      - run: node -e "JSON.parse(require('fs').readFileSync('apps/desktop/src-tauri/tauri.conf.json','utf8')); JSON.parse(require('fs').readFileSync('apps/mobile/package.json','utf8'))"

@@ -1223,4 +1223,6 @@ export default {
   "O máximo permitido por lote é de 10000 perfis.": "O máximo permitido por lote é de 10000 perfis.",
   "O máximo permitido por lote é de 10000 acertos.": "O máximo permitido por lote é de 10000 acertos.",
   "O máximo permitido por associação em lote é de 10000 movimentos.": "O máximo permitido por associação em lote é de 10000 movimentos.",
+  "Endereço do servidor": "Endereço do servidor",
+  "Endereço do servidor inválido. Usa HTTPS (Tailscale) ou http://localhost.": "Endereço do servidor inválido. Usa HTTPS (Tailscale) ou http://localhost."
 };
