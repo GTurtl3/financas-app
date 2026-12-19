@@ -58,7 +58,7 @@ Telemóvel: guia passo a passo em [`docs/telemovel.md`](docs/telemovel.md).
 
 ### Importação universal de extratos
 - Formatos: **CSV/TSV, XLS/XLSX, OFX/QFX, QIF e MT940** (upload até 5 MB).
-  PDF de extrato Santander é lido automaticamente com validação de saldo inicial/final; outros PDFs são recusados com mensagem clara. Até 10 ficheiros de uma vez.
+  PDF de extrato Santander é lido automaticamente com validação de saldo inicial/final; outros PDFs são recusados com mensagem clara. Podes selecionar até 500 ficheiros; são processados numa fila interna em lotes de 10 ficheiros/25 MB, com progresso e nova tentativa dos falhados.
 - Reconhecimento automático com pontuação de confiança e pré-visualização:
   codificação (UTF-8/UTF-16/windows-1252), separador, linha de cabeçalho,
   colunas data/descrição/valor/saldo/débito/crédito, formato de data

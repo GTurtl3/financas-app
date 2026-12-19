@@ -57,7 +57,7 @@ Phone: step-by-step guide in [`docs/phone.md`](docs/phone.md).
 
 ### Universal statement import
 - Formats: **CSV/TSV, XLS/XLSX, OFX/QFX, QIF and MT940** (uploads up to
-  5 MB each, up to 10 files at once). Santander statement PDFs are parsed automatically with opening/closing balance validation; other PDFs are refused with a clear message.
+  5 MB each; select up to 500 files and they are processed in an internal queue of 10-file/25 MB batches, with progress and retry for failures). Santander statement PDFs are parsed automatically with opening/closing balance validation; other PDFs are refused with a clear message.
 - Automatic recognition with a confidence score and preview: encoding
   (UTF-8/UTF-16/windows-1252), separator, header row, date/description/
   amount/balance/debit/credit columns, date format (DMY/MDY/YMD), decimal
