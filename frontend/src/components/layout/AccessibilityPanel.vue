@@ -1,12 +1,17 @@
 <script setup>
 // Imports
-import { onMounted, onUnmounted, reactive, ref } from 'vue';
+import { nextTick, onMounted, onUnmounted, reactive, ref, useId } from 'vue';
 import { Accessibility, X } from 'lucide-vue-next';
 import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
 
 // Variables
 const open = ref(false);
+// Painel não-modal (popover): sem focus trap nem scroll-lock; o foco entra
+// ao abrir, Escape fecha e devolve o foco ao botão, e sair com Tab fecha.
+const titleId = `accessibility-title-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+const panelRef = ref(null);
+const toggleButton = ref(null);
 const defaults = { theme: 'auto', contrast: 'normal', text: '100', density: 'comfortable', motion: 'auto', focus: 'normal' };
 const settings = reactive({ ...defaults });
 
@@ -23,7 +28,29 @@ function apply() {
 }
 function set(key, value) { settings[key] = value; apply(); }
 function reset() { Object.assign(settings, defaults); apply(); }
-function onKey(event) { if (event.key === 'Escape') open.value = false; }
+function closePanel({ restoreFocus = true } = {}) {
+  if (!open.value) return;
+  open.value = false;
+  if (restoreFocus) nextTick(() => toggleButton.value?.focus({ preventScroll: true }));
+}
+async function togglePanel() {
+  if (open.value) { closePanel(); return; }
+  open.value = true;
+  await nextTick();
+  panelRef.value?.querySelector('button')?.focus({ preventScroll: true });
+}
+function onFocusOut(event) {
+  if (open.value && !event.currentTarget.contains(event.relatedTarget)) {
+    closePanel({ restoreFocus: false });
+  }
+}
+function onKey(event) {
+  // Só quando o foco está no painel/botão (não rouba o Escape a um modal).
+  if (event.key !== 'Escape' || !open.value) return;
+  if (panelRef.value?.contains(document.activeElement) || document.activeElement === toggleButton.value) {
+    closePanel();
+  }
+}
 
 // Lifecycle
 onMounted(() => {
@@ -44,12 +71,12 @@ const groups = [
 </script>
 
 <template>
-  <div class="fixed bottom-20 right-4 z-50 lg:bottom-6">
-    <section v-if="open" id="accessibility-panel" :aria-label="t('Acessibilidade')"
+  <div class="fixed bottom-20 right-4 z-50 lg:bottom-6" @focusout="onFocusOut">
+    <section v-if="open" id="accessibility-panel" ref="panelRef" :aria-labelledby="titleId"
       class="mb-3 max-h-[75dvh] w-[min(92vw,22rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-4 text-ink shadow-xl">
       <div class="mb-3 flex items-center justify-between gap-3">
-        <h2 class="text-base font-bold">{{ t('Acessibilidade') }}</h2>
-        <button type="button" class="btn-icon" :aria-label="t('Fechar')" @click="open = false">
+        <h2 :id="titleId" class="text-base font-bold">{{ t('Acessibilidade') }}</h2>
+        <button type="button" class="btn-icon" :aria-label="t('Fechar')" @click="closePanel()">
           <X class="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
@@ -66,9 +93,9 @@ const groups = [
       </fieldset>
       <button type="button" class="btn-secondary w-full" @click="reset">{{ t('Repor predefinições') }}</button>
     </section>
-    <button type="button" class="ml-auto flex min-h-12 items-center gap-2 rounded-full bg-primary px-4 font-semibold text-primary-ink shadow-lg hover:bg-primary-hover"
+    <button ref="toggleButton" type="button" class="ml-auto flex min-h-12 items-center gap-2 rounded-full bg-primary px-4 font-semibold text-primary-ink shadow-lg hover:bg-primary-hover"
       :aria-expanded="open" aria-controls="accessibility-panel" :aria-label="t('Abrir opções de acessibilidade')"
-      @click="open = !open">
+      @click="togglePanel">
       <Accessibility class="h-6 w-6" aria-hidden="true" />
       <span class="hidden sm:inline">{{ t('Acessibilidade') }}</span>
     </button>

@@ -1,5 +1,5 @@
 import { t } from '../i18n/index.js';
-import { apiClient } from './apiClient.js';
+import { apiClient, fetchWithReauth } from './apiClient.js';
 
 // Helper Methods
 function extractFilenameFromHeader(headerValue) {
@@ -22,14 +22,14 @@ function triggerBrowserDownload(blob, filename) {
 // Main Logic
 export const backupService = {
   async downloadSqliteBackup(passphrase = '') {
-    const response = await fetch('/api/backup/download', {
+    const response = await fetchWithReauth('/api/backup/download', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(passphrase ? { passphrase } : {})
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
-      throw new Error(data.error || t("Falha ao gerar o backup da base de dados."));
+      throw new Error(data.error ? t(data.error) : t('Falha ao gerar o backup da base de dados.'));
     }
 
     const blob = await response.blob();
@@ -48,14 +48,17 @@ export const backupService = {
     formData.append('file', file);
     formData.append('confirm', 'RESTAURAR');
     if (passphrase) formData.append('passphrase', passphrase);
-    return apiClient.uploadFormData('/backup/restore', formData);
+    return apiClient.uploadFormData('/backup/restore', formData, { idempotencyKey: true });
   },
   async downloadRecoveryKit() {
-    const response = await fetch('/api/backup/recovery-kit');
-    if (!response.ok) throw new Error(t("Falha ao gerar o Kit de Recuperação."));
+    const response = await fetchWithReauth('/api/backup/recovery-kit');
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error ? t(data.error) : t('Falha ao gerar o Kit de Recuperação.'));
+    }
     triggerBrowserDownload(await response.blob(), 'financas-kit-recuperacao.json');
   },
-  importRecoveryKit(kit) { return apiClient.post('/backup/recovery-kit/import', { kit, confirm: 'IMPORTAR' }); },
+  importRecoveryKit(kit) { return apiClient.post('/backup/recovery-kit/import', { kit, confirm: 'IMPORTAR' }, { idempotencyKey: true }); },
   getAudit() { return apiClient.get('/audit', { limit: 30 }); },
   undoAudit(id) { return apiClient.post(`/audit/${id}/undo`, {}); }
 };

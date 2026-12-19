@@ -8,6 +8,9 @@ export const SESSION_COOKIE = 'financas_session';
 const BOOTSTRAP_TTL_MS = 60 * 1000;
 const PAIRING_TTL_MS = 2 * 60 * 1000;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+// Janela de reautenticação (step-up): operações sensíveis exigem prova
+// recente de presença — bootstrap/pairing/unlock/PIN nos últimos 5 min.
+export const REAUTH_WINDOW_MS = 5 * 60 * 1000;
 
 // --- Helpers ---
 function restrict(filePath, mode) {
@@ -113,6 +116,9 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
       label: String(label || req?.headers?.['user-agent'] || 'Dispositivo').slice(0, 80),
       createdAt: now(),
       lastSeenAt: now(),
+      // Bootstrap e pairing são prova de presença: a sessão nasce
+      // reautenticada e a janela de 5 min conta daqui.
+      reauthenticatedAt: now(),
       locked: false
     };
     sessions.set(sha256(token), session);
@@ -169,10 +175,88 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
     return next();
   }
 
+  function pinSet() {
+    return Boolean(loadSettings().pinHash);
+  }
+  function markReauthenticated(session) {
+    if (!session) return null;
+    session.reauthenticatedAt = now();
+    session.lastSeenAt = now();
+    return session.reauthenticatedAt + REAUTH_WINDOW_MS;
+  }
+  // Estado step-up de uma sessão: 'ok' | 'REAUTH_REQUIRED' | 'PIN_NOT_SET'.
+  function recentAuthState(session) {
+    if (session && now() - (session.reauthenticatedAt || 0) <= REAUTH_WINDOW_MS) return 'ok';
+    return pinSet() ? 'REAUTH_REQUIRED' : 'PIN_NOT_SET';
+  }
+
+  // Middleware step-up para operações humanas sensíveis (pairing, revogar
+  // sessões, PIN, backup/restauro, Cofre). Decisões deliberadas:
+  // - AUTH_DISABLED isenta: só é permitido em loopback (fail-closed no
+  //   bind) e não há sessão nem PIN nesse modo.
+  // - API_TOKEN de máquina NÃO contorna: sem sessão de dispositivo, a
+  //   operação é recusada mesmo com token válido. O token continua a
+  //   servir a API normal (agente/scripts); com sessão presente (browser
+  //   atrás do proxy que injeta o token), vale a sessão.
+  // - allowWhenPinNotSet só para criar o primeiro PIN: sem PIN não há
+  //   forma de reautenticar, e é esse passo que cria o mecanismo. Com PIN
+  //   definido, mudar/remover exige janela fresca como tudo o resto.
+  function requireRecentAuth({ allowWhenPinNotSet = false } = {}) {
+    return function requireRecentAuthMiddleware(req, res, next) {
+      if (disabled) return next();
+      const session = req.session || sessionFromRequest(req);
+      if (!session) {
+        if (hasValidApiToken(req)) {
+          return res.status(403).json({
+            error: 'Esta operação exige uma sessão do dispositivo reautenticada; o token de máquina não chega.',
+            code: 'REAUTH_REQUIRED'
+          });
+        }
+        return res.status(401).json({ error: 'Sessão necessária. Abre a app pelo launcher ou emparelha este dispositivo.' });
+      }
+      req.session = session;
+      maybeAutoLock(session);
+      if (session.locked) {
+        return res.status(423).json({ error: 'Sessão bloqueada. Introduz o PIN.', code: 'SESSION_LOCKED' });
+      }
+      const state = recentAuthState(session);
+      if (state === 'ok') return next();
+      if (state === 'PIN_NOT_SET' && allowWhenPinNotSet) return next();
+      if (state === 'PIN_NOT_SET') {
+        return res.status(403).json({
+          error: 'Define um PIN para confirmares operações sensíveis.',
+          code: 'PIN_NOT_SET'
+        });
+      }
+      return res.status(403).json({
+        error: 'Confirma o PIN para continuares com esta operação sensível.',
+        code: 'REAUTH_REQUIRED'
+      });
+    };
+  }
+
   return {
     disabled,
     hasValidApiToken,
     requireAuth,
+    requireRecentAuth,
+    recentAuthState,
+    markReauthenticated,
+    reauthenticatedUntil(session) {
+      if (!session?.reauthenticatedAt) return null;
+      return new Date(session.reauthenticatedAt + REAUTH_WINDOW_MS).toISOString();
+    },
+    // POST /auth/reauthenticate: PIN certo renova a janela (e desbloqueia,
+    // como o unlock — é a mesma prova de presença).
+    reauthenticate(session, pin) {
+      if (!pinSet()) return { ok: false, code: 'PIN_NOT_SET' };
+      const settings = loadSettings();
+      const hash = crypto.scryptSync(String(pin || ''), Buffer.from(settings.pinSalt, 'base64'), 32);
+      if (!safeEqual(hash.toString('base64'), settings.pinHash)) return { ok: false, code: 'PIN_INVALID' };
+      session.locked = false;
+      const until = markReauthenticated(session);
+      return { ok: true, reauthenticated_until: new Date(until).toISOString(), valid_for_seconds: REAUTH_WINDOW_MS / 1000 };
+    },
     sessionFromRequest,
     setSessionCookie,
     clearSessionCookie,
@@ -219,7 +303,7 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
       }
       clearSessionCookie(res);
     },
-    pinSet: () => Boolean(loadSettings().pinHash),
+    pinSet,
     setPin(pin, autoLockMinutes) {
       if (!/^\d{4,8}$/.test(String(pin || ''))) throw new Error('O PIN deve ter 4 a 8 dígitos.');
       const salt = crypto.randomBytes(16);

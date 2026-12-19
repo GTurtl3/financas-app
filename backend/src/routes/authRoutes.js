@@ -5,17 +5,20 @@ import { getVaultStatus } from '../services/vaultService.js';
 // --- Public API ---
 export function createAuthRouter(auth) {
   const router = Router();
+  const recentAuth = auth.requireRecentAuth();
   // O router monta antes do requireAuth geral (status/pair são entrada),
-  // por isso os restantes endpoints exigem sessão aqui.
+  // por isso os restantes endpoints exigem sessão aqui. API_TOKEN de
+  // máquina não substitui a sessão neste router: emparelhar, revogar e
+  // mexer no PIN são operações humanas (ver requireRecentAuth).
   router.use((req, res, next) => {
     req.session = auth.sessionFromRequest(req);
-    const open = ['/status', '/pair', '/unlock', '/logout'].includes(req.path);
-    if (open || auth.disabled || auth.hasValidApiToken(req)) return next();
+    const open = ['/status', '/pair', '/unlock', '/reauthenticate', '/logout'].includes(req.path);
+    if (open || auth.disabled) return next();
     if (!req.session) {
       return res.status(401).json({ error: 'Sessão necessária. Abre a app pelo launcher ou emparelha este dispositivo.' });
     }
     if (req.session.locked) {
-      return res.status(423).json({ error: 'Sessão bloqueada. Introduz o PIN.' });
+      return res.status(423).json({ error: 'Sessão bloqueada. Introduz o PIN.', code: 'SESSION_LOCKED' });
     }
     return next();
   });
@@ -24,7 +27,8 @@ export function createAuthRouter(auth) {
     const vault = getVaultStatus();
     if (auth.disabled) {
       return res.json({
-        authenticated: true, locked: false, pin_set: false, auth_disabled: true, vault
+        authenticated: true, locked: false, pin_set: false, auth_disabled: true, vault,
+        reauthenticated_until: null
       });
     }
     const session = auth.sessionFromRequest(req);
@@ -32,6 +36,7 @@ export function createAuthRouter(auth) {
       authenticated: Boolean(session),
       locked: Boolean(session?.locked),
       pin_set: auth.pinSet(),
+      reauthenticated_until: auth.reauthenticatedUntil(session),
       vault
     });
   });
@@ -43,11 +48,11 @@ export function createAuthRouter(auth) {
     return res.json({ paired: true });
   });
 
-  router.post('/pairing-code', (req, res) => res.json(auth.issuePairingCode()));
+  router.post('/pairing-code', recentAuth, (req, res) => res.json(auth.issuePairingCode()));
 
   router.get('/sessions', (req, res) => res.json({ sessions: auth.listSessions(req.session) }));
 
-  router.delete('/sessions/:id', (req, res) => {
+  router.delete('/sessions/:id', recentAuth, (req, res) => {
     if (!auth.revokeSession(req.params.id)) {
       return res.status(404).json({ error: 'Sessão não encontrada.' });
     }
@@ -71,20 +76,46 @@ export function createAuthRouter(auth) {
       return res.status(401).json({ error: 'PIN incorreto.' });
     }
     session.locked = false;
-    session.lastSeenAt = Date.now();
-    return res.json({ locked: false });
+    // Unlock é prova de presença: renova também a janela step-up.
+    auth.markReauthenticated(session);
+    return res.json({ locked: false, reauthenticated_until: auth.reauthenticatedUntil(session) });
   });
 
-  router.post('/pin', (req, res) => {
+  // Step-up: confirma o PIN e renova a janela de 5 min das operações
+  // sensíveis, sem bloquear/desbloquear a sessão no processo.
+  router.post('/reauthenticate', (req, res) => {
+    if (auth.disabled) return res.json({ reauthenticated: true, auth_disabled: true });
+    const session = auth.sessionFromRequest(req);
+    if (!session) return res.status(401).json({ error: 'Sessão necessária. Abre a app pelo launcher ou emparelha este dispositivo.' });
+    const result = auth.reauthenticate(session, req.body?.pin);
+    if (!result.ok && result.code === 'PIN_NOT_SET') {
+      return res.status(403).json({ error: 'Define um PIN para confirmares operações sensíveis.', code: 'PIN_NOT_SET' });
+    }
+    if (!result.ok) return res.status(401).json({ error: 'PIN incorreto.', code: 'PIN_INVALID' });
+    return res.json({
+      reauthenticated: true,
+      reauthenticated_until: result.reauthenticated_until,
+      valid_for_seconds: result.valid_for_seconds
+    });
+  });
+
+  // Criar o primeiro PIN é a exceção allowWhenPinNotSet; com PIN definido,
+  // mudar exige janela fresca. PIN acabado de definir conta como prova.
+  router.post('/pin', auth.requireRecentAuth({ allowWhenPinNotSet: true }), (req, res) => {
     try {
       auth.setPin(req.body?.pin, req.body?.auto_lock_minutes);
     } catch (error) {
       return res.status(400).json({ error: error.message });
     }
-    return res.json({ pin_set: true, auto_lock_minutes: auth.autoLockMinutes() });
+    if (req.session) auth.markReauthenticated(req.session);
+    return res.json({
+      pin_set: true,
+      auto_lock_minutes: auth.autoLockMinutes(),
+      reauthenticated_until: auth.reauthenticatedUntil(req.session)
+    });
   });
 
-  router.delete('/pin', (req, res) => {
+  router.delete('/pin', recentAuth, (req, res) => {
     auth.removePin();
     return res.json({ pin_set: false });
   });

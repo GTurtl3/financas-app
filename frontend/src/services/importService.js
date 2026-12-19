@@ -10,7 +10,7 @@ export const importService = {
     if (options.mapping) formData.append('mapping', JSON.stringify(options.mapping));
     if (options.profileId) formData.append('profile_id', String(options.profileId));
     if (options.saveProfileName) formData.append('save_profile_name', options.saveProfileName);
-    return apiClient.uploadFormData('/imports/upload', formData);
+    return apiClient.uploadFormData('/imports/upload', formData, { idempotencyKey: true });
   },
 
   previewStatement(file, options = {}) {
@@ -28,7 +28,7 @@ export const importService = {
     if (options.createDetectedAccount) formData.append('create_detected_account', '1');
     if (options.mapping) formData.append('mapping', JSON.stringify(options.mapping));
     if (options.profileId) formData.append('profile_id', String(options.profileId));
-    return apiClient.uploadFormData('/imports/upload-batch', formData);
+    return apiClient.uploadFormData('/imports/upload-batch', formData, { idempotencyKey: true });
   },
 
   previewBatch(files, options = {}) {

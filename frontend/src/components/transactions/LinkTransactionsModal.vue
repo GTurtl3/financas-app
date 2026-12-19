@@ -2,7 +2,7 @@
 // Imports
 import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
-import { useEscapeClose } from '../../composables/useEscapeClose.js';
+import { useModalFocus } from '../../composables/useModalFocus.js';
 import { computed, ref, watch } from 'vue';
 import { Link2, Search } from 'lucide-vue-next';
 import { transactionService } from '../../services/transactionService.js';
@@ -14,7 +14,7 @@ const props = defineProps({
   transaction: { type: Object, default: null }
 });
 const emit = defineEmits(['close', 'save']);
-useEscapeClose(() => props.open, () => emit('close'));
+const { dialogRef, titleId } = useModalFocus(() => props.open && Boolean(props.transaction), () => emit('close'));
 
 // Variables
 const mode = ref('TRANSFER');
@@ -100,11 +100,11 @@ watch(() => props.open, (isOpen) => {
 </script>
 
 <template>
-  <div v-if="open && transaction" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" role="dialog" aria-modal="true">
-    <div class="w-full max-w-xl rounded-2xl bg-surface p-6 shadow-xl space-y-4 max-h-[90vh] flex flex-col">
+  <div v-if="open && transaction" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" ref="dialogRef" tabindex="-1" role="dialog" aria-modal="true" :aria-labelledby="titleId">
+    <div class="w-full max-w-xl rounded-2xl bg-surface p-6 shadow-xl space-y-4 max-h-[90dvh] flex flex-col">
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-lg font-bold text-ink">{{ t('Ligar Par de Movimentos') }}</h2>
+          <h2 class="text-lg font-bold text-ink" :id="titleId">{{ t('Ligar Par de Movimentos') }}</h2>
           <p class="text-xs text-muted mt-0.5">
 {{ t('Associa dois movimentos existentes como Transferência Interna ou Despesa ↔ Reembolso.') }} </p>
         </div>

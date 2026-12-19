@@ -2,7 +2,7 @@
 // Imports
 import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
-import { useEscapeClose } from '../../composables/useEscapeClose.js';
+import { useModalFocus } from '../../composables/useModalFocus.js';
 import { computed, ref, watch } from 'vue';
 import { Sparkles, UserCheck } from 'lucide-vue-next';
 import { personService } from '../../services/personService.js';
@@ -13,7 +13,7 @@ const props = defineProps({
   open: { type: Boolean, default: false }
 });
 const emit = defineEmits(['close', 'created']);
-useEscapeClose(() => props.open, () => emit('close'));
+const { dialogRef, titleId } = useModalFocus(() => props.open, () => emit('close'));
 
 // Variables
 const loading = ref(false);
@@ -84,15 +84,15 @@ watch(() => props.open, (isOpen) => {
 </script>
 
 <template>
-  <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" role="dialog" aria-modal="true">
-    <div class="w-full max-w-4xl rounded-2xl bg-surface p-6 shadow-xl space-y-4 max-h-[90vh] flex flex-col">
+  <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" ref="dialogRef" tabindex="-1" role="dialog" aria-modal="true" :aria-labelledby="titleId">
+    <div class="w-full max-w-4xl rounded-2xl bg-surface p-6 shadow-xl space-y-4 max-h-[90dvh] flex flex-col">
       <div class="flex items-center justify-between gap-4">
         <div class="flex items-center gap-2.5">
           <div class="w-9 h-9 rounded-lg bg-accent-soft text-accent flex items-center justify-center">
             <Sparkles class="w-5 h-5" />
           </div>
           <div>
-            <h2 class="text-lg font-bold text-ink">{{ t('Detetar Pessoas & Entidades nos Movimentos') }}</h2>
+            <h2 class="text-lg font-bold text-ink" :id="titleId">{{ t('Detetar Pessoas & Entidades nos Movimentos') }}</h2>
             <p class="text-xs text-muted">
 {{ t('Perfis extraídos automaticamente dos extratos (nomes já existentes são ignorados).') }} </p>
           </div>

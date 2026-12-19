@@ -10,11 +10,11 @@ import accountRoutes from './routes/accountRoutes.js';
 import categoryRoutes from './routes/categoryRoutes.js';
 import ruleRoutes from './routes/ruleRoutes.js';
 import transactionRoutes from './routes/transactionRoutes.js';
-import importRoutes from './routes/importRoutes.js';
+import { createImportRouter } from './routes/importRoutes.js';
 import personRoutes from './routes/personRoutes.js';
 import debtRoutes from './routes/debtRoutes.js';
 import statsRoutes from './routes/statsRoutes.js';
-import backupRoutes from './routes/backupRoutes.js';
+import { createBackupRouter } from './routes/backupRoutes.js';
 import auditRoutes from './routes/auditRoutes.js';
 import insightsRoutes from './routes/insightsRoutes.js';
 import automationRoutes from './routes/automationRoutes.js';
@@ -116,14 +116,20 @@ function configureMiddleware(app, auth) {
   app.use(`/api/${API_VERSION}/security`, securityRouter);
 }
 
-const routersByName = {
-  healthRoutes, accountRoutes, categoryRoutes, ruleRoutes, transactionRoutes,
-  importRoutes, personRoutes, debtRoutes, statsRoutes, backupRoutes,
-  auditRoutes, insightsRoutes, automationRoutes, tagRoutes, planningRoutes,
-  budgetRoutes, netWorthRoutes, goalRoutes, investmentRoutes, loanRoutes, reportRoutes
-};
+// Backup/importação são factories: backup precisa do auth para o
+// step-up (requireRecentAuth) das operações sensíveis.
+function routersByName(auth) {
+  return {
+    healthRoutes, accountRoutes, categoryRoutes, ruleRoutes, transactionRoutes,
+    importRoutes: createImportRouter(), personRoutes, debtRoutes, statsRoutes,
+    backupRoutes: createBackupRouter(auth),
+    auditRoutes, insightsRoutes, automationRoutes, tagRoutes, planningRoutes,
+    budgetRoutes, netWorthRoutes, goalRoutes, investmentRoutes, loanRoutes, reportRoutes
+  };
+}
 
-function registerRoutes(app) {
+function registerRoutes(app, auth) {
+  const routers = routersByName(auth);
   // Rotas atuais em /api/* e alias versionado /api/v1/* (mesmos routers),
   // para o agente e clientes futuros terem um contrato estável.
   for (const prefix of ['/api', `/api/${API_VERSION}`]) {
@@ -133,7 +139,7 @@ function registerRoutes(app) {
     for (const mod of modules) {
       if (!mod.enabled) continue;
       for (const route of mod.routes) {
-        app.use(`${prefix}${route.mount}`, routersByName[route.router]);
+        app.use(`${prefix}${route.mount}`, routers[route.router]);
       }
     }
   }
@@ -202,7 +208,7 @@ export function createApp(options = {}) {
   });
   app.locals.auth = auth;
   configureMiddleware(app, auth);
-  registerRoutes(app);
+  registerRoutes(app, auth);
   registerStaticFrontend(app);
   registerErrorHandlers(app);
   return app;

@@ -2,7 +2,7 @@
 // Imports
 import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
-import { useEscapeClose } from '../../composables/useEscapeClose.js';
+import { useModalFocus } from '../../composables/useModalFocus.js';
 import { computed, reactive, ref, watch } from 'vue';
 import { transactionService } from '../../services/transactionService.js';
 import { centsToEuroInput, formatCents, formatDatePt, parseEurosToCents } from '../../utils/formatters.js';
@@ -16,7 +16,7 @@ const props = defineProps({
   preselectedDebtId: { type: Number, default: null }
 });
 const emit = defineEmits(['close', 'save']);
-useEscapeClose(() => props.open, () => emit('close'));
+const { dialogRef, titleId } = useModalFocus(() => props.open && Boolean(props.person), () => emit('close'));
 
 // Variables
 const errorMessage = ref('');
@@ -137,10 +137,10 @@ watch(() => props.open, (isOpen) => {
 </script>
 
 <template>
-  <div v-if="open && person" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" role="dialog" aria-modal="true">
-    <div class="w-full max-w-lg rounded-2xl bg-surface p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+  <div v-if="open && person" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" ref="dialogRef" tabindex="-1" role="dialog" aria-modal="true" :aria-labelledby="titleId">
+    <div class="w-full max-w-lg rounded-2xl bg-surface p-6 shadow-xl space-y-4 max-h-[90dvh] overflow-y-auto">
       <div class="flex items-center justify-between">
-        <h2 class="text-lg font-bold text-ink">{{ t('Registar Acerto (') }}{{ person.name }})</h2>
+        <h2 class="text-lg font-bold text-ink" :id="titleId">{{ t('Registar Acerto (') }}{{ person.name }})</h2>
         <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" @click="emit('close')">✕</button>
       </div>
 

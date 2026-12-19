@@ -1187,4 +1187,12 @@ export default {
   "Empréstimos, prestações e amortização.": "Empréstimos, prestações e amortização.",
   "Relatórios, exportações e simuladores.": "Relatórios, exportações e simuladores.",
   "Backup, segurança, sessões e recuperação.": "Backup, segurança, sessões e recuperação.",
+  "Confirmar com PIN": "Confirmar com PIN",
+  "Esta operação é sensível. Introduz o teu PIN para continuar.": "Esta operação é sensível. Introduz o teu PIN para continuar.",
+  "Confirmar": "Confirmar",
+  "A confirmar…": "A confirmar…",
+  "Confirmação cancelada. A operação não foi executada.": "Confirmação cancelada. A operação não foi executada.",
+  "Ainda não tens um PIN definido. Reabre a app pelo launcher ou define um PIN nas definições de segurança e tenta outra vez.": "Ainda não tens um PIN definido. Reabre a app pelo launcher ou define um PIN nas definições de segurança e tenta outra vez.",
+  "Não foi possível confirmar o PIN. Tenta outra vez.": "Não foi possível confirmar o PIN. Tenta outra vez.",
+  "É necessário confirmar com PIN para concluir esta operação.": "É necessário confirmar com PIN para concluir esta operação.",
 };

@@ -1,0 +1,104 @@
+// Imports
+import { reactive } from 'vue';
+import { t } from '../i18n/index.js';
+
+// --- Variables ---
+// Estado do modal de confirmação por PIN (montado uma vez em App.vue).
+// Pedidos concorrentes com 403 REAUTH_REQUIRED partilham a mesma confirmação.
+export const reauthState = reactive({
+  open: false,
+  busy: false,
+  errorMessage: ''
+});
+
+let pendingConfirmation = null;
+let resolvePinAttempt = null;
+
+// --- Helper Methods ---
+// O backend devolve { error, code? }; aceita o código em qualquer dos campos.
+export function errorCodeOf(data) {
+  if (!data || typeof data !== 'object') return null;
+  if (data.code) return data.code;
+  if (data.error === 'REAUTH_REQUIRED' || data.error === 'PIN_NOT_SET') return data.error;
+  return null;
+}
+
+export function pinNotSetError() {
+  const error = new Error(t('Ainda não tens um PIN definido. Reabre a app pelo launcher ou define um PIN nas definições de segurança e tenta outra vez.'));
+  error.code = 'PIN_NOT_SET';
+  error.status = 403;
+  return error;
+}
+
+function cancelledError() {
+  const error = new Error(t('Confirmação cancelada. A operação não foi executada.'));
+  error.code = 'REAUTH_CANCELLED';
+  return error;
+}
+
+function waitForPinAttempt() {
+  return new Promise((resolve) => { resolvePinAttempt = resolve; });
+}
+
+async function confirmWithPin() {
+  reauthState.open = true;
+  reauthState.busy = false;
+  reauthState.errorMessage = '';
+  try {
+    // PIN errado/não confirmado: mostra o erro no modal e pede outra vez.
+    // O pedido original só é repetido uma vez, depois de confirmar.
+    for (;;) {
+      const pin = await waitForPinAttempt();
+      if (pin === null) throw cancelledError();
+
+      reauthState.busy = true;
+      let response;
+      try {
+        response = await fetch('/api/auth/reauthenticate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin })
+        });
+      } catch {
+        reauthState.busy = false;
+        reauthState.errorMessage = t('Não foi possível confirmar o PIN. Tenta outra vez.');
+        continue;
+      }
+      reauthState.busy = false;
+      if (response.ok) return;
+
+      const data = await response.json().catch(() => ({}));
+      if (errorCodeOf(data) === 'PIN_NOT_SET') throw pinNotSetError();
+      reauthState.errorMessage = (data.error && errorCodeOf(data) !== 'REAUTH_REQUIRED')
+        ? t(data.error)
+        : t('PIN incorreto.');
+    }
+  } finally {
+    reauthState.open = false;
+    reauthState.busy = false;
+    reauthState.errorMessage = '';
+    resolvePinAttempt = null;
+  }
+}
+
+// --- Public API ---
+export function ensureReauthenticated() {
+  if (!pendingConfirmation) {
+    pendingConfirmation = confirmWithPin().finally(() => { pendingConfirmation = null; });
+  }
+  return pendingConfirmation;
+}
+
+export function submitReauthPin(pin) {
+  if (reauthState.busy || !resolvePinAttempt) return;
+  const resolve = resolvePinAttempt;
+  resolvePinAttempt = null;
+  resolve(pin);
+}
+
+export function cancelReauth() {
+  if (reauthState.busy || !resolvePinAttempt) return;
+  const resolve = resolvePinAttempt;
+  resolvePinAttempt = null;
+  resolve(null);
+}
