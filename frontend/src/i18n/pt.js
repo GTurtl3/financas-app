@@ -834,6 +834,7 @@ export default {
   "un. · custo médio": "un. · custo médio",
   "value_cents não pode ser negativo.": "value_cents não pode ser negativo.",
   "{0} movimentos em quarentena": "{0} movimentos em quarentena",
+  "{0} movimentos por organizar (quarentena ou sem categoria)": "{0} movimentos por organizar (quarentena ou sem categoria)",
   "· Acertado:": "· Acertado:",
   "· Dívida:": "· Dívida:",
   "· Moeda:": "· Moeda:",

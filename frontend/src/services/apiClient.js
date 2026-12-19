@@ -89,12 +89,16 @@ function buildQueryString(params = {}) {
   return qs ? `?${qs}` : '';
 }
 
+function notifyOrganizeUpdated() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('organize-updated'));
+}
+
 function jsonRequest(method, path, body, options) {
   return fetchWithReauth(`${BASE_URL}${path}`, {
     method,
     headers: buildHeaders(options, true),
     body: JSON.stringify(body)
-  }).then(handleResponse);
+  }).then(handleResponse).then((data) => { notifyOrganizeUpdated(); return data; });
 }
 
 // Main Logic
@@ -121,7 +125,7 @@ export const apiClient = {
     return fetchWithReauth(`${BASE_URL}${path}`, {
       method: 'DELETE',
       headers: buildHeaders(options)
-    }).then(handleResponse);
+    }).then(handleResponse).then((data) => { notifyOrganizeUpdated(); return data; });
   },
 
   uploadFormData(path, formData, options) {
@@ -129,6 +133,6 @@ export const apiClient = {
       method: 'POST',
       headers: buildHeaders(options),
       body: formData
-    }).then(handleResponse);
+    }).then(handleResponse).then((data) => { notifyOrganizeUpdated(); return data; });
   }
 };

@@ -11,7 +11,7 @@ export const modules = [
     nav: [
       { to: '/', label: 'Início', icon: Home },
       { to: '/movimentos', label: 'Movimentos', icon: ArrowLeftRight },
-      { to: '/organizar', label: 'Organizar', icon: Inbox, showQuarantineBadge: true },
+      { to: '/organizar', label: 'Organizar', icon: Inbox, showOrganizeBadge: true },
       { to: '/estatisticas', label: 'Análise', icon: BarChart3 },
       { to: '/mais', label: 'Mais', icon: LayoutGrid }
     ],

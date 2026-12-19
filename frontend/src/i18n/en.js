@@ -834,6 +834,7 @@ export default {
   "un. · custo médio": "units · average cost",
   "value_cents não pode ser negativo.": "value_cents cannot be negative.",
   "{0} movimentos em quarentena": "{0} transactions in quarantine",
+  "{0} movimentos por organizar (quarentena ou sem categoria)": "{0} transactions to organize (quarantine or uncategorized)",
   "· Acertado:": "· Settled:",
   "· Dívida:": "· Debt:",
   "· Moeda:": "· Currency:",

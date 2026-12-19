@@ -22,7 +22,7 @@ import { tagService } from '../../services/tagService.js';
 // Variables
 const route = useRoute();
 const router = useRouter();
-const quarantineCount = ref(0);
+const organizeCount = ref(0);
 const showQuickAddModal = ref(false);
 const quickAccounts = ref([]);
 const quickCategories = ref([]);
@@ -34,12 +34,12 @@ let quickToastTimer = null;
 const pageTitle = computed(() => route.meta?.title || t('FinançasApp'));
 
 // Helper Methods
-async function refreshQuarantineCount() {
+async function refreshOrganizeCount() {
   try {
     const res = await importService.getQuarantineCount();
-    quarantineCount.value = res.pending || 0;
+    organizeCount.value = res.organize_pending ?? res.pending ?? 0;
   } catch {
-    quarantineCount.value = 0;
+    organizeCount.value = 0;
   }
 }
 
@@ -88,18 +88,20 @@ function onGlobalShortcut(event) {
 
 // Lifecycle
 onMounted(() => {
-  refreshQuarantineCount();
-  window.addEventListener('quarantine-updated', refreshQuarantineCount);
+  refreshOrganizeCount();
+  window.addEventListener('quarantine-updated', refreshOrganizeCount);
+  window.addEventListener('organize-updated', refreshOrganizeCount);
   window.addEventListener('keydown', onGlobalShortcut);
 });
 
 onUnmounted(() => {
-  window.removeEventListener('quarantine-updated', refreshQuarantineCount);
+  window.removeEventListener('quarantine-updated', refreshOrganizeCount);
+  window.removeEventListener('organize-updated', refreshOrganizeCount);
   window.removeEventListener('keydown', onGlobalShortcut);
   clearTimeout(quickToastTimer);
 });
 
-watch(() => route.fullPath, refreshQuarantineCount);
+watch(() => route.fullPath, refreshOrganizeCount);
 watch(() => route.meta?.title, (title) => { document.title = `${t(title || 'FinançasApp')} · ${t('Finanças Pessoais')}`; }, { immediate: true });
 </script>
 
@@ -126,7 +128,7 @@ watch(() => route.meta?.title, (title) => { document.title = `${t(title || 'Fina
     </header>
 
     <!-- Sidebar em ecrãs grandes -->
-    <AppSidebar :quarantine-count="quarantineCount" @quick-add="openQuickAdd" />
+    <AppSidebar :organize-count="organizeCount" @quick-add="openQuickAdd" />
 
     <!-- Conteúdo principal -->
     <main id="conteudo" tabindex="-1" class="min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 lg:p-8 lg:pb-8">
@@ -146,7 +148,7 @@ watch(() => route.meta?.title, (title) => { document.title = `${t(title || 'Fina
 
     <AccessibilityPanel />
     <!-- Barra inferior em ecrãs pequenos -->
-    <MobileBottomNav :quarantine-count="quarantineCount" />
+    <MobileBottomNav :organize-count="organizeCount" />
 
     <!-- Modal rápido do botão '+' -->
     <TransactionFormModal

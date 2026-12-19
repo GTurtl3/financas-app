@@ -3,6 +3,7 @@ import { getDatabase } from '../db/database.js';
 import * as accountRepo from '../repositories/accountRepository.js';
 import * as transactionRepo from '../repositories/transactionRepository.js';
 import * as quarantineRepo from '../repositories/quarantineRepository.js';
+import * as statsRepo from '../repositories/statsRepository.js';
 import { matchRuleForMovement } from './ruleService.js';
 import * as tagRepo from '../repositories/tagRepository.js';
 import { autoOrganize } from './automationService.js';
@@ -378,7 +379,11 @@ export function listQuarantine(filters = {}) {
 }
 
 export function getQuarantineCount() {
-  return { pending: quarantineRepo.countPending() };
+  const pending = quarantineRepo.countPending();
+  const uncategorized = statsRepo.countUncategorizedTransactions();
+  // Badge "Organizar": tudo o que espera revisão — quarentena + sem categoria.
+  // Aplicar sugestões categoriza movimentos, logo tem de fazer o badge descer.
+  return { pending, uncategorized, organize_pending: pending + uncategorized };
 }
 
 export function resolveQuarantineItem(id, action, overrides = {}) {
