@@ -5,7 +5,14 @@ const { t } = useI18n();
 import { computed, onMounted, ref, watch } from 'vue';
 import { importService } from '../../services/importService.js';
 import { formatSignedCents } from '../../utils/formatters.js';
-import { UPLOAD_QUEUE_LIMITS, dedupeUploadFiles, processUploadQueue } from '../../utils/uploadQueue.js';
+import {
+  UPLOAD_QUEUE_LIMITS,
+  dedupeUploadFiles,
+  failedFilesCsv,
+  normalizeUploadFileResults,
+  processUploadQueue,
+  uploadSummaryTone
+} from '../../utils/uploadQueue.js';
 
 // Props & Emits
 const props = defineProps({
@@ -13,7 +20,7 @@ const props = defineProps({
   uploading: { type: Boolean, default: false },
   lastSummary: { type: Object, default: null }
 });
-const emit = defineEmits(['upload']);
+const emit = defineEmits(['upload', 'clear-summary']);
 
 // Variables
 const MAX_FILE_SIZE_BYTES = UPLOAD_QUEUE_LIMITS.maxFileBytes;
@@ -30,7 +37,11 @@ const saveProfileName = ref('');
 const mapping = ref({});
 const fileInput = ref(null);
 const queueProgress = ref(null);
-const failedResults = ref([]);
+const fileResults = ref([]);
+const lastOperation = ref('');
+const previewValidFiles = ref(null);
+const previewFailedFiles = ref([]);
+const retryFiles = ref(null);
 const importing = ref(false);
 const mappingFields = [
   { key: 'date', label: 'Coluna da data' },
@@ -44,16 +55,34 @@ const mappingFields = [
 // Computed
 const importableAccounts = computed(() => props.accounts.filter((account) => account.is_active !== 0));
 const busy = computed(() => props.uploading || importing.value || previewing.value);
-const canUpload = computed(() => Boolean(selectedFiles.value.length && (selectedAccountId.value || createDetected.value)) && !busy.value);
+const filesToImport = computed(() => previewValidFiles.value ?? retryFiles.value ?? selectedFiles.value);
+const canUpload = computed(() => Boolean(filesToImport.value.length && (selectedAccountId.value || createDetected.value)) && !busy.value);
 const selectedBytes = computed(() => selectedFiles.value.reduce((total, file) => total + file.size, 0));
 const progressPercent = computed(() => queueProgress.value?.total ? Math.round((queueProgress.value.completed / queueProgress.value.total) * 100) : 0);
+const failedResults = computed(() => fileResults.value.filter((result) => !result.ok));
+const summaryTone = computed(() => uploadSummaryTone(props.lastSummary));
+const importButtonLabel = computed(() => {
+  if (importing.value) return t('A importar…');
+  if (lastOperation.value === 'import' && failedResults.value.length) return t('Tentar novamente os falhados');
+  if (lastOperation.value === 'preview' && failedResults.value.length) {
+    return `${t('Importar válidos')} (${filesToImport.value.length})`;
+  }
+  return t('Importar');
+});
 
 // Helper Methods
-function setFiles(fileList) {
-  localError.value = '';
+function resetPreviewState() {
   preview.value = null;
   batchPreview.value = null;
-  failedResults.value = [];
+  previewValidFiles.value = null;
+  previewFailedFiles.value = [];
+  retryFiles.value = null;
+}
+function setFiles(fileList) {
+  localError.value = '';
+  resetPreviewState();
+  lastOperation.value = '';
+  emit('clear-summary');
   const files = dedupeUploadFiles([...selectedFiles.value, ...(fileList || [])]);
   if (files.length > UPLOAD_QUEUE_LIMITS.maxSelectedFiles) {
     localError.value = t('Podes selecionar no máximo {0} ficheiros de cada vez.', [UPLOAD_QUEUE_LIMITS.maxSelectedFiles]);
@@ -76,11 +105,21 @@ function onFileChange(event) {
 function onDrop(event) { setFiles(event.dataTransfer?.files); }
 function clearSelection() {
   selectedFiles.value = [];
-  preview.value = null;
-  batchPreview.value = null;
-  failedResults.value = [];
+  resetPreviewState();
+  fileResults.value = [];
+  lastOperation.value = '';
   queueProgress.value = null;
+  emit('clear-summary');
   if (fileInput.value) fileInput.value.value = '';
+}
+function exportFailedFiles() {
+  const blob = new Blob([failedFilesCsv(fileResults.value)], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'ficheiros-falhados.csv';
+  link.click();
+  URL.revokeObjectURL(url);
 }
 function updateProgress(state) { queueProgress.value = state; }
 
@@ -88,12 +127,28 @@ async function runPreview(withMapping = false) {
   if (!selectedFiles.value.length) return;
   previewing.value = true;
   localError.value = '';
+  emit('clear-summary');
+  retryFiles.value = null;
   try {
     const options = withMapping ? { mapping: mapping.value } : { profileId: selectedProfileId.value || null };
     if (selectedFiles.value.length === 1) {
-      preview.value = await importService.previewStatement(selectedFiles.value[0], options);
-      mapping.value = { ...(preview.value.mapping || {}) };
-      batchPreview.value = null;
+      try {
+        preview.value = await importService.previewStatement(selectedFiles.value[0], options);
+        mapping.value = { ...(preview.value.mapping || {}) };
+        batchPreview.value = null;
+        previewValidFiles.value = [...selectedFiles.value];
+        previewFailedFiles.value = [];
+        fileResults.value = normalizeUploadFileResults([
+          { filename: selectedFiles.value[0].name, ok: true, preview: preview.value }
+        ], 'preview');
+      } catch (error) {
+        preview.value = null;
+        previewValidFiles.value = [];
+        previewFailedFiles.value = [...selectedFiles.value];
+        fileResults.value = normalizeUploadFileResults([
+          { filename: selectedFiles.value[0].name, ok: false, error: error.message }
+        ], 'preview');
+      }
     } else {
       const queued = await processUploadQueue(
         selectedFiles.value,
@@ -101,9 +156,12 @@ async function runPreview(withMapping = false) {
         { onProgress: updateProgress }
       );
       batchPreview.value = queued.summary;
-      failedResults.value = queued.failures;
+      previewValidFiles.value = queued.completedFiles;
+      previewFailedFiles.value = queued.failedFiles;
+      fileResults.value = normalizeUploadFileResults(queued.results, 'preview');
       preview.value = null;
     }
+    lastOperation.value = 'preview';
   } catch (error) {
     localError.value = error.message;
   } finally {
@@ -115,8 +173,10 @@ async function submitUpload() {
   if (!canUpload.value) return;
   importing.value = true;
   localError.value = '';
-  failedResults.value = [];
-  const files = [...selectedFiles.value];
+  emit('clear-summary');
+  const files = [...filesToImport.value];
+  const retainedPreviewFailures = selectedFiles.value.filter((file) => !files.includes(file));
+  const retainedPreviewResults = fileResults.value.filter((result) => !result.ok && result.phase === 'preview' && retainedPreviewFailures.some((file) => file.name === result.filename));
   const options = {
     mapping: preview.value ? mapping.value : null,
     profileId: selectedProfileId.value || null,
@@ -133,6 +193,7 @@ async function submitUpload() {
           completedFiles: files,
           failedFiles: [],
           failures: [],
+          results: [{ filename: files[0].name, ok: true, summary }],
           summary: { ...summary, total_files: 1, ok_files: 1, failed_files: 0 }
         };
       } catch (error) {
@@ -140,6 +201,7 @@ async function submitUpload() {
           completedFiles: [],
           failedFiles: files,
           failures: [{ filename: files[0].name, ok: false, error: error.message }],
+          results: [{ filename: files[0].name, ok: false, error: error.message }],
           summary: { total_files: 1, ok_files: 0, failed_files: 1, importedCount: 0, quarantinedCount: 0, skippedAlreadyInQuarantine: 0, ignoredLinesInFile: 0, totalParsed: 0 }
         };
       }
@@ -155,10 +217,21 @@ async function submitUpload() {
         { onProgress: updateProgress }
       );
     }
-    selectedFiles.value = queued.failedFiles;
-    failedResults.value = queued.failures;
-    preview.value = null;
-    batchPreview.value = null;
+    selectedFiles.value = dedupeUploadFiles([...queued.failedFiles, ...retainedPreviewFailures]);
+    fileResults.value = [
+      ...normalizeUploadFileResults(queued.results, 'import'),
+      ...retainedPreviewResults
+    ];
+    lastOperation.value = 'import';
+    retryFiles.value = queued.failedFiles;
+    queued.summary = {
+      ...queued.summary,
+      total_files: (queued.summary.total_files || files.length) + retainedPreviewFailures.length,
+      failed_files: (queued.summary.failed_files || 0) + retainedPreviewFailures.length
+    };
+    const nextRetryFiles = retryFiles.value;
+    resetPreviewState();
+    retryFiles.value = nextRetryFiles;
     if (fileInput.value) fileInput.value.value = '';
     emit('upload', queued.summary);
   } catch (error) {
@@ -214,11 +287,11 @@ onMounted(async () => {
         {{ previewing ? t('A analisar…') : t('Pré-visualizar') }}
       </button>
       <button type="button" class="min-h-10 rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink hover:bg-inkbtn-hover disabled:cursor-not-allowed" :disabled="!canUpload" @click="submitUpload">
-        {{ importing ? t('A importar…') : (failedResults.length ? t('Tentar novamente os falhados') : t('Importar')) }}
+        {{ importButtonLabel }}
       </button>
     </div>
 
-    <div v-if="selectedFiles.length" class="flex flex-wrap items-center gap-2">
+    <div v-if="selectedFiles.length || fileResults.length" class="flex flex-wrap items-center gap-2">
       <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink-2" :disabled="busy" @click="clearSelection">{{ t('Limpar seleção') }}</button>
       <span class="text-xs text-muted">{{ t('Os concluídos saem da seleção; os falhados ficam para nova tentativa.') }}</span>
     </div>
@@ -235,10 +308,34 @@ onMounted(async () => {
       </p>
     </section>
 
-    <section v-if="failedResults.length" class="rounded-lg border border-negative-line bg-negative-soft p-4 space-y-2" role="alert">
-      <h3 class="text-sm font-semibold text-negative">{{ failedResults.length }} {{ t('ficheiro(s) falharam e ficaram selecionados') }}</h3>
-      <ul class="max-h-48 overflow-auto text-sm text-negative space-y-1">
-        <li v-for="failure in failedResults" :key="failure.filename">{{ failure.filename }} — {{ failure.error }}</li>
+    <section v-if="fileResults.length" class="rounded-lg border border-line bg-surface-2 p-4 space-y-3" aria-labelledby="file-results-title">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="file-results-title" class="text-sm font-semibold text-ink">
+          {{ t('Resultado por ficheiro') }}: {{ fileResults.filter((result) => result.ok).length }} {{ t('concluídos') }} · {{ failedResults.length }} {{ t('falhados') }}
+        </h3>
+        <button v-if="failedResults.length" type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink-2" @click="exportFailedFiles">
+          {{ t('Exportar falhados (CSV)') }}
+        </button>
+      </div>
+      <p v-if="failedResults.length" class="text-sm text-negative" role="alert">
+        {{ failedResults.length }} {{ t('ficheiro(s) falharam e ficaram selecionados') }}
+      </p>
+      <ul class="max-h-72 overflow-auto text-sm space-y-2">
+        <li v-for="(result, index) in fileResults" :key="`${result.phase}-${result.filename}-${index}`" class="rounded-lg border border-line bg-surface p-3">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <strong class="break-all text-ink">{{ result.filename }}</strong>
+            <span :class="result.ok ? 'text-positive-strong' : 'text-negative'">
+              {{ result.ok ? t('Concluído') : t('Falhou') }} · {{ result.phase === 'preview' ? t('Pré-visualização') : t('Importação') }}
+            </span>
+          </div>
+          <p v-if="!result.ok" class="mt-1 text-negative">{{ result.error }}</p>
+          <p v-else-if="result.phase === 'preview'" class="mt-1 text-ink-2">{{ result.movements }} {{ t('movimentos') }}</p>
+          <p v-else class="mt-1 text-ink-2">
+            {{ result.importedCount }} {{ t('importados,') }} {{ result.quarantinedCount }} {{ t('em quarentena,') }}
+            {{ result.skippedAlreadyInQuarantine }} {{ t('já conhecidos,') }} {{ result.ignoredLinesInFile }}
+            {{ t('linhas ignoradas (') }}{{ result.totalParsed }} {{ t('movimentos lidos).') }}
+          </p>
+        </li>
       </ul>
     </section>
 
@@ -301,8 +398,21 @@ onMounted(async () => {
       </div>
     </section>
 
-    <div v-if="lastSummary" class="rounded-lg bg-positive-soft border border-positive-line p-3 text-sm text-positive-strong" role="status">
-{{ t('Importação concluída:') }} {{ lastSummary.importedCount }} {{ t('importados,') }} {{ lastSummary.quarantinedCount }} {{ t('em quarentena,') }} {{ lastSummary.skippedAlreadyInQuarantine }} {{ t('já conhecidos,') }} {{ lastSummary.ignoredLinesInFile }} {{ t('linhas ignoradas (') }}{{ lastSummary.totalParsed }} {{ t('movimentos lidos).') }} <p v-if="lastSummary.balance_check" class="mt-1">
+    <div
+      v-if="lastSummary"
+      class="rounded-lg border p-3 text-sm"
+      :class="summaryTone === 'error'
+        ? 'bg-negative-soft border-negative-line text-negative'
+        : summaryTone === 'warning'
+          ? 'bg-warning-soft border-warning-line text-warning-ink'
+          : 'bg-positive-soft border-positive-line text-positive-strong'"
+      :role="summaryTone === 'error' ? 'alert' : 'status'"
+    >
+      <strong v-if="summaryTone === 'error'">{{ t('Nenhum ficheiro foi importado.') }}</strong>
+      <strong v-else-if="summaryTone === 'warning'">{{ t('Importação parcial: alguns ficheiros falharam.') }}</strong>
+      <span v-else>{{ t('Importação concluída:') }}</span>
+      {{ lastSummary.importedCount }} {{ t('importados,') }} {{ lastSummary.quarantinedCount }} {{ t('em quarentena,') }} {{ lastSummary.skippedAlreadyInQuarantine }} {{ t('já conhecidos,') }} {{ lastSummary.ignoredLinesInFile }} {{ t('linhas ignoradas (') }}{{ lastSummary.totalParsed }} {{ t('movimentos lidos).') }}
+      <p v-if="lastSummary.balance_check" class="mt-1">
         <template v-if="lastSummary.balance_check.matches">{{ t('Saldo do extrato confere com o saldo da conta.') }}</template>
         <template v-else>
 {{ t('Atenção: saldo do extrato difere do saldo da conta em') }} {{ (lastSummary.balance_check.difference / 100).toFixed(2) }} {{ t('€ (pode faltar histórico ou saldo inicial).') }} </template>
