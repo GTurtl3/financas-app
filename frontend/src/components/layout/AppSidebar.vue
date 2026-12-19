@@ -8,7 +8,7 @@ import { navItems } from './navItems.js';
 import LanguageSwitcher from './LanguageSwitcher.vue';
 
 // --- Public API ---
-defineProps({ quarantineCount: { type: Number, default: 0 } });
+defineProps({ organizeCount: { type: Number, default: 0 } });
 const emit = defineEmits(['quick-add']);
 
 // --- Variables ---
@@ -48,10 +48,10 @@ function isActive(path) {
         <component :is="item.icon" class="h-5 w-5 shrink-0" aria-hidden="true" />
         <span class="flex-1">{{ t(item.label) }}</span>
         <span
-          v-if="item.showQuarantineBadge && quarantineCount > 0"
+          v-if="item.showOrganizeBadge && organizeCount > 0"
           class="rounded-full bg-warning-solid px-2 py-0.5 text-xs font-semibold text-warning-solid-ink"
-          :aria-label="t('{0} movimentos em quarentena', [quarantineCount])"
-        >{{ quarantineCount }}</span>
+          :aria-label="t('{0} movimentos por organizar (quarentena ou sem categoria)', [organizeCount])"
+        >{{ organizeCount }}</span>
       </RouterLink>
     </nav>
 

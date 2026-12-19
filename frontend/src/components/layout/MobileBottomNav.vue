@@ -6,7 +6,7 @@ import { RouterLink, useRoute } from 'vue-router';
 import { navItems } from './navItems.js';
 
 // --- Public API ---
-defineProps({ quarantineCount: { type: Number, default: 0 } });
+defineProps({ organizeCount: { type: Number, default: 0 } });
 
 // --- Variables ---
 const route = useRoute();
@@ -36,10 +36,10 @@ function isActive(path) {
         <component :is="item.icon" class="h-5 w-5" aria-hidden="true" />
         <span>{{ t(item.label) }}</span>
         <span
-          v-if="item.showQuarantineBadge && quarantineCount > 0"
+          v-if="item.showOrganizeBadge && organizeCount > 0"
           class="absolute right-2 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-warning-solid px-1 text-xs font-bold text-warning-solid-ink"
-          :aria-label="t('{0} movimentos em quarentena', [quarantineCount])"
-        >{{ quarantineCount }}</span>
+          :aria-label="t('{0} movimentos por organizar (quarentena ou sem categoria)', [organizeCount])"
+        >{{ organizeCount }}</span>
       </RouterLink>
     </div>
   </nav>

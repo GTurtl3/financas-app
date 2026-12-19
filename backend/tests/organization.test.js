@@ -128,3 +128,29 @@ test('mais de 200 sugestões: total e próximo lote sem repetir aplicadas', () =
   assert.equal(result.afterTotal, 5);
   assert.equal(result.repeated, 0);
 });
+
+test('badge Organizar = quarentena + sem categoria; desce ao aplicar, sobe ao desfazer', () => {
+  const result = runScenario(`
+    import { initDatabase } from './src/db/database.js';
+    import { getOrganizationSuggestions, applyOrganizationSuggestions, undoOrganizationBatch } from './src/services/organizationService.js';
+    import { getQuarantineCount } from './src/services/importService.js';
+    const db = initDatabase();
+    const account = db.prepare("INSERT INTO accounts (name, type) VALUES ('Conta Sintética', 'BANK')").run().lastInsertRowid;
+    db.prepare("INSERT INTO import_quarantine (account_id, date, amount, description, external_hash, reason) VALUES (?, '2026-01-01', -100, 'DUP', 'h1', 'EXACT_HASH')").run(account);
+    db.prepare("INSERT INTO transactions (account_id, date, amount, description, type) VALUES (?, '2026-01-01', -1000, 'CONTINENTE EXEMPLO', 'EXPENSE')").run(account);
+    const before = getQuarantineCount();
+    const applied = applyOrganizationSuggestions({ items: getOrganizationSuggestions().suggestions, learn: false });
+    const afterApply = getQuarantineCount();
+    undoOrganizationBatch(applied.batch_id);
+    const afterUndo = getQuarantineCount();
+    console.log(JSON.stringify({ before, afterApply, afterUndo }));
+  `);
+  assert.deepEqual(result.before, { pending: 1, uncategorized: 1, organize_pending: 2 });
+  assert.deepEqual(result.afterApply, { pending: 1, uncategorized: 0, organize_pending: 1 });
+  assert.deepEqual(result.afterUndo, { pending: 1, uncategorized: 1, organize_pending: 2 });
+  const api = fs.readFileSync(path.join(rootDir, 'frontend/src/services/apiClient.js'), 'utf-8');
+  const layout = fs.readFileSync(path.join(rootDir, 'frontend/src/components/layout/AppLayout.vue'), 'utf-8');
+  assert.match(api, /organize-updated/);
+  assert.match(layout, /organize_pending/);
+  assert.match(layout, /addEventListener\('organize-updated'/);
+});
