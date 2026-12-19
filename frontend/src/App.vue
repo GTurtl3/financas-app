@@ -1,6 +1,6 @@
 <script setup>
 // Imports
-import { onMounted, ref } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
 import { RouterView } from 'vue-router';
 import AppLayout from './components/layout/AppLayout.vue';
 import LanguageSwitcher from './components/layout/LanguageSwitcher.vue';
@@ -20,6 +20,7 @@ const vaultLocked = ref(false);
 const vaultPassphrase = ref('');
 const vaultRecoveryKey = ref('');
 const errorMessage = ref('');
+const unlocking = ref(false);
 
 // Helper Methods
 async function checkStatus() {
@@ -29,7 +30,9 @@ async function checkStatus() {
     locked.value = status.locked;
     vaultLocked.value = Boolean(status.vault?.locked);
   } catch {
-    authenticated.value = false;
+    // Erro transitório na verificação periódica não deita abaixo uma
+    // sessão já mostrada; só o arranque assume não autenticado.
+    if (!ready.value) authenticated.value = false;
   } finally {
     ready.value = true;
   }
@@ -58,16 +61,44 @@ async function handleVaultUnlock() {
   } catch (error) { errorMessage.value = error.message; }
 }
 async function handleUnlock() {
+  if (!pin.value || unlocking.value) return;
   errorMessage.value = '';
+  unlocking.value = true;
   try {
     await authService.unlock(pin.value);
     pin.value = '';
     await checkStatus();
-  } catch (error) { errorMessage.value = error.message; }
+  } catch (error) {
+    pin.value = '';
+    errorMessage.value = error.message;
+  } finally {
+    unlocking.value = false;
+  }
+}
+
+function onSessionLocked() {
+  locked.value = true;
+}
+function onVisible() {
+  if (!document.hidden) checkStatus();
 }
 
 // Lifecycle
-onMounted(checkStatus);
+// Verificação periódica: o auto-lock por inatividade tem de mostrar o
+// ecrã do PIN mesmo sem cliques. O /auth/status não conta como
+// atividade no servidor, por isso isto não mantém a sessão viva.
+let statusTimer = null;
+onMounted(() => {
+  checkStatus();
+  statusTimer = setInterval(checkStatus, 30 * 1000);
+  window.addEventListener('financas:session-locked', onSessionLocked);
+  document.addEventListener('visibilitychange', onVisible);
+});
+onUnmounted(() => {
+  clearInterval(statusTimer);
+  window.removeEventListener('financas:session-locked', onSessionLocked);
+  document.removeEventListener('visibilitychange', onVisible);
+});
 </script>
 
 <template>
@@ -92,13 +123,15 @@ onMounted(checkStatus);
         {{ t('Desbloquear Cofre') }}
       </button>
     </form>
+    <!-- Ecrã dedicado: sem navegação nem dados, só o PIN. -->
     <form v-else-if="locked" class="space-y-3" @submit.prevent="handleUnlock">
       <p class="text-sm text-muted">{{ t('Sessão bloqueada. Introduz o PIN.') }}</p>
       <label class="block text-sm font-medium text-ink" for="unlock-pin">{{ t('PIN') }}</label>
       <input id="unlock-pin" v-model="pin" type="password" inputmode="numeric" autocomplete="current-password"
+        autofocus :disabled="unlocking" @input="errorMessage = ''"
         class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-ink" />
-      <button type="submit" class="min-h-[44px] w-full rounded-lg bg-inkbtn px-5 py-2.5 font-semibold text-inkbtn-ink">
-        {{ t('Desbloquear') }}
+      <button type="submit" :disabled="!pin || unlocking" class="min-h-[44px] w-full rounded-lg bg-inkbtn px-5 py-2.5 font-semibold text-inkbtn-ink">
+        {{ unlocking ? t('A desbloquear…') : t('Desbloquear') }}
       </button>
     </form>
     <form v-else class="space-y-3" @submit.prevent="handlePair">

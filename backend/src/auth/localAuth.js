@@ -11,6 +11,16 @@ const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 // Janela de reautenticação (step-up): operações sensíveis exigem prova
 // recente de presença — bootstrap/pairing/unlock/PIN nos últimos 5 min.
 export const REAUTH_WINDOW_MS = 5 * 60 * 1000;
+// PIN tem pouca entropia (4-8 dígitos): scrypt forte torna o brute-force
+// offline caro se auth-settings.json vazar. Parâmetros guardados junto
+// do hash; hashes antigos (defaults Node) são atualizados no 1.º uso.
+const PIN_SCRYPT = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+function hashPin(pin, salt, params) {
+  // params undefined = hash antigo com os defaults do Node.
+  return params
+    ? crypto.scryptSync(String(pin), salt, 32, params)
+    : crypto.scryptSync(String(pin), salt, 32);
+}
 
 // --- Helpers ---
 function restrict(filePath, mode) {
@@ -169,7 +179,7 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
     const session = sessionFromRequest(req);
     if (!session) return res.status(401).json({ error: 'Sessão necessária. Abre a app pelo launcher ou emparelha este dispositivo.' });
     maybeAutoLock(session);
-    if (session.locked) return res.status(423).json({ error: 'Sessão bloqueada. Introduz o PIN.' });
+    if (session.locked) return res.status(423).json({ error: 'Sessão bloqueada. Introduz o PIN.', code: 'SESSION_LOCKED' });
     session.lastSeenAt = now();
     req.session = session;
     return next();
@@ -177,6 +187,31 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
 
   function pinSet() {
     return Boolean(loadSettings().pinHash);
+  }
+  function verifyPinValue(pin) {
+    const settings = loadSettings();
+    if (!settings.pinHash || !settings.pinSalt) return false;
+    const stored = settings.pinScrypt;
+    const params = stored && Number(stored.N) > 0
+      ? { N: Number(stored.N), r: Number(stored.r) || 8, p: Number(stored.p) || 1, maxmem: 64 * 1024 * 1024 }
+      : undefined; // hash antigo: defaults do Node
+    let hash;
+    try {
+      hash = hashPin(pin || '', Buffer.from(settings.pinSalt, 'base64'), params);
+    } catch {
+      return false;
+    }
+    if (!safeEqual(hash.toString('base64'), settings.pinHash)) return false;
+    if (!stored) {
+      const salt = crypto.randomBytes(16);
+      saveSettings({
+        ...settings,
+        pinSalt: salt.toString('base64'),
+        pinHash: hashPin(pin, salt, PIN_SCRYPT).toString('base64'),
+        pinScrypt: { N: PIN_SCRYPT.N, r: PIN_SCRYPT.r, p: PIN_SCRYPT.p }
+      });
+    }
+    return true;
   }
   function markReauthenticated(session) {
     if (!session) return null;
@@ -250,14 +285,16 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
     // como o unlock — é a mesma prova de presença).
     reauthenticate(session, pin) {
       if (!pinSet()) return { ok: false, code: 'PIN_NOT_SET' };
-      const settings = loadSettings();
-      const hash = crypto.scryptSync(String(pin || ''), Buffer.from(settings.pinSalt, 'base64'), 32);
-      if (!safeEqual(hash.toString('base64'), settings.pinHash)) return { ok: false, code: 'PIN_INVALID' };
+      if (!verifyPinValue(pin)) return { ok: false, code: 'PIN_INVALID' };
       session.locked = false;
       const until = markReauthenticated(session);
       return { ok: true, reauthenticated_until: new Date(until).toISOString(), valid_for_seconds: REAUTH_WINDOW_MS / 1000 };
     },
     sessionFromRequest,
+    // O /auth/status chama isto para o ecrã de bloqueio aparecer mesmo
+    // sem outro pedido à API; não atualiza lastSeenAt, por isso a
+    // verificação periódica do frontend não mantém a sessão viva.
+    maybeAutoLock,
     setSessionCookie,
     clearSessionCookie,
     bootstrapCode: () => createBootstrapCode(instanceSecret, now()),
@@ -305,22 +342,30 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
     },
     pinSet,
     setPin(pin, autoLockMinutes) {
-      if (!/^\d{4,8}$/.test(String(pin || ''))) throw new Error('O PIN deve ter 4 a 8 dígitos.');
+      const minutes = Math.min(1440, Math.max(0, Number(autoLockMinutes) || 0));
+      // PIN vazio com PIN já definido = mudar só o tempo de bloqueio,
+      // mantendo o PIN atual. Sem PIN definido, continua obrigatório.
+      if (!String(pin || '')) {
+        const settings = loadSettings();
+        if (!settings.pinHash) throw new Error('O PIN deve ter 4 a 8 dígitos.');
+        saveSettings({ ...settings, autoLockMinutes: minutes });
+        return;
+      }
+      if (!/^\d{4,8}$/.test(String(pin))) throw new Error('O PIN deve ter 4 a 8 dígitos.');
       const salt = crypto.randomBytes(16);
-      const hash = crypto.scryptSync(String(pin), salt, 32);
       saveSettings({
         pinSalt: salt.toString('base64'),
-        pinHash: hash.toString('base64'),
-        autoLockMinutes: Math.min(1440, Math.max(0, Number(autoLockMinutes) || 0))
+        pinHash: hashPin(pin, salt, PIN_SCRYPT).toString('base64'),
+        pinScrypt: { N: PIN_SCRYPT.N, r: PIN_SCRYPT.r, p: PIN_SCRYPT.p },
+        autoLockMinutes: minutes
       });
     },
-    removePin() { saveSettings({}); },
-    verifyPin(pin) {
-      const settings = loadSettings();
-      if (!settings.pinHash) return false;
-      const hash = crypto.scryptSync(String(pin || ''), Buffer.from(settings.pinSalt, 'base64'), 32);
-      return safeEqual(hash.toString('base64'), settings.pinHash);
+    removePin() {
+      saveSettings({});
+      // Sem PIN, uma sessão bloqueada nunca conseguiria desbloquear.
+      for (const session of sessions.values()) session.locked = false;
     },
+    verifyPin: verifyPinValue,
     autoLockMinutes: () => Number(loadSettings().autoLockMinutes) || 0
   };
 }

@@ -17,8 +17,9 @@ export function createVaultRouter(auth) {
     if (!req.session) {
       return res.status(401).json({ error: 'Sessão necessária. Abre a app pelo launcher ou emparelha este dispositivo.' });
     }
+    auth.maybeAutoLock(req.session);
     if (req.session.locked) {
-      return res.status(423).json({ error: 'Sessão bloqueada. Introduz o PIN.' });
+      return res.status(423).json({ error: 'Sessão bloqueada. Introduz o PIN.', code: 'SESSION_LOCKED' });
     }
     return next();
   });

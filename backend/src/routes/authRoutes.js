@@ -19,6 +19,7 @@ export function createAuthRouter(auth) {
     if (!req.session) {
       return res.status(401).json({ error: 'Sessão necessária. Abre a app pelo launcher ou emparelha este dispositivo.' });
     }
+    auth.maybeAutoLock(req.session);
     if (req.session.locked) {
       return res.status(423).json({ error: 'Sessão bloqueada. Introduz o PIN.', code: 'SESSION_LOCKED' });
     }
@@ -29,15 +30,17 @@ export function createAuthRouter(auth) {
     const vault = getVaultStatus();
     if (auth.disabled) {
       return res.json({
-        authenticated: true, locked: false, pin_set: false, auth_disabled: true, vault,
-        reauthenticated_until: null
+        authenticated: true, locked: false, pin_set: false, auto_lock_minutes: 0,
+        auth_disabled: true, vault, reauthenticated_until: null
       });
     }
     const session = auth.sessionFromRequest(req);
+    if (session) auth.maybeAutoLock(session);
     return res.json({
       authenticated: Boolean(session),
       locked: Boolean(session?.locked),
       pin_set: auth.pinSet(),
+      auto_lock_minutes: auth.autoLockMinutes(),
       reauthenticated_until: auth.reauthenticatedUntil(session),
       vault
     });
