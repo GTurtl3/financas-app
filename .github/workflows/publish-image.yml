@@ -1,4 +1,11 @@
-# Mover para .github/workflows/publish-image.yml (substituir). Repo e imagem sao publicos.
+# Publicação GHCR com gate: testes/build ANTES de qualquer push; a imagem é
+# empurrada só por digest (sem tags), atestada e assinada (Cosign keyless) e
+# só depois promovida para sha-*/semver/latest via imagetools. Se attestation
+# ou assinatura falharem, nenhuma tag (incl. latest) aponta para a imagem nova.
+#
+# Cópia idêntica em packaging/security/publish-image.yml: se a integração não
+# conseguir fazer push de .github/workflows/ (falta de scope "workflow"),
+# mover manualmente essa cópia para .github/workflows/publish-image.yml.
 name: Publicar imagem (GHCR)
 
 on:
@@ -7,19 +14,53 @@ on:
     tags: ["v*.*.*"]
   workflow_dispatch:
 
+# Permissões mínimas por job (verify nem sequer escreve pacotes).
 permissions:
   contents: read
-  packages: write
-  id-token: write
-  attestations: write
 
 concurrency:
   group: publish-image-${{ github.ref }}
-  cancel-in-progress: true
+  # Não cancelar a meio: cancelar entre push por digest e promoção de tags
+  # deixaria a publicação num estado parcial.
+  cancel-in-progress: false
 
 jobs:
-  publish:
+  verify:
+    name: Testes e build (gate)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Instalar backend e correr testes
+        working-directory: backend
+        run: |
+          npm ci
+          npm test
+      - name: Instalar frontend e compilar
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Empacotar bundle e correr scan de segredos/dados
+        run: node scripts/package-windows.mjs
+
+  publish:
+    name: Push por digest, atestar, assinar, promover tags
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
@@ -33,7 +74,8 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Tags e labels
+      # Tags calculadas mas ainda NÃO aplicadas: só na promoção final.
+      - name: Tags e labels (só cálculo)
         id: meta
         uses: docker/metadata-action@902fa8ec7d6ecbf8d84d538b9b233a880e428804 # v5.7.0
         with:
@@ -44,15 +86,18 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
 
-      - name: Build e push (multi-arch)
+      # Push apenas por digest, sem nenhuma tag: latest/sha/semver continuam
+      # a apontar para a imagem anterior até attestation + Cosign passarem.
+      - name: Build e push por digest (sem tags)
         id: build
         uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          outputs: type=image,name=ghcr.io/gturtl3/financas-app,push-by-digest=true,name-canonical=true,push=true
+          provenance: mode=max
+          sbom: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -64,5 +109,30 @@ jobs:
           push-to-registry: true
 
       - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3.9.1
-      - name: Assinar imagem (Cosign keyless)
+      - name: Assinar imagem por digest (Cosign keyless)
         run: cosign sign --yes ghcr.io/gturtl3/financas-app@${{ steps.build.outputs.digest }}
+
+      - name: Verificar assinatura antes de promover
+        run: |
+          cosign verify \
+            --certificate-identity-regexp "^https://github.com/${{ github.repository }}/.github/workflows/publish-image.yml@refs/.*" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            ghcr.io/gturtl3/financas-app@${{ steps.build.outputs.digest }}
+
+      # Só agora as tags (incl. latest) passam a apontar para este digest.
+      - name: Promover tags (sha/semver/latest) para o digest assinado
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -eu
+          args=""
+          for tag in $TAGS; do
+            args="$args -t $tag"
+          done
+          if [ -z "$args" ]; then
+            echo "Sem tags calculadas; nada a promover." >&2
+            exit 1
+          fi
+          # shellcheck disable=SC2086
+          docker buildx imagetools create $args "ghcr.io/gturtl3/financas-app@$DIGEST"
