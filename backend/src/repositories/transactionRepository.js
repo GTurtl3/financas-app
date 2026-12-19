@@ -16,7 +16,7 @@ function buildOrderByClause(sortBy, sortDir) {
     return 'ORDER BY t.date DESC, t.id DESC';
   }
   const direction = String(sortDir || '').toLowerCase() === 'asc' ? 'ASC' : 'DESC';
-  return `ORDER BY ${column} ${direction}, t.id DESC`;
+  return `ORDER BY ${column} ${direction}, t.id ${direction}`;
 }
 
 function buildFilterClause(filters) {

@@ -147,7 +147,7 @@ onMounted(async () => {
       <ul class="text-sm space-y-1">
         <li v-for="item in batchPreview.files" :key="item.filename" :class="item.ok ? 'text-ink-2' : 'text-negative'">
           {{ item.filename }} —
-          <template v-if="item.ok">{{ item.preview.totalMovements }} {{ t('movimentos') }}<span v-if="item.preview.detectedAccount"> · {{ item.preview.detectedAccount.suggested_name }}</span><span v-if="item.preview.balanceValidation"> · {{ item.preview.balanceValidation.ok ? t('saldo confere') : t('saldo não confere') }}</span></template>
+          <template v-if="item.ok">{{ item.preview.totalMovements }} {{ t('movimentos') }}<span v-if="item.preview.detectedAccount"> · {{ item.preview.detectedAccount.suggested_name }}</span><span v-if="item.preview.statementPeriod"> · {{ item.preview.statementPeriod.start }} → {{ item.preview.statementPeriod.end }}</span><span v-if="item.preview.balanceValidation"> · {{ item.preview.balanceValidation.ok ? t('saldo confere') : t('saldo não confere') }}</span></template>
           <template v-else>{{ item.error }}</template>
         </li>
       </ul>
@@ -158,6 +158,7 @@ onMounted(async () => {
 {{ t('Deteção:') }} {{ preview.format }}<span v-if="preview.encoding"> · {{ preview.encoding }}</span>
 {{ t('· confiança') }} {{ Math.round((preview.confidence || 0) * 100) }}% · {{ preview.totalMovements }} movimentos
       </h3>
+      <p v-if="preview.statementPeriod" class="text-sm font-medium text-ink" role="status">{{ t('Período do extrato:') }} {{ preview.statementPeriod.start }} → {{ preview.statementPeriod.end }}</p>
       <p v-if="preview.warning" class="text-sm text-warning-ink" role="status">{{ preview.warning }}</p>
       <p v-if="preview.detectedAccount" class="text-sm text-ink-2">{{ t('Conta detetada:') }} {{ preview.detectedAccount.suggested_name }} ({{ preview.detectedAccount.currency }})</p>
       <p v-if="preview.balanceValidation" class="text-sm" :class="preview.balanceValidation.ok ? 'text-positive-strong' : 'text-negative'" role="status">
