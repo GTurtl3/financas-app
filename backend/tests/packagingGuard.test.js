@@ -217,14 +217,13 @@ test('publish GHCR: gate antes do push, digest antes das tags', () => {
   const activeWorkflow = fs.readFileSync(
     path.join(repoRoot, '.github/workflows/publish-image.yml'), 'utf-8'
   );
-  // A integração pode não ter scope workflow: a cópia em packaging/security
-  // é a fonte validada e o dono move-a para .github/workflows. Depois do
-  // movimento, os dois ficheiros têm de ser idênticos.
-  const workflow = fs.readFileSync(
-    path.join(repoRoot, 'packaging/security/publish-image.yml'), 'utf-8'
-  );
-  assert.ok(activeWorkflow === workflow || workflow.includes('mover manualmente'),
-    'workflow ativo idêntico ou movimento manual documentado');
+  // A cópia em packaging/security só existe antes do movimento manual para
+  // .github/workflows; se existir, tem de ser idêntica ao workflow ativo.
+  const packagingCopy = path.join(repoRoot, 'packaging/security/publish-image.yml');
+  if (fs.existsSync(packagingCopy)) {
+    assert.equal(fs.readFileSync(packagingCopy, 'utf-8'), activeWorkflow);
+  }
+  const workflow = activeWorkflow;
 
   // Gate: verify com testes/build/scan e publish dependente dele.
   assert.match(workflow, /needs: verify/);
