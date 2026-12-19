@@ -1,11 +1,13 @@
 // Imports
 import { Router } from 'express';
 import { getVaultStatus } from '../services/vaultService.js';
+import { createRateLimiter } from '../middleware/rateLimit.js';
 
 // --- Public API ---
 export function createAuthRouter(auth) {
   const router = Router();
   const recentAuth = auth.requireRecentAuth();
+  const pinLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 20 });
   // O router monta antes do requireAuth geral (status/pair são entrada),
   // por isso os restantes endpoints exigem sessão aqui. API_TOKEN de
   // máquina não substitui a sessão neste router: emparelhar, revogar e
@@ -69,7 +71,7 @@ export function createAuthRouter(auth) {
     return res.json({ locked: true });
   });
 
-  router.post('/unlock', (req, res) => {
+  router.post('/unlock', pinLimiter, (req, res) => {
     const session = auth.sessionFromRequest(req);
     if (!session) return res.status(401).json({ error: 'Sessão necessária. Abre a app pelo launcher ou emparelha este dispositivo.' });
     if (!auth.verifyPin(req.body?.pin)) {
@@ -83,7 +85,7 @@ export function createAuthRouter(auth) {
 
   // Step-up: confirma o PIN e renova a janela de 5 min das operações
   // sensíveis, sem bloquear/desbloquear a sessão no processo.
-  router.post('/reauthenticate', (req, res) => {
+  router.post('/reauthenticate', pinLimiter, (req, res) => {
     if (auth.disabled) return res.json({ reauthenticated: true, auth_disabled: true });
     const session = auth.sessionFromRequest(req);
     if (!session) return res.status(401).json({ error: 'Sessão necessária. Abre a app pelo launcher ou emparelha este dispositivo.' });
