@@ -1,3 +1,4 @@
+import { undoAuditEntry } from '../services/auditService.js';
 // Imports
 import * as transactionService from '../services/transactionService.js';
 
@@ -96,4 +97,9 @@ export function remove(req, res, next) {
   } catch (error) {
     next(error);
   }
+}
+export function bulkUndo(req, res, next) {
+  try {
+    res.json(undoAuditEntry(Number(req.body.batch_id)));
+  } catch (error) { next(error); }
 }

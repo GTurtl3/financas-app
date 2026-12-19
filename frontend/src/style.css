@@ -175,6 +175,32 @@
     min-width: 2.75rem;
   }
 
+  /* Controlos legíveis nos dois temas, incluindo pesquisa e datas. */
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    background-color: rgb(var(--color-surface));
+    color: rgb(var(--color-ink));
+    border-color: rgb(var(--color-line-strong));
+  }
+  input[type='date'],
+  input[type='month'],
+  input[type='time'] {
+    color-scheme: inherit;
+  }
+  @media (prefers-color-scheme: dark) {
+    input[type='date']::-webkit-calendar-picker-indicator,
+    input[type='month']::-webkit-calendar-picker-indicator,
+    input[type='time']::-webkit-calendar-picker-indicator {
+      filter: invert(1);
+      opacity: 0.9;
+    }
+  }
+  option {
+    background-color: rgb(var(--color-surface));
+    color: rgb(var(--color-ink));
+  }
+
   button:disabled,
   input:disabled,
   select:disabled,
@@ -189,7 +215,7 @@
   }
 
   ::placeholder {
-    color: rgb(var(--color-faint));
+    color: rgb(var(--color-muted));
     opacity: 1;
   }
 

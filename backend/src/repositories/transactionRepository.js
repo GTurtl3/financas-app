@@ -98,6 +98,12 @@ export function findAll(filters = {}, { limit = 50, offset = 0, sortBy = 'date',
   return { items: hydratedItems, total: countRow.total };
 }
 
+export function findIdsByFilters(filters = {}) {
+  const db = getDatabase();
+  const { whereClause, params } = buildFilterClause(filters);
+  return db.prepare(`SELECT t.id FROM transactions t ${whereClause} ORDER BY t.id ASC`).all(...params).map((r) => r.id);
+}
+
 export function findById(id) {
   const db = getDatabase();
   const tx = db.prepare(`

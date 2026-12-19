@@ -1079,5 +1079,8 @@ export default {
   "Mostrar mais": "Mostrar mais",
   "Por página": "Por página",
   "Mais antigos primeiro": "Mais antigos primeiro",
+  "Selecionar todos os {0} filtrados": "Selecionar todos os {0} filtrados",
+  "Aplicar a {0} movimento(s) selecionado(s)?": "Aplicar a {0} movimento(s) selecionado(s)?",
+  "Selecionar página": "Selecionar página",
   "movimentos no total": "movimentos no total",
 };

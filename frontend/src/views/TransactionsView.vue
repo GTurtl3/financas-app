@@ -67,6 +67,9 @@ const filters = reactive({
 });
 
 const selectedIds = ref([]);
+const allFilteredSelected = ref(false);
+const excludedIds = ref([]);
+const lastBulkBatchId = ref(null);
 const ruleSuggestion = ref(null);
 const savingRule = ref(false);
 const autoLinking = ref(false);
@@ -81,8 +84,12 @@ const showLinkModal = ref(false);
 const linkingTx = ref(null);
 const showGroupsModal = ref(false);
 
+const selectedCount = computed(() => allFilteredSelected.value
+  ? Math.max(totalCount.value - excludedIds.value.length, 0)
+  : selectedIds.value.length);
+const isSelected = (id) => allFilteredSelected.value ? !excludedIds.value.includes(id) : selectedIds.value.includes(id);
 const allOnPageSelected = computed(() =>
-  transactions.value.length > 0 && transactions.value.every((t) => selectedIds.value.includes(t.id))
+  transactions.value.length > 0 && transactions.value.every((t) => isSelected(t.id))
 );
 
 // Helper Methods
@@ -121,15 +128,36 @@ function extractSuggestedKeyword(description) {
   return `${words[0]} ${words[1]}`.toUpperCase();
 }
 
+function clearSelection() {
+  selectedIds.value = [];
+  excludedIds.value = [];
+  allFilteredSelected.value = false;
+}
 function toggleSelectAll() {
-  if (allOnPageSelected.value) {
-    selectedIds.value = [];
+  const pageIds = transactions.value.map((t) => t.id);
+  if (allFilteredSelected.value) {
+    excludedIds.value = allOnPageSelected.value
+      ? [...new Set([...excludedIds.value, ...pageIds])]
+      : excludedIds.value.filter((id) => !pageIds.includes(id));
+  } else if (allOnPageSelected.value) {
+    selectedIds.value = selectedIds.value.filter((id) => !pageIds.includes(id));
   } else {
-    selectedIds.value = transactions.value.map((t) => t.id);
+    selectedIds.value = [...new Set([...selectedIds.value, ...pageIds])];
   }
+}
+function selectAllFiltered() {
+  allFilteredSelected.value = true;
+  excludedIds.value = [];
+  selectedIds.value = [];
 }
 
 function toggleRowSelection(txId) {
+  if (allFilteredSelected.value) {
+    excludedIds.value = excludedIds.value.includes(txId)
+      ? excludedIds.value.filter((id) => id !== txId)
+      : [...excludedIds.value, txId];
+    return;
+  }
   if (selectedIds.value.includes(txId)) {
     selectedIds.value = selectedIds.value.filter((id) => id !== txId);
   } else {
@@ -145,7 +173,7 @@ function toggleSort(column) {
     sortDir.value = column === 'description' ? 'asc' : 'desc';
   }
   pagination.offset = 0;
-  loadTransactions();
+  loadTransactions(true);
 }
 
 async function loadReferenceData() {
@@ -161,10 +189,10 @@ async function loadReferenceData() {
   tags.value = tagList;
 }
 
-async function loadTransactions() {
+async function loadTransactions(clear = false) {
   loading.value = true;
   errorMessage.value = '';
-  selectedIds.value = [];
+  if (clear) clearSelection();
   try {
     const res = await transactionService.getAll(buildApiFilters());
     transactions.value = res.items;
@@ -178,7 +206,7 @@ async function loadTransactions() {
 
 function applyFilters() {
   pagination.offset = 0;
-  loadTransactions();
+  loadTransactions(true);
 }
 
 function resetFilters() {
@@ -315,10 +343,31 @@ async function handleSaveQuickRule({ keyword, categoryId, categoryName }) {
   }
 }
 
+function bulkPayload(extra) {
+  if (!allFilteredSelected.value) return { ids: selectedIds.value, ...extra };
+  const { limit, offset, sortBy: _s, sortDir: _d, ...filtersOnly } = buildApiFilters();
+  return { all_filtered: true, filters: filtersOnly, excluded_ids: excludedIds.value, expected_count: selectedCount.value, ...extra };
+}
+function confirmBulk() {
+  return !allFilteredSelected.value || window.confirm(t('Aplicar a {0} movimento(s) selecionado(s)?', [selectedCount.value]));
+}
+async function undoBulk() {
+  if (!lastBulkBatchId.value) return;
+  try {
+    await transactionService.bulkUndo(lastBulkBatchId.value);
+    lastBulkBatchId.value = null;
+    clearSelection();
+    await loadTransactions();
+    showTemporaryFeedback(t('Lote desfeito.'));
+  } catch (error) { errorMessage.value = error.message; }
+}
 async function handleBulkCategory(categoryId) {
+  if (!confirmBulk()) return;
   errorMessage.value = '';
   try {
-    const res = await transactionService.bulkUpdate({ ids: selectedIds.value, category_id: categoryId });
+    const res = await transactionService.bulkUpdate(bulkPayload({ category_id: categoryId }));
+    lastBulkBatchId.value = res.batch_id;
+    clearSelection();
     await loadTransactions();
     showTemporaryFeedback(t('Categoria atualizada em {0} movimento(s).', [res.updatedCount]));
   } catch (error) {
@@ -327,9 +376,12 @@ async function handleBulkCategory(categoryId) {
 }
 
 async function handleBulkType(type) {
+  if (!confirmBulk()) return;
   errorMessage.value = '';
   try {
-    const res = await transactionService.bulkUpdate({ ids: selectedIds.value, type });
+    const res = await transactionService.bulkUpdate(bulkPayload({ type }));
+    lastBulkBatchId.value = res.batch_id;
+    clearSelection();
     await loadTransactions();
     showTemporaryFeedback(t('Tipo atualizado em {0} movimento(s).', [res.updatedCount]));
   } catch (error) {
@@ -338,9 +390,12 @@ async function handleBulkType(type) {
 }
 
 async function handleBulkTag(tagId) {
+  if (!confirmBulk()) return;
   errorMessage.value = '';
   try {
-    const res = await transactionService.bulkUpdate({ ids: selectedIds.value, add_tag_ids: [tagId] });
+    const res = await transactionService.bulkUpdate(bulkPayload({ add_tag_ids: [tagId] }));
+    lastBulkBatchId.value = res.batch_id;
+    clearSelection();
     await loadTransactions();
     showTemporaryFeedback(t('Tag adicionada a {0} movimento(s).', [res.updatedCount]));
   } catch (error) {
@@ -474,6 +529,7 @@ onMounted(async () => {
       </label>
       <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3" @click="sortBy='date'; sortDir='asc'; applyFilters()">{{ t('Mais antigos primeiro') }}</button>
       <span role="status">{{ totalCount }} {{ t('movimentos no total') }}</span>
+      <button v-if="totalCount > transactions.length && !allFilteredSelected" type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 font-medium text-ink" @click="selectAllFiltered">{{ t('Selecionar todos os {0} filtrados', [totalCount]) }}</button>
     </div>
 
     <RuleSuggestionBanner
@@ -484,17 +540,18 @@ onMounted(async () => {
     />
 
     <TransactionBulkBar
-      :selected-count="selectedIds.length"
+      :selected-count="selectedCount"
       :categories="categories"
       :tags="tags"
       @apply-category="handleBulkCategory"
       @apply-type="handleBulkType"
       @apply-tag="handleBulkTag"
-      @clear="selectedIds = []"
+      @clear="clearSelection"
     />
 
-    <div v-if="feedbackMessage" class="rounded-lg bg-positive-soft border border-positive-line p-3 text-sm text-positive-strong" role="status">
-      {{ feedbackMessage }}
+    <div v-if="feedbackMessage || lastBulkBatchId" class="flex flex-wrap items-center gap-3 rounded-lg bg-positive-soft border border-positive-line p-3 text-sm text-positive-strong" role="status">
+      <span>{{ feedbackMessage }}</span>
+      <button v-if="lastBulkBatchId" type="button" class="min-h-11 rounded-lg border border-positive-line bg-surface px-3 font-medium text-ink" @click="undoBulk">{{ t('Desfazer lote') }}</button>
     </div>
 
     <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative" role="alert">
@@ -511,7 +568,7 @@ onMounted(async () => {
         :key="tx.id"
         :tx="tx"
         :categories="categories"
-        :selected="selectedIds.includes(tx.id)"
+        :selected="isSelected(tx.id)"
         @toggle-select="toggleRowSelection"
         @change-category="handleQuickCategoryChange"
         @link="openLinkModal"
@@ -550,6 +607,7 @@ onMounted(async () => {
                   type="checkbox"
                   :checked="allOnPageSelected"
                   class="rounded border-line-strong"
+                  :aria-label="t('Selecionar página')"
                   @change="toggleSelectAll"
                 />
               </th>
@@ -594,7 +652,7 @@ onMounted(async () => {
               <td class="px-3 py-3">
                 <input
                   type="checkbox"
-                  :checked="selectedIds.includes(tx.id)"
+                  :checked="isSelected(tx.id)"
                   class="rounded border-line-strong"
                   @change="toggleRowSelection(tx.id)"
                 />

@@ -48,7 +48,7 @@ function parseQueryFilters(query) {
     type: query.type || null,
     startDate: query.startDate || null,
     endDate: query.endDate || null,
-    uncategorized: query.uncategorized === 'true',
+    uncategorized: query.uncategorized === 'true' || query.uncategorized === true,
     search: query.search ? query.search.trim() : null
   };
 }
@@ -294,65 +294,67 @@ export function updateTransaction(id, payload) {
 }
 
 export function bulkUpdateTransactions(payload) {
-  if (!Array.isArray(payload.ids) || payload.ids.length === 0) {
-    throw createHttpError(400, 'Indica uma lista não vazia de IDs em "ids".');
-  }
-  if (payload.ids.length > 500) {
-    throw createHttpError(400, 'O máximo permitido por operação em massa é de 500 movimentos.');
-  }
-
-  const uniqueIds = [...new Set(payload.ids.map((id) => requirePositiveInteger(Number(id), 'ids')))];
   const hasCategory = Object.hasOwn(payload, 'category_id');
   const hasType = Object.hasOwn(payload, 'type');
   const hasPersonId = Object.hasOwn(payload, 'person_id');
   const hasAddTags = Object.hasOwn(payload, 'add_tag_ids');
   const hasRemoveTags = Object.hasOwn(payload, 'remove_tag_ids');
-
   if (!hasCategory && !hasType && !hasPersonId && !hasAddTags && !hasRemoveTags) {
     throw createHttpError(400, 'Indica pelo menos um campo ou tag para atualizar.');
+  }
+
+  let uniqueIds;
+  if (payload.all_filtered === true) {
+    const expectedCount = requirePositiveInteger(Number(payload.expected_count), 'expected_count');
+    const excluded = new Set((payload.excluded_ids || []).map((id) => requirePositiveInteger(Number(id), 'excluded_ids')));
+    uniqueIds = transactionRepo.findIdsByFilters(parseQueryFilters(payload.filters || {}))
+      .filter((id) => !excluded.has(id));
+    if (uniqueIds.length !== expectedCount) {
+      throw createHttpError(409, 'A contagem filtrada mudou. Atualiza a lista e confirma novamente.');
+    }
+  } else {
+    if (!Array.isArray(payload.ids) || payload.ids.length === 0) {
+      throw createHttpError(400, 'Indica uma lista não vazia de IDs em "ids".');
+    }
+    uniqueIds = [...new Set(payload.ids.map((id) => requirePositiveInteger(Number(id), 'ids')))];
+  }
+  if (uniqueIds.length === 0 || uniqueIds.length > 10000) {
+    throw createHttpError(400, 'O máximo permitido por operação em massa é de 10000 movimentos.');
   }
 
   const fields = {};
   if (hasCategory) {
     const categoryId = parseOptionalId(payload.category_id, 'category_id');
-    if (categoryId !== null && !categoryRepo.findById(categoryId)) {
-      throw createHttpError(400, 'A categoria indicada não existe.');
-    }
+    if (categoryId !== null && !categoryRepo.findById(categoryId)) throw createHttpError(400, 'A categoria indicada não existe.');
     fields.category_id = categoryId;
   }
-
-  if (hasType) {
-    fields.type = requireEnum(payload.type, TRANSACTION_TYPES, 'type');
-  }
-
+  if (hasType) fields.type = requireEnum(payload.type, TRANSACTION_TYPES, 'type');
   if (hasPersonId) {
     const personId = parseOptionalId(payload.person_id, 'person_id');
-    if (personId !== null && !personRepo.findById(personId)) {
-      throw createHttpError(400, 'O perfil (Pessoa/Entidade) indicado não existe.');
-    }
+    if (personId !== null && !personRepo.findById(personId)) throw createHttpError(400, 'O perfil (Pessoa/Entidade) indicado não existe.');
     fields.person_id = personId;
   }
-
   const addTagIds = hasAddTags ? tagService.assertTagIdsExist(payload.add_tag_ids) : [];
   const removeTagIds = hasRemoveTags ? tagService.assertTagIdsExist(payload.remove_tag_ids) : [];
 
-  let updatedCount = 0;
-  if (Object.keys(fields).length > 0) {
-    updatedCount = transactionRepo.bulkUpdate(uniqueIds, fields).updatedCount;
-  }
-
-  const tagsAdded = addTagIds.length > 0
-    ? tagRepo.addTagsToTransactionsBulk(uniqueIds, addTagIds)
-    : 0;
-  const tagsRemoved = removeTagIds.length > 0
-    ? tagRepo.removeTagsFromTransactionsBulk(uniqueIds, removeTagIds)
-    : 0;
-
-  return {
-    updatedCount: updatedCount || (tagsAdded > 0 || tagsRemoved > 0 ? uniqueIds.length : 0),
-    tagsAdded,
-    tagsRemoved
-  };
+  const db = getDatabase();
+  return db.transaction(() => {
+    const snapshot = uniqueIds.map((id) => {
+      const tx = db.prepare('SELECT category_id, person_id, type FROM transactions WHERE id = ?').get(id);
+      return tx ? { transaction_id: id, ...tx, tag_ids: db.prepare('SELECT tag_id FROM transaction_tags WHERE transaction_id = ?').all(id).map((r) => r.tag_id) } : null;
+    }).filter(Boolean);
+    let updatedCount = 0;
+    if (Object.keys(fields).length > 0) updatedCount = transactionRepo.bulkUpdate(snapshot.map((x) => x.transaction_id), fields).updatedCount;
+    const ids = snapshot.map((x) => x.transaction_id);
+    const tagsAdded = addTagIds.length ? tagRepo.addTagsToTransactionsBulk(ids, addTagIds) : 0;
+    const tagsRemoved = removeTagIds.length ? tagRepo.removeTagsFromTransactionsBulk(ids, removeTagIds) : 0;
+    const audit = db.prepare("INSERT INTO audit_log (action, entity, details) VALUES ('TRANSACTION_BULK', 'transaction', ?)")
+      .run(JSON.stringify({ snapshot }));
+    return {
+      updatedCount: updatedCount || (tagsAdded > 0 || tagsRemoved > 0 ? ids.length : 0),
+      tagsAdded, tagsRemoved, batch_id: Number(audit.lastInsertRowid)
+    };
+  })();
 }
 
 export function autoLinkTransferPairs() {
