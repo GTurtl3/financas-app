@@ -199,3 +199,60 @@ test('prebuild desktop (prepare-icon) corre em qualquer SO; import dinâmico usa
   assert.ok(conf.bundle.icon.includes('icons/icon.ico'), 'bundle inclui icon.ico (Windows)');
   assert.ok(conf.bundle.icon.includes('icons/icon.icns'), 'bundle inclui icon.icns (macOS)');
 });
+
+test('release: artefactos aninhados achatados, só ficheiros, checksums certos', () => {
+  // Reproduz o download-artifact merge-multiple: bundle Tauri aninhado
+  // (dist/appimage/..., dist/deb/...) fazia gh release create dist/* rebentar
+  // com "read dist/appimage: is a directory".
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'financas-release-'));
+  const dist = path.join(dir, 'dist');
+  const write = (rel, content) => {
+    const full = path.join(dist, rel);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, content);
+  };
+  write('FinancasApp-windows-portable.zip', 'zip');
+  write('app-debug.apk', 'apk');
+  write('appimage/FinancasApp_1.0.0_amd64.AppImage', 'appimage');
+  write('deb/FinancasApp_1.0.0_amd64.deb', 'deb');
+  write('msi/FinancasApp_1.0.0_x64_en-US.msi', 'msi');
+  write('dmg/FinancasApp_1.0.0_aarch64.dmg', 'dmg');
+  const script = path.join(repoRoot, 'scripts', 'flatten-release.mjs');
+  const run = spawnSync(process.execPath, [script, dist], { encoding: 'utf-8' });
+  assert.equal(run.status, 0, run.stderr);
+  const entries = fs.readdirSync(dist, { withFileTypes: true });
+  assert.ok(entries.every((entry) => entry.isFile()), 'dist/ só tem ficheiros, sem pastas');
+  assert.deepEqual(
+    entries.map((entry) => entry.name).sort(),
+    [
+      'FinancasApp-windows-portable.zip',
+      'FinancasApp_1.0.0_aarch64.dmg',
+      'FinancasApp_1.0.0_amd64.AppImage',
+      'FinancasApp_1.0.0_amd64.deb',
+      'FinancasApp_1.0.0_x64_en-US.msi',
+      'SHA256SUMS.txt',
+      'app-debug.apk'
+    ]
+  );
+  const sums = fs.readFileSync(path.join(dist, 'SHA256SUMS.txt'), 'utf-8').trim().split('\n');
+  assert.equal(sums.length, 6, 'checksums sem o próprio SHA256SUMS.txt');
+  for (const line of sums) {
+    const [hash, name] = line.split('  ');
+    assert.equal(name.includes('/'), false, `checksum sem caminho aninhado: ${name}`);
+    assert.equal(fs.existsSync(path.join(dist, name)), true, name);
+    assert.match(hash, /^[0-9a-f]{64}$/);
+  }
+  // Colisão de basename entre pastas é recusada, nunca sobrescreve em silêncio.
+  write('a/mesmo.zip', '1');
+  write('b/mesmo.zip', '2');
+  const clash = spawnSync(process.execPath, [script, dist], { encoding: 'utf-8' });
+  assert.notEqual(clash.status, 0);
+  assert.match(clash.stderr, /Colisão/);
+  fs.rmSync(dir, { recursive: true, force: true });
+
+  // O workflow preparado usa o flatten e só sobe ficheiros (nunca dist/* às cegas).
+  const workflow = fs.readFileSync(path.join(repoRoot, 'packaging', 'release', 'release.yml'), 'utf-8');
+  assert.match(workflow, /node scripts\/flatten-release\.mjs dist/);
+  assert.doesNotMatch(workflow, /gh release create "\$GITHUB_REF_NAME" dist\/\*/);
+  assert.match(workflow, /find dist -maxdepth 1 -type f/);
+});
