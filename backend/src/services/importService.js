@@ -87,12 +87,54 @@ function findSmartSimilar(movement, accountId, maxExistingId) {
   return best?.candidate || null;
 }
 
+// Extratos vêm ascendentes ou descendentes (mais recente primeiro). Ordenar
+// só por data mantinha, no mesmo dia, a ordem do ficheiro: num extrato
+// descendente o "último" saldo era o primeiro movimento desse dia, não o
+// saldo de fecho. A cadeia de saldos (anterior + montante = saldo) decide a
+// direção; sem saldos, decide a ordem das datas.
+function balanceChainScore(list) {
+  let score = 0;
+  for (let i = 1; i < list.length; i += 1) {
+    if (list[i - 1].balance !== null && list[i - 1].balance !== undefined
+      && list[i].balance !== null && list[i].balance !== undefined
+      && list[i - 1].balance + list[i].amount === list[i].balance) score += 1;
+  }
+  return score;
+}
+
+export function orderMovementsChronologically(movements) {
+  const indexed = (movements || []).map((movement, index) => ({ movement, index }));
+  if (indexed.length < 2) return indexed.map(({ movement }) => movement);
+  const forward = balanceChainScore(movements);
+  const reverse = balanceChainScore([...movements].reverse());
+  const descending = reverse !== forward
+    ? reverse > forward
+    : movements[0].date > movements.at(-1).date;
+  indexed.sort((a, b) => a.movement.date.localeCompare(b.movement.date) || a.index - b.index);
+  const ordered = [];
+  for (let i = 0; i < indexed.length;) {
+    let j = i;
+    while (j < indexed.length && indexed[j].movement.date === indexed[i].movement.date) j += 1;
+    const group = indexed.slice(i, j).map(({ movement }) => movement);
+    if (group.length > 1) {
+      const groupForward = balanceChainScore(group);
+      const groupReverse = balanceChainScore([...group].reverse());
+      if (groupReverse > groupForward || (groupReverse === groupForward && descending)) {
+        group.reverse();
+      }
+    }
+    ordered.push(...group);
+    i = j;
+  }
+  return ordered;
+}
+
 // Reconciliação de saldo: saldo final do extrato vs saldo da conta na app
 export function checkStatementBalance(movements, accountId) {
   const withBalance = movements.filter((m) => m.balance !== null && m.balance !== undefined);
   if (withBalance.length === 0) return null;
 
-  const sorted = [...withBalance].sort((a, b) => a.date.localeCompare(b.date));
+  const sorted = orderMovementsChronologically(withBalance);
   const statementBalance = sorted.at(-1).balance;
 
   let internalMismatches = 0;
@@ -220,7 +262,7 @@ function resolveProfileMapping(profileId) {
 // Resumo de confirmação pré-importação: conta, período, totais, saldos,
 // duplicados estimados e avisos. Só leitura — nunca grava nada.
 export function summarizePreview(analysis, accountId = null) {
-  const movements = [...(analysis.movements || [])].sort((a, b) => a.date.localeCompare(b.date));
+  const movements = orderMovementsChronologically(analysis.movements || []);
   const totalIn = movements.filter((m) => m.amount > 0).reduce((s, m) => s + m.amount, 0);
   const totalOut = movements.filter((m) => m.amount < 0).reduce((s, m) => s + m.amount, 0);
   const withBalance = movements.filter((m) => m.balance !== null && m.balance !== undefined);
@@ -397,7 +439,7 @@ function importParsed({ accountId, parserOverride, effectiveMapping, saveProfile
   let balanceCheck = checkStatementBalance(movements, accountId);
   if (!balanceCheck && statementBalance !== null && statementBalance !== undefined) {
     const accountBalance = transactionRepo.accountBalance(accountId);
-    const sorted = [...movements].sort((a, b) => a.date.localeCompare(b.date));
+    const sorted = orderMovementsChronologically(movements);
     balanceCheck = { statement_balance: statementBalance,
       statement_balance_date: analysis.statementPeriod?.end || sorted.at(-1)?.date || null,
       account_balance: accountBalance,
@@ -656,11 +698,13 @@ export async function importBatchAsync({
 }) {
   validateUploadBatch(files.map((f) => ({ buffer: f.fileBuffer })));
   const results = [];
-  let resolvedAccountId = accountId;
   // Sequencial de propósito: anti-duplicados entre ficheiros do lote usa
-  // a BD/quarentena já atualizadas pelo ficheiro anterior.
+  // a BD/quarentena já atualizadas pelo ficheiro anterior. A conta resolve-se
+  // POR FICHEIRO: reutilizar a do 1.º metia extratos de outro banco na mesma
+  // conta. Só uma conta explícita (accountId) vale para o lote todo.
   for (const file of files) {
     try {
+      let resolvedAccountId = accountId;
       if (!resolvedAccountId && createDetectedAccount) {
         const preview = await previewStatementFileAsync({
           fileBuffer: file.fileBuffer, originalName: file.originalName, mapping, profileId
@@ -672,15 +716,17 @@ export async function importBatchAsync({
         accountId: resolvedAccountId, fileBuffer: file.fileBuffer,
         originalName: file.originalName, mapping, profileId
       });
-      results.push({ filename: file.originalName, ok: true, summary });
+      results.push({ filename: file.originalName, ok: true, account_id: resolvedAccountId, summary });
     } catch (error) {
       results.push({ filename: file.originalName, ok: false, error: error.message });
     }
   }
+  const usedAccountIds = [...new Set(results.filter((r) => r.ok).map((r) => r.account_id))];
   const totals = { importedCount: 0, quarantinedCount: 0, skippedAlreadyInQuarantine: 0, ignoredLinesInFile: 0, totalParsed: 0 };
   for (const result of results.filter((r) => r.ok)) {
     for (const key of Object.keys(totals)) totals[key] += result.summary[key] || 0;
   }
   return { files: results, total_files: results.length, ok_files: results.filter((r) => r.ok).length,
-    account_id: resolvedAccountId, ...totals };
+    account_id: usedAccountIds.length === 1 ? usedAccountIds[0] : null,
+    account_ids: usedAccountIds, ...totals };
 }
