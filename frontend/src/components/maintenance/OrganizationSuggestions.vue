@@ -20,6 +20,10 @@ const lastBatchId = ref(null);
 const status = ref('');
 const totalSuggestions = ref(0);
 const selectableSuggestions = ref(0);
+const dupBusy = ref(false);
+const lastDupBatchId = ref(null);
+const selectedDups = ref(new Set());
+const openRecurring = ref(new Set());
 
 // Helper Methods
 function periodicityLabel(value) { return { WEEKLY: t('Semanal'), MONTHLY: t('Mensal'), QUARTERLY: t('Trimestral'), YEARLY: t('Anual') }[value] || value; }
@@ -104,6 +108,57 @@ async function undoLast() {
   }
 }
 
+function dupKey(d) { return d.transaction_ids.join(':'); }
+function highConfidence(d) { return d.confidence >= 0.95 && d.exact_description; }
+function toggleDup(d, checked) {
+  const next = new Set(selectedDups.value);
+  if (checked) next.add(dupKey(d)); else next.delete(dupKey(d));
+  selectedDups.value = next;
+}
+async function dupAction(fn, message) {
+  dupBusy.value = true;
+  try {
+    const result = await fn();
+    if (result?.batch_id) lastDupBatchId.value = result.batch_id;
+    selectedDups.value = new Set();
+    await load(true);
+    status.value = message;
+    emit('success', message); emit('refresh');
+  } catch (error) { emit('error', error.message); } finally { dupBusy.value = false; }
+}
+function keepBoth(d) {
+  return dupAction(() => automationService.dismissDuplicate(d.transaction_ids), t('Par mantido. Não volta a aparecer.'));
+}
+function deleteOne(d, deleteId) {
+  const keepId = d.transaction_ids.find((id) => id !== deleteId);
+  if (!window.confirm(t('Apagar este movimento duplicado? Podes desfazer depois.'))) return;
+  return dupAction(() => automationService.resolveDuplicates([{ keep_id: keepId, delete_id: deleteId }]), t('Duplicado apagado. Podes desfazer.'));
+}
+function deleteSelectedDups() {
+  const items = duplicates.value.filter((d) => selectedDups.value.has(dupKey(d)) && highConfidence(d))
+    .map((d) => ({ keep_id: d.transaction_ids[0], delete_id: d.transaction_ids[1] }));
+  if (!items.length) return;
+  if (!window.confirm(t('Apagar {0} duplicados de alta confiança (mantém o primeiro de cada par)? Podes desfazer o lote.', [items.length]))) return;
+  return dupAction(() => automationService.resolveDuplicates(items), t('{0} duplicados apagados. Podes desfazer.', [items.length]));
+}
+function undoDup() {
+  if (!lastDupBatchId.value) return;
+  const batchId = lastDupBatchId.value;
+  lastDupBatchId.value = null;
+  return dupAction(() => automationService.undoDuplicateAction(batchId), t('Ação desfeita.'));
+}
+function toggleRecurring(keyword) {
+  const next = new Set(openRecurring.value);
+  if (next.has(keyword)) next.delete(keyword); else next.add(keyword);
+  openRecurring.value = next;
+}
+function createRecurring(r) {
+  return dupAction(() => automationService.createRecurringCandidate(r.keyword), t('Recorrente criado. Vê em Mais → Planeamento.'));
+}
+function dismissRecurring(r) {
+  return dupAction(() => automationService.dismissRecurring(r.keyword), t('Candidato ignorado. Não volta a aparecer.'));
+}
+
 onMounted(() => load());
 </script>
 
@@ -166,20 +221,66 @@ onMounted(() => load());
 
     <div v-if="duplicates.length" class="mt-5">
       <h4 class="text-sm font-bold text-ink">{{ t('Possíveis duplicados ({0})', [duplicates.length]) }}</h4>
-      <ul class="mt-2 space-y-1 text-sm text-muted">
-        <li v-for="(d, i) in duplicates" :key="i">
-          {{ d.description }} · {{ formatSignedCents(d.amount) }} · {{ d.dates.map(formatDatePt).join(' / ') }}
+      <p class="mt-1 text-sm text-muted">{{ t('Revê cada par: mantém os dois ou apaga um. Nada é apagado automaticamente.') }}</p>
+      <div class="mt-2 flex flex-wrap gap-2">
+        <button type="button" class="btn-secondary" :disabled="dupBusy || selectedDups.size === 0" @click="deleteSelectedDups">
+          {{ t('Apagar selecionados de alta confiança ({0})', [selectedDups.size]) }}
+        </button>
+        <button v-if="lastDupBatchId" type="button" class="btn-secondary" :disabled="dupBusy" @click="undoDup">{{ t('Desfazer') }}</button>
+      </div>
+      <ul class="mt-3 space-y-3">
+        <li v-for="d in duplicates" :key="dupKey(d)" class="rounded-lg border border-line p-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-sm font-semibold text-ink">{{ d.description }} · {{ formatSignedCents(d.amount) }}</span>
+            <span class="text-xs text-muted">{{ t('Confiança {0}%', [Math.round(d.confidence * 100)]) }}</span>
+          </div>
+          <ul class="mt-2 space-y-2">
+            <li v-for="tx in d.transactions" :key="tx.id" class="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+              <span>
+                {{ formatDatePt(tx.date) }} · {{ tx.description }}
+                <template v-if="tx.account_name"> · {{ tx.account_name }}</template>
+                <template v-if="tx.category_name"> · {{ tx.category_name }}</template>
+                <template v-if="tx.person_name"> · {{ tx.person_name }}</template>
+              </span>
+              <button type="button" class="btn-secondary" :disabled="dupBusy" @click="deleteOne(d, tx.id)">{{ t('Apagar este') }}</button>
+            </li>
+          </ul>
+          <div class="mt-2 flex flex-wrap items-center gap-3">
+            <button type="button" class="btn-secondary" :disabled="dupBusy" @click="keepBoth(d)">{{ t('Manter os dois') }}</button>
+            <label v-if="highConfidence(d)" class="flex min-h-11 items-center gap-2 text-sm text-ink">
+              <input type="checkbox" class="h-5 w-5" :checked="selectedDups.has(dupKey(d))" @change="toggleDup(d, $event.target.checked)" />
+              {{ t('Incluir no lote (apaga o segundo)') }}
+            </label>
+          </div>
         </li>
       </ul>
+    </div>
+    <div v-else-if="lastDupBatchId" class="mt-5">
+      <button type="button" class="btn-secondary" :disabled="dupBusy" @click="undoDup">{{ t('Desfazer') }}</button>
     </div>
 
     <div v-if="recurring.length" class="mt-5">
       <h4 class="text-sm font-bold text-ink">{{ t('Recorrentes e subscrições detetadas ({0})', [recurring.length]) }}</h4>
-      <ul class="mt-2 space-y-1 text-sm text-muted">
-        <li v-for="r in recurring" :key="r.keyword">
-          {{ r.description }} · {{ formatSignedCents(r.amount) }} · {{ periodicityLabel(r.periodicity) }} ·
-          {{ r.is_subscription ? t('provável subscrição') : t('provável recorrente') }} ·
-          {{ t('Confiança {0}%', [Math.round(r.confidence * 100)]) }}
+      <ul class="mt-3 space-y-3">
+        <li v-for="r in recurring" :key="r.keyword" class="rounded-lg border border-line p-3">
+          <span class="block text-sm font-semibold text-ink">{{ r.description }} · {{ formatSignedCents(r.amount) }}</span>
+          <span class="block text-xs text-muted">
+            {{ periodicityLabel(r.periodicity) }} · {{ r.count }} {{ t('movimentos') }} ·
+            {{ r.is_subscription ? t('provável subscrição') : t('provável recorrente') }} ·
+            {{ t('Confiança {0}%', [Math.round(r.confidence * 100)]) }} · {{ t('último') }} {{ formatDatePt(r.last_date) }}
+          </span>
+          <div class="mt-2 flex flex-wrap gap-2">
+            <button type="button" class="btn-primary" :disabled="dupBusy" @click="createRecurring(r)">{{ t('Criar recorrente') }}</button>
+            <button type="button" class="btn-secondary" :disabled="dupBusy" @click="toggleRecurring(r.keyword)">
+              {{ openRecurring.has(r.keyword) ? t('Esconder movimentos') : t('Ver movimentos') }}
+            </button>
+            <button type="button" class="btn-secondary" :disabled="dupBusy" @click="dismissRecurring(r)">{{ t('Ignorar') }}</button>
+          </div>
+          <ul v-if="openRecurring.has(r.keyword)" class="mt-2 space-y-1 text-sm text-muted">
+            <li v-for="tx in r.transactions" :key="tx.id">
+              {{ formatDatePt(tx.date) }} · {{ tx.description }} · {{ formatSignedCents(tx.amount) }}
+            </li>
+          </ul>
         </li>
       </ul>
     </div>

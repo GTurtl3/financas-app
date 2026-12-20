@@ -1228,5 +1228,22 @@ export default {
   "O máximo permitido por lote é de 10000 acertos.": "The maximum allowed per batch is 10000 settlements.",
   "O máximo permitido por associação em lote é de 10000 movimentos.": "The maximum allowed per batch association is 10000 transactions.",
   "Endereço do servidor": "Server address",
-  "Endereço do servidor inválido. Usa HTTPS (Tailscale) ou http://localhost.": "Invalid server address. Use HTTPS (Tailscale) or http://localhost."
+  "Endereço do servidor inválido. Usa HTTPS (Tailscale) ou http://localhost.": "Invalid server address. Use HTTPS (Tailscale) or http://localhost.",
+  "Apagar este": "Delete this one",
+  "Apagar este movimento duplicado? Podes desfazer depois.": "Delete this duplicate transaction? You can undo afterwards.",
+  "Apagar selecionados de alta confiança ({0})": "Delete selected high-confidence ({0})",
+  "Apagar {0} duplicados de alta confiança (mantém o primeiro de cada par)? Podes desfazer o lote.": "Delete {0} high-confidence duplicates (keeps the first of each pair)? You can undo the batch.",
+  "Candidato ignorado. Não volta a aparecer.": "Candidate ignored. It will not appear again.",
+  "Criar recorrente": "Create recurring",
+  "Desfazer": "Undo",
+  "Duplicado apagado. Podes desfazer.": "Duplicate deleted. You can undo.",
+  "Esconder movimentos": "Hide transactions",
+  "Ignorar": "Ignore",
+  "Incluir no lote (apaga o segundo)": "Include in batch (deletes the second)",
+  "Manter os dois": "Keep both",
+  "Par mantido. Não volta a aparecer.": "Pair kept. It will not appear again.",
+  "Recorrente criado. Vê em Mais → Planeamento.": "Recurring created. See it in More → Planning.",
+  "Revê cada par: mantém os dois ou apaga um. Nada é apagado automaticamente.": "Review each pair: keep both or delete one. Nothing is deleted automatically.",
+  "{0} duplicados apagados. Podes desfazer.": "{0} duplicates deleted. You can undo.",
+  "último": "last"
 };

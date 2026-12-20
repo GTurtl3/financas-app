@@ -35,9 +35,28 @@ function confidenceFromHistory(best, total) {
 
 // --- Data loading ---
 function loadTransactions(db) {
-  return db.prepare(`SELECT id, account_id, category_id, person_id, date, amount, description, type
-    FROM transactions ORDER BY date DESC, id DESC`).all();
+  return db.prepare(`SELECT t.id, t.account_id, t.category_id, t.person_id, t.date, t.amount,
+      t.description, t.notes, t.type, t.source, t.external_hash,
+      a.name AS account_name, c.name AS category_name, p.name AS person_name
+    FROM transactions t
+    LEFT JOIN accounts a ON a.id = t.account_id
+    LEFT JOIN categories c ON c.id = t.category_id
+    LEFT JOIN people p ON p.id = t.person_id
+    ORDER BY t.date DESC, t.id DESC`).all();
 }
+
+function ensureReviewTables(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS duplicate_dismissals (
+      transaction_a_id INTEGER NOT NULL, transaction_b_id INTEGER NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (transaction_a_id, transaction_b_id),
+      CHECK (transaction_a_id < transaction_b_id));
+    CREATE TABLE IF NOT EXISTS recurring_dismissals (
+      keyword TEXT PRIMARY KEY,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
+}
+
+function pairKey(a, b) { return a < b ? `${a}:${b}` : `${b}:${a}`; }
 
 function loadTagsByTransaction(db) {
   const map = new Map();
@@ -132,7 +151,16 @@ function suggestForTransaction(tx, ctx) {
   };
 }
 
-function findDuplicates(transactions) {
+function duplicateView(tx) {
+  return {
+    id: tx.id, date: tx.date, amount: tx.amount, description: tx.description,
+    account_id: tx.account_id, account_name: tx.account_name || null,
+    category_name: tx.category_name || null, person_name: tx.person_name || null,
+    type: tx.type, source: tx.source || null, notes: tx.notes || null
+  };
+}
+
+function findDuplicates(transactions, dismissed = new Set()) {
   const groups = new Map();
   for (const tx of transactions) {
     const key = `${tx.account_id}:${tx.amount}`;
@@ -147,10 +175,15 @@ function findDuplicates(transactions) {
         const days = Math.abs((Date.parse(sorted[j].date) - Date.parse(sorted[i].date)) / 86400000);
         if (days > 3) break;
         if (merchantKey(sorted[i].description) && merchantKey(sorted[i].description) === merchantKey(sorted[j].description)) {
+          if (dismissed.has(pairKey(sorted[i].id, sorted[j].id))) continue;
+          const exact = normalizeText(sorted[i].description) === normalizeText(sorted[j].description);
+          const sameHash = Boolean(sorted[i].external_hash) && sorted[i].external_hash === sorted[j].external_hash;
           duplicates.push({
             transaction_ids: [sorted[i].id, sorted[j].id], amount: sorted[i].amount,
             dates: [sorted[i].date, sorted[j].date], description: sorted[i].description,
-            confidence: days === 0 ? 0.95 : 0.85
+            days_apart: days, exact_description: exact,
+            transactions: [duplicateView(sorted[i]), duplicateView(sorted[j])],
+            confidence: sameHash ? 0.99 : (days === 0 && exact ? 0.98 : days === 0 ? 0.95 : 0.85)
           });
         }
       }
@@ -173,6 +206,8 @@ function periodicityFor(days) {
 }
 
 function findRecurringCandidates(db, transactions) {
+  ensureReviewTables(db);
+  const dismissed = new Set(db.prepare('SELECT keyword FROM recurring_dismissals').all().map((r) => r.keyword));
   const existing = db.prepare('SELECT name, match_keywords FROM recurring_payments WHERE is_active = 1').all()
     .map((r) => normalizeText(`${r.name} ${r.match_keywords || ''}`));
   const groups = new Map();
@@ -184,7 +219,7 @@ function findRecurringCandidates(db, transactions) {
   }
   const candidates = [];
   for (const [key, group] of groups) {
-    if (group.length < 3 || existing.some((e) => e.includes(key))) continue;
+    if (group.length < 3 || dismissed.has(key) || existing.some((e) => e.includes(key))) continue;
     const sorted = [...group].sort((a, b) => a.date.localeCompare(b.date));
     const intervals = [];
     for (let i = 1; i < sorted.length; i += 1) intervals.push((Date.parse(sorted[i].date) - Date.parse(sorted[i - 1].date)) / 86400000);
@@ -197,6 +232,9 @@ function findRecurringCandidates(db, transactions) {
     candidates.push({
       keyword: key, description: sorted.at(-1).description, count: group.length,
       amount: typical, periodicity, last_date: sorted.at(-1).date,
+      account_id: sorted.at(-1).account_id, category_id: sorted.at(-1).category_id,
+      person_id: sorted.at(-1).person_id,
+      transactions: sorted.slice(-12).reverse().map(duplicateView),
       is_subscription: SUBSCRIPTION_KEYWORDS.some((k) => key.includes(k)),
       confidence: Math.round(Math.min(0.95, 0.6 + group.length * 0.05 + (stable / amounts.length) * 0.2) * 100) / 100
     });
@@ -241,7 +279,7 @@ export function getOrganizationSuggestions(limit = 200) {
     suggestions,
     total_suggestions: allSuggestions.length,
     selectable_suggestions: allSuggestions.filter((s) => s.confidence >= 0.8).length,
-    duplicates: findDuplicates(transactions),
+    duplicates: findDuplicates(transactions, dismissedDuplicatePairs(db)),
     recurring_candidates: findRecurringCandidates(db, transactions)
   };
 }
@@ -348,5 +386,153 @@ export function undoOrganizationBatch(batchId) {
     }
     db.prepare("UPDATE audit_log SET undone_at = datetime('now') WHERE id = ?").run(entry.id);
     return { undone: snapshot.length, batch_id: entry.id };
+  })();
+}
+
+// --- Duplicate / recurring review (nunca apagar automático) ---
+function dismissedDuplicatePairs(db) {
+  ensureReviewTables(db);
+  return new Set(db.prepare('SELECT transaction_a_id, transaction_b_id FROM duplicate_dismissals').all()
+    .map((r) => pairKey(r.transaction_a_id, r.transaction_b_id)));
+}
+
+function loadPair(db, aId, bId) {
+  const a = db.prepare('SELECT * FROM transactions WHERE id = ?').get(Number(aId));
+  const b = db.prepare('SELECT * FROM transactions WHERE id = ?').get(Number(bId));
+  if (!a || !b || a.id === b.id) throw createHttpError(404, 'Movimento não encontrado.');
+  return [a, b];
+}
+
+function assertDuplicatePair(a, b) {
+  const days = Math.abs((Date.parse(b.date) - Date.parse(a.date)) / 86400000);
+  const key = merchantKey(a.description);
+  if (a.account_id !== b.account_id || a.amount !== b.amount || days > 3 || !key || key !== merchantKey(b.description)) {
+    throw createHttpError(400, 'Estes movimentos já não parecem duplicados. Atualiza a lista.');
+  }
+}
+
+export function dismissDuplicate(payload = {}) {
+  const db = getDatabase();
+  ensureReviewTables(db);
+  const [a, b] = loadPair(db, payload.transaction_ids?.[0], payload.transaction_ids?.[1]);
+  assertDuplicatePair(a, b);
+  const [lo, hi] = a.id < b.id ? [a.id, b.id] : [b.id, a.id];
+  return db.transaction(() => {
+    db.prepare('INSERT OR IGNORE INTO duplicate_dismissals (transaction_a_id, transaction_b_id) VALUES (?, ?)').run(lo, hi);
+    const audit = db.prepare("INSERT INTO audit_log (action, entity, details) VALUES ('DUPLICATE_DISMISSED', 'transaction', ?)")
+      .run(JSON.stringify({ transaction_ids: [lo, hi] }));
+    return { dismissed: true, batch_id: Number(audit.lastInsertRowid) };
+  })();
+}
+
+export function resolveDuplicates(payload = {}) {
+  const items = Array.isArray(payload.items) ? payload.items.slice(0, 200) : [];
+  if (!items.length) throw createHttpError(400, 'Seleciona pelo menos um duplicado.');
+  const db = getDatabase();
+  ensureReviewTables(db);
+  return db.transaction(() => {
+    const snapshot = [];
+    const seenDelete = new Set();
+    for (const item of items) {
+      const keepId = Number(item.keep_id);
+      const deleteId = Number(item.delete_id);
+      if (!keepId || !deleteId || keepId === deleteId || seenDelete.has(deleteId)) {
+        throw createHttpError(400, 'Par de duplicados inválido.');
+      }
+      seenDelete.add(deleteId);
+      const [keep, del] = loadPair(db, keepId, deleteId);
+      assertDuplicatePair(keep, del);
+      snapshot.push({
+        ...del,
+        tag_ids: db.prepare('SELECT tag_id FROM transaction_tags WHERE transaction_id = ?').all(del.id).map((r) => r.tag_id),
+        keep_id: keep.id
+      });
+    }
+    for (const item of snapshot) db.prepare('DELETE FROM transactions WHERE id = ?').run(item.id);
+    const audit = db.prepare("INSERT INTO audit_log (action, entity, details) VALUES ('DUPLICATE_DELETE', 'transaction', ?)")
+      .run(JSON.stringify({ snapshot }));
+    return { deleted: snapshot.length, batch_id: Number(audit.lastInsertRowid) };
+  })();
+}
+
+export function undoDuplicateAction(batchId) {
+  const db = getDatabase();
+  ensureReviewTables(db);
+  const entry = db.prepare('SELECT * FROM audit_log WHERE id = ?').get(Number(batchId));
+  if (!entry || entry.undone_at || !['DUPLICATE_DELETE', 'DUPLICATE_DISMISSED', 'RECURRING_DISMISSED', 'RECURRING_CREATED'].includes(entry.action)) {
+    throw createHttpError(400, 'Esta ação não pode ser desfeita.');
+  }
+  const details = JSON.parse(entry.details || '{}');
+  return db.transaction(() => {
+    if (entry.action === 'DUPLICATE_DISMISSED') {
+      const [lo, hi] = details.transaction_ids || [];
+      db.prepare('DELETE FROM duplicate_dismissals WHERE transaction_a_id = ? AND transaction_b_id = ?').run(lo, hi);
+    } else if (entry.action === 'RECURRING_DISMISSED') {
+      db.prepare('DELETE FROM recurring_dismissals WHERE keyword = ?').run(details.keyword);
+    } else if (entry.action === 'RECURRING_CREATED') {
+      db.prepare('DELETE FROM recurring_payments WHERE id = ?').run(details.recurring_id);
+    } else {
+      for (const item of details.snapshot || []) {
+        if (db.prepare('SELECT id FROM transactions WHERE id = ?').get(item.id)) continue;
+        db.prepare(`INSERT INTO transactions
+          (id, account_id, category_id, person_id, date, amount, description, notes, type, linked_transaction_id, external_hash, source, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`)
+          .run(item.id, item.account_id, item.category_id, item.person_id, item.date, item.amount,
+            item.description, item.notes, item.type, item.linked_transaction_id, item.external_hash,
+            item.source || 'MANUAL', item.created_at || null);
+        for (const tagId of item.tag_ids || []) {
+          db.prepare('INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) VALUES (?, ?)').run(item.id, tagId);
+        }
+      }
+    }
+    db.prepare("UPDATE audit_log SET undone_at = datetime('now') WHERE id = ?").run(entry.id);
+    return { undone: true, batch_id: entry.id };
+  })();
+}
+
+function nextDueDate(lastDate, periodicity) {
+  const date = new Date(`${lastDate}T00:00:00Z`);
+  if (periodicity === 'WEEKLY') date.setUTCDate(date.getUTCDate() + 7);
+  else if (periodicity === 'QUARTERLY') date.setUTCMonth(date.getUTCMonth() + 3);
+  else if (periodicity === 'YEARLY') date.setUTCFullYear(date.getUTCFullYear() + 1);
+  else date.setUTCMonth(date.getUTCMonth() + 1);
+  return date.toISOString().slice(0, 10);
+}
+
+export function dismissRecurring(payload = {}) {
+  const keyword = normalizeText(payload.keyword);
+  if (keyword.length < 3) throw createHttpError(400, 'Candidato inválido.');
+  const db = getDatabase();
+  ensureReviewTables(db);
+  return db.transaction(() => {
+    db.prepare('INSERT OR IGNORE INTO recurring_dismissals (keyword) VALUES (?)').run(keyword);
+    const audit = db.prepare("INSERT INTO audit_log (action, entity, details) VALUES ('RECURRING_DISMISSED', 'recurring_payment', ?)")
+      .run(JSON.stringify({ keyword }));
+    return { dismissed: true, batch_id: Number(audit.lastInsertRowid) };
+  })();
+}
+
+export function createRecurringFromCandidate(payload = {}) {
+  const db = getDatabase();
+  ensureReviewTables(db);
+  const keyword = normalizeText(payload.keyword);
+  if (keyword.length < 3) throw createHttpError(400, 'Candidato inválido.');
+  const transactions = loadTransactions(db);
+  const candidate = findRecurringCandidates(db, transactions).find((c) => c.keyword === keyword);
+  if (!candidate) throw createHttpError(409, 'Este candidato já não existe ou já foi criado. Atualiza a lista.');
+  const existing = db.prepare('SELECT * FROM recurring_payments WHERE is_active = 1').all()
+    .find((r) => normalizeText(`${r.name} ${r.match_keywords || ''}`).includes(keyword));
+  if (existing) return { created: false, recurring_id: existing.id, already_exists: true };
+  return db.transaction(() => {
+    const result = db.prepare(`INSERT INTO recurring_payments
+      (name, amount, periodicity, interval_count, next_due_date, account_id, category_id, person_id, match_keywords, is_active)
+      VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, 1)`)
+      .run(candidate.description.slice(0, 120), candidate.amount, candidate.periodicity,
+        nextDueDate(candidate.last_date, candidate.periodicity),
+        candidate.account_id || null, candidate.category_id || null, candidate.person_id || null, keyword);
+    const recurringId = Number(result.lastInsertRowid);
+    const audit = db.prepare("INSERT INTO audit_log (action, entity, entity_id, details) VALUES ('RECURRING_CREATED', 'recurring_payment', ?, ?)")
+      .run(recurringId, JSON.stringify({ recurring_id: recurringId, keyword }));
+    return { created: true, recurring_id: recurringId, batch_id: Number(audit.lastInsertRowid) };
   })();
 }

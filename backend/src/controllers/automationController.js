@@ -18,3 +18,23 @@ export function applySuggestions(req, res, next) {
 export function undoBatch(req, res, next) {
   try { res.json(organizationService.undoOrganizationBatch(Number(req.params.batchId))); } catch (error) { next(error); }
 }
+
+export function dismissDuplicate(req, res, next) {
+  try { res.json(organizationService.dismissDuplicate(req.body)); } catch (error) { next(error); }
+}
+
+export function resolveDuplicates(req, res, next) {
+  try { res.json(organizationService.resolveDuplicates(req.body)); } catch (error) { next(error); }
+}
+
+export function undoDuplicateAction(req, res, next) {
+  try { res.json(organizationService.undoDuplicateAction(Number(req.params.batchId))); } catch (error) { next(error); }
+}
+
+export function dismissRecurring(req, res, next) {
+  try { res.json(organizationService.dismissRecurring(req.body)); } catch (error) { next(error); }
+}
+
+export function createRecurringCandidate(req, res, next) {
+  try { res.json(organizationService.createRecurringFromCandidate(req.body)); } catch (error) { next(error); }
+}
