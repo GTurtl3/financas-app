@@ -16,4 +16,11 @@ router.post('/duplicates/undo/:batchId', automationController.undoDuplicateActio
 router.post('/recurring-candidates/dismiss', automationController.dismissRecurring);
 router.post('/recurring-candidates/create', automationController.createRecurringCandidate);
 
+router.get('/cleanup-report', automationController.getCleanupReport);
+router.post('/accounts/merge', automationController.mergeAccounts);
+router.post('/people/merge', automationController.mergePeople);
+router.post('/rules/cleanup', automationController.cleanupRules);
+router.post('/duplicates/exact-resolve', automationController.resolveExactDuplicates);
+router.post('/cleanup/undo/:batchId', automationController.undoCleanupAction);
+
 export default router;

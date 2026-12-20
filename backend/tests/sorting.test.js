@@ -55,7 +55,7 @@ function runScenario() {
       descriptionAsc: names({ sortBy: 'description', sortDir: 'asc' }, 'description')
     };
     const groupsBefore = getUncategorizedGroups();
-    const loja = groupsBefore.groups.find((g) => g.entityKey.includes('COMPRA'));
+    const loja = groupsBefore.groups.find((g) => g.entityKey.includes('LOJA'));
     const bulk = bulkUpdateTransactions({ ids: loja.transactionIds, category_id: casa });
     const groupsAfter = getUncategorizedGroups();
 

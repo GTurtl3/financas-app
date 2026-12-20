@@ -8,6 +8,7 @@ import { matchRuleForMovement } from './ruleService.js';
 import * as tagRepo from '../repositories/tagRepository.js';
 import * as tagService from './tagService.js';
 import { logAudit } from './auditService.js';
+import { merchantKey } from '../utils/merchant.js';
 import {
   createHttpError,
   requireEnum,
@@ -102,28 +103,7 @@ function buildRankedCandidatePairs(candidates) {
 }
 
 function extractCleanEntityKey(description) {
-  let text = String(description || '')
-    .replace(/[\x00-\x1F\x7F]/g, '')
-    .trim();
-
-  text = text
-    .replace(/^compra\s*\*\d+\s*/i, '')
-    .replace(/^pagamento\s+/i, '')
-    .replace(/^trf\.?\s*mb\s*way\s+(para|de)\s+/i, '')
-    .replace(/^trf\.?\s*imed\.?\s+(para|de)\s+/i, '')
-    .replace(/^transfer[eê]ncia\s+(para|de)\s+/i, '');
-
-  text = text
-    .replace(/\(\d+\/\d+\)/g, ' ')
-    .replace(/[*,._/]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  const words = text.split(' ').filter(Boolean);
-  if (words.length === 0) return 'OUTROS';
-
-  const wordCount = words[0].length <= 2 && words.length >= 3 ? 3 : Math.min(2, words.length);
-  return words.slice(0, wordCount).join(' ').toUpperCase();
+  return merchantKey(description) || 'OUTROS';
 }
 
 // Validation
