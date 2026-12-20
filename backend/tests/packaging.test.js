@@ -121,6 +121,10 @@ test('composes e instaladores trazem caps do entrypoint e force-recreate', () =>
   for (const file of ['install.sh', 'install.ps1']) {
     assert.match(fs.readFileSync(path.join(repoRoot, file), 'utf-8'), /up -d --force-recreate/, file);
   }
+  const installSh = fs.readFileSync(path.join(repoRoot, 'install.sh'), 'utf-8');
+  assert.ok(installSh.indexOf('--dry-run') < installSh.indexOf('mkdir -p "$INSTALL_DIR"'), 'dry-run não escreve nada');
+  assert.match(installSh, /chmod 700/);
+  assert.match(installSh, /compose\.release\.yml\.bak/);
   const dockerfile = fs.readFileSync(path.join(repoRoot, 'Dockerfile'), 'utf-8');
   assert.match(dockerfile, /ENTRYPOINT \["\/usr\/local\/bin\/docker-entrypoint\.sh"\]/);
   assert.doesNotMatch(dockerfile, /^USER node$/m);
