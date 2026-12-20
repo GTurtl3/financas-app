@@ -51,11 +51,12 @@ test('preview resume conta, período, totais, saldos, duplicados e avisos', () =
     import { previewStatementFile, importStatementFile } from './src/services/importService.js';
     const db = initDatabase();
     const account = db.prepare("INSERT INTO accounts (name, type, parser_type) VALUES ('Santander', 'BANK', 'SANTANDER')").run().lastInsertRowid;
+    db.prepare("INSERT INTO accounts (name, type, parser_type) VALUES ('Santander ...9020', 'BANK', 'SANTANDER')").run();
     const csv = [
-      'Data Operacao;Descricao;Montante;Saldo',
-      '01-01-2026;SALARIO;1000,00;1500,00',
-      '02-01-2026;COMPRA LOJA;-100,00;1400,00',
-      '03-01-2026;COMPRA CAFE;-5,00;1395,00'
+      'Data Operação;Descrição;Montante;Saldo',
+      '01/01/2026;SALARIO;1000,00;1500,00',
+      '02/01/2026;COMPRA LOJA;-100,00;1400,00',
+      '03/01/2026;COMPRA CAFE;-5,00;1395,00'
     ].join('\\n');
     const buffer = Buffer.from(csv, 'utf-8');
     const first = previewStatementFile({ fileBuffer: buffer, originalName: 'santander.csv', accountId: Number(account) });
