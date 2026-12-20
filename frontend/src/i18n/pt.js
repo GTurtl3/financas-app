@@ -1228,5 +1228,22 @@ export default {
   "O máximo permitido por lote é de 10000 acertos.": "O máximo permitido por lote é de 10000 acertos.",
   "O máximo permitido por associação em lote é de 10000 movimentos.": "O máximo permitido por associação em lote é de 10000 movimentos.",
   "Endereço do servidor": "Endereço do servidor",
-  "Endereço do servidor inválido. Usa HTTPS (Tailscale) ou http://localhost.": "Endereço do servidor inválido. Usa HTTPS (Tailscale) ou http://localhost."
+  "Endereço do servidor inválido. Usa HTTPS (Tailscale) ou http://localhost.": "Endereço do servidor inválido. Usa HTTPS (Tailscale) ou http://localhost.",
+  "Apagar este": "Apagar este",
+  "Apagar este movimento duplicado? Podes desfazer depois.": "Apagar este movimento duplicado? Podes desfazer depois.",
+  "Apagar selecionados de alta confiança ({0})": "Apagar selecionados de alta confiança ({0})",
+  "Apagar {0} duplicados de alta confiança (mantém o primeiro de cada par)? Podes desfazer o lote.": "Apagar {0} duplicados de alta confiança (mantém o primeiro de cada par)? Podes desfazer o lote.",
+  "Candidato ignorado. Não volta a aparecer.": "Candidato ignorado. Não volta a aparecer.",
+  "Criar recorrente": "Criar recorrente",
+  "Desfazer": "Desfazer",
+  "Duplicado apagado. Podes desfazer.": "Duplicado apagado. Podes desfazer.",
+  "Esconder movimentos": "Esconder movimentos",
+  "Ignorar": "Ignorar",
+  "Incluir no lote (apaga o segundo)": "Incluir no lote (apaga o segundo)",
+  "Manter os dois": "Manter os dois",
+  "Par mantido. Não volta a aparecer.": "Par mantido. Não volta a aparecer.",
+  "Recorrente criado. Vê em Mais → Planeamento.": "Recorrente criado. Vê em Mais → Planeamento.",
+  "Revê cada par: mantém os dois ou apaga um. Nada é apagado automaticamente.": "Revê cada par: mantém os dois ou apaga um. Nada é apagado automaticamente.",
+  "{0} duplicados apagados. Podes desfazer.": "{0} duplicados apagados. Podes desfazer.",
+  "último": "último"
 };

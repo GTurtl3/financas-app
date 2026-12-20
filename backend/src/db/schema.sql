@@ -325,3 +325,17 @@ CREATE TABLE IF NOT EXISTS loan_payments (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_loan_payments_loan ON loan_payments(loan_id, date);
+
+-- 18. Revisão de duplicados/recorrentes: dispensas persistentes do utilizador
+CREATE TABLE IF NOT EXISTS duplicate_dismissals (
+  transaction_a_id INTEGER NOT NULL,
+  transaction_b_id INTEGER NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (transaction_a_id, transaction_b_id),
+  CHECK (transaction_a_id < transaction_b_id)
+);
+
+CREATE TABLE IF NOT EXISTS recurring_dismissals (
+  keyword TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
