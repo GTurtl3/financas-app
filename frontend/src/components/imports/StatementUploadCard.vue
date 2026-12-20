@@ -274,6 +274,7 @@ onMounted(async () => {
     <div class="flex flex-col sm:flex-row gap-3 sm:items-end">
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">
 {{ t('Conta') }} <select v-model="selectedAccountId" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" :disabled="busy || importableAccounts.length === 0">
+          <option v-if="importableAccounts.length === 0" value="" disabled>{{ t('A carregar contas...') }}</option>
           <option v-for="acc in importableAccounts" :key="acc.id" :value="acc.id">{{ acc.name }} ({{ acc.currency || 'EUR' }})</option>
         </select>
       </label>

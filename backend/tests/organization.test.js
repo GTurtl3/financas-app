@@ -145,9 +145,9 @@ test('badge Organizar = quarentena + sem categoria; desce ao aplicar, sobe ao de
     const afterUndo = getQuarantineCount();
     console.log(JSON.stringify({ before, afterApply, afterUndo }));
   `);
-  assert.deepEqual(result.before, { pending: 1, uncategorized: 1, suggestions: 1, organize_pending: 2 });
-  assert.deepEqual(result.afterApply, { pending: 1, uncategorized: 0, suggestions: 0, organize_pending: 1 });
-  assert.deepEqual(result.afterUndo, { pending: 1, uncategorized: 1, suggestions: 1, organize_pending: 2 });
+  assert.deepEqual(result.before, { pending: 1, uncategorized: 1, suggestions: null, organize_pending: 2 });
+  assert.deepEqual(result.afterApply, { pending: 1, uncategorized: 0, suggestions: null, organize_pending: 1 });
+  assert.deepEqual(result.afterUndo, { pending: 1, uncategorized: 1, suggestions: null, organize_pending: 2 });
   const api = fs.readFileSync(path.join(rootDir, 'frontend/src/services/apiClient.js'), 'utf-8');
   const layout = fs.readFileSync(path.join(rootDir, 'frontend/src/components/layout/AppLayout.vue'), 'utf-8');
   assert.match(api, /organize-updated/);

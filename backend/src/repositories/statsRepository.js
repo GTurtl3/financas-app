@@ -44,7 +44,7 @@ function hydrateTagsInChunks(rows, chunkSize = 500) {
 }
 
 // Main Logic
-export function findTransactionsForStats(filters = {}) {
+export function findTransactionsForStats(filters = {}, { includeTags = true } = {}) {
   const db = getDatabase();
   const { whereClause, params } = buildStatsWhereClause(filters);
 
@@ -81,7 +81,7 @@ export function findTransactionsForStats(filters = {}) {
     ORDER BY t.date ASC, t.id ASC
   `).all(...params);
 
-  return hydrateTagsInChunks(rows);
+  return includeTags ? hydrateTagsInChunks(rows) : rows;
 }
 
 export function findRecentTransactions(limit = 8) {
