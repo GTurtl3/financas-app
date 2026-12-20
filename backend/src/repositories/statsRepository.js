@@ -57,6 +57,7 @@ export function findTransactionsForStats(filters = {}, { includeTags = true } = 
       t.date,
       t.amount,
       t.type,
+      t.description,
       t.linked_transaction_id,
       c.name AS category_name,
       c.color AS category_color,

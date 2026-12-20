@@ -104,7 +104,53 @@ function resolveCategoryMetadata(tx, mode) {
   };
 }
 
+const TRANSFER_HINT = /trf|transfer|revolut|santander|top-?up/i;
+
+// Pares prováveis de transferência interna ainda não ligados: mesmo valor,
+// contas diferentes, ±2 dias e pista textual de transferência/banco.
+// Excluídos de receitas/despesas (não altera dados; ligar pares continua manual).
+export function detectInternalTransferIds(rows) {
+  const outgoing = rows.filter((t) => t.amount < 0 && t.type !== 'TRANSFER');
+  const incoming = rows.filter((t) => t.amount > 0 && t.type !== 'TRANSFER');
+  const byAmount = new Map();
+  for (const tx of incoming) {
+    if (!byAmount.has(tx.amount)) byAmount.set(tx.amount, []);
+    byAmount.get(tx.amount).push(tx);
+  }
+  const pairs = [];
+  for (const out of outgoing) {
+    for (const inc of byAmount.get(Math.abs(out.amount)) || []) {
+      if (out.account_id === inc.account_id) continue;
+      const days = Math.abs((Date.parse(inc.date) - Date.parse(out.date)) / 86400000);
+      if (days > 2) continue;
+      if (!TRANSFER_HINT.test(`${out.description || ''} ${inc.description || ''}`)) continue;
+      pairs.push({ out, inc, days });
+    }
+  }
+  pairs.sort((a, b) => a.days - b.days);
+  const used = new Set();
+  let amount = 0;
+  let count = 0;
+  for (const { out, inc } of pairs) {
+    if (used.has(out.id) || used.has(inc.id)) continue;
+    used.add(out.id); used.add(inc.id);
+    amount += Math.abs(out.amount); count += 1;
+  }
+  return { ids: used, pairs: count, amount };
+}
+
+function excludeInternalTransfers(rows) {
+  const detected = detectInternalTransferIds(rows);
+  return {
+    rows: rows.filter((t) => !detected.ids.has(t.id)),
+    internal_transfers_excluded: { pairs: detected.pairs, amount: detected.amount }
+  };
+}
+
 function calculateMovementEffect(tx, mode) {
+  if (tx.type === 'TRANSFER') {
+    return { incomeEffect: 0, expenseEffect: 0, countsAsExpenseCategory: false, countsAsIncomeCategory: false };
+  }
   if (mode === 'CASH_FLOW') {
     const incomeEffect = tx.amount > 0 ? tx.amount : 0;
     const expenseEffect = tx.amount < 0 ? Math.abs(tx.amount) : 0;
@@ -381,8 +427,9 @@ export function getDashboardSummary(query = {}) {
   const accounts = accountRepo.findAllWithBalance().filter((a) => a.is_active === 1);
   const totalNetWorth = accounts.reduce((acc, a) => acc + a.current_balance, 0);
 
-  const monthRows = statsRepo.findTransactionsForStats({ startDate, endDate }, { includeTags: false });
-  const monthTotals = aggregateTotals(monthRows, 'REAL_COST');
+  const monthAll = statsRepo.findTransactionsForStats({ startDate, endDate }, { includeTags: false });
+  const { rows: monthRows, internal_transfers_excluded } = excludeInternalTransfers(monthAll);
+  const monthTotals = { ...aggregateTotals(monthRows, 'REAL_COST'), internal_transfers_excluded };
 
   const people = personRepo.findAllWithBalances();
   const peopleSummary = summarizePeopleBalances(people);
@@ -411,13 +458,14 @@ export function getStatsOverview(query = {}) {
   const endDate = query.endDate ? requireValidDate(query.endDate, 'endDate') : null;
   const accountIds = parseAccountIdsFilter(query);
 
-  const rows = statsRepo.findTransactionsForStats({ startDate, endDate, accountIds });
+  const allRows = statsRepo.findTransactionsForStats({ startDate, endDate, accountIds });
+  const { rows, internal_transfers_excluded } = excludeInternalTransfers(allRows);
   const people = personRepo.findAllWithBalances();
 
   return {
     filters: { mode, startDate, endDate, accountIds },
     available_years: statsRepo.findAvailableYears(),
-    totals: aggregateTotals(rows, mode),
+    totals: { ...aggregateTotals(rows, mode), internal_transfers_excluded },
     by_category: aggregateByCategory(rows, mode),
     income_by_category: aggregateIncomeByCategory(rows, mode),
     by_profile: aggregateByProfile(rows, mode),
@@ -448,7 +496,8 @@ export function getPeriodsStats(query = {}) {
     endDate = `${targetYear}-12-31`;
   }
 
-  const rows = statsRepo.findTransactionsForStats({ startDate, endDate, accountIds }, { includeTags: false });
+  const allRows = statsRepo.findTransactionsForStats({ startDate, endDate, accountIds }, { includeTags: false });
+  const { rows, internal_transfers_excluded } = excludeInternalTransfers(allRows);
 
   return {
     granularity,
@@ -456,6 +505,6 @@ export function getPeriodsStats(query = {}) {
     year: targetYear,
     available_years: availableYears,
     periods: aggregateByPeriod(rows, { granularity, mode, year: targetYear }),
-    totals: aggregateTotals(rows, mode)
+    totals: { ...aggregateTotals(rows, mode), internal_transfers_excluded }
   };
 }

@@ -324,6 +324,10 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
         />
       </div>
 
+      <p v-if="activeTotals.internal_transfers_excluded?.pairs" class="text-sm text-muted" role="status">
+        {{ t('{0} transferências internas prováveis excluídas de receitas/despesas ({1}). Liga os pares em Movimentos para confirmar.', [activeTotals.internal_transfers_excluded.pairs, formatCents(activeTotals.internal_transfers_excluded.amount)]) }}
+      </p>
+
       <!-- Gráfico de Evolução por Período (Mensal ou Anual) -->
       <div v-if="viewMode !== 'CUSTOM' && periodsData" class="bg-surface rounded-xl border border-line p-5 shadow-sm space-y-3">
         <h2 class="text-base font-semibold text-ink">

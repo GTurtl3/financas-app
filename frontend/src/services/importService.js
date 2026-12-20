@@ -15,6 +15,7 @@ export const importService = {
 
   previewStatement(file, options = {}) {
     const formData = new FormData();
+    if (options.accountId) formData.append('account_id', String(options.accountId));
     formData.append('file', file);
     if (options.mapping) formData.append('mapping', JSON.stringify(options.mapping));
     if (options.profileId) formData.append('profile_id', String(options.profileId));
@@ -33,6 +34,7 @@ export const importService = {
 
   previewBatch(files, options = {}) {
     const formData = new FormData();
+    if (options.accountId) formData.append('account_id', String(options.accountId));
     for (const file of files) formData.append('files', file);
     if (options.mapping) formData.append('mapping', JSON.stringify(options.mapping));
     if (options.profileId) formData.append('profile_id', String(options.profileId));
