@@ -189,7 +189,7 @@ function validateUpdatePayload(existing, payload) {
 // Main Logic
 export function listTransactions(query) {
   const filters = parseQueryFilters(query);
-  const limit = Math.min(Number(query.limit) || 50, 200);
+  const limit = Math.max(1, Math.min(Number(query.limit) || 50, 200));
   const offset = Math.max(Number(query.offset) || 0, 0);
   const sortBy = query.sortBy ? requireEnum(query.sortBy, ALLOWED_SORT_BY, 'sortBy') : 'date';
   const sortDir = query.sortDir

@@ -91,6 +91,9 @@ export function parseAmountUniversal(raw, decimalSeparator = null) {
   if (/CR$/i.test(text)) { text = text.replace(/CR$/i, ''); }
   if (text.startsWith('+')) text = text.slice(1);
   if (text.startsWith('-')) { sign = -1; text = text.slice(1); }
+  if (!decimalSeparator && /^\d{1,3}([.,]\d{3})+$/.test(text)) {
+    return sign * Number(text.replace(/[.,]/g, '')) * 100;
+  }
   const dec = decimalSeparator || (text.lastIndexOf(',') > text.lastIndexOf('.') ? ',' : '.');
   const thousands = dec === ',' ? '.' : ',';
   text = text.split(thousands).join('').replace(dec, '.');
