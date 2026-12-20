@@ -216,15 +216,99 @@ function resolveProfileMapping(profileId) {
   return profile.mapping || {};
 }
 
-export function previewStatementFile({ fileBuffer, originalName, mapping = null, profileId = null }) {
-  const effectiveMapping = mapping || resolveProfileMapping(profileId) || {};
-  return previewFromAnalysis(analyzeStatement(fileBuffer, originalName, effectiveMapping));
+// Resumo de confirmação pré-importação: conta, período, totais, saldos,
+// duplicados estimados e avisos. Só leitura — nunca grava nada.
+export function summarizePreview(analysis, accountId = null) {
+  const movements = [...(analysis.movements || [])].sort((a, b) => a.date.localeCompare(b.date));
+  const totalIn = movements.filter((m) => m.amount > 0).reduce((s, m) => s + m.amount, 0);
+  const totalOut = movements.filter((m) => m.amount < 0).reduce((s, m) => s + m.amount, 0);
+  const withBalance = movements.filter((m) => m.balance !== null && m.balance !== undefined);
+  const opening = analysis.balanceValidation?.initial_balance
+    ?? (withBalance.length ? withBalance[0].balance - withBalance[0].amount : null);
+  const closing = analysis.balanceValidation?.final_balance
+    ?? analysis.statementBalance
+    ?? (withBalance.length ? withBalance.at(-1).balance : null);
+
+  const db = getDatabase();
+  const accounts = db.prepare('SELECT id, name, parser_type, currency FROM accounts WHERE is_active = 1').all();
+  const detected = analysis.detectedAccount || null;
+  let similarAccounts = [];
+  let existingDetected = null;
+  if (detected?.suggested_name) {
+    existingDetected = accounts.find((a) => a.name === detected.suggested_name) || null;
+    const bankKey = normalizeText(detected.bank || detected.suggested_name).split(' ')[0];
+    similarAccounts = accounts.filter((a) => a.id !== existingDetected?.id
+      && bankKey && normalizeText(a.name).includes(bankKey))
+      .map((a) => ({ id: a.id, name: a.name }));
+  }
+  const targetId = Number(accountId) || existingDetected?.id || null;
+  const target = accounts.find((a) => a.id === targetId) || null;
+
+  let duplicatesEstimate = null;
+  let periodOverlap = 0;
+  if (targetId && movements.length) {
+    const maxExistingId = transactionRepo.getMaxTransactionId();
+    const occurrenceMap = new Map();
+    let exact = 0; let similar = 0; let known = 0;
+    for (const movement of movements) {
+      const occurrenceIndex = getNextOccurrenceIndex(occurrenceMap, movement);
+      const hash = buildExternalHash({
+        accountId: targetId, date: movement.date, amount: movement.amount,
+        description: movement.description, balance: movement.balance,
+        timestamp: movement.timestamp, occurrenceIndex
+      });
+      if (quarantineRepo.findByHashInPendingOrIgnored(hash)) known += 1;
+      else if (transactionRepo.findByExternalHash(targetId, hash)) exact += 1;
+      else if (findSmartSimilar(movement, targetId, maxExistingId)) similar += 1;
+    }
+    duplicatesEstimate = { exact, similar, already_known: known, quarantine_estimate: exact + similar };
+    periodOverlap = db.prepare(`SELECT COUNT(*) AS n FROM transactions
+      WHERE account_id = ? AND date BETWEEN ? AND ?`)
+      .get(targetId, movements[0].date, movements.at(-1).date).n;
+  }
+
+  const warnings = [];
+  if (detected && !existingDetected) warnings.push('NEW_ACCOUNT');
+  if (similarAccounts.length) warnings.push('SIMILAR_ACCOUNT');
+  if (duplicatesEstimate?.quarantine_estimate > 0) warnings.push('DUPLICATES_LIKELY');
+  if (periodOverlap > 0) warnings.push('PERIOD_OVERLAP');
+  if (analysis.balanceValidation && !analysis.balanceValidation.ok) warnings.push('BALANCE_MISMATCH');
+  if (!detected && !target) warnings.push('NO_ACCOUNT_DETECTED');
+
+  return {
+    summary: {
+      movements: movements.length,
+      total_in: totalIn, total_out: totalOut, net: totalIn + totalOut,
+      date_start: analysis.statementPeriod?.start || movements[0]?.date || null,
+      date_end: analysis.statementPeriod?.end || movements.at(-1)?.date || null,
+      opening_balance: opening, closing_balance: closing,
+      duplicates_estimate: duplicatesEstimate,
+      period_overlap_existing: periodOverlap,
+      warnings
+    },
+    account_check: {
+      detected: detected ? { ...detected, existing_account_id: existingDetected?.id || null, is_new: !existingDetected } : null,
+      similar_accounts: similarAccounts,
+      target_account: target ? { id: target.id, name: target.name } : null
+    },
+    samples: {
+      first: movements.slice(0, 3).map((m) => ({ date: m.date, description: m.description, amount: m.amount })),
+      last: movements.slice(-3).map((m) => ({ date: m.date, description: m.description, amount: m.amount }))
+    }
+  };
 }
 
-export async function previewStatementFileAsync({ fileBuffer, originalName, mapping = null, profileId = null }) {
+export function previewStatementFile({ fileBuffer, originalName, mapping = null, profileId = null, accountId = null }) {
+  const effectiveMapping = mapping || resolveProfileMapping(profileId) || {};
+  const analysis = analyzeStatement(fileBuffer, originalName, effectiveMapping);
+  return { ...previewFromAnalysis(analysis), ...summarizePreview(analysis, accountId) };
+}
+
+export async function previewStatementFileAsync({ fileBuffer, originalName, mapping = null, profileId = null, accountId = null }) {
   validateUploadBatch([{ buffer: fileBuffer }]);
   const effectiveMapping = mapping || resolveProfileMapping(profileId) || {};
-  return previewFromAnalysis(await analyzeStatementInWorker(fileBuffer, originalName, effectiveMapping));
+  const analysis = await analyzeStatementInWorker(fileBuffer, originalName, effectiveMapping);
+  return { ...previewFromAnalysis(analysis), ...summarizePreview(analysis, accountId) };
 }
 
 function importParsed({ accountId, parserOverride, effectiveMapping, saveProfileName, analysis, rawRows }) {
@@ -524,13 +608,13 @@ function extractKeyword(description) {
 }
 
 // --- Upload múltiplo: preview/importação em lote, erros isolados ---
-export async function previewBatchAsync({ files, mapping = null, profileId = null }) {
+export async function previewBatchAsync({ files, mapping = null, profileId = null, accountId = null }) {
   validateUploadBatch(files.map((f) => ({ buffer: f.fileBuffer })));
   const results = [];
   for (const file of files) {
     try {
       const preview = await previewStatementFileAsync({
-        fileBuffer: file.fileBuffer, originalName: file.originalName, mapping, profileId
+        fileBuffer: file.fileBuffer, originalName: file.originalName, mapping, profileId, accountId
       });
       results.push({ filename: file.originalName, ok: true, preview });
     } catch (error) {

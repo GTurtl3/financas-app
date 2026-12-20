@@ -346,6 +346,14 @@ export function previewFromAnalysis(analysis) {
 export function analyzeStatement(buffer, originalName = '', mapping = {}) {
   const analysis = analyzeStatementInner(buffer, originalName, mapping);
   validateMovements(analysis.movements);
+  if (!analysis.detectedAccount) {
+    const headers = (analysis.headers || []).join(' ').toLowerCase();
+    if (headers.includes('data opera') || /santander/i.test(originalName)) {
+      analysis.detectedAccount = { bank: 'Santander', parser_type: 'SANTANDER', currency: 'EUR', suggested_name: 'Santander' };
+    } else if (headers.includes('completed date') || /revolut/i.test(originalName)) {
+      analysis.detectedAccount = { bank: 'Revolut', parser_type: 'REVOLUT', currency: 'EUR', suggested_name: 'Revolut' };
+    }
+  }
   return analysis;
 }
 

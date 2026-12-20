@@ -69,6 +69,35 @@ const selectedBytes = computed(() => selectedFiles.value.reduce((total, file) =>
 const progressPercent = computed(() => queueProgress.value?.total ? Math.round((queueProgress.value.completed / queueProgress.value.total) * 100) : 0);
 const failedResults = computed(() => fileResults.value.filter((result) => !result.ok));
 const summaryTone = computed(() => uploadSummaryTone(props.lastSummary));
+const batchSummary = computed(() => {
+  const previews = fileResults.value.filter((r) => r.ok && r.phase === 'preview').map((r) => r.preview).filter(Boolean);
+  if (!previews.length) return null;
+  const sum = (fn) => previews.reduce((total, pv) => total + (fn(pv) || 0), 0);
+  const starts = previews.map((pv) => pv.summary?.date_start).filter(Boolean).sort();
+  const ends = previews.map((pv) => pv.summary?.date_end).filter(Boolean).sort();
+  return {
+    files: previews.length,
+    movements: sum((pv) => pv.summary?.movements),
+    totalIn: sum((pv) => pv.summary?.total_in),
+    totalOut: sum((pv) => pv.summary?.total_out),
+    net: sum((pv) => pv.summary?.net),
+    duplicates: sum((pv) => pv.summary?.duplicates_estimate?.quarantine_estimate),
+    dateStart: starts[0] || null,
+    dateEnd: ends.at(-1) || null,
+    detected: [...new Set(previews.map((pv) => pv.account_check?.detected?.suggested_name).filter(Boolean))],
+    warnings: [...new Set(previews.flatMap((pv) => pv.summary?.warnings || []))]
+  };
+});
+function warningLabel(code) {
+  return {
+    NEW_ACCOUNT: t('Conta nova será criada se confirmares a conta detetada.'),
+    SIMILAR_ACCOUNT: t('Já existe uma conta semelhante — confirma se não é a mesma conta outra vez.'),
+    DUPLICATES_LIKELY: t('Há movimentos provavelmente duplicados: vão para a quarentena, não entram duas vezes.'),
+    PERIOD_OVERLAP: t('Este período já tem movimentos nesta conta.'),
+    BALANCE_MISMATCH: t('O saldo do extrato não confere.'),
+    NO_ACCOUNT_DETECTED: t('Não foi detetada conta no ficheiro: escolhe a conta de destino.')
+  }[code] || code;
+}
 const importButtonLabel = computed(() => {
   if (importing.value) return t('A importar…');
   if (lastOperation.value === 'import' && failedResults.value.length) return t('Tentar novamente os falhados');
@@ -138,7 +167,7 @@ async function runPreview(withMapping = false) {
   emit('clear-summary');
   retryFiles.value = null;
   try {
-    const options = withMapping ? { mapping: mapping.value } : { profileId: selectedProfileId.value || null };
+    const options = { ...(withMapping ? { mapping: mapping.value } : { profileId: selectedProfileId.value || null }), accountId: selectedAccountId.value || null };
     if (selectedFiles.value.length === 1) {
       try {
         preview.value = await importService.previewStatement(selectedFiles.value[0], options);
@@ -348,6 +377,26 @@ onMounted(async () => {
       </ul>
     </section>
 
+    <section v-if="batchSummary && !preview" class="rounded-lg border border-line-strong bg-surface p-4 space-y-2" aria-labelledby="batch-confirm-title">
+      <h3 id="batch-confirm-title" class="text-sm font-bold text-ink">{{ t('Confirma antes de importar') }}</h3>
+      <p class="text-sm text-ink-2">
+        {{ batchSummary.files }} {{ t('ficheiros') }} · {{ batchSummary.movements }} {{ t('movimentos') }}
+        <span v-if="batchSummary.dateStart"> · {{ batchSummary.dateStart }} → {{ batchSummary.dateEnd }}</span>
+      </p>
+      <p class="text-sm text-ink-2">
+        {{ t('Entradas') }} {{ formatSignedCents(batchSummary.totalIn) }} ·
+        {{ t('Saídas') }} {{ formatSignedCents(batchSummary.totalOut) }} ·
+        {{ t('Líquido') }} {{ formatSignedCents(batchSummary.net) }}
+      </p>
+      <p v-if="batchSummary.detected.length" class="text-sm text-ink-2">{{ t('Conta detetada:') }} {{ batchSummary.detected.join(', ') }}</p>
+      <p v-if="batchSummary.duplicates" class="text-sm text-warning-ink" role="status">
+        {{ t('{0} movimentos provavelmente duplicados (quarentena estimada).', [batchSummary.duplicates]) }}
+      </p>
+      <ul v-if="batchSummary.warnings.length" class="space-y-1 text-sm text-warning-ink">
+        <li v-for="code in batchSummary.warnings" :key="code" role="status">⚠ {{ warningLabel(code) }}</li>
+      </ul>
+    </section>
+
     <section v-if="batchPreview" class="rounded-lg border border-line bg-surface-2 p-4 space-y-2" aria-label="batch-preview">
       <h3 class="text-sm font-semibold text-ink">{{ t('Pré-visualização do lote') }}: {{ batchPreview.ok_files }}/{{ batchPreview.total_files }} · {{ batchPreview.totalMovements }} {{ t('movimentos') }}</h3>
       <details><summary class="cursor-pointer text-sm font-medium text-ink-2">{{ t('Ver detalhe por ficheiro') }}</summary><ul class="mt-2 max-h-72 overflow-auto text-sm space-y-1">
@@ -364,6 +413,44 @@ onMounted(async () => {
 {{ t('Deteção:') }} {{ preview.format }}<span v-if="preview.encoding"> · {{ preview.encoding }}</span>
 {{ t('· confiança') }} {{ Math.round((preview.confidence || 0) * 100) }}% · {{ t('{0} movimentos', [preview.totalMovements]) }}
       </h3>
+      <div v-if="preview.summary" class="rounded-lg border border-line-strong bg-surface p-3 space-y-1">
+        <p class="text-sm font-bold text-ink">{{ t('Confirma antes de importar') }}</p>
+        <p class="text-sm text-ink-2">
+          <template v-if="preview.account_check?.target_account">{{ t('Conta de destino:') }} <strong>{{ preview.account_check.target_account.name }}</strong> · </template>
+          <template v-if="preview.account_check?.detected">{{ t('Conta detetada:') }} <strong>{{ preview.account_check.detected.suggested_name }}</strong>{{ preview.account_check.detected.is_new ? ` (${t('nova')})` : '' }} · </template>
+          {{ preview.summary.movements }} {{ t('movimentos') }}
+          <span v-if="preview.summary.date_start"> · {{ preview.summary.date_start }} → {{ preview.summary.date_end }}</span>
+        </p>
+        <p class="text-sm text-ink-2">
+          {{ t('Entradas') }} {{ formatSignedCents(preview.summary.total_in) }} ·
+          {{ t('Saídas') }} {{ formatSignedCents(preview.summary.total_out) }} ·
+          {{ t('Líquido') }} {{ formatSignedCents(preview.summary.net) }}
+        </p>
+        <p v-if="preview.summary.opening_balance !== null || preview.summary.closing_balance !== null" class="text-sm text-ink-2">
+          {{ t('Saldo inicial') }} {{ preview.summary.opening_balance === null ? '—' : formatSignedCents(preview.summary.opening_balance) }}
+          → {{ t('Saldo final') }} {{ preview.summary.closing_balance === null ? '—' : formatSignedCents(preview.summary.closing_balance) }}
+        </p>
+        <p v-if="preview.summary.duplicates_estimate" class="text-sm text-ink-2">
+          {{ t('Duplicados estimados:') }} {{ preview.summary.duplicates_estimate.quarantine_estimate }}
+          ({{ preview.summary.duplicates_estimate.exact }} {{ t('exatos') }}, {{ preview.summary.duplicates_estimate.similar }} {{ t('semelhantes') }})
+        </p>
+        <p v-if="preview.account_check?.similar_accounts?.length" class="text-sm text-warning-ink" role="status">
+          ⚠ {{ t('Contas semelhantes já existentes:') }} {{ preview.account_check.similar_accounts.map((a) => a.name).join(', ') }}
+        </p>
+        <ul v-if="preview.summary.warnings?.length" class="space-y-1 text-sm text-warning-ink">
+          <li v-for="code in preview.summary.warnings" :key="code" role="status">⚠ {{ warningLabel(code) }}</li>
+        </ul>
+        <div v-if="preview.samples" class="grid gap-2 sm:grid-cols-2 text-xs text-muted">
+          <div>
+            <p class="font-semibold text-ink-2">{{ t('Primeiros movimentos') }}</p>
+            <ul><li v-for="(m, i) in preview.samples.first" :key="i">{{ m.date }} · {{ m.description }} · {{ formatSignedCents(m.amount) }}</li></ul>
+          </div>
+          <div>
+            <p class="font-semibold text-ink-2">{{ t('Últimos movimentos') }}</p>
+            <ul><li v-for="(m, i) in preview.samples.last" :key="i">{{ m.date }} · {{ m.description }} · {{ formatSignedCents(m.amount) }}</li></ul>
+          </div>
+        </div>
+      </div>
       <p v-if="preview.statementPeriod" class="text-sm font-medium text-ink" role="status">{{ t('Período do extrato:') }} {{ preview.statementPeriod.start }} → {{ preview.statementPeriod.end }}</p>
       <p v-if="preview.warning" class="text-sm text-warning-ink" role="status">{{ preview.warning }}</p>
       <p v-if="preview.detectedAccount" class="text-sm text-ink-2">{{ t('Conta detetada:') }} {{ preview.detectedAccount.suggested_name }} ({{ preview.detectedAccount.currency }})</p>

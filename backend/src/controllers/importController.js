@@ -17,7 +17,8 @@ export async function previewStatement(req, res, next) {
       fileBuffer: req.file.buffer,
       originalName: req.file.originalname,
       mapping: parseMapping(req.body.mapping),
-      profileId: req.body.profile_id || null
+      profileId: req.body.profile_id || null,
+      accountId: req.body.account_id ? Number(req.body.account_id) : null
     }));
   } catch (error) { next(error); }
 }
@@ -116,7 +117,8 @@ export async function previewBatch(req, res, next) {
     res.json(await importService.previewBatchAsync({
       files: batchFiles(req),
       mapping: parseMapping(req.body.mapping),
-      profileId: req.body.profile_id || null
+      profileId: req.body.profile_id || null,
+      accountId: req.body.account_id ? Number(req.body.account_id) : null
     }));
   } catch (error) { next(error); }
 }
