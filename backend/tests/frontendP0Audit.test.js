@@ -4,11 +4,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { useModalSubmission } from '../../frontend/src/composables/useModalSubmission.js';
 import { isPreviewStale } from '../../frontend/src/utils/importPreview.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf-8');
+
+// O composable importa `ref` do Vue, mas o CI corre os testes do backend
+// antes de instalar o frontend (e no Windows nem o instala). A lógica só
+// usa `.value`, por isso o teste carrega a fonte real com um shim de `ref`
+// em vez de depender de frontend/node_modules existir.
+const composableSource = read('frontend/src/composables/useModalSubmission.js')
+  .replace("import { ref } from 'vue';", 'const ref = (value) => ({ value });');
+const { useModalSubmission } = await import(
+  `data:text/javascript;base64,${Buffer.from(composableSource).toString('base64')}`
+);
 
 // --- Helper Methods ---
 function contrastRatio([r1, g1, b1], [r2, g2, b2]) {
