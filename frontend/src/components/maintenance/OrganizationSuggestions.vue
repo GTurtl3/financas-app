@@ -24,6 +24,9 @@ const dupBusy = ref(false);
 const lastDupBatchId = ref(null);
 const selectedDups = ref(new Set());
 const openRecurring = ref(new Set());
+const cleanup = ref(null);
+const cleanupBusy = ref(false);
+const lastCleanupBatchId = ref(null);
 
 // Helper Methods
 function periodicityLabel(value) { return { WEEKLY: t('Semanal'), MONTHLY: t('Mensal'), QUARTERLY: t('Trimestral'), YEARLY: t('Anual') }[value] || value; }
@@ -34,7 +37,9 @@ function reasonLabel(reason) {
     KNOWN_ENTITY: t('Entidade conhecida'),
     PERSON_KEYWORD: t('Perfil detetado'),
     TAG_HISTORY: t('Tag do histórico'),
-    MBWAY: 'MB WAY'
+    MBWAY: 'MB WAY',
+    CASH_WITHDRAWAL: t('Levantamento'),
+    TRANSFER_TEXT: t('Transferência')
   }[reason] || reason;
 }
 
@@ -157,6 +162,54 @@ function createRecurring(r) {
 }
 function dismissRecurring(r) {
   return dupAction(() => automationService.dismissRecurring(r.keyword), t('Candidato ignorado. Não volta a aparecer.'));
+}
+
+async function loadCleanup() {
+  cleanupBusy.value = true;
+  try { cleanup.value = await automationService.getCleanupReport(); }
+  catch (error) { emit('error', error.message); }
+  finally { cleanupBusy.value = false; }
+}
+async function cleanupAction(fn, message) {
+  cleanupBusy.value = true;
+  try {
+    const result = await fn();
+    if (result?.batch_id) lastCleanupBatchId.value = result.batch_id;
+    await loadCleanup();
+    await load(true);
+    status.value = message;
+    emit('success', message); emit('refresh');
+  } catch (error) { emit('error', error.message); }
+  finally { cleanupBusy.value = false; }
+}
+function mergeAccount(o) {
+  if (!window.confirm(t('Fundir a conta {0} em {1}? Os movimentos passam para {1} e {0} é removida. Podes desfazer depois.', [o.source_name, o.target_name]))) return;
+  return cleanupAction(() => automationService.mergeAccounts({
+    source_id: o.source_id, target_id: o.target_id, expected_source_transactions: o.source_transactions
+  }), t('Contas fundidas. Podes desfazer.'));
+}
+function resolveExact() {
+  const n = cleanup.value?.exact_duplicates?.removable || 0;
+  if (!n || !window.confirm(t('Remover {0} duplicados exatos (mantém um de cada grupo)? Podes desfazer o lote.', [n]))) return;
+  return cleanupAction(async () => {
+    const result = await automationService.resolveExactDuplicates({ confirm: true, expected_removable: n });
+    return { ...result, message: t('{0} duplicados exatos removidos. Podes desfazer.', [result.deleted]) };
+  }, t('{0} duplicados exatos removidos. Podes desfazer.', [n]));
+}
+function cleanRules() {
+  const items = (cleanup.value?.duplicate_rules || []).filter((g) => !g.conflict).map((g) => ({ keep_id: g.keep_id }));
+  if (!items.length || !window.confirm(t('Remover regras duplicadas sem conflito? Podes desfazer.'))) return;
+  return cleanupAction(() => automationService.cleanupRules({ items }), t('{0} regras duplicadas removidas. Podes desfazer.', [items.length]));
+}
+function mergePerson(group, sourceId) {
+  if (!window.confirm(t('Fundir o perfil duplicado em {0}? Podes desfazer depois.', [group.name]))) return;
+  return cleanupAction(() => automationService.mergePeople({ source_id: sourceId, target_id: group.target_id }), t('Perfis fundidos. Podes desfazer.'));
+}
+function undoCleanup() {
+  if (!lastCleanupBatchId.value) return;
+  const batchId = lastCleanupBatchId.value;
+  lastCleanupBatchId.value = null;
+  return cleanupAction(() => automationService.undoCleanupAction(batchId), t('Ação desfeita.'));
 }
 
 onMounted(() => load());
@@ -283,6 +336,56 @@ onMounted(() => load());
           </ul>
         </li>
       </ul>
+    </div>
+
+    <div class="mt-6 border-t border-line pt-5">
+      <h4 class="text-sm font-bold text-ink">{{ t('Limpeza assistida') }}</h4>
+      <p class="mt-1 text-sm text-muted">{{ t('Contas provavelmente duplicadas, regras/pessoas repetidas e duplicados exatos. Nada é apagado ou fundido sem confirmares; tudo pode ser desfeito.') }}</p>
+      <div class="mt-2 flex flex-wrap gap-2">
+        <button type="button" class="btn-secondary" :disabled="cleanupBusy" @click="loadCleanup">
+          {{ cleanupBusy ? t('A analisar...') : t('Analisar limpeza') }}
+        </button>
+        <button v-if="lastCleanupBatchId" type="button" class="btn-secondary" :disabled="cleanupBusy" @click="undoCleanup">{{ t('Desfazer') }}</button>
+      </div>
+      <template v-if="cleanup">
+        <ul v-if="cleanup.account_overlaps.length" class="mt-3 space-y-3">
+          <li v-for="o in cleanup.account_overlaps" :key="`${o.source_id}-${o.target_id}`" class="rounded-lg border border-line p-3">
+            <span class="block text-sm text-ink">{{ t('Conta {0} parece duplicar {1}: {2} de {3} movimentos iguais ({4}%).', [o.source_name, o.target_name, o.shared_transactions, o.source_transactions, o.overlap_percent]) }}</span>
+            <button type="button" class="btn-primary mt-2" :disabled="cleanupBusy" @click="mergeAccount(o)">
+              {{ t('Fundir {0} em {1}', [o.source_name, o.target_name]) }}
+            </button>
+          </li>
+        </ul>
+        <div v-if="cleanup.exact_duplicates.removable" class="mt-3 flex flex-wrap items-center gap-3">
+          <span class="text-sm text-ink">{{ t('Duplicados exatos: {0} grupos, {1} movimentos removíveis.', [cleanup.exact_duplicates.groups, cleanup.exact_duplicates.removable]) }}</span>
+          <button type="button" class="btn-secondary" :disabled="cleanupBusy" @click="resolveExact">
+            {{ t('Remover duplicados exatos ({0})', [cleanup.exact_duplicates.removable]) }}
+          </button>
+        </div>
+        <div v-if="cleanup.duplicate_rules.length" class="mt-3">
+          <h5 class="text-sm font-semibold text-ink">{{ t('Regras duplicadas ({0})', [cleanup.duplicate_rules.length]) }}</h5>
+          <ul class="mt-1 space-y-1 text-sm text-muted">
+            <li v-for="g in cleanup.duplicate_rules.slice(0, 10)" :key="g.keep_id">
+              {{ g.keyword }} × {{ g.rule_ids.length }}<template v-if="g.conflict"> · {{ t('conflito de resultados') }}</template>
+            </li>
+          </ul>
+          <button type="button" class="btn-secondary mt-2" :disabled="cleanupBusy" @click="cleanRules">{{ t('Limpar duplicadas sem conflito') }}</button>
+        </div>
+        <div v-if="cleanup.duplicate_people.length" class="mt-3">
+          <h5 class="text-sm font-semibold text-ink">{{ t('Perfis duplicados ({0})', [cleanup.duplicate_people.length]) }}</h5>
+          <ul class="mt-2 space-y-2">
+            <li v-for="g in cleanup.duplicate_people.slice(0, 10)" :key="g.target_id" class="flex flex-wrap items-center gap-2 text-sm text-ink">
+              <span>{{ g.name }} × {{ g.people.length }}</span>
+              <button v-for="sourceId in g.source_ids" :key="sourceId" type="button" class="btn-secondary" :disabled="cleanupBusy" @click="mergePerson(g, sourceId)">
+                {{ t('Fundir em {0}', [g.name]) }}
+              </button>
+            </li>
+          </ul>
+        </div>
+        <p v-if="!cleanup.account_overlaps.length && !cleanup.exact_duplicates.removable && !cleanup.duplicate_rules.length && !cleanup.duplicate_people.length" class="mt-3 text-sm text-muted">
+          {{ t('Sem problemas de limpeza detetados.') }}
+        </p>
+      </template>
     </div>
   </section>
 </template>

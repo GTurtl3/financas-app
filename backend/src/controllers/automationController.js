@@ -1,6 +1,7 @@
 // Imports
 import * as automationService from '../services/automationService.js';
 import * as organizationService from '../services/organizationService.js';
+import * as cleanupService from '../services/cleanupService.js';
 
 // Main Logic
 export function runAutoOrganize(req, res, next) {
@@ -37,4 +38,28 @@ export function dismissRecurring(req, res, next) {
 
 export function createRecurringCandidate(req, res, next) {
   try { res.json(organizationService.createRecurringFromCandidate(req.body)); } catch (error) { next(error); }
+}
+
+export function getCleanupReport(req, res, next) {
+  try { res.json(cleanupService.getCleanupReport()); } catch (error) { next(error); }
+}
+
+export function mergeAccounts(req, res, next) {
+  try { res.json(cleanupService.mergeAccounts(req.body)); } catch (error) { next(error); }
+}
+
+export function mergePeople(req, res, next) {
+  try { res.json(cleanupService.mergePeople(req.body)); } catch (error) { next(error); }
+}
+
+export function cleanupRules(req, res, next) {
+  try { res.json(cleanupService.cleanupRules(req.body)); } catch (error) { next(error); }
+}
+
+export function resolveExactDuplicates(req, res, next) {
+  try { res.json(cleanupService.resolveExactDuplicates(req.body)); } catch (error) { next(error); }
+}
+
+export function undoCleanupAction(req, res, next) {
+  try { res.json(cleanupService.undoCleanupAction(Number(req.params.batchId))); } catch (error) { next(error); }
 }

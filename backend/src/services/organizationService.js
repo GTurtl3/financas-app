@@ -3,23 +3,14 @@ import { getDatabase } from '../db/database.js';
 import * as ruleService from './ruleService.js';
 import { matchPortugueseEntitySpec } from './automationService.js';
 import { createHttpError } from '../utils/validation.js';
+import { normalizeText, merchantKey, descriptionKind } from '../utils/merchant.js';
+
+export { normalizeText, merchantKey, descriptionKind };
 
 // Variables
 const SUBSCRIPTION_KEYWORDS = ['SPOTIFY', 'NETFLIX', 'YOUTUBE', 'APPLE', 'GOOGLE', 'MICROSOFT', 'AMAZON PRIME', 'HBO', 'DISNEY', 'NOS', 'MEO', 'VODAFONE'];
-const NOISE_WORDS = new Set(['TRF', 'TRANSFERENCIA', 'COMPRA', 'PAGAMENTO', 'PAG', 'MB', 'WAY', 'DEBITO', 'CREDITO', 'CARTAO', 'POS', 'DD', 'REF', 'EUR']);
 
 // --- Text helpers ---
-export function normalizeText(text) {
-  return String(text || '').toUpperCase().normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9 ]/g, ' ')
-    .replace(/\s+/g, ' ').trim();
-}
-
-export function merchantKey(description) {
-  const words = normalizeText(description).split(' ')
-    .filter((w) => w.length >= 3 && !/^\d+$/.test(w) && !NOISE_WORDS.has(w));
-  return words.slice(0, 3).join(' ');
-}
 
 function topEntry(counts) {
   let best = null;
@@ -133,6 +124,14 @@ function suggestForTransaction(tx, ctx) {
     const person = ctx.peopleWithKeywords.find((p) => p.keywords.some((k) => normalized.includes(k)));
     if (person) { personId = person.id; confidence = Math.max(confidence, 0.85); reasons.push('PERSON_KEYWORD'); }
   }
+
+  const kind = descriptionKind(tx.description);
+  if (kind === 'CASH_WITHDRAWAL' && !categoryId && tx.type === 'EXPENSE') {
+    const category = ['LEVANTAMENTO', 'LEVANTAMENTOS', 'DINHEIRO', 'ATM', 'CASH']
+      .map((name) => ctx.categoriesByNormalizedName.get(name)).find(Boolean);
+    if (category) { categoryId = category.id; confidence = Math.max(confidence, 0.9); reasons.push('CASH_WITHDRAWAL'); }
+  }
+  if (kind === 'TRANSFER_TEXT' && personId) reasons.push('TRANSFER_TEXT');
 
   if (normalizeText(tx.description).includes('MB WAY') || normalizeText(tx.description).includes('MBWAY')) {
     const mbway = ctx.mbwayTag;
