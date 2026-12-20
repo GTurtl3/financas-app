@@ -1,0 +1,30 @@
+# Registo de alterações
+
+Alterações relevantes da FinançasApp. As versões seguem as releases do GitHub.
+
+## Por lançar
+
+- Início/Organizar mais rápidos (o badge já não bloqueia o servidor).
+- Revisão acionável de duplicados e recorrentes, com desfazer.
+- Transferências internas fora dos totais de receitas/despesas; painel de auditoria dos cálculos.
+- Pré-visualização de confirmação antes de importar (conta, período, totais, saldos, duplicados).
+- Diagnóstico anonimizado e zona de perigo para apagar a base de dados com proteção.
+- Limpeza assistida: fundir contas/pessoas/categorias/tags duplicadas, duplicados exatos em lote, regras sem uso/duplicadas, nomes parecidos com confirmação.
+
+## 1.1.4 — 2026-12-20
+
+- Primeira release publicada descarregar-e-abrir: zip portátil Windows,
+  instaladores desktop (Windows/macOS/Linux), APK Android (debug/sideload) e
+  `SHA256SUMS.txt`. Builds sem assinatura.
+- Interface calma com 5 destinos (Início, Movimentos, Organizar, Análise, Mais),
+  tabelas ordenáveis, sessões persistentes, ecrã de bloqueio por PIN.
+- Web/PWA, desktop (Tauri) e mobile (Capacitor) com a mesma interface;
+  a base de dados fica no PC/servidor.
+
+## 1.0.0 — 2026-12-18
+
+- Finanças pessoais só locais: importação universal de extratos (CSV/TSV,
+  XLS/XLSX, OFX/QFX, QIF, MT940, PDF Santander), quarentena e anti-duplicados.
+- Backups encriptados e kit de recuperação, autenticação local com
+  emparelhamento, Cofre encriptado opcional, interface bilingue EN + PT-PT.
+- Instaladores Docker de 1 clique e imagem GHCR.
