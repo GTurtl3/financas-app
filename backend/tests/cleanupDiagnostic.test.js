@@ -126,3 +126,122 @@ test('sugestões: levantamento e transferência com perfil', () => {
   assert.equal(result.trf.person_name, 'Maria Exemplo');
   assert.ok(result.trf.reasons.includes('TRANSFER_TEXT'));
 });
+
+test('regras aprendidas: sem explosão de contrapartes únicas; limpeza de sem uso com undo', () => {
+  const result = runScenario(`
+    import { initDatabase } from './src/db/database.js';
+    import * as cleanup from './src/services/cleanupService.js';
+    import { applyOrganizationSuggestions } from './src/services/organizationService.js';
+    const db = initDatabase();
+    const account = Number(db.prepare("INSERT INTO accounts (name, type) VALUES ('Banco', 'BANK')").run().lastInsertRowid);
+    const cat = db.prepare("SELECT id FROM categories WHERE name = 'Supermercado'").get().id;
+    const insert = db.prepare("INSERT INTO transactions (account_id, date, amount, description, type) VALUES (?, ?, ?, ?, 'EXPENSE')");
+    const items = [];
+    // 30 contrapartes únicas (TRF) + 1 comerciante repetido 4x + genérico.
+    for (let i = 0; i < 30; i += 1) {
+      const id = Number(insert.run(account, '2026-01-10', -1000 - i, 'TRF PESSOA UNICA ' + i).lastInsertRowid);
+      items.push({ transaction_id: id, keyword: 'PESSOA UNICA ' + i, category_id: cat, tag_ids: [] });
+    }
+    for (let i = 0; i < 4; i += 1) {
+      const id = Number(insert.run(account, '2026-02-0' + (i + 1), -2000, 'COMPRA LOJA REPETIDA').lastInsertRowid);
+      items.push({ transaction_id: id, keyword: 'LOJA REPETIDA', category_id: cat, tag_ids: [] });
+    }
+    const genericId = Number(insert.run(account, '2026-03-01', -500, 'TRF ALGUEM').lastInsertRowid);
+    items.push({ transaction_id: genericId, keyword: 'TRANSFERENCIA', category_id: cat, tag_ids: [] });
+    const applied = applyOrganizationSuggestions({ items, learn: true });
+    const rulesAfterLearn = db.prepare('SELECT keyword FROM categorization_rules').all().map((r) => r.keyword);
+    // Regras sem uso: keyword que não corresponde a nenhum movimento.
+    db.prepare("INSERT INTO categorization_rules (keyword, category_id) VALUES ('COMERCIANTE FANTASMA', ?)").run(cat);
+    db.prepare("INSERT INTO categorization_rules (keyword, category_id) VALUES ('OUTRO FANTASMA', ?)").run(cat);
+    const report = cleanup.getCleanupReport();
+    let noConfirmError = null;
+    try { cleanup.cleanupRules({ unused: true }); } catch (e) { noConfirmError = e.status; }
+    const cleaned = cleanup.cleanupRules({ unused: true, confirm: true, expected_count: report.unused_rules.count });
+    const rulesAfterClean = db.prepare('SELECT COUNT(*) AS n FROM categorization_rules').get().n;
+    cleanup.undoCleanupAction(cleaned.batch_id);
+    const rulesUndone = db.prepare('SELECT COUNT(*) AS n FROM categorization_rules').get().n;
+    console.log(JSON.stringify({ applied, rulesAfterLearn, unused: report.unused_rules, noConfirmError, cleaned, rulesAfterClean, rulesUndone }));
+  `);
+  assert.deepEqual(result.rulesAfterLearn, ['LOJA REPETIDA']);
+  assert.equal(result.applied.learned_rules, 1);
+  assert.ok(result.applied.learned_skipped >= 30);
+  assert.equal(result.unused.count, 2);
+  assert.equal(result.noConfirmError, 400);
+  assert.equal(result.cleaned.deleted, 2);
+  assert.equal(result.rulesAfterClean, 1);
+  assert.equal(result.rulesUndone, 3);
+});
+
+test('nomes parecidos: fuzzy/subset/acrónimo, confirmação, alias e fusões com conflito', () => {
+  const result = runScenario(`
+    import { initDatabase } from './src/db/database.js';
+    import * as cleanup from './src/services/cleanupService.js';
+    import { nameSimilarity } from './src/utils/nameMatch.js';
+    import { getOrganizationSuggestions, applyOrganizationSuggestions, undoOrganizationBatch } from './src/services/organizationService.js';
+    const db = initDatabase();
+    const sims = {
+      accents: nameSimilarity('José Águas', 'JOSE AGUAS'),
+      subset: nameSimilarity('Maria Silva', 'Maria Silva Santos'),
+      acronym: nameSimilarity('TMP', 'Transportes Metropolitanos do Porto'),
+      fuzzy: nameSimilarity('Continente Modelo', 'Continente Modeloo'),
+      different: nameSimilarity('Maria Silva', 'Joao Pereira')
+    };
+    const account = Number(db.prepare("INSERT INTO accounts (name, type) VALUES ('Banco', 'BANK')").run().lastInsertRowid);
+    const person = Number(db.prepare("INSERT INTO people (name, type) VALUES ('Transportes Metropolitanos do Porto', 'ENTITY')").run().lastInsertRowid);
+    const maria = Number(db.prepare("INSERT INTO people (name, type) VALUES ('Maria Silva Santos', 'PERSON')").run().lastInsertRowid);
+    const insert = db.prepare("INSERT INTO transactions (account_id, date, amount, description, type) VALUES (?, ?, ?, ?, 'EXPENSE')");
+    insert.run(account, '2026-05-06', -140, 'COMPRA TMP');
+    const mariaTx = Number(insert.run(account, '2026-05-07', -5000, 'TRF MARIA SILVA').lastInsertRowid);
+    const suggestions = getOrganizationSuggestions().suggestions;
+    const mariaSuggestion = suggestions.find((s) => s.transaction_id === mariaTx);
+    const applied = applyOrganizationSuggestions({ items: [mariaSuggestion], learn: false });
+    const aliasAfter = db.prepare('SELECT match_keywords FROM people WHERE id = ?').get(maria).match_keywords;
+    undoOrganizationBatch(applied.batch_id);
+    const aliasUndone = db.prepare('SELECT match_keywords FROM people WHERE id = ?').get(maria).match_keywords;
+    // Duplicados fuzzy em todas as entidades + conflitos bloqueados.
+    const catA = Number(db.prepare("INSERT INTO categories (name, type) VALUES ('Alimentação', 'EXPENSE')").run().lastInsertRowid);
+    const catB = Number(db.prepare("INSERT INTO categories (name, type) VALUES ('Alimentacao Casa', 'EXPENSE')").run().lastInsertRowid);
+    const catConflict = Number(db.prepare("INSERT INTO categories (name, type) VALUES ('Renda', 'INCOME')").run().lastInsertRowid);
+    const catConflict2 = Number(db.prepare("INSERT INTO categories (name, type) VALUES ('Renda Casa', 'EXPENSE')").run().lastInsertRowid);
+    insert.run(account, '2026-06-01', -1000, 'COMPRA MERCADO');
+    db.prepare('UPDATE transactions SET category_id = ? WHERE description = ?').run(catB, 'COMPRA MERCADO');
+    const tagA = Number(db.prepare("INSERT INTO tags (name) VALUES ('Trabalho')").run().lastInsertRowid);
+    const tagB = Number(db.prepare("INSERT INTO tags (name) VALUES ('Trabalho Extra')").run().lastInsertRowid);
+    const txId = db.prepare('SELECT id FROM transactions WHERE description = ?').get('COMPRA MERCADO').id;
+    db.prepare('INSERT INTO transaction_tags (transaction_id, tag_id) VALUES (?, ?), (?, ?)').run(txId, tagA, txId, tagB);
+    const report = cleanup.getCleanupReport();
+    let conflictError = null;
+    try { cleanup.mergeCategories({ source_id: catConflict2, target_id: catConflict }); } catch (e) { conflictError = e.status; }
+    const mergedCat = cleanup.mergeCategories({ source_id: catB, target_id: catA });
+    const catAfter = db.prepare('SELECT category_id FROM transactions WHERE id = ?').get(txId).category_id;
+    cleanup.undoCleanupAction(mergedCat.batch_id);
+    const catUndone = db.prepare('SELECT category_id FROM transactions WHERE id = ?').get(txId).category_id;
+    const mergedTag = cleanup.mergeTags({ source_id: tagB, target_id: tagA });
+    const tagsAfter = db.prepare('SELECT tag_id FROM transaction_tags WHERE transaction_id = ? ORDER BY tag_id').all(txId).map((r) => r.tag_id);
+    cleanup.undoCleanupAction(mergedTag.batch_id);
+    const tagsUndone = db.prepare('SELECT tag_id FROM transaction_tags WHERE transaction_id = ? ORDER BY tag_id').all(txId).map((r) => r.tag_id);
+    console.log(JSON.stringify({ sims, suggestions, mariaSuggestion, applied, aliasAfter, aliasUndone,
+      dupCats: report.duplicate_categories, dupTags: report.duplicate_tags, conflictError,
+      catAfter, catA, catB, catUndone, tagsAfter, tagsUndone, tagA, tagB }));
+  `);
+  assert.equal(result.sims.accents.score, 1);
+  assert.equal(result.sims.subset.kind, 'SUBSET');
+  assert.equal(result.sims.acronym.kind, 'ACRONYM');
+  assert.ok(result.sims.fuzzy.score >= 0.85);
+  assert.ok(result.sims.different.score < 0.78);
+  // Nome parcial (subset) fica abaixo de 0,80: nunca no aplicar-todas.
+  assert.ok(result.mariaSuggestion);
+  assert.ok(result.mariaSuggestion.confidence < 0.8);
+  assert.ok(result.mariaSuggestion.reasons.includes('NAME_PARTIAL'));
+  assert.equal(result.applied.learned_aliases, 1);
+  assert.match(result.aliasAfter, /MARIA SILVA/);
+  assert.equal(result.aliasUndone, null);
+  assert.ok(result.dupCats.some((g) => !g.conflict && g.similarity >= 0.85));
+  assert.ok(result.dupCats.some((g) => g.conflict));
+  assert.ok(result.dupTags.length >= 1);
+  assert.equal(result.conflictError, 400);
+  assert.equal(result.catAfter, result.catA);
+  assert.equal(result.catUndone, result.catB);
+  assert.deepEqual(result.tagsAfter, [result.tagA]);
+  assert.deepEqual(result.tagsUndone, [result.tagA, result.tagB].sort((a, b) => a - b));
+});

@@ -129,3 +129,17 @@ export function findAvailableYears() {
     .map((r) => r.year)
     .filter((y) => Number.isInteger(y) && y > 1900);
 }
+// Transferências excluídas das estatísticas, para auditoria/reconciliação.
+export function findTransfersForAudit({ startDate, endDate, accountIds } = {}) {
+  const db = getDatabase();
+  const conditions = [`t.type = 'TRANSFER'`];
+  const params = [];
+  if (startDate) { conditions.push('t.date >= ?'); params.push(startDate); }
+  if (endDate) { conditions.push('t.date <= ?'); params.push(endDate); }
+  if (Array.isArray(accountIds) && accountIds.length > 0) {
+    conditions.push(`t.account_id IN (${accountIds.map(() => '?').join(', ')})`);
+    params.push(...accountIds);
+  }
+  return db.prepare(`SELECT t.id, t.account_id, t.date, t.amount, t.type, t.description
+    FROM transactions t WHERE ${conditions.join(' AND ')} ORDER BY t.date ASC, t.id ASC`).all(...params);
+}

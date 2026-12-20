@@ -52,6 +52,14 @@ export function mergePeople(req, res, next) {
   try { res.json(cleanupService.mergePeople(req.body)); } catch (error) { next(error); }
 }
 
+export function mergeCategories(req, res, next) {
+  try { res.json(cleanupService.mergeCategories(req.body)); } catch (error) { next(error); }
+}
+
+export function mergeTags(req, res, next) {
+  try { res.json(cleanupService.mergeTags(req.body)); } catch (error) { next(error); }
+}
+
 export function cleanupRules(req, res, next) {
   try { res.json(cleanupService.cleanupRules(req.body)); } catch (error) { next(error); }
 }

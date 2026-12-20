@@ -47,7 +47,8 @@ test('sugestões com confiança, lote, aprender regra e desfazer', () => {
   assert.equal(result.suggestion.category_id, result.category);
   assert.equal(result.suggestion.person_id, result.person);
   assert.ok(result.suggestion.confidence >= 0.8);
-  assert.ok(result.duplicates >= 1);
+  // Compra semanal repetida é rotina, não duplicado (falsos Tmp).
+  assert.equal(result.duplicates, 0);
   assert.ok(result.recurring.some((r) => r.periodicity === 'WEEKLY'));
   assert.deepEqual(result.after, { category_id: result.category, person_id: result.person });
   assert.equal(result.rules, 1);

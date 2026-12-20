@@ -2,6 +2,7 @@
 import { getDatabase } from '../db/database.js';
 import { createHttpError } from '../utils/validation.js';
 import { normalizeText } from '../utils/merchant.js';
+import { similarPairs } from '../utils/nameMatch.js';
 
 // Limpeza assistida a partir do diagnóstico: nada é apagado/fundido
 // automaticamente. Cada ação exige confirmação do utilizador, guarda
@@ -109,30 +110,86 @@ function duplicateRules(db) {
   return duplicates.sort((a, b) => Number(b.conflict) - Number(a.conflict) || b.rule_ids.length - a.rule_ids.length);
 }
 
+// Regras que não correspondem a nenhum movimento (ex.: aprendidas de
+// contrapartes únicas). Limpeza segura: confirmação + snapshot + undo.
+function unusedRules(db) {
+  const transactions = db.prepare('SELECT account_id, description FROM transactions').all()
+    .map((tx) => ({ account_id: tx.account_id, text: normalizeText(tx.description) }));
+  return db.prepare('SELECT * FROM categorization_rules ORDER BY id').all().filter((rule) => {
+    const keyword = normalizeText(rule.keyword);
+    if (!keyword) return true;
+    return !transactions.some((tx) => {
+      if (rule.account_id && rule.account_id !== tx.account_id) return false;
+      if (rule.match_type === 'EXACT') return tx.text === keyword;
+      if (rule.match_type === 'STARTS_WITH') return tx.text.startsWith(keyword);
+      return tx.text.includes(keyword);
+    });
+  });
+}
+
 function duplicatePeople(db) {
   const people = db.prepare('SELECT * FROM people ORDER BY id').all();
   const counts = new Map(db.prepare(
     'SELECT person_id, COUNT(*) AS n FROM transactions WHERE person_id IS NOT NULL GROUP BY person_id'
   ).all().map((r) => [r.person_id, r.n]));
-  const groups = new Map();
-  for (const person of people) {
-    const key = normalizeText(person.name);
-    if (!key) continue;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push({ ...person, transactions: counts.get(person.id) || 0 });
-  }
-  const duplicates = [];
-  for (const group of groups.values()) {
-    if (group.length < 2) continue;
-    const sorted = [...group].sort((a, b) => b.transactions - a.transactions || a.id - b.id);
-    duplicates.push({
+  const withCounts = people.map((person) => ({ ...person, transactions: counts.get(person.id) || 0 }));
+  return similarPairs(withCounts, {
+    minScore: 0.85,
+    conflictOf: (a, b) => a.type !== b.type
+  }).map(({ a, b, score, kind, conflict }) => {
+    const sorted = [a, b].sort((x, y) => y.transactions - x.transactions || x.id - y.id);
+    return {
       name: sorted[0].name,
       target_id: sorted[0].id,
-      source_ids: sorted.slice(1).map((p) => p.id),
-      people: sorted.map((p) => ({ id: p.id, name: p.name, type: p.type, transactions: p.transactions }))
+      source_ids: [sorted[1].id],
+      similarity: score,
+      similarity_kind: kind,
+      conflict,
+      people: sorted.map((person) => ({ id: person.id, name: person.name, type: person.type, transactions: person.transactions }))
+    };
+  });
+}
+
+function duplicateNamed(db, table, countSql, conflictOf) {
+  const items = db.prepare(`SELECT * FROM ${table} ORDER BY id`).all();
+  const counts = new Map(db.prepare(countSql).all().map((r) => [r.ref_id, r.n]));
+  const withCounts = items.map((item) => ({ ...item, transactions: counts.get(item.id) || 0 }));
+  return similarPairs(withCounts, { minScore: 0.85, conflictOf })
+    .map(({ a, b, score, kind, conflict }) => {
+      const sorted = [a, b].sort((x, y) => y.transactions - x.transactions || x.id - y.id);
+      return {
+        name: sorted[0].name,
+        target_id: sorted[0].id,
+        source_ids: [sorted[1].id],
+        similarity: score,
+        similarity_kind: kind,
+        conflict,
+        items: sorted.map((item) => ({ id: item.id, name: item.name, type: item.type || null, transactions: item.transactions }))
+      };
     });
-  }
-  return duplicates;
+}
+
+function duplicateCategories(db) {
+  const budgetCategories = new Set(db.prepare(
+    'SELECT category_id FROM budgets WHERE category_id IS NOT NULL').all().map((r) => r.category_id));
+  return duplicateNamed(db, 'categories',
+    'SELECT category_id AS ref_id, COUNT(*) AS n FROM transactions WHERE category_id IS NOT NULL GROUP BY category_id',
+    (a, b) => (a.type !== b.type && a.type !== 'BOTH' && b.type !== 'BOTH')
+      || (budgetCategories.has(a.id) && budgetCategories.has(b.id)));
+}
+
+function duplicateTags(db) {
+  const budgetTags = new Set(db.prepare(
+    'SELECT tag_id FROM budgets WHERE tag_id IS NOT NULL').all().map((r) => r.tag_id));
+  return duplicateNamed(db, 'tags',
+    'SELECT tag_id AS ref_id, COUNT(*) AS n FROM transaction_tags GROUP BY tag_id',
+    (a, b) => budgetTags.has(a.id) && budgetTags.has(b.id));
+}
+
+function similarAccounts(db) {
+  return duplicateNamed(db, 'accounts',
+    'SELECT account_id AS ref_id, COUNT(*) AS n FROM transactions GROUP BY account_id',
+    (a, b) => a.currency !== b.currency);
 }
 
 function exactDuplicateGroups(db) {
@@ -151,14 +208,21 @@ export function getCleanupReport() {
   return {
     account_overlaps: accountOverlaps(db),
     duplicate_rules: duplicateRules(db).slice(0, 100),
+    unused_rules: (() => { const unused = unusedRules(db); return { count: unused.length, sample: unused.slice(0, 10).map((r) => r.keyword) }; })(),
     duplicate_people: duplicatePeople(db).slice(0, 100),
+    duplicate_categories: duplicateCategories(db).slice(0, 100),
+    duplicate_tags: duplicateTags(db).slice(0, 100),
+    similar_accounts: similarAccounts(db).slice(0, 100),
     exact_duplicates: {
       groups: exact.length,
       removable: exact.reduce((n, g) => n + g.length - 1, 0)
     },
     totals: {
       rules: db.prepare('SELECT COUNT(*) AS n FROM categorization_rules').get().n,
-      people: db.prepare('SELECT COUNT(*) AS n FROM people').get().n
+      people: db.prepare('SELECT COUNT(*) AS n FROM people').get().n,
+      categories: db.prepare('SELECT COUNT(*) AS n FROM categories').get().n,
+      tags: db.prepare('SELECT COUNT(*) AS n FROM tags').get().n,
+      accounts: db.prepare('SELECT COUNT(*) AS n FROM accounts').get().n
     }
   };
 }
@@ -203,6 +267,9 @@ export function mergePeople(payload = {}) {
   const source = db.prepare('SELECT * FROM people WHERE id = ?').get(sourceId);
   const target = db.prepare('SELECT * FROM people WHERE id = ?').get(targetId);
   if (!source || !target) throw createHttpError(404, 'Perfil não encontrado.');
+  if (source.type !== target.type) {
+    throw createHttpError(400, 'Conflito: perfis de tipos diferentes (pessoa vs entidade). Revê antes de fundir.');
+  }
   const moved = {};
   for (const table of PERSON_TABLES) moved[table] = idsIn(db, table, 'person_id', sourceId);
   return db.transaction(() => {
@@ -218,11 +285,94 @@ export function mergePeople(payload = {}) {
   })();
 }
 
+// --- Fundir categorias/tags duplicadas (conflitos bloqueados, undo) ---
+const CATEGORY_TABLES = ['transactions', 'categorization_rules', 'recurring_payments', 'bills', 'budgets'];
+const TAG_TABLES = ['recurring_payments', 'bills', 'budgets'];
+const TAG_LINK_TABLES = [
+  { table: 'transaction_tags', other: 'transaction_id' },
+  { table: 'categorization_rule_tags', other: 'rule_id' }
+];
+
+function mergeNamed(payload, { table, label, tables, column, action, conflictCheck, linkTables = [] }) {
+  const sourceId = Number(payload.source_id);
+  const targetId = Number(payload.target_id);
+  if (!sourceId || !targetId || sourceId === targetId) throw createHttpError(400, `Escolhe duas ${label} diferentes.`);
+  const db = getDatabase();
+  const source = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(sourceId);
+  const target = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(targetId);
+  if (!source || !target) throw createHttpError(404, 'Registo não encontrado.');
+  conflictCheck(db, source, target);
+  const moved = {};
+  for (const t of tables) moved[t] = idsIn(db, t, column, sourceId);
+  const links = {};
+  for (const { table: linkTable, other } of linkTables) {
+    const sourceLinks = db.prepare(`SELECT ${other} AS other_id FROM ${linkTable} WHERE tag_id = ?`)
+      .all(sourceId).map((r) => r.other_id);
+    const targetLinks = new Set(db.prepare(`SELECT ${other} AS other_id FROM ${linkTable} WHERE tag_id = ?`)
+      .all(targetId).map((r) => r.other_id));
+    links[linkTable] = { source: sourceLinks, preexisting_target: sourceLinks.filter((id) => targetLinks.has(id)) };
+  }
+  return db.transaction(() => {
+    for (const t of tables) moveIds(db, t, column, moved[t], targetId);
+    for (const { table: linkTable, other } of linkTables) {
+      for (const otherId of links[linkTable].source) {
+        db.prepare(`INSERT OR IGNORE INTO ${linkTable} (${other}, tag_id) VALUES (?, ?)`).run(otherId, targetId);
+      }
+      db.prepare(`DELETE FROM ${linkTable} WHERE tag_id = ?`).run(sourceId);
+    }
+    db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(sourceId);
+    const batchId = audit(db, action, table, targetId, { source, target_id: targetId, moved, links });
+    return { merged: true, batch_id: batchId, moved_transactions: moved.transactions?.length || links.transaction_tags?.source?.length || 0 };
+  })();
+}
+
+export function mergeCategories(payload = {}) {
+  return mergeNamed(payload, {
+    table: 'categories', label: 'categorias', tables: CATEGORY_TABLES, column: 'category_id',
+    action: 'CATEGORY_MERGE',
+    conflictCheck(db, source, target) {
+      if (source.type !== target.type && source.type !== 'BOTH' && target.type !== 'BOTH') {
+        throw createHttpError(400, 'Conflito: categorias de tipos diferentes. Revê antes de fundir.');
+      }
+      const budgets = db.prepare('SELECT COUNT(*) AS n FROM budgets WHERE category_id IN (?, ?)').get(source.id, target.id).n;
+      if (budgets > 1) throw createHttpError(400, 'Conflito: ambas as categorias têm orçamento. Revê antes de fundir.');
+    }
+  });
+}
+
+export function mergeTags(payload = {}) {
+  return mergeNamed(payload, {
+    table: 'tags', label: 'tags', tables: TAG_TABLES, column: 'tag_id',
+    action: 'TAG_MERGE', linkTables: TAG_LINK_TABLES,
+    conflictCheck(db, source, target) {
+      const budgets = db.prepare('SELECT COUNT(*) AS n FROM budgets WHERE tag_id IN (?, ?)').get(source.id, target.id).n;
+      if (budgets > 1) throw createHttpError(400, 'Conflito: ambas as tags têm orçamento. Revê antes de fundir.');
+    }
+  });
+}
+
 // --- Limpar regras duplicadas (só grupos sem conflito, salvo confirmação) ---
 export function cleanupRules(payload = {}) {
+  const db = getDatabase();
+  if (payload.unused) {
+    if (!payload.confirm) throw createHttpError(400, 'Confirma a remoção das regras sem uso.');
+    const unused = unusedRules(db);
+    if (payload.expected_count !== undefined && Number(payload.expected_count) !== unused.length) {
+      throw createHttpError(409, 'As regras mudaram entretanto. Atualiza o relatório.');
+    }
+    if (!unused.length) return { deleted: 0, batch_id: null };
+    return db.transaction(() => {
+      const snapshot = unused.map((rule) => ({
+        ...rule,
+        tag_ids: db.prepare('SELECT tag_id FROM categorization_rule_tags WHERE rule_id = ?').all(rule.id).map((r) => r.tag_id)
+      }));
+      for (const rule of snapshot) db.prepare('DELETE FROM categorization_rules WHERE id = ?').run(rule.id);
+      const batchId = audit(db, 'RULE_CLEANUP', 'categorization_rule', null, { snapshot, unused: true });
+      return { deleted: snapshot.length, batch_id: batchId };
+    })();
+  }
   const items = Array.isArray(payload.items) ? payload.items.slice(0, 200) : [];
   if (!items.length) throw createHttpError(400, 'Seleciona pelo menos um grupo de regras.');
-  const db = getDatabase();
   const report = new Map(duplicateRules(db).map((g) => [g.keep_id, g]));
   return db.transaction(() => {
     const snapshot = [];
@@ -281,7 +431,7 @@ export function resolveExactDuplicates(payload = {}) {
 export function undoCleanupAction(batchId) {
   const db = getDatabase();
   const entry = db.prepare('SELECT * FROM audit_log WHERE id = ?').get(Number(batchId));
-  if (!entry || entry.undone_at || !['ACCOUNT_MERGE', 'PEOPLE_MERGE', 'RULE_CLEANUP'].includes(entry.action)) {
+  if (!entry || entry.undone_at || !['ACCOUNT_MERGE', 'PEOPLE_MERGE', 'RULE_CLEANUP', 'CATEGORY_MERGE', 'TAG_MERGE'].includes(entry.action)) {
     throw createHttpError(400, 'Esta ação não pode ser desfeita.');
   }
   const details = JSON.parse(entry.details || '{}');
@@ -307,6 +457,35 @@ export function undoCleanupAction(batchId) {
       }
       for (const table of PERSON_TABLES) moveIds(db, table, 'person_id', details.moved?.[table] || [], s.id);
       db.prepare('UPDATE people SET match_keywords = ? WHERE id = ?').run(details.target_keywords ?? null, details.target_id);
+    } else if (entry.action === 'CATEGORY_MERGE' || entry.action === 'TAG_MERGE') {
+      const isCategory = entry.action === 'CATEGORY_MERGE';
+      const table = isCategory ? 'categories' : 'tags';
+      const column = isCategory ? 'category_id' : 'tag_id';
+      const tables = isCategory ? CATEGORY_TABLES : TAG_TABLES;
+      const s = details.source;
+      if (!db.prepare(`SELECT id FROM ${table} WHERE id = ?`).get(s.id)) {
+        if (isCategory) {
+          db.prepare(`INSERT INTO categories (id, name, type, color, icon, created_at)
+            VALUES (?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`)
+            .run(s.id, s.name, s.type, s.color, s.icon, s.created_at || null);
+        } else {
+          db.prepare(`INSERT INTO tags (id, name, color, created_at)
+            VALUES (?, ?, ?, COALESCE(?, datetime('now')))`)
+            .run(s.id, s.name, s.color, s.created_at || null);
+        }
+      }
+      for (const t of tables) moveIds(db, t, column, details.moved?.[t] || [], s.id);
+      if (!isCategory) {
+        for (const { table: linkTable, other } of TAG_LINK_TABLES) {
+          const link = details.links?.[linkTable] || { source: [], preexisting_target: [] };
+          for (const otherId of link.source) {
+            db.prepare(`INSERT OR IGNORE INTO ${linkTable} (${other}, tag_id) VALUES (?, ?)`).run(otherId, s.id);
+            if (!link.preexisting_target.includes(otherId)) {
+              db.prepare(`DELETE FROM ${linkTable} WHERE ${other} = ? AND tag_id = ?`).run(otherId, details.target_id);
+            }
+          }
+        }
+      }
     } else {
       for (const rule of details.snapshot || []) {
         if (db.prepare('SELECT id FROM categorization_rules WHERE id = ?').get(rule.id)) continue;

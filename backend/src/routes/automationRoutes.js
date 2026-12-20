@@ -19,6 +19,8 @@ router.post('/recurring-candidates/create', automationController.createRecurring
 router.get('/cleanup-report', automationController.getCleanupReport);
 router.post('/accounts/merge', automationController.mergeAccounts);
 router.post('/people/merge', automationController.mergePeople);
+router.post('/categories/merge', automationController.mergeCategories);
+router.post('/tags/merge', automationController.mergeTags);
 router.post('/rules/cleanup', automationController.cleanupRules);
 router.post('/duplicates/exact-resolve', automationController.resolveExactDuplicates);
 router.post('/cleanup/undo/:batchId', automationController.undoCleanupAction);
