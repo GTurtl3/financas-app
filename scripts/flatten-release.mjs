@@ -31,10 +31,31 @@ function removeEmptyDirs(dir) {
   }
 }
 
+// Ferramentas do bundler Tauri que nunca são artefactos para o utilizador
+// (na v1.1.4 foram publicadas por engano junto da app).
+const BUNDLER_TOOLING = [/^linuxdeploy/i, /^appimagetool/i];
+// Allowlist: só artefactos conhecidos vão para a release; qualquer outra
+// coisa falha alto em vez de ser publicada por engano.
+const ALLOWED_EXTENSIONS = ['.zip', '.msi', '.exe', '.dmg', '.appimage', '.deb', '.rpm', '.apk'];
+
+function removeBundlerTooling(dir) {
+  for (const file of collectFiles(dir)) {
+    if (BUNDLER_TOOLING.some((re) => re.test(path.basename(file)))) fs.rmSync(file);
+  }
+}
+
 // --- Public API ---
 export function flattenRelease(dir) {
   const root = path.resolve(dir);
   if (!fs.existsSync(root)) throw new Error(`Pasta de artefactos não existe: ${root}`);
+  removeBundlerTooling(root);
+  for (const file of collectFiles(root)) {
+    const name = path.basename(file);
+    if (name === 'SHA256SUMS.txt') continue;
+    if (!ALLOWED_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext))) {
+      throw new Error(`Artefacto inesperado na release: ${name}`);
+    }
+  }
   const nested = collectFiles(root).filter((file) => path.dirname(file) !== root);
   const seen = new Map(
     fs.readdirSync(root, { withFileTypes: true })
