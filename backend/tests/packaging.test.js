@@ -250,8 +250,11 @@ test('release: artefactos aninhados achatados, só ficheiros, checksums certos',
   assert.match(clash.stderr, /Colisão/);
   fs.rmSync(dir, { recursive: true, force: true });
 
-  // O workflow preparado usa o flatten e só sobe ficheiros (nunca dist/* às cegas).
-  const workflow = fs.readFileSync(path.join(repoRoot, 'packaging', 'release', 'release.yml'), 'utf-8');
+  // O workflow (preparado em packaging/ ou já ativo) usa o flatten e só
+  // sobe ficheiros (nunca dist/* às cegas).
+  const prepared = path.join(repoRoot, 'packaging', 'release', 'release.yml');
+  const active = path.join(repoRoot, '.github', 'workflows', 'release.yml');
+  const workflow = fs.readFileSync(fs.existsSync(prepared) ? prepared : active, 'utf-8');
   assert.match(workflow, /node scripts\/flatten-release\.mjs dist/);
   assert.doesNotMatch(workflow, /gh release create "\$GITHUB_REF_NAME" dist\/\*/);
   assert.match(workflow, /find dist -maxdepth 1 -type f/);
