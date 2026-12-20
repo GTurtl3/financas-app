@@ -500,7 +500,7 @@ watch(() => route.query.tab, (nextTab) => {
             <label for="restore-passphrase" class="mb-1 block text-xs font-medium text-ink-2">{{ t('Passphrase (se encriptado)') }}</label>
             <input id="restore-passphrase" v-model="restorePassphrase" type="password" autocomplete="current-password" class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
           </div>
-          <button type="button" :disabled="!restoreFile" class="min-h-[44px] rounded-lg bg-negative px-5 py-2.5 text-sm font-semibold text-white" @click="handleRestore">{{ t('Restaurar') }}</button>
+          <button type="button" :disabled="!restoreFile" class="min-h-[44px] rounded-lg bg-negative-solid px-5 py-2.5 text-sm font-semibold text-white" @click="handleRestore">{{ t('Restaurar') }}</button>
         </div>
       </section>
 
@@ -576,7 +576,7 @@ watch(() => route.query.tab, (nextTab) => {
             <input id="danger-passphrase" v-model="dangerPassphrase" type="password" autocomplete="new-password" class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
           </div>
         </div>
-        <button type="button" :disabled="dangerBusy || dangerConfirm.trim().toUpperCase() !== t('APAGAR') || (dangerScope.delete_keys && dangerPassphrase.length < 8)" class="mt-3 min-h-[44px] rounded-lg bg-negative px-5 py-2.5 text-sm font-semibold text-white" @click="handleDeleteDatabase">{{ dangerBusy ? t('A apagar...') : t('Apagar base de dados') }}</button>
+        <button type="button" :disabled="dangerBusy || dangerConfirm.trim().toUpperCase() !== t('APAGAR') || (dangerScope.delete_keys && dangerPassphrase.length < 8)" class="mt-3 min-h-[44px] rounded-lg bg-negative-solid px-5 py-2.5 text-sm font-semibold text-white" @click="handleDeleteDatabase">{{ dangerBusy ? t('A apagar...') : t('Apagar base de dados') }}</button>
       </section>
 
       <section class="border-t border-line pt-4" aria-labelledby="auditoria-titulo">

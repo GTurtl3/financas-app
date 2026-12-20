@@ -16,7 +16,7 @@ const props = defineProps({
   person: { type: Object, default: null }
 });
 const emit = defineEmits(['close', 'linked']);
-const { dialogRef, titleId } = useModalFocus(() => props.open && Boolean(props.person), () => emit('close'));
+const { dialogRef, titleId } = useModalFocus(() => props.open && Boolean(props.person), () => { if (!saving.value) emit('close'); });
 
 // Variables
 const searchTerm = ref('');
@@ -88,7 +88,7 @@ function initModal() {
 
 // Main Logic
 async function handleLinkSelected() {
-  if (!props.person || selectedIds.value.length === 0) return;
+  if (saving.value || !props.person || selectedIds.value.length === 0) return;
   saving.value = true;
   errorMessage.value = '';
   try {
@@ -116,7 +116,7 @@ watch(() => props.open, (isOpen) => {
           <p class="text-xs text-muted mt-0.5">
 {{ t('Associa pagamentos, salários ou movimentos normais diretamente a este perfil (sem criar dívidas).') }} </p>
         </div>
-        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" @click="emit('close')">✕</button>
+        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" :disabled="saving" @click="emit('close')">✕</button>
       </div>
 
       <div class="flex gap-2">
@@ -200,7 +200,7 @@ watch(() => props.open, (isOpen) => {
 
       <button v-if="hasMore" type="button" class="btn-secondary self-center" :disabled="loading" @click="fetchCandidates(true)">{{ t('Carregar mais movimentos') }}</button>
       <div class="flex justify-end gap-2">
-        <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" @click="emit('close')">
+        <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" :disabled="saving" @click="emit('close')">
 {{ t('Cancelar') }} </button>
         <button
           type="button"

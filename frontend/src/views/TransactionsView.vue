@@ -37,6 +37,7 @@ import PageHeader from '../components/layout/PageHeader.vue';
 import SortableTh from '../components/SortableTh.vue';
 import { useSortable } from '../composables/useSortable.js';
 import ErrorSummary from '../components/layout/ErrorSummary.vue';
+import { useModalSubmission } from '../composables/useModalSubmission.js';
 
 // Variables
 const route = useRoute();
@@ -92,6 +93,12 @@ const splittingTx = ref(null);
 const showLinkModal = ref(false);
 const linkingTx = ref(null);
 const showGroupsModal = ref(false);
+
+// Submissão dos modais: busy bloqueia duplo-submit e o erro fica no modal.
+const { busy: txBusy, error: txSubmitError, run: runTxSave, reset: resetTxSave } = useModalSubmission();
+const { busy: transferBusy, error: transferSubmitError, run: runTransferSave, reset: resetTransferSave } = useModalSubmission();
+const { busy: splitBusy, error: splitSubmitError, run: runSplitSave, reset: resetSplitSave } = useModalSubmission();
+const { busy: linkBusy, error: linkSubmitError, run: runLinkSave, reset: resetLinkSave } = useModalSubmission();
 
 const selectedCount = computed(() => allFilteredSelected.value
   ? Math.max(totalCount.value - excludedIds.value.length, 0)
@@ -257,7 +264,7 @@ function openLinkModal(tx) {
 }
 
 async function handleSaveTransaction({ id, payload }) {
-  try {
+  await runTxSave(async () => {
     if (id) {
       await transactionService.update(id, payload);
     } else {
@@ -265,40 +272,32 @@ async function handleSaveTransaction({ id, payload }) {
     }
     showTxModal.value = false;
     await loadTransactions();
-  } catch (error) {
-    errorMessage.value = error.message;
-  }
+  });
 }
 
 async function handleSaveTransfer(payload) {
-  try {
+  await runTransferSave(async () => {
     await transactionService.createTransfer(payload);
     showTransferModal.value = false;
     await loadTransactions();
-  } catch (error) {
-    errorMessage.value = error.message;
-  }
+  });
 }
 
 async function handleSaveSplit(payload) {
-  try {
+  const saved = await runSplitSave(async () => {
     await debtService.splitTransaction(payload);
     showSplitModal.value = false;
-    showTemporaryFeedback(t('Divisão registada nas dívidas da(s) pessoa(s).'));
-  } catch (error) {
-    errorMessage.value = error.message;
-  }
+  });
+  if (saved) showTemporaryFeedback(t('Divisão registada nas dívidas da(s) pessoa(s).'));
 }
 
 async function handleSaveLink(payload) {
-  try {
+  const saved = await runLinkSave(async () => {
     await transactionService.linkPair(payload);
     showLinkModal.value = false;
-    showTemporaryFeedback(t('Movimentos ligados com sucesso.'));
     await loadTransactions();
-  } catch (error) {
-    errorMessage.value = error.message;
-  }
+  });
+  if (saved) showTemporaryFeedback(t('Movimentos ligados com sucesso.'));
 }
 
 async function handleQuickCategoryChange(tx, event) {
@@ -784,14 +783,18 @@ onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
       :categories="categories"
       :people="people"
       :tags="tags"
-      @close="showTxModal = false"
+      :busy="txBusy"
+      :submit-error="txSubmitError"
+      @close="showTxModal = false; resetTxSave()"
       @save="handleSaveTransaction"
     />
 
     <InternalTransferModal
       :open="showTransferModal"
       :accounts="accounts"
-      @close="showTransferModal = false"
+      :busy="transferBusy"
+      :submit-error="transferSubmitError"
+      @close="showTransferModal = false; resetTransferSave()"
       @save="handleSaveTransfer"
     />
 
@@ -799,14 +802,18 @@ onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
       :open="showSplitModal"
       :transaction="splittingTx"
       :people="people"
-      @close="showSplitModal = false"
+      :busy="splitBusy"
+      :submit-error="splitSubmitError"
+      @close="showSplitModal = false; resetSplitSave()"
       @save="handleSaveSplit"
     />
 
     <LinkTransactionsModal
       :open="showLinkModal"
       :transaction="linkingTx"
-      @close="showLinkModal = false"
+      :busy="linkBusy"
+      :submit-error="linkSubmitError"
+      @close="showLinkModal = false; resetLinkSave()"
       @save="handleSaveLink"
     />
 

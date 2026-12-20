@@ -3,7 +3,7 @@
 import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
 import { useModalFocus } from '../../composables/useModalFocus.js';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Layers, Check } from 'lucide-vue-next';
 import { transactionService } from '../../services/transactionService.js';
 import { ruleService } from '../../services/ruleService.js';
@@ -18,7 +18,7 @@ const props = defineProps({
   categories: { type: Array, default: () => [] }
 });
 const emit = defineEmits(['close', 'applied']);
-const { dialogRef, titleId } = useModalFocus(() => props.open, () => emit('close'));
+const { dialogRef, titleId } = useModalFocus(() => props.open, () => { if (!anyApplying.value) emit('close'); });
 
 // Variables
 const loading = ref(false);
@@ -26,6 +26,7 @@ const errorMessage = ref('');
 const feedbackMessage = ref('');
 const totalUncategorized = ref(0);
 const groups = ref([]);
+const anyApplying = computed(() => groups.value.some((group) => group.applying));
 const { sortKey, sortDir, toggleSort, sortedRows: sortedGroups } = useSortable({
   key: 'uncategorized-groups',
   rows: groups,
@@ -73,7 +74,7 @@ async function loadGroups() {
 
 // Main Logic
 async function handleApplyGroup(group) {
-  if (!group.selectedCategoryId) return;
+  if (group.applying || !group.selectedCategoryId) return;
   group.applying = true;
   errorMessage.value = '';
 
@@ -135,7 +136,7 @@ watch(() => props.open, (isOpen) => {
               {{ totalUncategorized }} {{ t('movimento(s) sem categoria agrupados em') }} {{ groups.length }} {{ t('entidade(s)') }} · {{ t('escolhe a categoria de cada grupo e aplica em lote') }} </p>
           </div>
         </div>
-        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" @click="emit('close')">✕</button>
+        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" :disabled="anyApplying" @click="emit('close')">✕</button>
       </div>
 
       <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
@@ -228,7 +229,7 @@ watch(() => props.open, (isOpen) => {
       </div>
 
       <div class="flex justify-end">
-        <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2 hover:bg-surface-2" @click="emit('close')">
+        <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2 hover:bg-surface-2" :disabled="anyApplying" @click="emit('close')">
 {{ t('Fechar') }} </button>
       </div>
     </div>

@@ -11,10 +11,12 @@ import { formatCents, formatDatePt } from '../../utils/formatters.js';
 // Props & Emits
 const props = defineProps({
   open: { type: Boolean, default: false },
+  busy: { type: Boolean, default: false },
+  submitError: { type: String, default: '' },
   transaction: { type: Object, default: null }
 });
 const emit = defineEmits(['close', 'save']);
-const { dialogRef, titleId } = useModalFocus(() => props.open && Boolean(props.transaction), () => emit('close'));
+const { dialogRef, titleId } = useModalFocus(() => props.open && Boolean(props.transaction), () => { if (!props.busy) emit('close'); });
 
 // Variables
 const mode = ref('TRANSFER');
@@ -74,6 +76,7 @@ function resetModal() {
 
 // Main Logic
 function handleSubmit() {
+  if (props.busy) return;
   errorMessage.value = '';
   if (!props.transaction || !selectedTargetId.value) {
     errorMessage.value = t('Seleciona o segundo movimento para ligar.');
@@ -100,7 +103,7 @@ watch(() => props.open, (isOpen) => {
 </script>
 
 <template>
-  <div v-if="open && transaction" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" ref="dialogRef" tabindex="-1" role="dialog" aria-modal="true" :aria-labelledby="titleId">
+  <div v-if="open && transaction" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" ref="dialogRef" tabindex="-1" role="dialog" aria-modal="true" :aria-busy="busy" :aria-labelledby="titleId">
     <div class="w-full max-w-xl rounded-2xl bg-surface p-6 shadow-xl space-y-4 max-h-[90dvh] flex flex-col">
       <div class="flex items-center justify-between">
         <div>
@@ -108,7 +111,7 @@ watch(() => props.open, (isOpen) => {
           <p class="text-xs text-muted mt-0.5">
 {{ t('Associa dois movimentos existentes como Transferência Interna ou Despesa ↔ Reembolso.') }} </p>
         </div>
-        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" @click="emit('close')">✕</button>
+        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" :disabled="busy" @click="emit('close')">✕</button>
       </div>
 
       <!-- Movimento Principal -->
@@ -131,22 +134,22 @@ watch(() => props.open, (isOpen) => {
           :class="mode === 'TRANSFER'
             ? 'bg-inkbtn text-inkbtn-ink border-ink'
             : 'bg-surface text-ink-2 border-line-strong'"
-          @click="mode = 'TRANSFER'"
+          :disabled="busy" @click="mode = 'TRANSFER'"
         >
 {{ t('Transferência Interna (Santander ↔ Revolut)') }} </button>
         <button
           type="button"
           class="rounded-lg border px-3 py-2 text-xs font-semibold transition-colors"
           :class="mode === 'REFUND'
-            ? 'bg-info text-white border-info'
+            ? 'bg-info text-info-solid-ink border-info'
             : 'bg-surface text-ink-2 border-line-strong'"
-          @click="mode = 'REFUND'"
+          :disabled="busy" @click="mode = 'REFUND'"
         >
 {{ t('Despesa ↔ Reembolso') }} </button>
       </div>
 
-      <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
-        {{ errorMessage }}
+      <div v-if="errorMessage || submitError" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
+        {{ errorMessage || submitError }}
       </div>
 
       <!-- Pesquisa do Segundo Movimento -->
@@ -156,12 +159,12 @@ watch(() => props.open, (isOpen) => {
           type="text"
           :placeholder="t('Pesquisar segundo movimento...')"
           class="flex-1 rounded-lg border border-line-strong px-3 py-2 text-sm focus:border-primary"
-          @keyup.enter="fetchCandidates"
+          :disabled="busy" @keyup.enter="fetchCandidates"
         />
         <button
           type="button"
           class="inline-flex items-center gap-1.5 rounded-lg bg-inkbtn px-3.5 py-2 text-xs font-medium text-inkbtn-ink hover:bg-inkbtn-hover"
-          @click="fetchCandidates"
+          :disabled="busy" @click="fetchCandidates"
         >
           <Search class="w-3.5 h-3.5" />
 {{ t('Procurar') }} </button>
@@ -179,7 +182,7 @@ watch(() => props.open, (isOpen) => {
           type="button"
           class="w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-3 text-xs transition-colors"
           :class="selectedTargetId === cand.id ? 'bg-positive-soft' : 'hover:bg-surface-2'"
-          @click="selectedTargetId = cand.id"
+          :disabled="busy" @click="selectedTargetId = cand.id"
         >
           <div class="min-w-0">
             <div class="flex items-center gap-2">
@@ -200,16 +203,16 @@ watch(() => props.open, (isOpen) => {
       </div>
 
       <div class="flex justify-end gap-2 pt-1">
-        <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" @click="emit('close')">
+        <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" :disabled="busy" @click="emit('close')">
 {{ t('Cancelar') }} </button>
         <button
           type="button"
-          :disabled="!selectedTargetId"
+          :disabled="busy || !selectedTargetId"
           class="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover"
           @click="handleSubmit"
         >
           <Link2 class="w-4 h-4" />
-{{ t('Confirmar Ligação') }} </button>
+{{ busy ? t('A guardar...') : t('Confirmar Ligação') }} </button>
       </div>
     </div>
   </div>

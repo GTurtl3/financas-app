@@ -39,6 +39,8 @@ export default {
   "A dívida indicada pertence a outra pessoa.": "A dívida indicada pertence a outra pessoa.",
   "A fatura já não está pendente.": "A fatura já não está pendente.",
   "A gerar backup...": "A gerar backup...",
+  "A guardar...": "A guardar...",
+  "Mudaste a conta, o perfil ou o mapeamento depois da pré-visualização. Reanalisa antes de importar para confirmares os movimentos certos.": "Mudaste a conta, o perfil ou o mapeamento depois da pré-visualização. Reanalisa antes de importar para confirmares os movimentos certos.",
   "A importar…": "A importar…",
   "A mostrar": "A mostrar",
   "A passphrase do backup deve ter pelo menos 8 caracteres.": "A passphrase do backup deve ter pelo menos 8 caracteres.",

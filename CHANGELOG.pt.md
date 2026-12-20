@@ -9,6 +9,7 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 - Transferências internas fora dos totais de receitas/despesas; painel de auditoria dos cálculos.
 - Pré-visualização de confirmação antes de importar (conta, período, totais, saldos, duplicados).
 - Diagnóstico anonimizado e zona de perigo para apagar a base de dados com proteção.
+- Modais bloqueiam duplo-submit e mostram erros de guardar dentro do modal; a pré-visualização de importação fica inválida (importar bloqueado) ao mudar conta/perfil/mapeamento; botões destrutivos com contraste AA no tema escuro.
 - Limpeza assistida: fundir contas/pessoas/categorias/tags duplicadas, duplicados exatos em lote, regras sem uso/duplicadas, nomes parecidos com confirmação.
 
 ## 1.1.4 — 2026-12-20

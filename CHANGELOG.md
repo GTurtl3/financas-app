@@ -9,6 +9,7 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 - Internal transfers excluded from income/expense totals; calculation audit panel.
 - Import confirmation preview (account, period, totals, balances, duplicates).
 - Anonymized diagnostic export and a guarded delete-database danger zone.
+- Modals block double-submit and show save errors inside the modal; import preview goes stale (import blocked) when account/profile/mapping changes; destructive buttons meet AA contrast in dark theme.
 - Assisted cleanup: merge duplicate accounts/people/categories/tags, exact-duplicate batches, unused/duplicate rules, similar-name suggestions with confirmation.
 
 ## 1.1.4 — 2026-12-20
