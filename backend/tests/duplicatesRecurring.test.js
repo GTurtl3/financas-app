@@ -57,6 +57,37 @@ test('duplicados: ver par, manter ambos persistente, apagar escolhido com undo',
   assert.ok(result.arbitraryError);
 });
 
+test('falsos duplicados: viagens repetidas (Tmp) em datas diferentes não são duplicados', () => {
+  const result = runScenario(`
+    ${SETUP}
+    const tmp1 = Number(insert.run(account, '2026-05-04', -140, 'Tmp').lastInsertRowid);
+    const tmp2 = Number(insert.run(account, '2026-05-06', -140, 'Tmp').lastInsertRowid);
+    insert.run(account, '2026-05-06', -140, 'Tmp Porto');
+    insert.run(account, '2026-05-07', -140, 'Tmp');
+    insert.run(account, '2026-05-08', -140, 'Tmp Porto');
+    insert.run(account, '2026-08-17', -420, 'Tmp');
+    insert.run(account, '2026-08-18', -420, 'Tmp Porto');
+    insert.run(account, '2026-08-19', -420, 'Tmp Porto');
+    insert.run(account, '2026-08-20', -420, 'Tmp');
+    // Duplicado real: mesmo dia, descrição exata, fora de rotina.
+    const real1 = Number(insert.run(account, '2026-03-10', -3000, 'COMPRA LOJA EXEMPLO').lastInsertRowid);
+    const real2 = Number(insert.run(account, '2026-03-10', -3000, 'COMPRA LOJA EXEMPLO').lastInsertRowid);
+    const real3 = Number(insert.run(account, '2026-03-10', -3000, 'COMPRA LOJA EXEMPLO').lastInsertRowid);
+    const duplicates = org.getOrganizationSuggestions().duplicates;
+    let tmpError = null;
+    try { org.resolveDuplicates({ items: [{ keep_id: tmp1, delete_id: tmp2 }] }); } catch (e) { tmpError = e.status || e.message; }
+    console.log(JSON.stringify({ duplicates, tmpError, real: [real1, real2, real3], total: count() }));
+  `);
+  // Nenhum par Tmp; só o duplicado real, com pares únicos (3 iguais = 1 par).
+  assert.equal(result.duplicates.length, 1);
+  assert.ok(result.duplicates[0].confidence >= 0.95 && result.duplicates[0].exact_description);
+  assert.equal(result.duplicates[0].days_apart, 0);
+  const pairedIds = result.duplicates.flatMap((d) => d.transaction_ids);
+  assert.equal(new Set(pairedIds).size, pairedIds.length);
+  assert.ok(result.tmpError);
+  assert.equal(result.total, 12);
+});
+
 test('recorrentes: criar sem duplicar, ignorar persistente, ver movimentos', () => {
   const result = runScenario(`
     ${SETUP}

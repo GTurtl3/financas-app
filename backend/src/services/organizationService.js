@@ -4,6 +4,7 @@ import * as ruleService from './ruleService.js';
 import { matchPortugueseEntitySpec } from './automationService.js';
 import { createHttpError } from '../utils/validation.js';
 import { normalizeText, merchantKey, descriptionKind } from '../utils/merchant.js';
+import { nameSimilarity, nameTokens } from '../utils/nameMatch.js';
 
 export { normalizeText, merchantKey, descriptionKind };
 
@@ -125,6 +126,17 @@ function suggestForTransaction(tx, ctx) {
     if (person) { personId = person.id; confidence = Math.max(confidence, 0.85); reasons.push('PERSON_KEYWORD'); }
   }
 
+  if (!personId && key) {
+    // Nome parecido/parcial: provável >=0,92; médio fica <0,80 para nunca
+    // entrar no aplicar-todas sem confirmação manual do utilizador.
+    const match = fuzzyPersonMatch(ctx, key);
+    if (match) {
+      personId = match.person.id;
+      confidence = Math.max(confidence, match.confidence);
+      reasons.push(match.score >= 0.92 ? 'NAME_SIMILAR' : 'NAME_PARTIAL');
+    }
+  }
+
   const kind = descriptionKind(tx.description);
   if (kind === 'CASH_WITHDRAWAL' && !categoryId && tx.type === 'EXPENSE') {
     const category = ['LEVANTAMENTO', 'LEVANTAMENTOS', 'DINHEIRO', 'ATM', 'CASH']
@@ -159,36 +171,66 @@ function duplicateView(tx) {
   };
 }
 
+// Pagamentos repetidos do mesmo comerciante/valor (ex.: viagens Tmp €1,40)
+// são rotina, não duplicados: datas diferentes só contam com hash igual, e
+// no mesmo dia exige-se descrição normalizada exata. Alta confiança (>=0,95,
+// elegível para lote) só mesmo dia + descrição exata fora de rotina, ou hash.
+const ROUTINE_MIN_OCCURRENCES = 4;
+
+function duplicateConfidence({ days, exact, sameHash, routine }) {
+  if (sameHash) return 0.99;
+  if (days === 0 && exact) return routine ? 0.85 : 0.98;
+  if (days === 0) return 0.9;
+  return exact ? 0.85 : 0.8;
+}
+
+function isFalseDuplicatePair({ days, exact, sameHash, routine }) {
+  if (!routine || sameHash) return false;
+  return days > 0 || !exact;
+}
+
 function findDuplicates(transactions, dismissed = new Set()) {
   const groups = new Map();
   for (const tx of transactions) {
-    const key = `${tx.account_id}:${tx.amount}`;
+    const merchant = merchantKey(tx.description);
+    if (!merchant) continue;
+    const key = `${tx.account_id}:${tx.amount}:${merchant}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(tx);
   }
-  const duplicates = [];
+  const candidates = [];
   for (const group of groups.values()) {
-    const sorted = [...group].sort((a, b) => a.date.localeCompare(b.date));
+    const routine = group.length >= ROUTINE_MIN_OCCURRENCES;
+    const sorted = [...group].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
     for (let i = 0; i < sorted.length; i += 1) {
       for (let j = i + 1; j < sorted.length; j += 1) {
         const days = Math.abs((Date.parse(sorted[j].date) - Date.parse(sorted[i].date)) / 86400000);
         if (days > 3) break;
-        if (merchantKey(sorted[i].description) && merchantKey(sorted[i].description) === merchantKey(sorted[j].description)) {
-          if (dismissed.has(pairKey(sorted[i].id, sorted[j].id))) continue;
-          const exact = normalizeText(sorted[i].description) === normalizeText(sorted[j].description);
-          const sameHash = Boolean(sorted[i].external_hash) && sorted[i].external_hash === sorted[j].external_hash;
-          duplicates.push({
-            transaction_ids: [sorted[i].id, sorted[j].id], amount: sorted[i].amount,
-            dates: [sorted[i].date, sorted[j].date], description: sorted[i].description,
-            days_apart: days, exact_description: exact,
-            transactions: [duplicateView(sorted[i]), duplicateView(sorted[j])],
-            confidence: sameHash ? 0.99 : (days === 0 && exact ? 0.98 : days === 0 ? 0.95 : 0.85)
-          });
-        }
+        if (dismissed.has(pairKey(sorted[i].id, sorted[j].id))) continue;
+        const exact = normalizeText(sorted[i].description) === normalizeText(sorted[j].description);
+        const sameHash = Boolean(sorted[i].external_hash) && sorted[i].external_hash === sorted[j].external_hash;
+        if (isFalseDuplicatePair({ days, exact, sameHash, routine })) continue;
+        candidates.push({
+          transaction_ids: [sorted[i].id, sorted[j].id], amount: sorted[i].amount,
+          dates: [sorted[i].date, sorted[j].date], description: sorted[i].description,
+          days_apart: days, exact_description: exact,
+          transactions: [duplicateView(sorted[i]), duplicateView(sorted[j])],
+          confidence: duplicateConfidence({ days, exact, sameHash, routine })
+        });
       }
     }
   }
-  return duplicates.slice(0, 50);
+  // Pares únicos: cada movimento aparece no máximo num par (sem combinatória).
+  candidates.sort((a, b) => b.confidence - a.confidence || a.days_apart - b.days_apart);
+  const used = new Set();
+  const duplicates = [];
+  for (const candidate of candidates) {
+    if (candidate.transaction_ids.some((id) => used.has(id))) continue;
+    candidate.transaction_ids.forEach((id) => used.add(id));
+    duplicates.push(candidate);
+    if (duplicates.length >= 50) break;
+  }
+  return duplicates;
 }
 
 function median(values) {
@@ -241,6 +283,50 @@ function findRecurringCandidates(db, transactions) {
   return candidates.sort((a, b) => b.confidence - a.confidence).slice(0, 50);
 }
 
+// Índice por token/acrónimo/prefixo + cache por comerciante: sem O(tx × pessoas).
+function buildPeopleNameIndex(peopleWithKeywords) {
+  const index = new Map();
+  const add = (key, person) => {
+    if (!key) return;
+    if (!index.has(key)) index.set(key, new Set());
+    index.get(key).add(person);
+  };
+  for (const person of peopleWithKeywords) {
+    for (const label of [person.name, ...(person.keywords || [])]) {
+      const tokens = nameTokens(label);
+      for (const token of tokens) { add(token, person); add(token.slice(0, 3), person); }
+      if (tokens.length >= 2) add(tokens.map((w) => w[0]).join(''), person);
+    }
+  }
+  return index;
+}
+
+function fuzzyPersonMatch(ctx, key) {
+  if (ctx.fuzzyCache.has(key)) return ctx.fuzzyCache.get(key);
+  const candidates = new Set();
+  for (const token of nameTokens(key)) {
+    for (const lookup of [token, token.slice(0, 3)]) {
+      for (const person of ctx.peopleNameIndex.get(lookup) || []) candidates.add(person);
+    }
+  }
+  const scored = [...candidates].map((person) => ({
+    person,
+    score: Math.max(nameSimilarity(key, person.name).score,
+      ...(person.keywords || []).map((keyword) => nameSimilarity(key, keyword).score))
+  })).filter((entry) => entry.score >= 0.78).sort((a, b) => b.score - a.score);
+  let result = null;
+  if (scored.length) {
+    const [best, second] = scored;
+    const ambiguous = second && best.score - second.score < 0.03;
+    result = {
+      person: best.person, score: best.score,
+      confidence: ambiguous ? 0.7 : best.score >= 0.92 ? Math.min(0.9, best.score) : Math.min(0.79, best.score)
+    };
+  }
+  ctx.fuzzyCache.set(key, result);
+  return result;
+}
+
 function computeAllSuggestions() {
   const db = getDatabase();
   const transactions = loadTransactions(db);
@@ -259,8 +345,10 @@ function computeAllSuggestions() {
     mbwayTag: tags.find((t) => normalizeText(t.name) === 'MBWAY') || null,
     peopleById: new Map(people.map((p) => [p.id, p])),
     tagsById: new Map(tags.map((t) => [t.id, t])),
-    history: buildHistory(transactions, tagsByTx)
+    history: buildHistory(transactions, tagsByTx),
+    fuzzyCache: new Map()
   };
+  ctx.peopleNameIndex = buildPeopleNameIndex(ctx.peopleWithKeywords);
   const allSuggestions = transactions
     .map((tx) => suggestForTransaction(tx, ctx)).filter(Boolean)
     .sort((a, b) => b.confidence - a.confidence);
@@ -290,10 +378,46 @@ function assertExists(db, table, id, message) {
   }
 }
 
-function learnRule(db, item, learned) {
-  const keyword = String(item.keyword || '').trim();
-  if (keyword.length < 3 || (!item.category_id && !item.person_id && !(item.tag_ids || []).length)) return;
-  const existing = db.prepare('SELECT * FROM categorization_rules WHERE LOWER(keyword) = LOWER(?)').get(keyword);
+// Travar explosão de regras aprendidas (970 -> 1025 num diagnóstico):
+// só aprende comerciantes repetidos, nunca keywords genéricas, uma vez por
+// keyword/lote e com teto de regras novas por lote.
+const GENERIC_LEARN_KEYWORDS = new Set([
+  'TRANSFERENCIA', 'LEVANTAMENTO', 'PAGAMENTO', 'COMPRA', 'TRF', 'PAG',
+  'MBWAY', 'MB WAY', 'DEPOSITO', 'CREDITO', 'DEBITO', 'ANULACAO', 'REEMBOLSO'
+]);
+const LEARN_MIN_OCCURRENCES = 3;
+const LEARN_MAX_NEW_PER_BATCH = 25;
+
+function createLearnContext(db) {
+  const merchantCounts = new Map();
+  for (const row of db.prepare('SELECT description FROM transactions').all()) {
+    const key = merchantKey(row.description);
+    if (key) merchantCounts.set(key, (merchantCounts.get(key) || 0) + 1);
+  }
+  const existingByKeyword = new Map();
+  for (const rule of db.prepare('SELECT * FROM categorization_rules').all()) {
+    const key = normalizeText(rule.keyword);
+    if (!existingByKeyword.has(key)) existingByKeyword.set(key, []);
+    existingByKeyword.get(key).push(rule);
+  }
+  return { merchantCounts, existingByKeyword, seen: new Map(), newRules: 0, skipped: 0 };
+}
+
+function learnRule(db, item, learned, ctx) {
+  const keyword = normalizeText(item.keyword);
+  const outcome = `${item.category_id || ''}|${item.person_id || ''}|${[...(item.tag_ids || [])].sort((a, b) => a - b).join(',')}`;
+  if (keyword.length < 3 || GENERIC_LEARN_KEYWORDS.has(keyword)
+    || (!item.category_id && !item.person_id && !(item.tag_ids || []).length)
+    || ctx.seen.has(keyword)
+    || (ctx.merchantCounts.get(keyword) || 0) < LEARN_MIN_OCCURRENCES) {
+    ctx.skipped += 1;
+    return;
+  }
+  ctx.seen.set(keyword, outcome);
+  const sameKeyword = ctx.existingByKeyword.get(keyword) || [];
+  const existing = sameKeyword.find((r) => r.match_type === 'CONTAINS' && !r.account_id);
+  if (!existing && sameKeyword.length) { ctx.skipped += 1; return; } // variante com outro âmbito: não duplicar
+  if (!existing && ctx.newRules >= LEARN_MAX_NEW_PER_BATCH) { ctx.skipped += 1; return; }
   if (existing) {
     const previousTags = db.prepare('SELECT tag_id FROM categorization_rule_tags WHERE rule_id = ?').all(existing.id).map((r) => r.tag_id);
     learned.push({ rule_id: existing.id, previous: { ...existing, tag_ids: previousTags } });
@@ -310,8 +434,27 @@ function learnRule(db, item, learned) {
     for (const tagId of item.tag_ids || []) {
       db.prepare('INSERT OR IGNORE INTO categorization_rule_tags (rule_id, tag_id) VALUES (?, ?)').run(ruleId, tagId);
     }
+    ctx.newRules += 1;
     learned.push({ rule_id: ruleId, previous: null });
   }
+}
+
+// Alias aprendido só após confirmação do utilizador (aplicar sugestão de
+// nome parecido): keyword do movimento passa a match_keyword do perfil,
+// sem criar regras. Teto e dedupe evitam explosão.
+function learnPersonAlias(db, item, aliases) {
+  const keyword = normalizeText(item.keyword);
+  if (!item.person_id || keyword.length < 3 || GENERIC_LEARN_KEYWORDS.has(keyword)) return;
+  if (!(item.reasons || []).some((r) => r === 'NAME_SIMILAR' || r === 'NAME_PARTIAL')) return;
+  if (aliases.some((a) => a.person_id === Number(item.person_id))) return;
+  const person = db.prepare('SELECT * FROM people WHERE id = ?').get(Number(item.person_id));
+  if (!person) return;
+  const current = String(person.match_keywords || '').split(',').map((k) => k.trim()).filter(Boolean);
+  if (current.length >= 20 || current.some((k) => normalizeText(k) === keyword)
+    || normalizeText(person.name) === keyword) return;
+  aliases.push({ person_id: person.id, previous_keywords: person.match_keywords });
+  db.prepare('UPDATE people SET match_keywords = ? WHERE id = ?')
+    .run([...current, keyword].join(', '), person.id);
 }
 
 export function applyOrganizationSuggestions(payload = {}) {
@@ -331,6 +474,8 @@ export function applyOrganizationSuggestions(payload = {}) {
   return db.transaction(() => {
     const snapshot = [];
     const learned = [];
+    const aliases = [];
+    const learnCtx = payload.learn ? createLearnContext(db) : null;
     for (const item of items) {
       const tx = db.prepare('SELECT * FROM transactions WHERE id = ?').get(Number(item.transaction_id));
       if (!tx) throw createHttpError(404, 'Movimento não encontrado.');
@@ -347,11 +492,12 @@ export function applyOrganizationSuggestions(payload = {}) {
       for (const tagId of tagIds) {
         db.prepare('INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) VALUES (?, ?)').run(tx.id, tagId);
       }
-      if (payload.learn) learnRule(db, { ...item, tag_ids: tagIds }, learned);
+      learnPersonAlias(db, item, aliases);
+      if (payload.learn) learnRule(db, { ...item, tag_ids: tagIds }, learned, learnCtx);
     }
     const audit = db.prepare("INSERT INTO audit_log (action, entity, details) VALUES ('ORGANIZATION_BATCH', 'transaction', ?)")
-      .run(JSON.stringify({ snapshot, learned }));
-    return { applied: items.length, batch_id: Number(audit.lastInsertRowid), learned_rules: learned.length };
+      .run(JSON.stringify({ snapshot, learned, aliases }));
+    return { applied: items.length, batch_id: Number(audit.lastInsertRowid), learned_rules: learned.length, learned_aliases: aliases.length, learned_skipped: learnCtx?.skipped || 0 };
   })();
 }
 
@@ -361,7 +507,7 @@ export function undoOrganizationBatch(batchId) {
   if (!entry || entry.action !== 'ORGANIZATION_BATCH' || entry.undone_at) {
     throw createHttpError(400, 'Esta ação não pode ser desfeita.');
   }
-  const { snapshot = [], learned = [] } = JSON.parse(entry.details || '{}');
+  const { snapshot = [], learned = [], aliases = [] } = JSON.parse(entry.details || '{}');
   return db.transaction(() => {
     for (const item of snapshot) {
       db.prepare('UPDATE transactions SET category_id = ?, person_id = ? WHERE id = ?')
@@ -370,6 +516,9 @@ export function undoOrganizationBatch(batchId) {
       for (const tagId of item.tag_ids || []) {
         db.prepare('INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) VALUES (?, ?)').run(item.transaction_id, tagId);
       }
+    }
+    for (const alias of aliases) {
+      db.prepare('UPDATE people SET match_keywords = ? WHERE id = ?').run(alias.previous_keywords ?? null, alias.person_id);
     }
     for (const item of [...learned].reverse()) {
       if (!item.previous) {
@@ -402,10 +551,20 @@ function loadPair(db, aId, bId) {
   return [a, b];
 }
 
-function assertDuplicatePair(a, b) {
+function assertDuplicatePair(db, a, b) {
   const days = Math.abs((Date.parse(b.date) - Date.parse(a.date)) / 86400000);
   const key = merchantKey(a.description);
   if (a.account_id !== b.account_id || a.amount !== b.amount || days > 3 || !key || key !== merchantKey(b.description)) {
+    throw createHttpError(400, 'Estes movimentos já não parecem duplicados. Atualiza a lista.');
+  }
+  // Mesma regra da listagem: rotina repetida (ex.: Tmp) em datas diferentes,
+  // ou mesmo dia sem descrição exata, não é duplicado sem hash igual.
+  const occurrences = db.prepare('SELECT description FROM transactions WHERE account_id = ? AND amount = ?')
+    .all(a.account_id, a.amount)
+    .filter((row) => merchantKey(row.description) === key).length;
+  const exact = normalizeText(a.description) === normalizeText(b.description);
+  const sameHash = Boolean(a.external_hash) && a.external_hash === b.external_hash;
+  if (isFalseDuplicatePair({ days, exact, sameHash, routine: occurrences >= ROUTINE_MIN_OCCURRENCES })) {
     throw createHttpError(400, 'Estes movimentos já não parecem duplicados. Atualiza a lista.');
   }
 }
@@ -414,7 +573,7 @@ export function dismissDuplicate(payload = {}) {
   const db = getDatabase();
   ensureReviewTables(db);
   const [a, b] = loadPair(db, payload.transaction_ids?.[0], payload.transaction_ids?.[1]);
-  assertDuplicatePair(a, b);
+  assertDuplicatePair(db, a, b);
   const [lo, hi] = a.id < b.id ? [a.id, b.id] : [b.id, a.id];
   return db.transaction(() => {
     db.prepare('INSERT OR IGNORE INTO duplicate_dismissals (transaction_a_id, transaction_b_id) VALUES (?, ?)').run(lo, hi);
@@ -440,7 +599,7 @@ export function resolveDuplicates(payload = {}) {
       }
       seenDelete.add(deleteId);
       const [keep, del] = loadPair(db, keepId, deleteId);
-      assertDuplicatePair(keep, del);
+      assertDuplicatePair(db, keep, del);
       snapshot.push({
         ...del,
         tag_ids: db.prepare('SELECT tag_id FROM transaction_tags WHERE transaction_id = ?').all(del.id).map((r) => r.tag_id),

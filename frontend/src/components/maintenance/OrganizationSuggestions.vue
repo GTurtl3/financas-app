@@ -15,7 +15,7 @@ const suggestions = ref([]);
 const duplicates = ref([]);
 const recurring = ref([]);
 const selected = ref(new Set());
-const learn = ref(true);
+const learn = ref(false); // opt-in: evitar explosão de regras aprendidas
 const lastBatchId = ref(null);
 const status = ref('');
 const totalSuggestions = ref(0);
@@ -36,6 +36,8 @@ function reasonLabel(reason) {
     HISTORY: t('Histórico semelhante'),
     KNOWN_ENTITY: t('Entidade conhecida'),
     PERSON_KEYWORD: t('Perfil detetado'),
+    NAME_SIMILAR: t('Nome parecido'),
+    NAME_PARTIAL: t('Nome parcial — confirmar'),
     TAG_HISTORY: t('Tag do histórico'),
     MBWAY: 'MB WAY',
     CASH_WITHDRAWAL: t('Levantamento'),
@@ -201,9 +203,23 @@ function cleanRules() {
   if (!items.length || !window.confirm(t('Remover regras duplicadas sem conflito? Podes desfazer.'))) return;
   return cleanupAction(() => automationService.cleanupRules({ items }), t('{0} regras duplicadas removidas. Podes desfazer.', [items.length]));
 }
+function cleanUnusedRules() {
+  const n = cleanup.value?.unused_rules?.count || 0;
+  if (!n || !window.confirm(t('Remover {0} regras sem uso (não correspondem a nenhum movimento)? Podes desfazer.', [n]))) return;
+  return cleanupAction(async () => {
+    const result = await automationService.cleanupRules({ unused: true, confirm: true, expected_count: n });
+    return { ...result, message: t('{0} regras sem uso removidas. Podes desfazer.', [result.deleted]) };
+  }, t('{0} regras sem uso removidas. Podes desfazer.', [n]));
+}
 function mergePerson(group, sourceId) {
   if (!window.confirm(t('Fundir o perfil duplicado em {0}? Podes desfazer depois.', [group.name]))) return;
   return cleanupAction(() => automationService.mergePeople({ source_id: sourceId, target_id: group.target_id }), t('Perfis fundidos. Podes desfazer.'));
+}
+function mergeNamed(kind, group, sourceId) {
+  if (group.conflict) { emit('error', t('Conflito detetado: revê antes de fundir.')); return; }
+  if (!window.confirm(t('Fundir o duplicado em {0}? Podes desfazer depois.', [group.name]))) return;
+  const fn = kind === 'category' ? automationService.mergeCategories : automationService.mergeTags;
+  return cleanupAction(() => fn({ source_id: sourceId, target_id: group.target_id }), t('Fundido. Podes desfazer.'));
 }
 function undoCleanup() {
   if (!lastCleanupBatchId.value) return;
@@ -371,18 +387,47 @@ onMounted(() => load());
           </ul>
           <button type="button" class="btn-secondary mt-2" :disabled="cleanupBusy" @click="cleanRules">{{ t('Limpar duplicadas sem conflito') }}</button>
         </div>
+        <div v-if="cleanup.unused_rules?.count" class="mt-3">
+          <h5 class="text-sm font-semibold text-ink">{{ t('Regras sem uso ({0})', [cleanup.unused_rules.count]) }}</h5>
+          <p class="mt-1 text-sm text-muted">{{ cleanup.unused_rules.sample.join(' · ') }}</p>
+          <button type="button" class="btn-secondary mt-2" :disabled="cleanupBusy" @click="cleanUnusedRules">{{ t('Limpar regras sem uso') }}</button>
+        </div>
         <div v-if="cleanup.duplicate_people.length" class="mt-3">
           <h5 class="text-sm font-semibold text-ink">{{ t('Perfis duplicados ({0})', [cleanup.duplicate_people.length]) }}</h5>
           <ul class="mt-2 space-y-2">
             <li v-for="g in cleanup.duplicate_people.slice(0, 10)" :key="g.target_id" class="flex flex-wrap items-center gap-2 text-sm text-ink">
-              <span>{{ g.name }} × {{ g.people.length }}</span>
-              <button v-for="sourceId in g.source_ids" :key="sourceId" type="button" class="btn-secondary" :disabled="cleanupBusy" @click="mergePerson(g, sourceId)">
+              <span>{{ g.name }} × {{ g.people.length }} · {{ t('semelhança {0}%', [Math.round((g.similarity || 1) * 100)]) }}<template v-if="g.conflict"> · {{ t('conflito de tipos') }}</template></span>
+              <button v-for="sourceId in g.source_ids" :key="sourceId" type="button" class="btn-secondary" :disabled="cleanupBusy || g.conflict" @click="mergePerson(g, sourceId)">
                 {{ t('Fundir em {0}', [g.name]) }}
               </button>
             </li>
           </ul>
         </div>
-        <p v-if="!cleanup.account_overlaps.length && !cleanup.exact_duplicates.removable && !cleanup.duplicate_rules.length && !cleanup.duplicate_people.length" class="mt-3 text-sm text-muted">
+        <div v-for="section in [
+          { key: 'duplicate_categories', title: t('Categorias duplicadas ({0})', [cleanup.duplicate_categories?.length || 0]), kind: 'category' },
+          { key: 'duplicate_tags', title: t('Tags duplicadas ({0})', [cleanup.duplicate_tags?.length || 0]), kind: 'tag' }
+        ]" :key="section.key">
+          <div v-if="cleanup[section.key]?.length" class="mt-3">
+            <h5 class="text-sm font-semibold text-ink">{{ section.title }}</h5>
+            <ul class="mt-2 space-y-2">
+              <li v-for="g in cleanup[section.key].slice(0, 10)" :key="g.target_id" class="flex flex-wrap items-center gap-2 text-sm text-ink">
+                <span>{{ g.items.map((i) => i.name).join(' ≈ ') }} · {{ t('semelhança {0}%', [Math.round(g.similarity * 100)]) }}<template v-if="g.conflict"> · {{ t('conflito') }}</template></span>
+                <button v-for="sourceId in g.source_ids" :key="sourceId" type="button" class="btn-secondary" :disabled="cleanupBusy || g.conflict" @click="mergeNamed(section.kind, g, sourceId)">
+                  {{ t('Fundir em {0}', [g.name]) }}
+                </button>
+              </li>
+            </ul>
+          </div>
+        </div>
+        <div v-if="cleanup.similar_accounts?.length" class="mt-3">
+          <h5 class="text-sm font-semibold text-ink">{{ t('Contas com nomes parecidos ({0})', [cleanup.similar_accounts.length]) }}</h5>
+          <ul class="mt-1 space-y-1 text-sm text-muted">
+            <li v-for="g in cleanup.similar_accounts.slice(0, 10)" :key="g.target_id">
+              {{ g.items.map((i) => i.name).join(' ≈ ') }} · {{ t('semelhança {0}%', [Math.round(g.similarity * 100)]) }}
+            </li>
+          </ul>
+        </div>
+        <p v-if="!cleanup.account_overlaps.length && !cleanup.exact_duplicates.removable && !cleanup.duplicate_rules.length && !cleanup.unused_rules?.count && !cleanup.duplicate_people.length && !cleanup.duplicate_categories?.length && !cleanup.duplicate_tags?.length && !cleanup.similar_accounts?.length" class="mt-3 text-sm text-muted">
           {{ t('Sem problemas de limpeza detetados.') }}
         </p>
       </template>

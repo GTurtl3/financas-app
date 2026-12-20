@@ -78,3 +78,40 @@ test('preview resume conta, período, totais, saldos, duplicados e avisos', () =
   assert.equal(result.second.samples.first.length, 3);
   assert.equal(result.count, 3);
 });
+
+test('auditoria: incompatibilidades, TRF bruto, reconciliação saldo/fluxo', () => {
+  const result = runScenario(`
+    import { initDatabase } from './src/db/database.js';
+    import { getStatsOverview } from './src/services/statsService.js';
+    const db = initDatabase();
+    const account = Number(db.prepare("INSERT INTO accounts (name, type, initial_balance) VALUES ('Banco', 'BANK', 100000)").run().lastInsertRowid);
+    const incomeCat = db.prepare("SELECT id FROM categories WHERE type = 'INCOME' LIMIT 1").get().id;
+    const insert = db.prepare("INSERT INTO transactions (account_id, category_id, date, amount, description, type) VALUES (?, ?, ?, ?, ?, ?)");
+    insert.run(account, null, '2018-01-05', 3000000, 'SALARIO', 'INCOME');
+    insert.run(account, null, '2018-01-06', -2900000, 'TRF PARA OUTRA CONTA', 'EXPENSE');
+    insert.run(account, null, '2018-01-07', 2850000, 'TRF DE OUTRA CONTA', 'INCOME');
+    insert.run(account, incomeCat, '2018-02-01', -50000, 'COMPRA CATEGORIA RECEITA', 'EXPENSE');
+    insert.run(account, null, '2018-02-02', 40000, 'DESPESA POSITIVA', 'EXPENSE');
+    insert.run(account, null, '2018-02-03', -20000, 'TRANSFERENCIA INTERNA', 'TRANSFER');
+    insert.run(account, null, '2018-03-01', -2800000, 'COMPRA GRANDE', 'EXPENSE');
+    const overview = getStatsOverview({ mode: 'REAL_COST' });
+    console.log(JSON.stringify({ totals: overview.totals, audit: overview.audit }));
+  `);
+  // Despesa positiva excluída (antes contava 400€ de despesa via abs).
+  assert.equal(result.totals.income, 5850000);
+  assert.equal(result.totals.expense, 5750000);
+  const codes = result.audit.anomalies.map((a) => a.code);
+  assert.ok(codes.includes('CATEGORY_TYPE_MISMATCH'));
+  assert.ok(codes.includes('SIGN_TYPE_MISMATCH'));
+  assert.ok(codes.includes('TRANSFER_LIKE_GROSS'));
+  assert.ok(codes.includes('LARGE_MOVEMENTS'));
+  assert.ok(codes.includes('GROSS_CHURN_YEAR'));
+  const rec = result.audit.reconciliation;
+  assert.equal(rec.movements_sum, 120000);
+  assert.equal(rec.flow_net, 100000);
+  assert.equal(rec.difference, 20000);
+  assert.equal(rec.components.TRANSFERS, -20000);
+  assert.equal(rec.components.SIGN_TYPE_MISMATCH, 40000);
+  assert.equal(rec.balance_check, 0);
+  assert.equal(rec.accounts_current_balance, 220000);
+});

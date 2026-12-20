@@ -50,6 +50,15 @@ const { sortKey: peopleSortKey, sortDir: peopleSortDir, toggleSort: togglePeople
   defaultSort: { key: 'name', dir: 'asc' }
 });
 
+const anomalyLabel = (code) => ({
+  CATEGORY_TYPE_MISMATCH: t('Categoria incompatível com o tipo do movimento'),
+  SIGN_TYPE_MISMATCH: t('Sinal incompatível com o tipo (excluído dos totais)'),
+  UNCATEGORIZED: t('Sem categoria (valor bruto)'),
+  TRANSFER_LIKE_GROSS: t('Transferências TRF contam como fluxo bruto'),
+  LARGE_MOVEMENTS: t('Movimentos grandes (≥ 1 000 €)'),
+  GROSS_CHURN_YEAR: t('Ano com muito movimento bruto e líquido pequeno')
+}[code] || code);
+
 const activeTotals = computed(() =>
   viewMode.value === 'CUSTOM' ? overviewData.value?.totals : periodsData.value?.totals
 );
@@ -327,6 +336,35 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
       <p v-if="activeTotals.internal_transfers_excluded?.pairs" class="text-sm text-muted" role="status">
         {{ t('{0} transferências internas prováveis excluídas de receitas/despesas ({1}). Liga os pares em Movimentos para confirmar.', [activeTotals.internal_transfers_excluded.pairs, formatCents(activeTotals.internal_transfers_excluded.amount)]) }}
       </p>
+
+      <div v-if="overviewData.audit" class="bg-surface rounded-xl border border-line p-5 shadow-sm space-y-2">
+        <h2 class="text-base font-semibold text-ink">{{ t('Auditoria dos cálculos') }}</h2>
+        <p class="text-sm text-muted">
+          {{ filters.mode === 'REAL_COST'
+            ? t('Custo Real: receitas/despesas pelo tipo do movimento; transferências e acertos de dívida excluídos; reembolsos reduzem despesas.')
+            : t('Fluxo de Caixa: entradas/saídas pelo sinal; transferências excluídas.') }}
+          {{ t('Incluídos: {0} movimentos. Excluídos: {1} pares de transferências internas, {2} transferências, {3} acertos de dívida.',
+            [overviewData.audit.included.transactions, overviewData.audit.excluded.internal_transfer_pairs,
+             overviewData.audit.excluded.transfers, overviewData.audit.excluded.debt_settlements]) }}
+        </p>
+        <p class="text-sm text-muted">
+          {{ t('Reconciliação: soma dos movimentos {0} · fluxo líquido {1} · diferença explicada {2}. Saldo inicial das contas {3} · saldo atual {4}.',
+            [formatCents(overviewData.audit.reconciliation.movements_sum),
+             formatCents(overviewData.audit.reconciliation.flow_net),
+             formatCents(overviewData.audit.reconciliation.difference),
+             formatCents(overviewData.audit.reconciliation.accounts_initial_balance),
+             formatCents(overviewData.audit.reconciliation.accounts_current_balance)]) }}
+        </p>
+        <ul v-if="overviewData.audit.anomalies.length" class="space-y-1 text-sm text-ink">
+          <li v-for="a in overviewData.audit.anomalies" :key="a.code + (a.year || '')">
+            ⚠ {{ anomalyLabel(a.code) }}<template v-if="a.year"> {{ a.year }}</template>:
+            {{ a.count }} · {{ formatCents(a.amount) }}
+            <template v-if="a.code === 'TRANSFER_LIKE_GROSS'">
+              ({{ t('entradas {0} · saídas {1}', [formatCents(a.amount_in), formatCents(a.amount_out)]) }})
+            </template>
+          </li>
+        </ul>
+      </div>
 
       <!-- Gráfico de Evolução por Período (Mensal ou Anual) -->
       <div v-if="viewMode !== 'CUSTOM' && periodsData" class="bg-surface rounded-xl border border-line p-5 shadow-sm space-y-3">

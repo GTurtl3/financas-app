@@ -15,6 +15,8 @@ export const automationService = {
   getCleanupReport() { return apiClient.get('/automation/cleanup-report'); },
   mergeAccounts(payload) { return apiClient.post('/automation/accounts/merge', payload); },
   mergePeople(payload) { return apiClient.post('/automation/people/merge', payload); },
+  mergeCategories(payload) { return apiClient.post('/automation/categories/merge', payload); },
+  mergeTags(payload) { return apiClient.post('/automation/tags/merge', payload); },
   cleanupRules(payload) { return apiClient.post('/automation/rules/cleanup', payload); },
   resolveExactDuplicates(payload) { return apiClient.post('/automation/duplicates/exact-resolve', payload); },
   undoCleanupAction(batchId) { return apiClient.post(`/automation/cleanup/undo/${batchId}`, {}); }
