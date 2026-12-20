@@ -132,13 +132,15 @@ async function acceptSuggestion(suggestion) {
 
 // Lifecycle
 onMounted(async () => {
-  const [accList, catList] = await Promise.all([
-    accountService.getAll(),
-    categoryService.getAll()
-  ]);
-  accounts.value = accList;
-  categories.value = catList;
-  await loadQuarantine();
+  // Independentes: falha/lentidão numa lista não esconde contas nem quarentena.
+  const loads = [
+    accountService.getAll().then((v) => { accounts.value = v; }),
+    categoryService.getAll().then((v) => { categories.value = v; }),
+    loadQuarantine()
+  ];
+  const results = await Promise.allSettled(loads);
+  const failed = results.find((r) => r.status === 'rejected');
+  if (failed) errorMessage.value = failed.reason?.message || t('Erro ao carregar dados.');
   ruleSuggestions.value = await importService.getRuleSuggestions().catch(() => []);
 });
 </script>

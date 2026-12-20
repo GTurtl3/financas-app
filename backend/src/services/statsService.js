@@ -381,7 +381,7 @@ export function getDashboardSummary(query = {}) {
   const accounts = accountRepo.findAllWithBalance().filter((a) => a.is_active === 1);
   const totalNetWorth = accounts.reduce((acc, a) => acc + a.current_balance, 0);
 
-  const monthRows = statsRepo.findTransactionsForStats({ startDate, endDate });
+  const monthRows = statsRepo.findTransactionsForStats({ startDate, endDate }, { includeTags: false });
   const monthTotals = aggregateTotals(monthRows, 'REAL_COST');
 
   const people = personRepo.findAllWithBalances();
@@ -448,7 +448,7 @@ export function getPeriodsStats(query = {}) {
     endDate = `${targetYear}-12-31`;
   }
 
-  const rows = statsRepo.findTransactionsForStats({ startDate, endDate, accountIds });
+  const rows = statsRepo.findTransactionsForStats({ startDate, endDate, accountIds }, { includeTags: false });
 
   return {
     granularity,

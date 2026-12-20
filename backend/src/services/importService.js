@@ -7,7 +7,6 @@ import * as statsRepo from '../repositories/statsRepository.js';
 import { matchRuleForMovement } from './ruleService.js';
 import * as tagRepo from '../repositories/tagRepository.js';
 import { autoOrganize } from './automationService.js';
-import { countOrganizationSuggestions } from './organizationService.js';
 import { readRowsFromBuffer } from '../utils/fileReader.js';
 import { parseSantanderRows } from '../utils/parsers/santanderParser.js';
 import { parseRevolutRows } from '../utils/parsers/revolutParser.js';
@@ -382,9 +381,10 @@ export function listQuarantine(filters = {}) {
 export function getQuarantineCount() {
   const pending = quarantineRepo.countPending();
   const uncategorized = statsRepo.countUncategorizedTransactions();
-  // Badge "Organizar": tudo o que espera revisão — quarentena + sem categoria.
-  // Aplicar sugestões categoriza movimentos, logo tem de fazer o badge descer.
-  return { pending, uncategorized, suggestions: countOrganizationSuggestions(), organize_pending: pending + uncategorized };
+  // Badge "Organizar": só contagens SQL baratas. Nunca calcular sugestões
+  // aqui: isso varre todos os movimentos e bloqueia o event loop (dashboard
+  // e contas ficam em fila). Sugestões calculam-se na aba Limpeza.
+  return { pending, uncategorized, suggestions: null, organize_pending: pending + uncategorized };
 }
 
 export function resolveQuarantineItem(id, action, overrides = {}) {
@@ -494,12 +494,16 @@ export function suggestRules(minCount = 3) {
     groups.set(keyword, group);
   }
 
+  const categorizedByKeyword = new Map();
+  for (const row of categorized) {
+    const keyword = extractKeyword(row.description);
+    const current = categorizedByKeyword.get(keyword);
+    if (!current || row.total > current.total) categorizedByKeyword.set(keyword, row);
+  }
   return [...groups.values()]
     .filter((g) => g.count >= minCount)
     .map((g) => {
-      const match = categorized
-        .filter((c) => extractKeyword(c.description) === g.keyword)
-        .sort((a, b) => b.total - a.total)[0];
+      const match = categorizedByKeyword.get(g.keyword);
       return {
         ...g,
         suggested_category_id: match?.category_id || null,

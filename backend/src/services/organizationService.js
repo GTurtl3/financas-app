@@ -35,7 +35,8 @@ function confidenceFromHistory(best, total) {
 
 // --- Data loading ---
 function loadTransactions(db) {
-  return db.prepare('SELECT * FROM transactions ORDER BY date DESC, id DESC').all();
+  return db.prepare(`SELECT id, account_id, category_id, person_id, date, amount, description, type
+    FROM transactions ORDER BY date DESC, id DESC`).all();
 }
 
 function loadTagsByTransaction(db) {
@@ -51,6 +52,7 @@ function buildHistory(transactions, tagsByTx) {
   const history = new Map();
   for (const tx of transactions) {
     const key = merchantKey(tx.description);
+    tx.merchant_key = key;
     if (!key) continue;
     if (!history.has(key)) history.set(key, { total: 0, categories: new Map(), people: new Map(), tags: new Map() });
     const entry = history.get(key);
@@ -69,7 +71,7 @@ function suggestForTransaction(tx, ctx) {
   const tagIds = new Set(ctx.tagsByTx.get(tx.id) || []);
   let confidence = 0;
 
-  const rule = ruleService.matchRuleForMovement(tx.description, tx.account_id);
+  const rule = ctx.matchRule(tx.description, tx.account_id);
   if (rule.category_id || rule.person_id || rule.tag_ids.length) {
     categoryId = categoryId || rule.category_id;
     personId = personId || rule.person_id;
@@ -78,7 +80,7 @@ function suggestForTransaction(tx, ctx) {
     reasons.push('RULE');
   }
 
-  const key = merchantKey(tx.description);
+  const key = tx.merchant_key ?? merchantKey(tx.description);
   const hist = ctx.history.get(key);
   if (hist) {
     const bestCat = topEntry(hist.categories);
@@ -102,22 +104,19 @@ function suggestForTransaction(tx, ctx) {
     const spec = matchPortugueseEntitySpec(normalizeText(tx.description));
     if (spec) {
       const names = [spec.preferredName, ...spec.aliases].map(normalizeText);
-      const category = [...ctx.categories.values()].find((c) => names.includes(normalizeText(c.name)));
+      const category = names.map((name) => ctx.categoriesByNormalizedName.get(name)).find(Boolean);
       if (category) { categoryId = category.id; confidence = Math.max(confidence, 0.8); reasons.push('KNOWN_ENTITY'); }
     }
   }
 
   if (!personId) {
     const normalized = normalizeText(tx.description);
-    const person = ctx.people.find((p) => {
-      const keywords = (p.match_keywords || p.name).split(',').map(normalizeText).filter((k) => k.length >= 3);
-      return keywords.some((k) => normalized.includes(k));
-    });
+    const person = ctx.peopleWithKeywords.find((p) => p.keywords.some((k) => normalized.includes(k)));
     if (person) { personId = person.id; confidence = Math.max(confidence, 0.85); reasons.push('PERSON_KEYWORD'); }
   }
 
   if (normalizeText(tx.description).includes('MB WAY') || normalizeText(tx.description).includes('MBWAY')) {
-    const mbway = ctx.tags.find((t) => normalizeText(t.name) === 'MBWAY');
+    const mbway = ctx.mbwayTag;
     if (mbway && !tagIds.has(mbway.id)) { tagIds.add(mbway.id); confidence = Math.max(confidence, 0.9); reasons.push('MBWAY'); }
   }
 
@@ -214,6 +213,13 @@ function computeAllSuggestions() {
   const tags = db.prepare('SELECT * FROM tags').all();
   const ctx = {
     tagsByTx, categories, people, tags,
+    matchRule: ruleService.createRuleMatcher(),
+    categoriesByNormalizedName: new Map([...categories.values()].map((c) => [normalizeText(c.name), c])),
+    peopleWithKeywords: people.map((p) => ({
+      ...p,
+      keywords: (p.match_keywords || p.name).split(',').map(normalizeText).filter((k) => k.length >= 3)
+    })),
+    mbwayTag: tags.find((t) => normalizeText(t.name) === 'MBWAY') || null,
     peopleById: new Map(people.map((p) => [p.id, p])),
     tagsById: new Map(tags.map((t) => [t.id, t])),
     history: buildHistory(transactions, tagsByTx)

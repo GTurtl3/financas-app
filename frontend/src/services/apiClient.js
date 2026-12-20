@@ -40,15 +40,34 @@ async function peekErrorCode(response) {
 // Fetch com confirmação por PIN: em 403 REAUTH_REQUIRED pede o PIN
 // (POST /auth/reauthenticate) e repete o mesmo pedido uma única vez,
 // com o mesmo corpo e a mesma Idempotency-Key.
+async function fetchWithTimeout(url, init) {
+  const { timeoutMs = 15000, ...rest } = init;
+  if (!timeoutMs || rest.signal) return fetch(url, rest);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...rest, signal: controller.signal });
+  } catch (error) {
+    if (error?.name === 'AbortError') {
+      const timeoutError = new Error(t('O pedido demorou demasiado. Verifica se a app está a correr e tenta outra vez.'));
+      timeoutError.code = 'TIMEOUT';
+      throw timeoutError;
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function fetchWithReauth(url, init = {}) {
   init = { credentials: 'include', ...init, headers: { ...nativeHeaders(), ...(init.headers || {}) } };
-  let response = await fetch(url, init);
+  let response = await fetchWithTimeout(url, init);
   const code = await peekErrorCode(response);
   if (code === 'PIN_NOT_SET') throw pinNotSetError();
   if (code !== 'REAUTH_REQUIRED' || url.endsWith('/auth/reauthenticate')) return response;
 
   await ensureReauthenticated();
-  response = await fetch(url, init);
+  response = await fetchWithTimeout(url, init);
   if (await peekErrorCode(response) === 'PIN_NOT_SET') throw pinNotSetError();
   return response;
 }
@@ -97,6 +116,7 @@ function notifyOrganizeUpdated() {
 function jsonRequest(method, path, body, options) {
   return fetchWithReauth(apiUrl(path), {
     method,
+    timeoutMs: options?.timeoutMs ?? 60000,
     headers: buildHeaders(options, true),
     body: JSON.stringify(body)
   }).then(handleResponse).then((data) => { notifyOrganizeUpdated(); return data; });
@@ -132,6 +152,7 @@ export const apiClient = {
   uploadFormData(path, formData, options) {
     return fetchWithReauth(apiUrl(path), {
       method: 'POST',
+      timeoutMs: options?.timeoutMs ?? 600000,
       headers: buildHeaders(options),
       body: formData
     }).then(handleResponse).then((data) => { notifyOrganizeUpdated(); return data; });

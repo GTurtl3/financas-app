@@ -175,16 +175,15 @@ function toggleRowSelection(txId) {
 }
 
 async function loadReferenceData() {
-  const [accList, catList, pplList, tagList] = await Promise.all([
-    accountService.getAll(),
-    categoryService.getAll(),
-    personService.getAll(),
-    tagService.getAll()
-  ]);
-  accounts.value = accList;
-  categories.value = catList;
-  people.value = pplList;
-  tags.value = tagList;
+  const loads = [
+    accountService.getAll().then((v) => { accounts.value = v; }),
+    categoryService.getAll().then((v) => { categories.value = v; }),
+    personService.getAll().then((v) => { people.value = v; }),
+    tagService.getAll().then((v) => { tags.value = v; })
+  ];
+  const results = await Promise.allSettled(loads);
+  const failed = results.find((r) => r.status === 'rejected');
+  if (failed) errorMessage.value = failed.reason?.message || t('Erro ao carregar dados.');
 }
 
 async function loadTransactions(clear = false) {
@@ -458,8 +457,7 @@ function onEscapeClear(event) {
 }
 onMounted(async () => {
   window.addEventListener('keydown', onEscapeClear);
-  await loadReferenceData();
-  await loadTransactions();
+  await Promise.allSettled([loadReferenceData(), loadTransactions()]);
 });
 onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
 </script>

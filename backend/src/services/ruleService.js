@@ -31,13 +31,35 @@ function assertRelationsExist(categoryId, personId, accountId) {
   }
 }
 
-function doesTextMatchRule(description, rule) {
-  const text = (description || '').toLowerCase().trim();
-  const keyword = rule.keyword.toLowerCase().trim();
-
+function doesTextMatchRule(text, rule) {
+  const keyword = rule.keyword_lower ?? rule.keyword.toLowerCase().trim();
   if (rule.match_type === 'EXACT') return text === keyword;
   if (rule.match_type === 'STARTS_WITH') return text.startsWith(keyword);
   return text.includes(keyword);
+}
+
+// Matcher reutilizável: regras lidas uma vez, não uma query por movimento.
+export function createRuleMatcher(activeRules = ruleRepo.findActive()) {
+  const rules = activeRules.map((rule) => ({
+    ...rule,
+    keyword_lower: rule.keyword.toLowerCase().trim()
+  }));
+  return (description, accountId) => {
+    const text = (description || '').toLowerCase().trim();
+    let categoryId = null;
+    let personId = null;
+    let autoType = null;
+    const tagIdSet = new Set();
+    for (const rule of rules) {
+      const appliesToAccount = rule.account_id === null || rule.account_id === accountId;
+      if (!appliesToAccount || !doesTextMatchRule(text, rule)) continue;
+      if (categoryId === null && rule.category_id) categoryId = rule.category_id;
+      if (personId === null && rule.person_id) personId = rule.person_id;
+      if (autoType === null && rule.auto_type) autoType = rule.auto_type;
+      for (const tag of rule.tags || []) tagIdSet.add(tag.id);
+    }
+    return { category_id: categoryId, person_id: personId, auto_type: autoType, tag_ids: Array.from(tagIdSet) };
+  };
 }
 
 // Validation
@@ -123,36 +145,12 @@ export function deleteRule(id) {
 }
 
 export function matchRuleForMovement(description, accountId) {
-  const activeRules = ruleRepo.findActive();
-  let categoryId = null;
-  let personId = null;
-  let autoType = null;
-  const tagIdSet = new Set();
-
-  // Regras 2.0: avalia todas as regras por prioridade, preenche o 1.º valor de cada campo e acumula tags
-  for (const rule of activeRules) {
-    const appliesToAccount = rule.account_id === null || rule.account_id === accountId;
-    if (!appliesToAccount || !doesTextMatchRule(description, rule)) continue;
-
-    if (categoryId === null && rule.category_id) categoryId = rule.category_id;
-    if (personId === null && rule.person_id) personId = rule.person_id;
-    if (autoType === null && rule.auto_type) autoType = rule.auto_type;
-
-    for (const tag of rule.tags || []) {
-      tagIdSet.add(tag.id);
-    }
-  }
-
-  return {
-    category_id: categoryId,
-    person_id: personId,
-    auto_type: autoType,
-    tag_ids: Array.from(tagIdSet)
-  };
+  return createRuleMatcher()(description, accountId);
 }
 
 export function applyRulesToUncategorized() {
   const transactions = transactionRepo.findAllForRulesApplication();
+  const matchRule = createRuleMatcher();
   const db = getDatabase();
 
   return db.transaction(() => {
@@ -160,7 +158,7 @@ export function applyRulesToUncategorized() {
     let tagsAdded = 0;
 
     for (const tx of transactions) {
-      const match = matchRuleForMovement(tx.description, tx.account_id);
+      const match = matchRule(tx.description, tx.account_id);
 
       // Modo não-destrutivo: preenche apenas campos vazios e acumula tags novas
       const nextCategoryId = tx.category_id ?? match.category_id;

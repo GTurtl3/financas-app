@@ -78,22 +78,17 @@ function showError(msg) {
 
 // Main Logic
 async function loadStructureData() {
-  try {
-    const [accList, catList, ruleList, tagList, pplList] = await Promise.all([
-      accountService.getAll(),
-      categoryService.getAll(),
-      ruleService.getAll(),
-      tagService.getAll(),
-      personService.getAll()
-    ]);
-    accounts.value = accList;
-    categories.value = catList;
-    rules.value = ruleList;
-    tags.value = tagList;
-    people.value = pplList;
-  } catch (error) {
-    showError(error.message);
-  }
+  // Cada lista entra logo que chega: contas não esperam por regras/pessoas.
+  const loads = [
+    accountService.getAll().then((v) => { accounts.value = v; }),
+    categoryService.getAll().then((v) => { categories.value = v; }),
+    ruleService.getAll().then((v) => { rules.value = v; }),
+    tagService.getAll().then((v) => { tags.value = v; }),
+    personService.getAll().then((v) => { people.value = v; })
+  ];
+  const results = await Promise.allSettled(loads);
+  const failed = results.find((r) => r.status === 'rejected');
+  if (failed) showError(failed.reason?.message || t('Erro ao carregar dados.'));
 }
 
 async function loadAuthTab() {
@@ -221,7 +216,7 @@ watch(() => route.query.tab, (nextTab) => {
       <ul v-if="props.section === 'organize' && organizeBreakdown" class="mt-3 flex flex-wrap gap-2 text-sm" :aria-label="t('Resumo por organizar')">
         <li class="rounded-full border border-line bg-surface px-3 py-1.5">{{ t('Quarentena') }}: <strong>{{ organizeBreakdown.pending }}</strong></li>
         <li class="rounded-full border border-line bg-surface px-3 py-1.5">{{ t('Sem categoria') }}: <strong>{{ organizeBreakdown.uncategorized }}</strong></li>
-        <li class="rounded-full border border-line bg-surface px-3 py-1.5">{{ t('Sugestões') }}: <strong>{{ organizeBreakdown.suggestions ?? 0 }}</strong></li>
+        <li v-if="typeof organizeBreakdown.suggestions === 'number'" class="rounded-full border border-line bg-surface px-3 py-1.5">{{ t('Sugestões') }}: <strong>{{ organizeBreakdown.suggestions }}</strong></li>
       </ul>
     </div>
 

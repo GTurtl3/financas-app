@@ -118,6 +118,12 @@ CREATE INDEX IF NOT EXISTS idx_quarantine_hash_status ON import_quarantine(exter
 CREATE INDEX IF NOT EXISTS idx_quarantine_account_status ON import_quarantine(account_id, status);
 CREATE INDEX IF NOT EXISTS idx_debts_person_status ON debts(person_id, status);
 CREATE INDEX IF NOT EXISTS idx_settlements_person ON debt_settlements(person_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_date_id ON transactions(date, id);
+CREATE INDEX IF NOT EXISTS idx_transactions_account_amount ON transactions(account_id, amount);
+CREATE INDEX IF NOT EXISTS idx_transactions_uncategorized ON transactions(category_id, type) WHERE category_id IS NULL;
+CREATE INDEX IF NOT EXISTS idx_transactions_person_amount ON transactions(person_id, amount) WHERE person_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_debts_transaction_direction ON debts(transaction_id, direction, amount);
+CREATE INDEX IF NOT EXISTS idx_quarantine_status ON import_quarantine(status);
 
 -- 9. Tags / Etiquetas (Dimensão transversal: #MBWAY, #Fixo, #Férias, etc.)
 CREATE TABLE IF NOT EXISTS tags (

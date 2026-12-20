@@ -31,18 +31,25 @@ const quickPeople = ref([]);
 const quickTags = ref([]);
 const quickToast = ref('');
 let quickToastTimer = null;
+let organizeRefreshInFlight = null;
 
 const pageTitle = computed(() => route.meta?.title || t('FinançasApp'));
 
 // Helper Methods
-async function refreshOrganizeCount() {
-  try {
-    const res = await importService.getQuarantineCount();
-    organizeCount.value = res.organize_pending ?? res.pending ?? 0;
-    organizeBreakdown.value = res;
-  } catch {
-    organizeCount.value = 0;
-  }
+function refreshOrganizeCount() {
+  if (organizeRefreshInFlight) return organizeRefreshInFlight;
+  organizeRefreshInFlight = (async () => {
+    try {
+      const res = await importService.getQuarantineCount();
+      organizeCount.value = res.organize_pending ?? res.pending ?? 0;
+      organizeBreakdown.value = res;
+    } catch {
+      // Manter último valor conhecido; não apagar badge por falha temporária.
+    } finally {
+      organizeRefreshInFlight = null;
+    }
+  })();
+  return organizeRefreshInFlight;
 }
 
 async function openQuickAdd() {

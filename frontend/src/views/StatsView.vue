@@ -170,8 +170,8 @@ async function handleSelectPeriod(period) {
 
 // Lifecycle
 onMounted(async () => {
-  accounts.value = await accountService.getAll();
-insightsService.getInsights().then((data) => { insights.value = data; }).catch(() => {});
+  accountService.getAll().then((v) => { accounts.value = v; }).catch(() => {});
+  insightsService.getInsights().then((data) => { insights.value = data; }).catch(() => {});
   await loadAllStats(true);
 });
 import PageHeader from '../components/layout/PageHeader.vue';

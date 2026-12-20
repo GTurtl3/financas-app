@@ -64,6 +64,7 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
     </PageHeader>
 
     <ErrorSummary :message="errorMessage" />
+    <button v-if="errorMessage && !loading" type="button" class="btn-secondary" @click="loadDashboard">{{ t('Tentar outra vez') }}</button>
     <p v-if="loading" class="text-sm text-muted" role="status">{{ t('A carregar resumo...') }}</p>
 
     <template v-else-if="dashboard">
