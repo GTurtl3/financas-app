@@ -71,7 +71,7 @@ const groups = [
 </script>
 
 <template>
-  <div class="fixed bottom-20 right-4 z-50 lg:bottom-6" @focusout="onFocusOut">
+  <div class="fixed bottom-20 right-4 z-40 lg:bottom-6" @focusout="onFocusOut">
     <section v-if="open" id="accessibility-panel" ref="panelRef" :aria-labelledby="titleId"
       class="mb-3 max-h-[75dvh] w-[min(92vw,22rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-4 text-ink shadow-xl">
       <div class="mb-3 flex items-center justify-between gap-3">

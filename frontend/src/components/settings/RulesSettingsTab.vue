@@ -222,10 +222,10 @@ async function handleApplyRetroactively() {
         </div>
 
         <div class="flex items-center gap-1">
-          <button type="button" class="p-1 text-muted hover:text-ink-2" @click="startEdit(rule)">
+          <button type="button" :aria-label="t('Editar regra {0}', [rule.keyword])" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-muted hover:text-ink-2" @click="startEdit(rule)">
             <Pencil class="w-4 h-4" />
           </button>
-          <button type="button" class="p-1 text-muted hover:text-negative" @click="handleDelete(rule)">
+          <button type="button" :aria-label="t('Eliminar regra {0}', [rule.keyword])" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-muted hover:text-negative" @click="handleDelete(rule)">
             <Trash2 class="w-4 h-4" />
           </button>
         </div>

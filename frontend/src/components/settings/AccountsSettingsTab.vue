@@ -143,10 +143,10 @@ async function handleDelete(account) {
 
         <div class="flex items-center gap-3">
           <span class="font-bold text-ink">{{ formatCents(acc.current_balance) }}</span>
-          <button type="button" class="p-1 text-muted hover:text-ink-2" @click="startEdit(acc)">
+          <button type="button" :aria-label="t('Editar conta {0}', [acc.name])" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-muted hover:text-ink-2" @click="startEdit(acc)">
             <Pencil class="w-4 h-4" />
           </button>
-          <button type="button" class="p-1 text-muted hover:text-negative" @click="handleDelete(acc)">
+          <button type="button" :aria-label="t('Eliminar conta {0}', [acc.name])" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-muted hover:text-negative" @click="handleDelete(acc)">
             <Trash2 class="w-4 h-4" />
           </button>
         </div>

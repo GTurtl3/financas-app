@@ -43,7 +43,7 @@ watch(() => props.suggestion, (nextVal) => {
       <input
         v-model="editableKeyword"
         type="text"
-        class="rounded-md border border-positive-line bg-surface px-2 py-1 text-xs font-semibold text-ink w-44 focus:border-primary focus:outline-none"
+        class="rounded-md border border-positive-line bg-surface px-2 py-1 text-xs font-semibold text-ink w-44 focus:border-primary"
       />
       <span>→ <strong>{{ suggestion.categoryName }}</strong></span>
     </div>
