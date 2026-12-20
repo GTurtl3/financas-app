@@ -1,35 +1,54 @@
-# Contexto Docker: segredos/dados nunca entram, em qualquer profundidade (**).
+# Contexto Docker por ALLOWLIST: tudo fora, exceto o que o Dockerfile copia.
+# Antes era denylist (COPY backend/ + lista de proibidos): um formato de
+# dado novo entrava na imagem até alguém se lembrar de o bloquear. Agora um
+# ficheiro novo só entra se for acrescentado aqui E ao COPY do Dockerfile.
 # Ordem importa (último padrão que casa decide), como no .gitignore:
-#   1) pastas de dados; 2) negação para código em src/ (components/imports é
-#   código e o build precisa dele); 3) segredos/dados outra vez por cima.
-# Sem negação para .env.example: o build não precisa dele e COPY backend/
-# levá-lo-ia para a imagem.
+#   1) ** exclui tudo; 2) negações reabrem só a allowlist;
+#   3) denylist de segredos/dados por cima, para um ficheiro plantado
+#      dentro de uma pasta allowlisted (ex.: backend/src/.env) continuar fora.
 
-.git
-.github
-.clinerules
+# 1) Tudo fora
+**
+
+# 2) Allowlist (espelha os COPY do Dockerfile)
+!docker-entrypoint.sh
+!frontend
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/vite.config.js
+!frontend/tailwind.config.js
+!frontend/postcss.config.js
+!frontend/public
+!frontend/public/**
+!frontend/scripts
+!frontend/scripts/generate-icons.mjs
+!frontend/src
+!frontend/src/**
+!backend
+!backend/package.json
+!backend/package-lock.json
+!backend/server.js
+!backend/src
+!backend/src/**
+!backend/scripts
+!backend/scripts/bootstrap-url.mjs
+
+# 3) Segunda camada: segredos/dados nunca, mesmo dentro da allowlist
 **/node_modules
-frontend/dist
-dist-windows
-backend/tests
-**/*.log
-.DS_Store
-
-# 1) Pastas de dados/runtime
+**/node_modules/**
 **/data/**
-**/uploads/**
 **/backups/**
+**/uploads/**
 **/imports/**
-
-# 2) Código-fonte em src/ não é dado pessoal
+# Código-fonte em src/ não é dado pessoal só pelo nome da pasta
 !**/src/**/data/**
 !**/src/**/uploads/**
 !**/src/**/backups/**
 !**/src/**/imports/**
 !frontend/src/components/imports/
 !frontend/src/components/imports/**
-
-# 3) Segredos (qualquer profundidade, sem exceções)
+# Segredos (qualquer profundidade, sem exceções - nem .env.example)
 **/.env
 **/.env.*
 **/backup.key
@@ -41,7 +60,6 @@ backend/tests
 **/*.pem
 **/*.p12
 **/*.pfx
-
 # Bases de dados SQLite + WAL/SHM/journal + Cofre + backups encriptados
 **/*.sqlite
 **/*.sqlite3
@@ -57,7 +75,6 @@ backend/tests
 **/*.vault
 **/*.vault.prev
 **/*.pre-vault.bak
-
 # Extratos bancários (formatos de importação da app)
 **/*.csv
 **/*.tsv

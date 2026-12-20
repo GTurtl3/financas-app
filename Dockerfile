@@ -6,7 +6,13 @@ FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4f
 WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
-COPY frontend/ ./
+# Allowlist explícita (nunca COPY frontend/ inteiro): só o que o build Vite
+# lê. Um ficheiro estranho em frontend/ não entra no contexto (.dockerignore
+# também é allowlist) nem na imagem.
+COPY frontend/index.html frontend/vite.config.js frontend/tailwind.config.js frontend/postcss.config.js ./
+COPY frontend/public ./public
+COPY frontend/scripts ./scripts
+COPY frontend/src ./src
 RUN npm run build
 
 FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS backend-deps
@@ -27,7 +33,13 @@ ENV NODE_ENV=production \
     CORS_ORIGIN=http://localhost:3001
 WORKDIR /app/backend
 COPY --from=backend-deps /build/backend/node_modules ./node_modules
-COPY backend/ ./
+# Allowlist explícita (nunca COPY backend/ inteiro): runtime só precisa
+# disto. Testes, .env.example e qualquer dado local ficam de fora por
+# construção, não por denylist.
+COPY backend/package.json backend/package-lock.json ./
+COPY backend/server.js ./
+COPY backend/src ./src
+COPY backend/scripts/bootstrap-url.mjs ./scripts/bootstrap-url.mjs
 COPY --from=frontend-build /build/frontend/dist /app/frontend-dist
 RUN mkdir -p /data && chown -R node:node /data /app
 # Entrypoint root só para corrigir ownership de volumes antigos/root-owned

@@ -270,7 +270,8 @@ test('release: artefactos aninhados achatados, só ficheiros, checksums certos',
   const workflow = fs.readFileSync(fs.existsSync(prepared) ? prepared : active, 'utf-8');
   assert.match(workflow, /node scripts\/flatten-release\.mjs dist/);
   assert.doesNotMatch(workflow, /gh release create "\$GITHUB_REF_NAME" dist\/\*/);
-  assert.match(workflow, /find dist -maxdepth 1 -type f/);
+  // Publicação idempotente via script (rerun faz upload --clobber).
+  assert.match(workflow, /node scripts\/publish-release\.mjs "\$GITHUB_REF_NAME" dist/);
 });
 
 test('versão sincronizada em todos os pacotes e Tauri', () => {

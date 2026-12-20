@@ -20,6 +20,18 @@ export function collectVersions() {
   };
   const cargo = fs.readFileSync(path.join(repoRoot, 'apps/desktop/src-tauri/Cargo.toml'), 'utf-8');
   versions['apps/desktop/src-tauri/Cargo.toml'] = cargo.match(/^version = "([^"]+)"/m)?.[1];
+  // Lockfiles também: um bump sem regenerar o lock dessincroniza o npm ci
+  // (desktop/mobile incluídos — têm lockfile próprio desde a auditoria).
+  for (const rel of [
+    'package-lock.json',
+    'backend/package-lock.json',
+    'frontend/package-lock.json',
+    'apps/desktop/package-lock.json',
+    'apps/mobile/package-lock.json'
+  ]) {
+    const lock = readJson(rel);
+    versions[rel] = lock.packages?.['']?.version ?? lock.version;
+  }
   return versions;
 }
 
