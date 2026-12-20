@@ -106,10 +106,10 @@ async function handleDelete(cat) {
           </div>
         </div>
         <div class="flex items-center gap-1">
-          <button type="button" class="p-1 text-muted hover:text-ink-2" @click="startEdit(cat)">
+          <button type="button" :aria-label="t('Editar categoria {0}', [cat.name])" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-muted hover:text-ink-2" @click="startEdit(cat)">
             <Pencil class="w-4 h-4" />
           </button>
-          <button type="button" class="p-1 text-muted hover:text-negative" @click="handleDelete(cat)">
+          <button type="button" :aria-label="t('Eliminar categoria {0}', [cat.name])" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-muted hover:text-negative" @click="handleDelete(cat)">
             <Trash2 class="w-4 h-4" />
           </button>
         </div>

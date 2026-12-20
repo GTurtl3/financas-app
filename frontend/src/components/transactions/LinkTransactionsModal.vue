@@ -155,7 +155,7 @@ watch(() => props.open, (isOpen) => {
           v-model="searchTerm"
           type="text"
           :placeholder="t('Pesquisar segundo movimento...')"
-          class="flex-1 rounded-lg border border-line-strong px-3 py-2 text-sm focus:border-primary focus:outline-none"
+          class="flex-1 rounded-lg border border-line-strong px-3 py-2 text-sm focus:border-primary"
           @keyup.enter="fetchCandidates"
         />
         <button

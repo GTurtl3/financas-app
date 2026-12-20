@@ -23,6 +23,7 @@ import { tagService } from '../../services/tagService.js';
 const route = useRoute();
 const router = useRouter();
 const organizeCount = ref(0);
+const mainEl = ref(null);
 const organizeBreakdown = ref(null);
 const showQuickAddModal = ref(false);
 const quickAccounts = ref([]);
@@ -111,6 +112,10 @@ onUnmounted(() => {
 });
 
 watch(() => route.fullPath, refreshOrganizeCount);
+// Nova área começa no topo e com foco no conteúdo (teclado/leitor de ecrã).
+watch(() => route.path, () => {
+  if (mainEl.value) { mainEl.value.scrollTop = 0; mainEl.value.focus({ preventScroll: true }); }
+});
 watch(() => route.meta?.title, (title) => { document.title = `${t(title || 'FinançasApp')} · ${t('Finanças Pessoais')}`; }, { immediate: true });
 </script>
 
@@ -140,7 +145,7 @@ watch(() => route.meta?.title, (title) => { document.title = `${t(title || 'Fina
     <AppSidebar :organize-count="organizeCount" :organize-breakdown="organizeBreakdown" @quick-add="openQuickAdd" />
 
     <!-- Conteúdo principal -->
-    <main id="conteudo" tabindex="-1" class="min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 lg:p-8 lg:pb-8">
+    <main id="conteudo" tabindex="-1" ref="mainEl" class="min-w-0 flex-1 overflow-y-auto p-4 pb-36 sm:p-6 lg:p-8 lg:pb-24">
       <div class="mx-auto max-w-6xl">
         <div
           v-if="quickToast"

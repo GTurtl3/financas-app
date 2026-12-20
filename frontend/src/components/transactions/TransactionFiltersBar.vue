@@ -30,14 +30,14 @@ function triggerReset() {
         v-model="props.filters.search"
         type="text"
         :placeholder="t('Pesquisar descrição...')"
-        class="lg:col-span-2 rounded-lg border border-line-strong px-3 py-2 text-sm focus:border-primary focus:outline-none"
+        class="lg:col-span-2 rounded-lg border border-line-strong px-3 py-2 text-sm focus:border-primary"
         @keyup.enter="triggerApply"
       />
 
       <select
         v-model="props.filters.accountId"
         :aria-label="t('Filtrar por conta')"
-        class="rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface focus:border-primary focus:outline-none"
+        class="rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface focus:border-primary"
         @change="triggerApply"
       >
         <option value="">{{ t('Todas as contas') }}</option>
@@ -47,7 +47,7 @@ function triggerReset() {
       <select
         v-model="props.filters.categoryId"
         :aria-label="t('Filtrar por categoria')"
-        class="rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface focus:border-primary focus:outline-none"
+        class="rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface focus:border-primary"
         @change="triggerApply"
       >
         <option value="">{{ t('Todas as categorias') }}</option>
@@ -57,7 +57,7 @@ function triggerReset() {
       <select
         v-model="props.filters.type"
         :aria-label="t('Filtrar por tipo')"
-        class="rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface focus:border-primary focus:outline-none"
+        class="rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface focus:border-primary"
         @change="triggerApply"
       >
         <option value="">{{ t('Todos os tipos') }}</option>
@@ -90,7 +90,7 @@ function triggerReset() {
       <select
         v-model="props.filters.personId"
         :aria-label="t('Filtrar por perfil')"
-        class="min-h-[40px] rounded-lg border border-line-strong px-3 py-1.5 text-sm bg-surface focus:border-primary focus:outline-none"
+        class="min-h-[40px] rounded-lg border border-line-strong px-3 py-1.5 text-sm bg-surface focus:border-primary"
         @change="triggerApply"
       >
         <option value="">{{ t('Todos os perfis') }}</option>
@@ -100,7 +100,7 @@ function triggerReset() {
       <select
         v-model="props.filters.tagId"
         :aria-label="t('Filtrar por tag')"
-        class="min-h-[40px] rounded-lg border border-line-strong px-3 py-1.5 text-sm bg-surface focus:border-primary focus:outline-none"
+        class="min-h-[40px] rounded-lg border border-line-strong px-3 py-1.5 text-sm bg-surface focus:border-primary"
         @change="triggerApply"
       >
         <option value="">{{ t('Todas as tags') }}</option>
@@ -118,7 +118,7 @@ function triggerReset() {
           v-model="props.filters.startDate"
           type="date"
           :aria-label="t('Data inicial')"
-          class="flex-1 min-h-[40px] rounded-lg border border-line-strong px-2.5 py-1 text-xs focus:border-primary focus:outline-none"
+          class="flex-1 min-h-[40px] rounded-lg border border-line-strong px-2.5 py-1 text-xs focus:border-primary"
           @change="triggerApply"
         />
       </div>
@@ -129,7 +129,7 @@ function triggerReset() {
           v-model="props.filters.endDate"
           type="date"
           :aria-label="t('Data final')"
-          class="flex-1 min-h-[40px] rounded-lg border border-line-strong px-2.5 py-1 text-xs focus:border-primary focus:outline-none"
+          class="flex-1 min-h-[40px] rounded-lg border border-line-strong px-2.5 py-1 text-xs focus:border-primary"
           @change="triggerApply"
         />
       </div>

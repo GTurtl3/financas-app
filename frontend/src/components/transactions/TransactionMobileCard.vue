@@ -68,7 +68,7 @@ const emit = defineEmits(['toggle-select', 'change-category', 'link', 'split', '
       <select
         :value="tx.category_id || ''"
         :aria-label="t('Categoria do movimento')"
-        class="flex-1 min-h-[40px] rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-xs text-ink-2 focus:border-primary focus:outline-none"
+        class="flex-1 min-h-[40px] rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-xs text-ink-2 focus:border-primary"
         @change="emit('change-category', tx, $event)"
       >
         <option value="">{{ t('Sem categoria') }}</option>

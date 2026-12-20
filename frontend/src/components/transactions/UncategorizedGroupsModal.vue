@@ -189,7 +189,7 @@ watch(() => props.open, (isOpen) => {
               <td class="px-4 py-3">
                 <select
                   v-model="group.selectedCategoryId"
-                  class="w-full min-w-[160px] rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-xs focus:border-primary focus:outline-none"
+                  class="w-full min-w-[160px] rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-xs focus:border-primary"
                 >
                   <option value="">{{ t('Selecionar categoria...') }}</option>
                   <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>

@@ -682,7 +682,7 @@ onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
               <td class="px-4 py-3">
                 <select
                   :value="tx.category_id || ''"
-                  class="rounded-md border border-line bg-surface px-2 py-1 text-xs text-ink-2 focus:border-primary focus:outline-none"
+                  class="rounded-md border border-line bg-surface px-2 py-1 text-xs text-ink-2 focus:border-primary"
                   @change="handleQuickCategoryChange(tx, $event)"
                 >
                   <option value="">{{ t('Sem categoria') }}</option>
