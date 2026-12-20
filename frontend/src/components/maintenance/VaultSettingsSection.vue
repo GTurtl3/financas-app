@@ -222,7 +222,7 @@ onMounted(loadStatus);
           <input id="vault-disable-confirm" v-model="disableConfirm" type="text" autocomplete="off" autocapitalize="characters" class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </div>
       </div>
-      <button type="button" :disabled="busy || !disableCredential || !disableConfirm" class="min-h-[44px] rounded-lg bg-negative px-5 py-2.5 text-sm font-semibold text-white" @click="disableVault">
+      <button type="button" :disabled="busy || !disableCredential || !disableConfirm" class="min-h-[44px] rounded-lg bg-negative-solid px-5 py-2.5 text-sm font-semibold text-white" @click="disableVault">
         {{ t('Desativar Cofre') }}
       </button>
     </div>

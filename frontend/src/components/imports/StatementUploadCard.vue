@@ -5,6 +5,7 @@ const { t } = useI18n();
 import { computed, onMounted, ref, watch } from 'vue';
 import { importService } from '../../services/importService.js';
 import { formatSignedCents } from '../../utils/formatters.js';
+import { isPreviewStale } from '../../utils/importPreview.js';
 import SortableTh from '../SortableTh.vue';
 import { useSortable } from '../../composables/useSortable.js';
 import {
@@ -48,6 +49,7 @@ const queueProgress = ref(null);
 const fileResults = ref([]);
 const lastOperation = ref('');
 const previewValidFiles = ref(null);
+const previewSnapshot = ref(null);
 const previewFailedFiles = ref([]);
 const retryFiles = ref(null);
 const importing = ref(false);
@@ -64,7 +66,13 @@ const mappingFields = [
 const importableAccounts = computed(() => props.accounts.filter((account) => account.is_active !== 0));
 const busy = computed(() => props.uploading || importing.value || previewing.value);
 const filesToImport = computed(() => previewValidFiles.value ?? retryFiles.value ?? selectedFiles.value);
-const canUpload = computed(() => Boolean(filesToImport.value.length && (selectedAccountId.value || createDetected.value)) && !busy.value);
+const previewStale = computed(() => isPreviewStale(previewSnapshot.value, {
+  accountId: selectedAccountId.value,
+  profileId: selectedProfileId.value,
+  createDetected: createDetected.value,
+  mapping: mapping.value
+}));
+const canUpload = computed(() => Boolean(filesToImport.value.length && (selectedAccountId.value || createDetected.value)) && !busy.value && !previewStale.value);
 const selectedBytes = computed(() => selectedFiles.value.reduce((total, file) => total + file.size, 0));
 const progressPercent = computed(() => queueProgress.value?.total ? Math.round((queueProgress.value.completed / queueProgress.value.total) * 100) : 0);
 const failedResults = computed(() => fileResults.value.filter((result) => !result.ok));
@@ -109,6 +117,7 @@ const importButtonLabel = computed(() => {
 
 // Helper Methods
 function resetPreviewState() {
+  previewSnapshot.value = null;
   preview.value = null;
   batchPreview.value = null;
   previewValidFiles.value = null;
@@ -161,7 +170,14 @@ function exportFailedFiles() {
 function updateProgress(state) { queueProgress.value = state; }
 
 async function runPreview(withMapping = false) {
-  if (!selectedFiles.value.length) return;
+  if (!selectedFiles.value.length || busy.value) return;
+  // Inputs desta análise: se mudarem depois, a pré-visualização fica stale.
+  const usedInputs = {
+    accountId: selectedAccountId.value,
+    profileId: selectedProfileId.value,
+    createDetected: createDetected.value,
+    mapping: { ...mapping.value }
+  };
   previewing.value = true;
   localError.value = '';
   emit('clear-summary');
@@ -172,6 +188,7 @@ async function runPreview(withMapping = false) {
       try {
         preview.value = await importService.previewStatement(selectedFiles.value[0], options);
         mapping.value = { ...(preview.value.mapping || {}) };
+        previewSnapshot.value = { ...usedInputs, mapping: withMapping ? usedInputs.mapping : { ...mapping.value } };
         batchPreview.value = null;
         previewValidFiles.value = [...selectedFiles.value];
         previewFailedFiles.value = [];
@@ -179,6 +196,7 @@ async function runPreview(withMapping = false) {
           { filename: selectedFiles.value[0].name, ok: true, preview: preview.value }
         ], 'preview');
       } catch (error) {
+        previewSnapshot.value = null;
         preview.value = null;
         previewValidFiles.value = [];
         previewFailedFiles.value = [...selectedFiles.value];
@@ -192,6 +210,7 @@ async function runPreview(withMapping = false) {
         (chunk) => importService.previewBatch(chunk, options),
         { onProgress: updateProgress }
       );
+      previewSnapshot.value = usedInputs;
       batchPreview.value = queued.summary;
       previewValidFiles.value = queued.completedFiles;
       previewFailedFiles.value = queued.failedFiles;
@@ -207,7 +226,7 @@ async function runPreview(withMapping = false) {
 }
 
 async function submitUpload() {
-  if (!canUpload.value) return;
+  if (!canUpload.value || previewStale.value) return;
   importing.value = true;
   localError.value = '';
   emit('clear-summary');
@@ -300,6 +319,10 @@ onMounted(async () => {
       {{ localError }}
     </div>
 
+    <div v-if="previewStale" class="rounded-lg bg-warning-soft border border-warning-line p-3 text-sm text-warning-ink" role="alert">
+      {{ t('Mudaste a conta, o perfil ou o mapeamento depois da pré-visualização. Reanalisa antes de importar para confirmares os movimentos certos.') }}
+    </div>
+
     <div class="flex flex-col sm:flex-row gap-3 sm:items-end">
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">
 {{ t('Conta') }} <select v-model="selectedAccountId" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" :disabled="busy || importableAccounts.length === 0">
@@ -318,7 +341,7 @@ onMounted(async () => {
         <span v-if="selectedFiles.length" class="text-xs text-muted">{{ selectedFiles.length }} {{ t('ficheiro(s) selecionado(s)') }} · {{ (selectedBytes / 1024 / 1024).toFixed(1) }} MB</span>
       </label>
       <label class="flex items-center gap-2 text-sm text-ink-2">
-        <input v-model="createDetected" type="checkbox" class="h-4 w-4" />
+        <input v-model="createDetected" type="checkbox" class="h-4 w-4" :disabled="busy" />
         {{ t('Criar/usar conta detetada no ficheiro') }}
       </label>
       <button type="button" class="min-h-10 rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink-2" :disabled="!selectedFiles.length || busy" @click="runPreview(false)">
@@ -460,13 +483,13 @@ onMounted(async () => {
       <div v-if="preview.headers && preview.headers.length" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <label v-for="field in mappingFields" :key="field.key" class="flex flex-col gap-1 text-xs font-medium text-ink-2">
           {{ t(field.label) }}
-          <select v-model.number="mapping[field.key]" class="min-h-10 rounded-lg border border-line-strong bg-surface px-2 py-1.5 text-sm text-ink">
+          <select v-model.number="mapping[field.key]" class="min-h-10 rounded-lg border border-line-strong bg-surface px-2 py-1.5 text-sm text-ink" :disabled="busy">
             <option :value="undefined">{{ t('— nenhuma —') }}</option>
             <option v-for="(header, idx) in preview.headers" :key="idx" :value="idx">{{ header || `Coluna ${idx + 1}` }}</option>
           </select>
         </label>
         <label class="flex items-center gap-2 text-sm text-ink-2">
-          <input v-model="mapping.invertSign" type="checkbox" class="h-4 w-4" /> {{ t('Inverter sinal dos valores') }} </label>
+          <input v-model="mapping.invertSign" type="checkbox" class="h-4 w-4" :disabled="busy" /> {{ t('Inverter sinal dos valores') }} </label>
         <button type="button" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm font-medium text-ink-2" :disabled="previewing" @click="runPreview(true)">
 {{ t('Reanalisar com este mapeamento') }} </button>
         <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">

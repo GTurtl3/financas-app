@@ -17,6 +17,7 @@ import PersonDetailPanel from '../components/people/PersonDetailPanel.vue';
 import DiscoverProfilesModal from '../components/people/DiscoverProfilesModal.vue';
 import LinkProfileTransactionsModal from '../components/people/LinkProfileTransactionsModal.vue';
 import TransactionFormModal from '../components/transactions/TransactionFormModal.vue';
+import { useModalSubmission } from '../composables/useModalSubmission.js';
 
 // Variables
 const people = ref([]);
@@ -39,6 +40,12 @@ const showEditTxModal = ref(false);
 const editingTx = ref(null);
 const preselectedTx = ref(null);
 const preselectedDebtId = ref(null);
+
+// Submissão dos modais: busy bloqueia duplo-submit e o erro fica no modal.
+const { busy: personBusy, error: personSubmitError, run: runPersonSave, reset: resetPersonSave } = useModalSubmission();
+const { busy: debtBusy, error: debtSubmitError, run: runDebtSave, reset: resetDebtSave } = useModalSubmission();
+const { busy: settlementBusy, error: settlementSubmitError, run: runSettlementSave, reset: resetSettlementSave } = useModalSubmission();
+const { busy: editTxBusy, error: editTxSubmitError, run: runEditTxSave, reset: resetEditTxSave } = useModalSubmission();
 
 const filteredPeople = computed(() => {
   if (typeFilter.value === 'ALL') return people.value;
@@ -108,8 +115,7 @@ function openEditPerson(person) {
 }
 
 async function handleSavePerson({ id, payload }) {
-  errorMessage.value = '';
-  try {
+  await runPersonSave(async () => {
     if (id) {
       await personService.update(id, payload);
     } else {
@@ -118,9 +124,7 @@ async function handleSavePerson({ id, payload }) {
     }
     showPersonModal.value = false;
     await loadPeople(true);
-  } catch (error) {
-    errorMessage.value = error.message;
-  }
+  });
 }
 
 async function handleDeletePerson(person) {
@@ -146,15 +150,12 @@ function openEditLinkedTransaction(tx) {
 }
 
 async function handleSaveEditedTransaction({ id, payload }) {
-  errorMessage.value = '';
-  try {
+  const saved = await runEditTxSave(async () => {
     await transactionService.update(id, payload);
     showEditTxModal.value = false;
     await loadPeople(true);
-    showTemporaryFeedback(t('Movimento atualizado com sucesso.'));
-  } catch (error) {
-    errorMessage.value = error.message;
-  }
+  });
+  if (saved) showTemporaryFeedback(t('Movimento atualizado com sucesso.'));
 }
 
 async function handleUnlinkTransaction(tx) {
@@ -170,14 +171,11 @@ async function handleUnlinkTransaction(tx) {
 }
 
 async function handleSaveAvulsaDebt(payload) {
-  errorMessage.value = '';
-  try {
+  await runDebtSave(async () => {
     await debtService.createAvulsa(payload);
     showDebtModal.value = false;
     await loadPeople(true);
-  } catch (error) {
-    errorMessage.value = error.message;
-  }
+  });
 }
 
 function openSettlementModal({ tx = null, debtId = null } = {}) {
@@ -187,14 +185,11 @@ function openSettlementModal({ tx = null, debtId = null } = {}) {
 }
 
 async function handleSaveSettlement(payload) {
-  errorMessage.value = '';
-  try {
+  await runSettlementSave(async () => {
     await debtService.createSettlement(payload);
     showSettlementModal.value = false;
     await loadPeople(true);
-  } catch (error) {
-    errorMessage.value = error.message;
-  }
+  });
 }
 
 async function handleBulkAcceptSuggestions(transactionIds) {
@@ -371,14 +366,18 @@ onMounted(async () => {
     <PersonFormModal
       :open="showPersonModal"
       :person="editingPerson"
-      @close="showPersonModal = false"
+      :busy="personBusy"
+      :submit-error="personSubmitError"
+      @close="showPersonModal = false; resetPersonSave()"
       @save="handleSavePerson"
     />
 
     <AvulsaDebtModal
       :open="showDebtModal"
       :person="selectedPersonDetail"
-      @close="showDebtModal = false"
+      :busy="debtBusy"
+      :submit-error="debtSubmitError"
+      @close="showDebtModal = false; resetDebtSave()"
       @save="handleSaveAvulsaDebt"
     />
 
@@ -388,7 +387,9 @@ onMounted(async () => {
       :open-debts="openDebtsForSelected"
       :preselected-transaction="preselectedTx"
       :preselected-debt-id="preselectedDebtId"
-      @close="showSettlementModal = false"
+      :busy="settlementBusy"
+      :submit-error="settlementSubmitError"
+      @close="showSettlementModal = false; resetSettlementSave()"
       @save="handleSaveSettlement"
     />
 
@@ -410,7 +411,9 @@ onMounted(async () => {
       :transaction="editingTx"
       :accounts="accounts"
       :categories="categories"
-      @close="showEditTxModal = false"
+      :busy="editTxBusy"
+      :submit-error="editTxSubmitError"
+      @close="showEditTxModal = false; resetEditTxSave()"
       @save="handleSaveEditedTransaction"
     />
   </div>

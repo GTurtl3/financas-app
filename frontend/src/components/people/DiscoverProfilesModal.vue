@@ -15,7 +15,7 @@ const props = defineProps({
   open: { type: Boolean, default: false }
 });
 const emit = defineEmits(['close', 'created']);
-const { dialogRef, titleId } = useModalFocus(() => props.open, () => emit('close'));
+const { dialogRef, titleId } = useModalFocus(() => props.open, () => { if (!saving.value) emit('close'); });
 
 // Variables
 const loading = ref(false);
@@ -92,7 +92,7 @@ async function loadCandidates() {
 
 // Main Logic
 async function handleCreateSelected() {
-  if (selectedItems.value.length === 0) return;
+  if (saving.value || selectedItems.value.length === 0) return;
   saving.value = true;
   errorMessage.value = '';
 
@@ -108,7 +108,7 @@ async function handleCreateSelected() {
 }
 
 async function undoLastBatch() {
-  if (!lastBatch.value?.batch_id) return;
+  if (saving.value || !lastBatch.value?.batch_id) return;
   saving.value = true;
   try {
     await personService.bulkUndo(lastBatch.value.batch_id);
@@ -121,6 +121,7 @@ async function undoLastBatch() {
   }
 }
 function finish() {
+  if (saving.value) return;
   if (lastBatch.value) emit('created', lastBatch.value.createdCount);
   else emit('close');
 }
@@ -146,7 +147,7 @@ watch(() => props.open, (isOpen) => {
 {{ t('Perfis extraídos automaticamente dos extratos (nomes já existentes são ignorados).') }} </p>
           </div>
         </div>
-        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" @click="emit('close')">✕</button>
+        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" :disabled="saving" @click="emit('close')">✕</button>
       </div>
 
       <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
@@ -230,7 +231,7 @@ watch(() => props.open, (isOpen) => {
         <button type="button" class="btn-secondary" :disabled="page >= pageCount" @click="page += 1">{{ t('Seguinte') }}</button>
       </div>
       <div class="flex justify-end gap-2">
-        <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" @click="finish">
+        <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" :disabled="saving" @click="finish">
 {{ t('Fechar') }} </button>
         <button
           type="button"

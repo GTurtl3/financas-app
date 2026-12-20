@@ -90,7 +90,7 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut));
         {{ selectedCount }} {{ t('movimento(s) selecionado(s)') }}
       </p>
       <div class="flex flex-wrap gap-2">
-      <button type="button" class="inline-flex min-h-11 items-center gap-1 rounded-lg bg-negative px-3 text-sm font-semibold text-white hover:opacity-90" @click="emit('delete-selected')">
+      <button type="button" class="inline-flex min-h-11 items-center gap-1 rounded-lg bg-negative-solid px-3 text-sm font-semibold text-white hover:opacity-90" @click="emit('delete-selected')">
         <Trash2 class="h-4 w-4" aria-hidden="true" /> {{ t('Eliminar selecionados') }} ({{ selectedCount }})
       </button>
       <button type="button" class="inline-flex min-h-11 items-center gap-1 rounded-lg border border-line-strong px-3 text-sm font-medium hover:bg-surface-2" @click="emit('clear')">

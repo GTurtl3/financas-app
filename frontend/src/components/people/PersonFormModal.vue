@@ -8,10 +8,12 @@ import { reactive, ref, watch } from 'vue';
 // Props & Emits
 const props = defineProps({
   open: { type: Boolean, default: false },
+  busy: { type: Boolean, default: false },
+  submitError: { type: String, default: '' },
   person: { type: Object, default: null }
 });
 const emit = defineEmits(['close', 'save']);
-const { dialogRef, titleId } = useModalFocus(() => props.open, () => emit('close'));
+const { dialogRef, titleId } = useModalFocus(() => props.open, () => { if (!props.busy) emit('close'); });
 
 // Variables
 const errorMessage = ref('');
@@ -40,6 +42,7 @@ function resetForm() {
 
 // Main Logic
 function handleSubmit() {
+  if (props.busy) return;
   errorMessage.value = '';
   if (!form.name.trim()) {
     errorMessage.value = t('O nome é obrigatório.');
@@ -64,20 +67,21 @@ watch(() => props.open, (isOpen) => {
 </script>
 
 <template>
-  <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" ref="dialogRef" tabindex="-1" role="dialog" aria-modal="true" :aria-labelledby="titleId">
+  <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" ref="dialogRef" tabindex="-1" role="dialog" aria-modal="true" :aria-busy="busy" :aria-labelledby="titleId">
     <div class="w-full max-w-md rounded-2xl bg-surface p-6 shadow-xl max-h-[90dvh] overflow-y-auto space-y-4">
       <div class="flex items-center justify-between">
         <h2 class="text-lg font-bold text-ink" :id="titleId">
           {{ person ? t('Editar Perfil') : t('Novo Perfil') }}
         </h2>
-        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" @click="emit('close')">✕</button>
+        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" :disabled="busy" @click="emit('close')">✕</button>
       </div>
 
-      <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
-        {{ errorMessage }}
+      <div v-if="errorMessage || submitError" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
+        {{ errorMessage || submitError }}
       </div>
 
-      <form class="space-y-3" @submit.prevent="handleSubmit">
+      <form @submit.prevent="handleSubmit">
+        <fieldset :disabled="busy" class="min-w-0 space-y-3">
         <div class="grid grid-cols-3 gap-3">
           <div class="col-span-2">
             <label for="personformmodal-field-1" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Nome') }}</label>
@@ -117,11 +121,12 @@ watch(() => props.open, (isOpen) => {
         </div>
 
         <div class="flex justify-end gap-2 pt-2">
-          <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" @click="emit('close')">
+          <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" :disabled="busy" @click="emit('close')">
 {{ t('Cancelar') }} </button>
-          <button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
-{{ t('Guardar') }} </button>
+          <button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover" :disabled="busy">
+{{ busy ? t('A guardar...') : t('Guardar') }} </button>
         </div>
+        </fieldset>
       </form>
     </div>
   </div>
