@@ -163,7 +163,39 @@ test('prebuild desktop (prepare-icon) corre em qualquer SO; import dinâmico usa
   const script = path.join(repoRoot, 'apps', 'desktop', 'scripts', 'prepare-icon.mjs');
   const run = spawnSync(process.execPath, [script], { encoding: 'utf-8' });
   assert.equal(run.status, 0, run.stderr);
-  const icon = path.join(repoRoot, 'apps', 'desktop', 'src-tauri', 'icons', 'icon.png');
-  assert.equal(fs.existsSync(icon), true, 'ícone desktop gerado');
-  assert.ok(fs.statSync(icon).size > 0);
+  const iconsDir = path.join(repoRoot, 'apps', 'desktop', 'src-tauri', 'icons');
+  const pngSize = (buf) => [buf.readUInt32BE(16), buf.readUInt32BE(20)];
+  for (const [name, size] of [['icon.png', 512], ['32x32.png', 32], ['128x128.png', 128], ['128x128@2x.png', 256]]) {
+    const buf = fs.readFileSync(path.join(iconsDir, name));
+    assert.deepEqual([...buf.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10], `${name} é PNG`);
+    assert.deepEqual(pngSize(buf), [size, size], `${name} tem ${size}x${size}`);
+  }
+  // Windows: icon.ico válido com PNG embebidos (o bundler exige-o).
+  const ico = fs.readFileSync(path.join(iconsDir, 'icon.ico'));
+  assert.equal(ico.readUInt16LE(0), 0);
+  assert.equal(ico.readUInt16LE(2), 1, 'ico tipo ícone');
+  const icoCount = ico.readUInt16LE(4);
+  assert.ok(icoCount >= 4, 'ico com vários tamanhos');
+  const icoSizes = [];
+  for (let i = 0; i < icoCount; i++) {
+    const entry = 6 + i * 16;
+    const size = ico[entry] === 0 ? 256 : ico[entry];
+    const bytes = ico.readUInt32LE(entry + 8);
+    const offset = ico.readUInt32LE(entry + 12);
+    assert.equal(ico.readUInt16LE(entry + 6), 32, 'ico 32bpp');
+    assert.deepEqual(pngSize(ico.subarray(offset, offset + bytes)), [size, size], `ico ${size}px é PNG desse tamanho`);
+    icoSizes.push(size);
+  }
+  assert.ok(icoSizes.includes(256) && icoSizes.includes(32), 'ico inclui 32 e 256');
+  // macOS: icon.icns válido.
+  const icns = fs.readFileSync(path.join(iconsDir, 'icon.icns'));
+  assert.equal(icns.subarray(0, 4).toString('ascii'), 'icns');
+  assert.equal(icns.readUInt32BE(4), icns.length, 'icns comprimento total');
+  // A config Tauri referencia só ícones que o prebuild gera.
+  const conf = JSON.parse(fs.readFileSync(path.join(repoRoot, 'apps', 'desktop', 'src-tauri', 'tauri.conf.json'), 'utf-8'));
+  for (const rel of conf.bundle.icon) {
+    assert.equal(fs.existsSync(path.join(repoRoot, 'apps', 'desktop', 'src-tauri', rel)), true, `bundle.icon existe: ${rel}`);
+  }
+  assert.ok(conf.bundle.icon.includes('icons/icon.ico'), 'bundle inclui icon.ico (Windows)');
+  assert.ok(conf.bundle.icon.includes('icons/icon.icns'), 'bundle inclui icon.icns (macOS)');
 });
