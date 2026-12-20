@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS accounts (
   type TEXT NOT NULL CHECK (type IN ('BANK', 'REVOLUT', 'CASH', 'CARD', 'OTHER')),
   parser_type TEXT NOT NULL DEFAULT 'MANUAL' CHECK (parser_type IN ('SANTANDER', 'REVOLUT', 'MANUAL', 'GENERIC')),
   initial_balance INTEGER NOT NULL DEFAULT 0,
+  statement_balance INTEGER,
+  statement_balance_date TEXT,
   currency TEXT NOT NULL DEFAULT 'EUR',
   is_active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))

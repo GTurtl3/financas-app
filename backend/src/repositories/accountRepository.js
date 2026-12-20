@@ -7,7 +7,12 @@ export function findAllWithBalance() {
   return db.prepare(`
     SELECT
       a.*,
-      (a.initial_balance + COALESCE(SUM(t.amount), 0)) AS current_balance
+      (a.initial_balance + COALESCE(SUM(t.amount), 0)) AS computed_balance,
+      COALESCE(a.statement_balance, a.initial_balance + COALESCE(SUM(t.amount), 0)) AS current_balance,
+      CASE WHEN a.statement_balance IS NULL THEN NULL
+        ELSE (a.initial_balance + COALESCE(SUM(t.amount), 0)) - a.statement_balance END AS balance_difference,
+      CASE WHEN a.statement_balance IS NOT NULL
+        AND (a.initial_balance + COALESCE(SUM(t.amount), 0)) = a.statement_balance THEN 1 ELSE 0 END AS is_reconciled
     FROM accounts a
     LEFT JOIN transactions t ON t.account_id = a.id
     GROUP BY a.id
@@ -20,7 +25,12 @@ export function findByIdWithBalance(id) {
   return db.prepare(`
     SELECT
       a.*,
-      (a.initial_balance + COALESCE(SUM(t.amount), 0)) AS current_balance
+      (a.initial_balance + COALESCE(SUM(t.amount), 0)) AS computed_balance,
+      COALESCE(a.statement_balance, a.initial_balance + COALESCE(SUM(t.amount), 0)) AS current_balance,
+      CASE WHEN a.statement_balance IS NULL THEN NULL
+        ELSE (a.initial_balance + COALESCE(SUM(t.amount), 0)) - a.statement_balance END AS balance_difference,
+      CASE WHEN a.statement_balance IS NOT NULL
+        AND (a.initial_balance + COALESCE(SUM(t.amount), 0)) = a.statement_balance THEN 1 ELSE 0 END AS is_reconciled
     FROM accounts a
     LEFT JOIN transactions t ON t.account_id = a.id
     WHERE a.id = ?
@@ -73,4 +83,11 @@ export function findActiveCashAccount() {
     ORDER BY id ASC
     LIMIT 1
   `).get();
+}
+export function recordStatementBalance(id, balance, date) {
+  const db = getDatabase();
+  // Só avança: extrato antigo reimportado não substitui saldo mais recente.
+  return db.prepare(`UPDATE accounts SET statement_balance = ?, statement_balance_date = ?
+    WHERE id = ? AND (statement_balance_date IS NULL OR statement_balance_date <= ?)`)
+    .run(balance, date, id, date);
 }

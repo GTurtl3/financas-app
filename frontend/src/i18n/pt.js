@@ -1342,5 +1342,16 @@ export default {
   "Fundir o perfil duplicado em {0}? Podes desfazer depois.": "Fundir o perfil duplicado em {0}? Podes desfazer depois.",
   "Perfis fundidos. Podes desfazer.": "Perfis fundidos. Podes desfazer.",
   "Sem problemas de limpeza detetados.": "Sem problemas de limpeza detetados.",
-  "Levantamento": "Levantamento"
+  "Levantamento": "Levantamento",
+  "Saldo do extrato": "Saldo do extrato",
+  "diferença movimentos vs extrato: {0}": "diferença movimentos vs extrato: {0}",
+  "reconciliado": "reconciliado",
+  "Sem saldo de extrato — soma de movimentos, pode não ser o saldo real": "Sem saldo de extrato — soma de movimentos, pode não ser o saldo real",
+  "Eliminar selecionados": "Eliminar selecionados",
+  "Eliminar {0} movimento(s) selecionado(s)? Podes desfazer depois.": "Eliminar {0} movimento(s) selecionado(s)? Podes desfazer depois.",
+  "{0} movimento(s) eliminado(s).": "{0} movimento(s) eliminado(s).",
+  "Selecionar todas ({0})": "Selecionar todas ({0})",
+  "Selecionar nenhuma": "Selecionar nenhuma",
+  "Selecionar ≥ 80%": "Selecionar ≥ 80%",
+  "Aplicar {0} sugestões, incluindo {1} com confiança abaixo de 80%? Podes desfazer o lote.": "Aplicar {0} sugestões, incluindo {1} com confiança abaixo de 80%? Podes desfazer o lote."
 };

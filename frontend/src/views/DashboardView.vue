@@ -124,7 +124,14 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
             <summary class="cursor-pointer py-2 text-sm font-semibold text-ink">{{ t('Saldos por Conta') }}</summary>
             <ul class="divide-y divide-line">
               <li v-for="account in dashboard.accounts" :key="account.id" class="flex items-center justify-between gap-3 py-2.5 text-sm">
-                <span class="font-medium text-ink">{{ account.name }}</span>
+                <span class="font-medium text-ink">{{ account.name }}
+                  <span v-if="account.statement_balance !== null && account.statement_balance !== undefined" class="block text-xs font-normal text-muted">
+                    {{ t('Saldo do extrato') }}<span v-if="account.statement_balance_date"> · {{ account.statement_balance_date }}</span>
+                    <span v-if="account.balance_difference"> · {{ t('diferença movimentos vs extrato: {0}', [formatCents(account.balance_difference)]) }}</span>
+                    <span v-else> · {{ t('reconciliado') }}</span>
+                  </span>
+                  <span v-else class="block text-xs font-normal text-warning-ink">{{ t('Sem saldo de extrato — soma de movimentos, pode não ser o saldo real') }}</span>
+                </span>
                 <span class="tabular-nums font-semibold" :class="account.current_balance >= 0 ? 'text-ink' : 'text-negative'">
                   {{ formatCents(account.current_balance) }}
                 </span>

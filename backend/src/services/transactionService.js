@@ -273,16 +273,7 @@ export function updateTransaction(id, payload) {
   return transactionRepo.findById(id);
 }
 
-export function bulkUpdateTransactions(payload) {
-  const hasCategory = Object.hasOwn(payload, 'category_id');
-  const hasType = Object.hasOwn(payload, 'type');
-  const hasPersonId = Object.hasOwn(payload, 'person_id');
-  const hasAddTags = Object.hasOwn(payload, 'add_tag_ids');
-  const hasRemoveTags = Object.hasOwn(payload, 'remove_tag_ids');
-  if (!hasCategory && !hasType && !hasPersonId && !hasAddTags && !hasRemoveTags) {
-    throw createHttpError(400, 'Indica pelo menos um campo ou tag para atualizar.');
-  }
-
+function resolveBulkIds(payload) {
   let uniqueIds;
   if (payload.all_filtered === true) {
     const expectedCount = requirePositiveInteger(Number(payload.expected_count), 'expected_count');
@@ -301,6 +292,39 @@ export function bulkUpdateTransactions(payload) {
   if (uniqueIds.length === 0 || uniqueIds.length > 10000) {
     throw createHttpError(400, 'O máximo permitido por operação em massa é de 10000 movimentos.');
   }
+  return uniqueIds;
+}
+
+export function bulkDeleteTransactions(payload) {
+  const uniqueIds = resolveBulkIds(payload || {});
+  const db = getDatabase();
+  return db.transaction(() => {
+    const snapshot = uniqueIds.map((id) => {
+      const tx = db.prepare('SELECT * FROM transactions WHERE id = ?').get(id);
+      if (!tx) return null;
+      return { ...tx, tag_ids: db.prepare('SELECT tag_id FROM transaction_tags WHERE transaction_id = ?').all(id).map((r) => r.tag_id) };
+    }).filter(Boolean);
+    for (const tx of snapshot) {
+      db.prepare('UPDATE transactions SET linked_transaction_id = NULL WHERE linked_transaction_id = ?').run(tx.id);
+      db.prepare('DELETE FROM transactions WHERE id = ?').run(tx.id);
+    }
+    const audit = db.prepare("INSERT INTO audit_log (action, entity, details) VALUES ('TRANSACTION_BULK_DELETE', 'transaction', ?)")
+      .run(JSON.stringify({ snapshot }));
+    return { deletedCount: snapshot.length, batch_id: Number(audit.lastInsertRowid) };
+  })();
+}
+
+export function bulkUpdateTransactions(payload) {
+  const hasCategory = Object.hasOwn(payload, 'category_id');
+  const hasType = Object.hasOwn(payload, 'type');
+  const hasPersonId = Object.hasOwn(payload, 'person_id');
+  const hasAddTags = Object.hasOwn(payload, 'add_tag_ids');
+  const hasRemoveTags = Object.hasOwn(payload, 'remove_tag_ids');
+  if (!hasCategory && !hasType && !hasPersonId && !hasAddTags && !hasRemoveTags) {
+    throw createHttpError(400, 'Indica pelo menos um campo ou tag para atualizar.');
+  }
+
+  const uniqueIds = resolveBulkIds(payload);
 
   const fields = {};
   if (hasCategory) {

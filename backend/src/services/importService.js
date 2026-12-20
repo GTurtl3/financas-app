@@ -104,6 +104,7 @@ export function checkStatementBalance(movements, accountId) {
   const accountBalance = transactionRepo.accountBalance(accountId);
   return {
     statement_balance: statementBalance,
+    statement_balance_date: sorted.at(-1).date,
     account_balance: accountBalance,
     difference: accountBalance - statementBalance,
     matches: accountBalance === statementBalance,
@@ -396,9 +397,18 @@ function importParsed({ accountId, parserOverride, effectiveMapping, saveProfile
   let balanceCheck = checkStatementBalance(movements, accountId);
   if (!balanceCheck && statementBalance !== null && statementBalance !== undefined) {
     const accountBalance = transactionRepo.accountBalance(accountId);
-    balanceCheck = { statement_balance: statementBalance, account_balance: accountBalance,
+    const sorted = [...movements].sort((a, b) => a.date.localeCompare(b.date));
+    balanceCheck = { statement_balance: statementBalance,
+      statement_balance_date: analysis.statementPeriod?.end || sorted.at(-1)?.date || null,
+      account_balance: accountBalance,
       difference: accountBalance - statementBalance, matches: accountBalance === statementBalance,
       internal_mismatches: 0 };
+  }
+  // Guardar saldo final do extrato (mesmo se tudo duplicado/quarentena):
+  // é a referência real da conta, não a soma desde saldo inicial.
+  if (balanceCheck?.statement_balance !== null && balanceCheck?.statement_balance !== undefined
+      && balanceCheck.statement_balance_date) {
+    accountRepo.recordStatementBalance(accountId, balanceCheck.statement_balance, balanceCheck.statement_balance_date);
   }
   return { ...counters, committed: true, warnings, automation, balance_check: balanceCheck, detection };
 }
