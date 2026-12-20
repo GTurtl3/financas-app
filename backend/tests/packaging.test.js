@@ -137,3 +137,33 @@ test('entrypoint sem CRLF: .gitattributes eol=lf e Dockerfile normaliza CR', () 
   assert.equal(entrypoint.includes(0x0d), false, 'docker-entrypoint.sh nao pode ter CR');
   assert.equal(entrypoint.subarray(0, 10).toString(), '#!/bin/sh\n');
 });
+
+test('prebuild desktop (prepare-icon) corre em qualquer SO; import dinâmico usa file://', () => {
+  // Auditoria: nenhum import() dinâmico de caminho filesystem sem pathToFileURL
+  // (no Windows, import('D:\\...') rebenta com ERR_UNSUPPORTED_ESM_URL_SCHEME).
+  const offenders = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === 'dist' || entry.name === 'target') continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(js|mjs)$/.test(entry.name)) {
+        const text = fs.readFileSync(full, 'utf-8');
+        if (/import\s*\(\s*path\./.test(text)) offenders.push(path.relative(repoRoot, full));
+      }
+    }
+  };
+  for (const dir of ['apps', 'backend/src', 'backend/tests', 'frontend/scripts', 'scripts']) {
+    const full = path.join(repoRoot, dir);
+    if (fs.existsSync(full)) walk(full);
+  }
+  assert.deepEqual(offenders, [], `import() de caminho sem pathToFileURL: ${offenders.join(', ')}`);
+
+  // Execução real do prebuild desktop (verify-windows cobre o Windows).
+  const script = path.join(repoRoot, 'apps', 'desktop', 'scripts', 'prepare-icon.mjs');
+  const run = spawnSync(process.execPath, [script], { encoding: 'utf-8' });
+  assert.equal(run.status, 0, run.stderr);
+  const icon = path.join(repoRoot, 'apps', 'desktop', 'src-tauri', 'icons', 'icon.png');
+  assert.equal(fs.existsSync(icon), true, 'ícone desktop gerado');
+  assert.ok(fs.statSync(icon).size > 0);
+});
