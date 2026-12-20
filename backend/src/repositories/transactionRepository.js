@@ -64,9 +64,18 @@ function buildFilterClause(filters) {
     conditions.push('t.category_id IS NULL AND t.type NOT IN (\'TRANSFER\', \'DEBT_SETTLEMENT\')');
   }
   if (filters.search) {
-    conditions.push('(t.description LIKE ? OR t.notes LIKE ?)');
-    const term = `%${filters.search}%`;
-    params.push(term, term);
+    // Sem acentos, com %/_ escapados, e também por conta/categoria/pessoa/tag.
+    const term = `%${String(filters.search).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
+    conditions.push(`(
+      unaccent_lower(t.description) LIKE ? ESCAPE '\\'
+      OR unaccent_lower(t.notes) LIKE ? ESCAPE '\\'
+      OR unaccent_lower(a.name) LIKE ? ESCAPE '\\'
+      OR unaccent_lower(c.name) LIKE ? ESCAPE '\\'
+      OR unaccent_lower(p.name) LIKE ? ESCAPE '\\'
+      OR EXISTS (SELECT 1 FROM transaction_tags tt JOIN tags tg ON tg.id = tt.tag_id
+                 WHERE tt.transaction_id = t.id AND unaccent_lower(tg.name) LIKE ? ESCAPE '\\')
+    )`);
+    params.push(term, term, term, term, term, term);
   }
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -101,6 +110,9 @@ export function findAll(filters = {}, { limit = 50, offset = 0, sortBy = 'date',
       COALESCE(SUM(CASE WHEN t.amount > 0 AND t.type != 'TRANSFER' THEN t.amount ELSE 0 END), 0) AS income,
       COALESCE(SUM(CASE WHEN t.amount < 0 AND t.type != 'TRANSFER' THEN -t.amount ELSE 0 END), 0) AS expense
     FROM transactions t
+    JOIN accounts a ON a.id = t.account_id
+    LEFT JOIN categories c ON c.id = t.category_id
+    LEFT JOIN people p ON p.id = t.person_id
     ${whereClause}
   `).get(...params);
 
@@ -113,7 +125,11 @@ export function findAll(filters = {}, { limit = 50, offset = 0, sortBy = 'date',
 export function findIdsByFilters(filters = {}) {
   const db = getDatabase();
   const { whereClause, params } = buildFilterClause(filters);
-  return db.prepare(`SELECT t.id FROM transactions t ${whereClause} ORDER BY t.id ASC`).all(...params).map((r) => r.id);
+  return db.prepare(`SELECT t.id FROM transactions t
+    JOIN accounts a ON a.id = t.account_id
+    LEFT JOIN categories c ON c.id = t.category_id
+    LEFT JOIN people p ON p.id = t.person_id
+    ${whereClause} ORDER BY t.id ASC`).all(...params).map((r) => r.id);
 }
 
 export function findById(id) {
@@ -169,7 +185,7 @@ export function findTransactionsWithoutPerson() {
 export function findLinkableTransactions({ search = '', limit = 100, offset = 0 } = {}) {
   const db = getDatabase();
   if (search) {
-    const term = `%${search}%`;
+    const term = `%${String(search).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
     return db.prepare(`
       SELECT
         t.*,
@@ -179,7 +195,7 @@ export function findLinkableTransactions({ search = '', limit = 100, offset = 0 
       JOIN accounts a ON a.id = t.account_id
       LEFT JOIN categories c ON c.id = t.category_id
       WHERE t.person_id IS NULL
-        AND (t.description LIKE ? OR t.notes LIKE ?)
+        AND (unaccent_lower(t.description) LIKE ? ESCAPE '\\' OR unaccent_lower(t.notes) LIKE ? ESCAPE '\\')
       ORDER BY t.date DESC, t.id DESC
       LIMIT ? OFFSET ?
     `).all(term, term, limit, offset);

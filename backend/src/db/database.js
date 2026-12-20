@@ -220,7 +220,14 @@ function wrapDatabaseWrites(db) {
   return db;
 }
 
+// Pesquisa sem acentos/maiúsculas: "alimentacao" encontra "Alimentação".
+function registerSearchFunction(db) {
+  db.function('unaccent_lower', { deterministic: true }, (value) =>
+    String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
+}
+
 function applySchemaAndSeed(db) {
+  registerSearchFunction(db);
   suppressWriteHook = true;
   try {
     runSqlFile(db, 'schema.sql');
