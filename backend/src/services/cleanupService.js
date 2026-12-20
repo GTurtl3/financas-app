@@ -431,7 +431,7 @@ export function resolveExactDuplicates(payload = {}) {
 export function undoCleanupAction(batchId) {
   const db = getDatabase();
   const entry = db.prepare('SELECT * FROM audit_log WHERE id = ?').get(Number(batchId));
-  if (!entry || entry.undone_at || !['ACCOUNT_MERGE', 'PEOPLE_MERGE', 'RULE_CLEANUP', 'CATEGORY_MERGE', 'TAG_MERGE'].includes(entry.action)) {
+  if (!entry || entry.undone_at || !['ACCOUNT_MERGE', 'PEOPLE_MERGE', 'RULE_CLEANUP', 'CATEGORY_MERGE', 'TAG_MERGE', 'DUPLICATE_DELETE'].includes(entry.action)) {
     throw createHttpError(400, 'Esta ação não pode ser desfeita.');
   }
   const details = JSON.parse(entry.details || '{}');
@@ -484,6 +484,24 @@ export function undoCleanupAction(batchId) {
               db.prepare(`DELETE FROM ${linkTable} WHERE ${other} = ? AND tag_id = ?`).run(otherId, details.target_id);
             }
           }
+        }
+      }
+    } else if (entry.action === 'DUPLICATE_DELETE') {
+      // Duplicados exatos removidos em lote: repor do snapshot (com tags).
+      // linked_transaction_id só se o par ainda existir (FK).
+      for (const item of details.snapshot || []) {
+        if (db.prepare('SELECT id FROM transactions WHERE id = ?').get(item.id)) continue;
+        const linkedId = item.linked_transaction_id
+          && db.prepare('SELECT id FROM transactions WHERE id = ?').get(item.linked_transaction_id)
+          ? item.linked_transaction_id : null;
+        db.prepare(`INSERT INTO transactions
+          (id, account_id, category_id, person_id, date, amount, description, notes, type, linked_transaction_id, external_hash, source, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`)
+          .run(item.id, item.account_id, item.category_id, item.person_id, item.date, item.amount,
+            item.description, item.notes, item.type, linkedId, item.external_hash,
+            item.source || 'MANUAL', item.created_at || null);
+        for (const tagId of item.tag_ids || []) {
+          db.prepare('INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) VALUES (?, ?)').run(item.id, tagId);
         }
       }
     } else {

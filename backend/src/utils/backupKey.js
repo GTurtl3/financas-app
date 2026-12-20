@@ -57,6 +57,20 @@ export function exportRecoveryKit(databasePath) {
   };
 }
 
+// Chaves anteriores preservadas em importações do Kit: backups antigos
+// continuam desencriptáveis mesmo depois de trocar a chave atual.
+export function listPreservedBackupKeys(databasePath) {
+  const dir = path.dirname(backupKeyPath(databasePath));
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir)
+    .filter((name) => name.startsWith('backup.key.previous-'))
+    .sort()
+    .flatMap((name) => {
+      try { return [decodeKey(fs.readFileSync(path.join(dir, name), 'utf-8'))]; }
+      catch { return []; }
+    });
+}
+
 export function importRecoveryKit(databasePath, kit) {
   const raw = typeof kit === 'string' ? kit.trim() : kit?.backup_key;
   let key;
@@ -68,10 +82,27 @@ export function importRecoveryKit(databasePath, kit) {
   const keyPath = backupKeyPath(databasePath);
   fs.mkdirSync(path.dirname(keyPath), { recursive: true });
   restrict(path.dirname(keyPath), 0o700);
+  // Nunca perder a chave antiga: sem ela, backups .enc anteriores ficam
+  // ilegíveis. Preservar (0600) antes de substituir, salvo se for a mesma.
+  let preservedPrevious = false;
+  const existing = readBackupKey(databasePath);
+  if (existing && !crypto.timingSafeEqual(existing, key)) {
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const preservedPath = `${keyPath}.previous-${stamp}-${crypto.randomUUID().slice(0, 8)}`;
+    fs.copyFileSync(keyPath, preservedPath);
+    restrict(preservedPath, 0o600);
+    preservedPrevious = true;
+  }
   const staging = `${keyPath}.tmp-${crypto.randomUUID()}`;
-  fs.writeFileSync(staging, `${key.toString('base64')}\n`, { mode: 0o600 });
+  const fd = fs.openSync(staging, 'w', 0o600);
+  try {
+    fs.writeFileSync(fd, `${key.toString('base64')}\n`);
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
   restrict(staging, 0o600);
   fs.renameSync(staging, keyPath);
   restrict(keyPath, 0o600);
-  return { imported: true };
+  return { imported: true, preserved_previous: preservedPrevious };
 }

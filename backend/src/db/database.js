@@ -278,6 +278,14 @@ export function initDatabase() {
   if (isVaultPresent(dbPath)) throw vaultLockedError();
   ensureDirectoryExists(dbPath);
   restrictPermissions(path.dirname(dbPath), 0o700);
+  // Crash a meio de um restauro (BD movida para rollback, nova ainda não
+  // no sítio): repor a anterior em vez de criar uma BD vazia.
+  const rollbackPath = `${dbPath}.pre-restore-rollback`;
+  if (!fs.existsSync(dbPath) && fs.existsSync(rollbackPath)) {
+    fs.renameSync(rollbackPath, dbPath);
+    restrictPermissions(dbPath, 0o600);
+    console.error('[Finanças] Restauro interrompido detetado: base de dados anterior reposta.');
+  }
 
   if (fs.existsSync(dbPath)) {
     try {

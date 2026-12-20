@@ -116,6 +116,27 @@ function configureMiddleware(app, auth) {
     };
     return next();
   });
+  // Deletes em massa exigem step-up: API_TOKEN de máquina sozinho não
+  // chega (sem sessão reautenticada é recusado). Sem PIN definido não
+  // há como reautenticar, por isso allowWhenPinNotSet — com PIN, a
+  // janela de 5 min aplica-se como nas outras operações sensíveis.
+  const bulkDeleteStepUp = auth.requireRecentAuth({ allowWhenPinNotSet: true });
+  const BULK_DELETE_PATHS = new Set([
+    '/transactions/bulk-delete',
+    '/automation/duplicates/exact-resolve',
+    '/automation/duplicates/resolve',
+    '/automation/rules/cleanup',
+    '/automation/accounts/merge',
+    '/automation/people/merge',
+    '/automation/categories/merge',
+    '/automation/tags/merge',
+    '/imports/quarantine/bulk-resolve'
+  ]);
+  app.use('/api', (req, res, next) => {
+    const pathOnly = req.path.replace(/^\/v1(?=\/)/, '');
+    if (req.method !== 'POST' || !BULK_DELETE_PATHS.has(pathOnly)) return next();
+    return bulkDeleteStepUp(req, res, next);
+  });
   const securityRouter = createSecurityRouter(auth);
   app.use('/api/security', securityRouter);
   app.use(`/api/${API_VERSION}/security`, securityRouter);
@@ -197,7 +218,8 @@ function registerErrorHandlers(app) {
     res.status(status).json({
       error: databaseErrorMessage(err) || (status < 500 ? err.message : 'Erro interno do servidor.'),
       request_id: req.requestId || null,
-      ...(status < 500 && err.code ? { code: err.code } : {})
+      ...(status < 500 && err.code ? { code: err.code } : {}),
+      ...(status < 500 && err.details ? { details: err.details } : {})
     });
   });
 }

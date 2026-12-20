@@ -43,7 +43,7 @@ export async function removeTempFile(filePath) {
 import fsSync from 'node:fs';
 import { closeDatabase, initDatabase, resolveDatabasePath } from '../db/database.js';
 import { decryptAnyBackupBuffer, encryptBackupBufferV2, isEncryptedBackup } from '../utils/backupCrypto.js';
-import { ensureBackupKey, exportRecoveryKit, importRecoveryKit, readBackupKey } from '../utils/backupKey.js';
+import { ensureBackupKey, exportRecoveryKit, importRecoveryKit, listPreservedBackupKeys, readBackupKey } from '../utils/backupKey.js';
 import { createHttpError } from '../utils/validation.js';
 import { logAudit } from './auditService.js';
 import { flushVault, isVaultEnabled, replaceVaultDatabase } from './vaultService.js';
@@ -57,6 +57,25 @@ function setSetting(key, value) {
   getDatabase().prepare(
     'INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
   ).run(key, String(value));
+}
+
+// Escrita atómica: tmp na mesma pasta, fsync, rename, fsync da pasta.
+async function writeFileAtomic(target, buffer) {
+  const staging = `${target}.tmp-${crypto.randomUUID()}`;
+  const handle = await fs.open(staging, 'w', 0o600);
+  try {
+    await handle.writeFile(buffer);
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+  try { fsSync.chmodSync(staging, 0o600); } catch { /* Windows */ }
+  await fs.rename(staging, target);
+  try { fsSync.chmodSync(target, 0o600); } catch { /* Windows */ }
+  try {
+    const dirHandle = await fs.open(path.dirname(target), 'r');
+    try { await dirHandle.sync(); } finally { await dirHandle.close(); }
+  } catch { /* Windows não permite fsync de diretório */ }
 }
 
 function hasBackupKey() {
@@ -132,8 +151,7 @@ export async function runAutoBackup({ force = false } = {}) {
     const filename = `financas-auto-${stamp}.sqlite.enc`;
     const target = path.join(backupsDirectory(), filename);
     const encrypted = encryptCurrentBackup(plain);
-    await fs.writeFile(target, encrypted, { mode: 0o600 });
-    try { fsSync.chmodSync(target, 0o600); } catch { /* Windows */ }
+    await writeFileAtomic(target, encrypted);
     const written = await fs.readFile(target);
     const key = readBackupKey(resolveDatabasePath());
     validateDatabaseBuffer(decryptAnyBackupBuffer(written, { key, passphrase: process.env.BACKUP_PASSPHRASE || '' }));
@@ -175,11 +193,20 @@ export async function restoreBackup(buffer, passphrase = '') {
   if (isEncryptedBackup(buffer)) {
     let key = null;
     try { key = readBackupKey(resolveDatabasePath()); } catch { key = null; }
-    try {
-      plain = decryptAnyBackupBuffer(buffer, { key, passphrase });
-    } catch {
+    // Chave atual primeiro; depois as preservadas de Kits anteriores,
+    // para backups antigos continuarem restauráveis após trocar a chave.
+    const candidateKeys = [key, ...listPreservedBackupKeys(resolveDatabasePath())].filter(Boolean);
+    let decrypted = null;
+    for (const candidate of [...candidateKeys, null]) {
+      try {
+        decrypted = decryptAnyBackupBuffer(buffer, { key: candidate, passphrase });
+        break;
+      } catch { /* tentar a próxima chave */ }
+    }
+    if (!decrypted) {
       throw createHttpError(400, 'Não foi possível desencriptar: passphrase errada, chave local diferente ou ficheiro inválido. Importa o Kit de Recuperação ou indica a passphrase.');
     }
+    plain = decrypted;
   }
   try {
     validateDatabaseBuffer(plain);
@@ -190,8 +217,7 @@ export async function restoreBackup(buffer, passphrase = '') {
   // Backup pré-restauro da BD atual (encriptado, sem ficheiro em claro)
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const preRestore = path.join(backupsDirectory(), `pre-restore-${stamp}.sqlite.enc`);
-  await fs.writeFile(preRestore, encryptCurrentBackup(createConsistentBackupBuffer()), { mode: 0o600 });
-  try { fsSync.chmodSync(preRestore, 0o600); } catch { /* Windows */ }
+  await writeFileAtomic(preRestore, encryptCurrentBackup(createConsistentBackupBuffer()));
 
   if (isVaultEnabled()) {
     // Modo Cofre: trocar a BD em memória e persistir o .vault. Se a
@@ -203,8 +229,14 @@ export async function restoreBackup(buffer, passphrase = '') {
   }
 
   const dbPath = resolveDatabasePath();
-  const staging = `${dbPath}.restore-tmp`;
-  await fs.writeFile(staging, plain, { mode: 0o600 });
+  const staging = `${dbPath}.restore-tmp-${crypto.randomUUID()}`;
+  const stagingHandle = await fs.open(staging, 'w', 0o600);
+  try {
+    await stagingHandle.writeFile(plain);
+    await stagingHandle.sync();
+  } finally {
+    await stagingHandle.close();
+  }
   try { fsSync.chmodSync(staging, 0o600); } catch { /* Windows */ }
   const rollbackPath = `${dbPath}.pre-restore-rollback`;
   closeDatabase();
@@ -215,11 +247,16 @@ export async function restoreBackup(buffer, passphrase = '') {
     }
     fsSync.renameSync(staging, dbPath);
     try { fsSync.chmodSync(dbPath, 0o600); } catch { /* Windows */ }
+    try {
+      const dirFd = fsSync.openSync(path.dirname(dbPath), 'r');
+      try { fsSync.fsyncSync(dirFd); } finally { fsSync.closeSync(dirFd); }
+    } catch { /* Windows */ }
     initDatabase();
     validateDatabaseBuffer(serializeDatabase());
     try { fsSync.unlinkSync(rollbackPath); } catch { /* já removido */ }
   } catch (error) {
     try { closeDatabase(); } catch { /* já fechada */ }
+    try { fsSync.unlinkSync(staging); } catch { /* já movido */ }
     try { fsSync.unlinkSync(dbPath); } catch { /* parcial */ }
     if (fsSync.existsSync(rollbackPath)) fsSync.renameSync(rollbackPath, dbPath);
     initDatabase();

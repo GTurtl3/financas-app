@@ -5,7 +5,8 @@ import { createQueue } from './workerQueue.js';
 import { importLimits } from './importSecurity.js';
 import { createHttpError } from './validation.js';
 
-const queue = createQueue(importLimits().parseConcurrency);
+const limits = importLimits();
+const queue = createQueue(limits.parseConcurrency, limits.parseQueueMax);
 
 export function parseQueueStats() {
   return queue.stats();

@@ -3,8 +3,9 @@ import { getDatabase } from '../db/database.js';
 import { createHttpError } from '../utils/validation.js';
 import { undoOrganizationBatch, undoDuplicateAction } from './organizationService.js';
 import { undoQuarantineBulk } from './importService.js';
-import { undoBulkCreateProfiles } from './personService.js';
+import { undoBulkCreateProfiles, undoDeletePerson } from './personService.js';
 import { undoCleanupAction } from './cleanupService.js';
+import { undoAutoLinkTransfers } from './transactionService.js';
 
 // Main Logic
 // Registo de auditoria local. Nunca guardar segredos/passphrases em details.
@@ -24,7 +25,7 @@ export function listAudit(limit = 50) {
   ).all(Math.min(Math.max(limit, 1), 200)).map((row) => ({
     ...row,
     details: row.details ? JSON.parse(row.details) : null,
-    undoable: ['TRANSACTION_DELETE', 'ORGANIZATION_BATCH', 'QUARANTINE_BULK', 'TRANSACTION_BULK', 'TRANSACTION_BULK_DELETE', 'PEOPLE_BULK', 'DUPLICATE_DELETE', 'DUPLICATE_DISMISSED', 'RECURRING_DISMISSED', 'RECURRING_CREATED', 'ACCOUNT_MERGE', 'PEOPLE_MERGE', 'RULE_CLEANUP'].includes(row.action) && !row.undone_at
+    undoable: ['TRANSACTION_DELETE', 'ORGANIZATION_BATCH', 'QUARANTINE_BULK', 'TRANSACTION_BULK', 'TRANSACTION_BULK_DELETE', 'PEOPLE_BULK', 'DUPLICATE_DELETE', 'DUPLICATE_DISMISSED', 'RECURRING_DISMISSED', 'RECURRING_CREATED', 'ACCOUNT_MERGE', 'PEOPLE_MERGE', 'RULE_CLEANUP', 'CATEGORY_MERGE', 'TAG_MERGE', 'PERSON_DELETE', 'TRANSFER_AUTO_LINK'].includes(row.action) && !row.undone_at
   }));
 }
 
@@ -34,9 +35,11 @@ export function undoAuditEntry(id) {
   if (!entry) throw createHttpError(404, 'Registo de auditoria não encontrado.');
   if (entry.action === 'ORGANIZATION_BATCH' && !entry.undone_at) return undoOrganizationBatch(id);
   if (['DUPLICATE_DELETE', 'DUPLICATE_DISMISSED', 'RECURRING_DISMISSED', 'RECURRING_CREATED'].includes(entry.action) && !entry.undone_at) return undoDuplicateAction(id);
-  if (['ACCOUNT_MERGE', 'PEOPLE_MERGE', 'RULE_CLEANUP'].includes(entry.action) && !entry.undone_at) return undoCleanupAction(id);
+  if (['ACCOUNT_MERGE', 'PEOPLE_MERGE', 'RULE_CLEANUP', 'CATEGORY_MERGE', 'TAG_MERGE'].includes(entry.action) && !entry.undone_at) return undoCleanupAction(id);
   if (entry.action === 'QUARANTINE_BULK' && !entry.undone_at) return undoQuarantineBulk(id);
   if (entry.action === 'PEOPLE_BULK' && !entry.undone_at) return undoBulkCreateProfiles(id);
+  if (entry.action === 'PERSON_DELETE' && !entry.undone_at) return undoDeletePerson(id);
+  if (entry.action === 'TRANSFER_AUTO_LINK' && !entry.undone_at) return undoAutoLinkTransfers(id);
   if (entry.action === 'TRANSACTION_BULK' && !entry.undone_at) {
     const { snapshot = [] } = JSON.parse(entry.details || '{}');
     return db.transaction(() => {

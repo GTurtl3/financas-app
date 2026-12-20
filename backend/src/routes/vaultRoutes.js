@@ -54,6 +54,9 @@ export function createVaultRouter(auth) {
   router.post('/change-passphrase', recentAuth, sensitiveLimiter,
     sensitiveOperations.middleware('vault.change-passphrase'),
     handle((body) => vaultService.changeVaultPassphrase(body)));
+  router.post('/rotate-dek', recentAuth, sensitiveLimiter,
+    sensitiveOperations.middleware('vault.rotate-dek'),
+    handle((body) => vaultService.rotateVaultDataKey(body)));
   router.post('/delete-pre-vault-backup', recentAuth, sensitiveLimiter,
     sensitiveOperations.middleware('vault.delete-pre-vault-backup'),
     handle((body) => vaultService.deletePreVaultBackup(body)));

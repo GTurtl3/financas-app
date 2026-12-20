@@ -252,6 +252,16 @@ export function rewrapVaultPassphrase({ dek, wraps, newPassphrase }) {
   };
 }
 
+// Rotação de DEK: chave de dados nova embrulhada pela passphrase atual e
+// pela Recovery Key atual (ambas têm de ser apresentadas — sem a Recovery
+// Key não há como reembrulhar esse acesso, e gerar uma nova exigiria o
+// fluxo de confirmação de guarda).
+export function rotateVaultDek({ passphrase, recoveryKeyBytes }) {
+  const dek = crypto.randomBytes(KEY_LENGTH);
+  const wraps = wrapDek(dek, { passphrase, recoveryKeyBytes });
+  return { dek, wraps };
+}
+
 export function verifyVaultCredential(encryptedBuffer, credential = {}) {
   const result = decryptVault(encryptedBuffer, credential);
   result.dek.fill(0);

@@ -18,7 +18,9 @@ export function importLimits() {
     maxFiles: envInt('IMPORT_MAX_FILES', 10, 1, 100),
     maxMovements: envInt('IMPORT_MAX_MOVEMENTS', 50000, 1, 1000000),
     parseTimeoutMs: envInt('IMPORT_PARSE_TIMEOUT_MS', 10000, 100, 120000),
-    parseConcurrency: envInt('IMPORT_PARSE_CONCURRENCY', 2, 1, 4)
+    parseConcurrency: envInt('IMPORT_PARSE_CONCURRENCY', 2, 1, 4),
+    // Teto de jobs à espera na fila de parse (buffers em memória).
+    parseQueueMax: envInt('IMPORT_PARSE_QUEUE_MAX', 20, 0, 200)
   };
 }
 

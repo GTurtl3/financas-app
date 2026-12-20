@@ -31,8 +31,20 @@ function assertRelationsExist(categoryId, personId, accountId) {
   }
 }
 
+// Normalização para matching: minúsculas sem acentos e espaços colapsados,
+// para "alimentação" apanhar "ALIMENTACAO" do extrato (e vice-versa).
+export function normalizeRuleText(text) {
+  return String(text || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function doesTextMatchRule(text, rule) {
-  const keyword = rule.keyword_lower ?? rule.keyword.toLowerCase().trim();
+  const keyword = rule.keyword_normalized ?? normalizeRuleText(rule.keyword);
+  if (!keyword) return false;
   if (rule.match_type === 'EXACT') return text === keyword;
   if (rule.match_type === 'STARTS_WITH') return text.startsWith(keyword);
   return text.includes(keyword);
@@ -42,10 +54,10 @@ function doesTextMatchRule(text, rule) {
 export function createRuleMatcher(activeRules = ruleRepo.findActive()) {
   const rules = activeRules.map((rule) => ({
     ...rule,
-    keyword_lower: rule.keyword.toLowerCase().trim()
+    keyword_normalized: normalizeRuleText(rule.keyword)
   }));
   return (description, accountId) => {
-    const text = (description || '').toLowerCase().trim();
+    const text = normalizeRuleText(description);
     let categoryId = null;
     let personId = null;
     let autoType = null;

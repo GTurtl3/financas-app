@@ -67,13 +67,19 @@ function getDaysDiffAbs(dateA, dateB) {
   return Math.abs(Math.round((msA - msB) / 86400000));
 }
 
+// Pista de transferência: sem ela, valor igual em contas diferentes pode
+// ser coincidência (salário vs renda) e NÃO se liga automaticamente.
+const TRANSFER_HINT = /revolut|santander|top-up|topup|trf\.?imed|transfer|mb\s*way|mbway/i;
+
+function hasTransferHint(outTx, inTx) {
+  return outTx.type === 'TRANSFER' || inTx.type === 'TRANSFER'
+    || TRANSFER_HINT.test(`${outTx.description} ${inTx.description}`);
+}
+
 function scoreTransferPair(outTx, inTx, daysDiff) {
   let score = 100 - daysDiff * 20;
-  const combinedDesc = `${outTx.description} ${inTx.description}`.toLowerCase();
-
   if (outTx.type === 'TRANSFER' || inTx.type === 'TRANSFER') score += 15;
-  if (/revolut|santander|top-up|topup|trf\.?imed|transfer/.test(combinedDesc)) score += 10;
-
+  if (TRANSFER_HINT.test(`${outTx.description} ${inTx.description}`)) score += 10;
   return score;
 }
 
@@ -90,6 +96,7 @@ function buildRankedCandidatePairs(candidates) {
 
       const daysDiff = getDaysDiffAbs(outTx.date, inTx.date);
       if (daysDiff > 2) continue;
+      if (!hasTransferHint(outTx, inTx)) continue;
 
       scoredPairs.push({
         outTx,
@@ -365,19 +372,43 @@ export function autoLinkTransferPairs() {
   const candidates = transactionRepo.findAutoLinkTransferCandidates();
   const rankedPairs = buildRankedCandidatePairs(candidates);
 
+  // Ambiguidade: se um movimento tem dois pares com a mesma pontuação
+  // máxima, não adivinhar — fica para ligação manual.
+  const bestScoreById = new Map();
+  const bestCountById = new Map();
+  for (const pair of rankedPairs) {
+    for (const tx of [pair.outTx, pair.inTx]) {
+      const best = bestScoreById.get(tx.id);
+      if (best === undefined || pair.score > best) {
+        bestScoreById.set(tx.id, pair.score);
+        bestCountById.set(tx.id, 1);
+      } else if (pair.score === best) {
+        bestCountById.set(tx.id, bestCountById.get(tx.id) + 1);
+      }
+    }
+  }
+  const ambiguous = new Set(
+    [...bestCountById.entries()].filter(([, count]) => count > 1).map(([id]) => id)
+  );
+
   const usedIds = new Set();
   const matchedPairs = [];
-
   for (const item of rankedPairs) {
     if (usedIds.has(item.outTx.id) || usedIds.has(item.inTx.id)) continue;
+    if (ambiguous.has(item.outTx.id) || ambiguous.has(item.inTx.id)) continue;
     usedIds.add(item.outTx.id);
     usedIds.add(item.inTx.id);
     matchedPairs.push({ outTx: item.outTx, inTx: item.inTx });
   }
 
   const db = getDatabase();
-  const linkedPairs = db.transaction(() => {
-    return matchedPairs.map(({ outTx, inTx }) => {
+  const { linkedPairs, batchId } = db.transaction(() => {
+    const snapshot = matchedPairs.flatMap(({ outTx, inTx }) => [outTx, inTx].map((tx) => ({
+      transaction_id: tx.id,
+      type: tx.type,
+      linked_transaction_id: tx.linked_transaction_id ?? null
+    })));
+    const linked = matchedPairs.map(({ outTx, inTx }) => {
       const [updatedOut, updatedIn] = transactionRepo.linkPair(
         outTx.id,
         inTx.id,
@@ -386,12 +417,40 @@ export function autoLinkTransferPairs() {
       );
       return { out_transaction: updatedOut, in_transaction: updatedIn };
     });
+    let auditId = null;
+    if (linked.length) {
+      const audit = db.prepare(
+        "INSERT INTO audit_log (action, entity, details) VALUES ('TRANSFER_AUTO_LINK', 'transaction', ?)"
+      ).run(JSON.stringify({ snapshot }));
+      auditId = Number(audit.lastInsertRowid);
+    }
+    return { linkedPairs: linked, batchId: auditId };
   })();
 
   return {
     linkedPairsCount: linkedPairs.length,
-    pairs: linkedPairs
+    pairs: linkedPairs,
+    batch_id: batchId,
+    undoable: Boolean(batchId),
+    skipped_ambiguous: ambiguous.size
   };
+}
+
+export function undoAutoLinkTransfers(batchId) {
+  const db = getDatabase();
+  const entry = db.prepare('SELECT * FROM audit_log WHERE id = ?').get(Number(batchId));
+  if (!entry || entry.action !== 'TRANSFER_AUTO_LINK' || entry.undone_at) {
+    throw createHttpError(400, 'Esta ação não pode ser desfeita.');
+  }
+  const { snapshot = [] } = JSON.parse(entry.details || '{}');
+  return db.transaction(() => {
+    for (const item of snapshot) {
+      db.prepare('UPDATE transactions SET type = ?, linked_transaction_id = ? WHERE id = ?')
+        .run(item.type, item.linked_transaction_id ?? null, item.transaction_id);
+    }
+    db.prepare("UPDATE audit_log SET undone_at = datetime('now') WHERE id = ?").run(entry.id);
+    return { undone: snapshot.length / 2, batch_id: entry.id };
+  })();
 }
 
 export function getUncategorizedGroups() {
