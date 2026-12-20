@@ -23,8 +23,7 @@ if ! docker info >/dev/null 2>&1; then
   exit 1
 fi
 
-mkdir -p "$INSTALL_DIR"
-cat > "$INSTALL_DIR/compose.release.yml" <<'COMPOSE'
+COMPOSE_CONTENT=$(cat <<'COMPOSE'
 services:
   financas:
     image: ghcr.io/gturtl3/financas-app:${FINANCAS_TAG:-latest}
@@ -50,7 +49,16 @@ services:
 volumes:
   financas-data:
 COMPOSE
-if [ "$DRY_RUN" = "--dry-run" ]; then echo "[dry-run] compose escrito em $INSTALL_DIR"; cat "$INSTALL_DIR/compose.release.yml"; exit 0; fi
+)
+if [ "$DRY_RUN" = "--dry-run" ]; then echo "[dry-run] nada foi escrito. Compose que seria usado em $INSTALL_DIR:"; printf '%s\n' "$COMPOSE_CONTENT"; exit 0; fi
+mkdir -p "$INSTALL_DIR"
+chmod 700 "$INSTALL_DIR" 2>/dev/null || true
+# Não perder edições do utilizador sem rasto.
+if [ -f "$INSTALL_DIR/compose.release.yml" ] && ! printf '%s\n' "$COMPOSE_CONTENT" | cmp -s - "$INSTALL_DIR/compose.release.yml"; then
+  cp "$INSTALL_DIR/compose.release.yml" "$INSTALL_DIR/compose.release.yml.bak"
+  echo "Compose anterior guardado em compose.release.yml.bak"
+fi
+printf '%s\n' "$COMPOSE_CONTENT" > "$INSTALL_DIR/compose.release.yml"
 
 cd "$INSTALL_DIR"
 echo "A descarregar a imagem (primeira vez demora)..."
