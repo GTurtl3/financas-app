@@ -120,18 +120,24 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           merge-multiple: true
-      - name: Checksums
-        working-directory: dist
-        run: find . -type f -exec sha256sum {} + > SHA256SUMS.txt && cat SHA256SUMS.txt
+      # O bundle Tauri chega aninhado (dist/appimage/..., dist/deb/...):
+      # achatar para só ficheiros + SHA256SUMS.txt antes de publicar.
+      - name: Achatar artefactos e checksums
+        run: node scripts/flatten-release.mjs dist
       - name: Publicar GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* \
+          mapfile -t assets < <(find dist -maxdepth 1 -type f | sort)
+          gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
             --repo "$GITHUB_REPOSITORY" \
             --title "FinançasApp $GITHUB_REF_NAME" \
             --notes "Descarregar e abrir: Windows portátil (extrair + Financas.bat, sem Docker), desktop Tauri e APK Android (clientes emparelhados ao servidor). Sem assinatura: Windows/macOS podem avisar; APK é de debug para sideload. Ver SHA256SUMS.txt."
