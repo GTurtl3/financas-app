@@ -70,8 +70,14 @@ export function descriptionSimilarity(a, b) {
   return intersection / union;
 }
 
-// Duplicado provável: mesmo valor e (mesma data OU descrição muito semelhante
-// em ±2 dias). Evita quarentena por coincidência de valor em dias próximos.
+// Duplicado provável: mesmo valor E descrição realmente semelhante.
+// Mesma data sozinha não basta (duas compras iguais no mesmo dia são
+// normais): exige semelhança >= 0.5 no mesmo dia e >= 0.8 em ±2 dias.
+// Descrições sem tokens comparáveis (só números/símbolos) nunca quarentenam
+// por semelhança — o hash exato trata dos duplicados verdadeiros.
+export const QUARANTINE_SIMILARITY_SAME_DATE = 0.5;
+export const QUARANTINE_SIMILARITY_NEAR_DATE = 0.8;
+
 function findSmartSimilar(movement, accountId, maxExistingId) {
   const candidates = transactionRepo.findSimilarCandidates(
     accountId, movement.amount, movement.date, maxExistingId
@@ -80,7 +86,8 @@ function findSmartSimilar(movement, accountId, maxExistingId) {
   for (const candidate of candidates) {
     const similarity = descriptionSimilarity(movement.description, candidate.description);
     const sameDate = candidate.date === movement.date;
-    if (!sameDate && similarity < 0.5) continue;
+    const threshold = sameDate ? QUARANTINE_SIMILARITY_SAME_DATE : QUARANTINE_SIMILARITY_NEAR_DATE;
+    if (similarity < threshold) continue;
     const score = similarity + (sameDate ? 0.5 : 0);
     if (!best || score > best.score) best = { candidate, score };
   }
@@ -396,61 +403,58 @@ function importParsed({ accountId, parserOverride, effectiveMapping, saveProfile
   const maxExistingId = transactionRepo.getMaxTransactionId();
   const occurrenceMap = new Map();
 
+  // Atómico: movimentos/quarentena, perfil guardado e saldo final do
+  // extrato entram ou falham juntos. A organização automática corre depois
+  // (transação própria); se falhar, avisa sem desfazer a importação.
+  const warnings = [];
+  let balanceCheck = null;
   const db = getDatabase();
-  const runBatch = db.transaction(() => {
+  db.transaction(() => {
     for (const movement of movements) {
       processSingleMovement(movement, accountId, counters, { maxExistingId, occurrenceMap });
     }
-  });
+    if (saveProfileName && detection) {
+      const headers = detection.headers || [];
+      const nameAt = (idx) => (idx !== undefined && idx >= 0 ? headers[idx] : undefined);
+      saveImportProfile({
+        name: saveProfileName,
+        format: detection.format,
+        mapping: {
+          dateHeader: nameAt(detection.mapping.date),
+          descriptionHeader: nameAt(detection.mapping.description),
+          amountHeader: nameAt(detection.mapping.amount),
+          balanceHeader: nameAt(detection.mapping.balance),
+          debitHeader: nameAt(detection.mapping.debit),
+          creditHeader: nameAt(detection.mapping.credit),
+          dateFormat: detection.mapping.dateFormat,
+          decimalSeparator: detection.mapping.decimalSeparator,
+          invertSign: detection.mapping.invertSign
+        }
+      });
+    }
+    balanceCheck = checkStatementBalance(movements, accountId);
+    if (!balanceCheck && statementBalance !== null && statementBalance !== undefined) {
+      const accountBalance = transactionRepo.accountBalance(accountId);
+      const sorted = orderMovementsChronologically(movements);
+      balanceCheck = { statement_balance: statementBalance,
+        statement_balance_date: analysis.statementPeriod?.end || sorted.at(-1)?.date || null,
+        account_balance: accountBalance,
+        difference: accountBalance - statementBalance, matches: accountBalance === statementBalance,
+        internal_mismatches: 0 };
+    }
+    // Guardar saldo final do extrato (mesmo se tudo duplicado/quarentena):
+    // é a referência real da conta, não a soma desde saldo inicial.
+    if (balanceCheck?.statement_balance !== null && balanceCheck?.statement_balance !== undefined
+        && balanceCheck.statement_balance_date) {
+      accountRepo.recordStatementBalance(accountId, balanceCheck.statement_balance, balanceCheck.statement_balance_date);
+    }
+  })();
 
-  runBatch();
-
-  const warnings = [];
-  try {
-  if (saveProfileName && detection) {
-    const headers = detection.headers || [];
-    const nameAt = (idx) => (idx !== undefined && idx >= 0 ? headers[idx] : undefined);
-    saveImportProfile({
-      name: saveProfileName,
-      format: detection.format,
-      mapping: {
-        dateHeader: nameAt(detection.mapping.date),
-        descriptionHeader: nameAt(detection.mapping.description),
-        amountHeader: nameAt(detection.mapping.amount),
-        balanceHeader: nameAt(detection.mapping.balance),
-        debitHeader: nameAt(detection.mapping.debit),
-        creditHeader: nameAt(detection.mapping.credit),
-        dateFormat: detection.mapping.dateFormat,
-        decimalSeparator: detection.mapping.decimalSeparator,
-        invertSign: detection.mapping.invertSign
-      }
-    });
-  }
-
-  } catch (error) {
-    warnings.push(`Perfil de importação não guardado: ${error.message}`);
-  }
   let automation = null;
   try {
     automation = autoOrganize();
   } catch (error) {
     warnings.push(`Organização automática não concluída: ${error.message}`);
-  }
-  let balanceCheck = checkStatementBalance(movements, accountId);
-  if (!balanceCheck && statementBalance !== null && statementBalance !== undefined) {
-    const accountBalance = transactionRepo.accountBalance(accountId);
-    const sorted = orderMovementsChronologically(movements);
-    balanceCheck = { statement_balance: statementBalance,
-      statement_balance_date: analysis.statementPeriod?.end || sorted.at(-1)?.date || null,
-      account_balance: accountBalance,
-      difference: accountBalance - statementBalance, matches: accountBalance === statementBalance,
-      internal_mismatches: 0 };
-  }
-  // Guardar saldo final do extrato (mesmo se tudo duplicado/quarentena):
-  // é a referência real da conta, não a soma desde saldo inicial.
-  if (balanceCheck?.statement_balance !== null && balanceCheck?.statement_balance !== undefined
-      && balanceCheck.statement_balance_date) {
-    accountRepo.recordStatementBalance(accountId, balanceCheck.statement_balance, balanceCheck.statement_balance_date);
   }
   return { ...counters, committed: true, warnings, automation, balance_check: balanceCheck, detection };
 }

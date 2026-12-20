@@ -59,6 +59,7 @@ export function findTransactionsForStats(filters = {}, { includeTags = true } = 
       t.type,
       t.description,
       t.linked_transaction_id,
+      COALESCE(a.currency, 'EUR') AS account_currency,
       c.name AS category_name,
       c.color AS category_color,
       c.type AS category_type,
@@ -74,6 +75,7 @@ export function findTransactionsForStats(filters = {}, { includeTags = true } = 
         WHERE d.transaction_id = t.id AND d.direction = 'OWED_TO_ME'
       ), 0) AS owed_to_me_split
     FROM transactions t
+    LEFT JOIN accounts a ON a.id = t.account_id
     LEFT JOIN categories c ON c.id = t.category_id
     LEFT JOIN people p ON p.id = t.person_id
     LEFT JOIN transactions lt ON lt.id = t.linked_transaction_id

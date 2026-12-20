@@ -3,6 +3,7 @@
 // até lá valem 0 sem partir BDs antigas.
 import { getDatabase } from '../db/database.js';
 import { createHttpError, requireEnum, requireInteger, requireNonEmptyString, requireValidDate } from '../utils/validation.js';
+import { BASE_CURRENCY, multiCurrencyWarning, totalsByCurrency } from '../utils/currency.js';
 
 const KINDS = ['ASSET', 'LIABILITY'];
 
@@ -10,12 +11,17 @@ function tableExists(db, name) {
   return Boolean(db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(name));
 }
 
+export function investmentsByCurrency(db = getDatabase()) {
+  if (!tableExists(db, 'investment_positions')) return {};
+  const rows = db.prepare(`
+    SELECT COALESCE(currency, 'EUR') AS currency,
+      COALESCE(SUM(quantity_milli * current_price_cents / 1000), 0) AS total
+    FROM investment_positions WHERE is_active = 1 GROUP BY currency`).all();
+  return totalsByCurrency(rows.map((r) => ({ currency: r.currency, amount_cents: Math.round(r.total) })));
+}
+
 export function investmentsValueCents(db = getDatabase()) {
-  if (!tableExists(db, 'investment_positions')) return 0;
-  const row = db.prepare(`
-    SELECT COALESCE(SUM(quantity_milli * current_price_cents / 1000), 0) AS total
-    FROM investment_positions WHERE is_active = 1`).get();
-  return Math.round(row.total);
+  return investmentsByCurrency(db)[BASE_CURRENCY] || 0;
 }
 
 export function loansOutstandingCents(db = getDatabase()) {
@@ -33,36 +39,52 @@ export function loansOutstandingCents(db = getDatabase()) {
 
 export function getSummary() {
   const db = getDatabase();
-  const accounts = db.prepare(`
-    SELECT COALESCE(SUM(CASE
+  const accountRows = db.prepare(`
+    SELECT a.currency, CASE
         WHEN a.statement_balance IS NULL THEN a.initial_balance + COALESCE(tx.total, 0)
         WHEN a.statement_balance_date IS NULL THEN a.statement_balance
-        ELSE a.statement_balance + COALESCE(tx.after_total, 0) END), 0) AS total
+        ELSE a.statement_balance + COALESCE(tx.after_total, 0) END AS balance
     FROM accounts a
     LEFT JOIN (SELECT t.account_id, SUM(t.amount) AS total,
         SUM(CASE WHEN t.date > a2.statement_balance_date THEN t.amount ELSE 0 END) AS after_total
       FROM transactions t JOIN accounts a2 ON a2.id = t.account_id
       GROUP BY t.account_id) tx
       ON tx.account_id = a.id
-    WHERE a.is_active = 1`).get().total;
+    WHERE a.is_active = 1`).all();
+  const accountsByCurrency = totalsByCurrency(
+    accountRows.map((r) => ({ currency: r.currency, amount_cents: r.balance }))
+  );
+  const accounts = accountsByCurrency[BASE_CURRENCY] || 0;
   const items = db.prepare('SELECT * FROM net_worth_items WHERE is_active = 1 ORDER BY kind, name').all();
-  const assets = items.filter((i) => i.kind === 'ASSET').reduce((s, i) => s + i.value_cents, 0);
-  const liabilities = items.filter((i) => i.kind === 'LIABILITY').reduce((s, i) => s + i.value_cents, 0);
-  const debtsRow = db.prepare(`
-    SELECT COALESCE(SUM(d.amount - COALESCE(s.paid,0)),0) AS total
+  const assets = items.filter((i) => i.kind === 'ASSET').reduce((sum, i) => sum + i.value_cents, 0);
+  const liabilities = items.filter((i) => i.kind === 'LIABILITY').reduce((sum, i) => sum + i.value_cents, 0);
+  // Dívidas nos dois sentidos: o que devo subtrai, o que me devem
+  // (OWED_TO_ME, líquido de acertos) é um ativo e soma.
+  const debtRows = db.prepare(`
+    SELECT d.direction, COALESCE(SUM(d.amount - COALESCE(s.paid,0)),0) AS total
     FROM debts d
     LEFT JOIN (SELECT debt_id, SUM(amount) AS paid FROM debt_settlements WHERE debt_id IS NOT NULL GROUP BY debt_id) s
       ON s.debt_id = d.id
-    WHERE d.direction = 'I_OWE' AND d.status != 'SETTLED'`).get();
-  const debts = Math.max(0, debtsRow.total) + loansOutstandingCents(db);
-  const investments = investmentsValueCents(db);
+    WHERE d.status != 'SETTLED'
+    GROUP BY d.direction`).all();
+  const owedByDirection = Object.fromEntries(debtRows.map((r) => [r.direction, Math.max(0, r.total)]));
+  const owedToMe = owedByDirection.OWED_TO_ME || 0;
+  const debts = (owedByDirection.I_OWE || 0) + loansOutstandingCents(db);
+  const investmentsByCur = investmentsByCurrency(db);
+  const investments = investmentsByCur[BASE_CURRENCY] || 0;
+  const warning = multiCurrencyWarning({ ...accountsByCurrency, ...investmentsByCur });
   return {
     accounts_cents: accounts,
+    accounts_by_currency: accountsByCurrency,
     assets_cents: assets,
     investments_cents: investments,
+    investments_by_currency: investmentsByCur,
     liabilities_cents: liabilities,
     debts_cents: debts,
-    total_cents: accounts + assets + investments - liabilities - debts,
+    owed_to_me_cents: owedToMe,
+    total_cents: accounts + assets + investments + owedToMe - liabilities - debts,
+    currency: BASE_CURRENCY,
+    multi_currency_warning: warning,
     items
   };
 }

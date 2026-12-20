@@ -10,6 +10,7 @@ router.get('/', personController.getAll);
 router.get('/discover', personController.discover);
 router.post('/bulk', personController.bulkCreate);
 router.post('/bulk-undo', personController.bulkUndo);
+router.post('/delete-undo', personController.deleteUndo);
 router.get('/:id', personController.getOne);
 router.get('/:id/suggestions', personController.getSuggestions);
 router.get('/:id/linkable-transactions', personController.getLinkableTransactions);

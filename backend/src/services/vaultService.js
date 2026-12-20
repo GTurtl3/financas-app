@@ -24,6 +24,7 @@ import {
   formatRecoveryKey,
   generateRecoveryKeyBytes,
   rewrapVaultPassphrase,
+  rotateVaultDek,
   verifyVaultCredential
 } from '../utils/vaultCrypto.js';
 import { ensurePrivateDirectory, restrictPath } from '../utils/permissions.js';
@@ -475,6 +476,58 @@ export function changeVaultPassphrase(body = {}) {
     throw error;
   }
   return getVaultStatus();
+}
+
+// Rodar a DEK: exige passphrase E Recovery Key atuais (verificadas uma a
+// uma contra o ficheiro), gera DEK nova, persiste, apaga a geração
+// anterior (ainda com a DEK antiga) e volta a persistir para o .prev
+// nascer já rodado. Verifica o ficheiro final com as duas credenciais;
+// em qualquer falha volta à DEK/embrulhos anteriores.
+export function rotateVaultDataKey(body = {}) {
+  if (!unlockedState || !isMemoryDatabase()) {
+    throw createHttpError(423, 'Desbloqueia o Cofre antes de rodar a chave.');
+  }
+  assertConfirmation(body.confirm, ['RODAR CHAVE', 'ROTATE KEY']);
+  const passphrase = String(body.passphrase || '');
+  let recoveryKeyBytes;
+  try {
+    recoveryKeyBytes = decodeRecoveryKey(body.recovery_key);
+  } catch {
+    throw createHttpError(400, 'Recovery Key inválida. A rotação exige a passphrase e a Recovery Key atuais.');
+  }
+  // Cada credencial tem de desembrulhar sozinha a DEK atual.
+  verifyCurrentCredential({ passphrase });
+  verifyCurrentCredential({ recovery_key: body.recovery_key });
+  const previous = { dek: unlockedState.dek, wraps: unlockedState.wraps };
+  const rotated = rotateVaultDek({ passphrase, recoveryKeyBytes });
+  recoveryKeyBytes.fill(0);
+  unlockedState.dek = rotated.dek;
+  unlockedState.wraps = rotated.wraps;
+  dirty = true;
+  try {
+    flushVault();
+    try { fs.unlinkSync(previousVaultPath()); } catch { /* sem anterior */ }
+    persistVaultSync({ force: true });
+    const onDisk = fs.readFileSync(vaultPath());
+    verifyVaultCredential(onDisk, { passphrase });
+    verifyVaultCredential(onDisk, { recoveryKey: body.recovery_key });
+    logAudit('VAULT_DEK_ROTATE', 'vault', null, { generation: unlockedState.generation });
+    flushVault();
+  } catch (error) {
+    const failedDek = unlockedState.dek;
+    unlockedState.dek = previous.dek;
+    unlockedState.wraps = previous.wraps;
+    dirty = true;
+    try {
+      try { fs.unlinkSync(previousVaultPath()); } catch { /* sem anterior */ }
+      persistVaultSync({ force: true });
+      persistVaultSync({ force: true });
+    } catch { /* manter erro original; .prev/currente verificáveis no unlock */ }
+    failedDek.fill(0);
+    throw error;
+  }
+  previous.dek.fill(0);
+  return { ...getVaultStatus(), dek_rotated: true };
 }
 
 export function deletePreVaultBackup(body = {}) {

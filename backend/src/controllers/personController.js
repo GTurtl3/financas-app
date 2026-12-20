@@ -84,8 +84,15 @@ export function update(req, res, next) {
 
 export function remove(req, res, next) {
   try {
-    personService.deletePerson(Number(req.params.id));
-    res.status(204).send();
+    const confirm = req.body?.confirm === true || req.query?.confirm === 'true';
+    res.json(personService.deletePerson(Number(req.params.id), { confirm }));
+  } catch (error) {
+    next(error);
+  }
+}
+export function deleteUndo(req, res, next) {
+  try {
+    res.json(personService.undoDeletePerson(req.body?.batch_id));
   } catch (error) {
     next(error);
   }

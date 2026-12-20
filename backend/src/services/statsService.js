@@ -4,6 +4,7 @@ import * as accountRepo from '../repositories/accountRepository.js';
 import * as quarantineRepo from '../repositories/quarantineRepository.js';
 import * as personRepo from '../repositories/personRepository.js';
 import { createHttpError, requireEnum, requireValidDate } from '../utils/validation.js';
+import { BASE_CURRENCY, multiCurrencyWarning, normalizeCurrency, totalsByCurrency } from '../utils/currency.js';
 
 // Variables
 const STATS_MODES = ['REAL_COST', 'CASH_FLOW'];
@@ -222,6 +223,32 @@ function aggregateTotals(rows, mode) {
   const savingsRate = income > 0 ? Number((((income - expense) / income) * 100).toFixed(1)) : null;
 
   return { income, expense, net, savings_rate: savingsRate };
+}
+
+// Totais separados por moeda da conta: sem câmbio, o total principal é só
+// EUR e as outras moedas vão à parte com aviso (nunca somadas como EUR).
+function totalsWithCurrency(rows, mode) {
+  const byCurrency = {};
+  for (const tx of rows) {
+    const currency = normalizeCurrency(tx.account_currency);
+    byCurrency[currency] = byCurrency[currency] || [];
+    byCurrency[currency].push(tx);
+  }
+  const totalsByCur = Object.fromEntries(
+    Object.entries(byCurrency).map(([currency, list]) => [currency, aggregateTotals(list, mode)])
+  );
+  const mixed = Object.keys(totalsByCur).some((c) => c !== BASE_CURRENCY);
+  const headline = mixed
+    ? (totalsByCur[BASE_CURRENCY] || { income: 0, expense: 0, net: 0, savings_rate: null })
+    : aggregateTotals(rows, mode);
+  return {
+    ...headline,
+    currency: BASE_CURRENCY,
+    totals_by_currency: totalsByCur,
+    multi_currency_warning: multiCurrencyWarning(
+      Object.fromEntries(Object.keys(totalsByCur).map((c) => [c, 0]))
+    )
+  };
 }
 
 function aggregateByCategory(rows, mode) {
@@ -543,11 +570,14 @@ export function getDashboardSummary(query = {}) {
   const endDate = `${month}-31`;
 
   const accounts = accountRepo.findAllWithBalance().filter((a) => a.is_active === 1);
-  const totalNetWorth = accounts.reduce((acc, a) => acc + a.current_balance, 0);
+  const netWorthByCurrency = totalsByCurrency(
+    accounts.map((a) => ({ currency: a.currency, amount_cents: a.current_balance }))
+  );
+  const totalNetWorth = netWorthByCurrency[BASE_CURRENCY] || 0;
 
   const monthAll = statsRepo.findTransactionsForStats({ startDate, endDate }, { includeTags: false });
   const { rows: monthRows, internal_transfers_excluded } = excludeInternalTransfers(monthAll);
-  const monthTotals = { ...aggregateTotals(monthRows, 'REAL_COST'), internal_transfers_excluded };
+  const monthTotals = { ...totalsWithCurrency(monthRows, 'REAL_COST'), internal_transfers_excluded };
 
   const people = personRepo.findAllWithBalances();
   const peopleSummary = summarizePeopleBalances(people);
@@ -555,6 +585,8 @@ export function getDashboardSummary(query = {}) {
   return {
     accounts,
     total_net_worth: totalNetWorth,
+    net_worth_by_currency: netWorthByCurrency,
+    multi_currency_warning: multiCurrencyWarning(netWorthByCurrency),
     current_month: {
       month,
       mode: 'REAL_COST',
@@ -583,7 +615,7 @@ export function getStatsOverview(query = {}) {
   return {
     filters: { mode, startDate, endDate, accountIds },
     available_years: statsRepo.findAvailableYears(),
-    totals: { ...aggregateTotals(rows, mode), internal_transfers_excluded },
+    totals: { ...totalsWithCurrency(rows, mode), internal_transfers_excluded },
     by_category: aggregateByCategory(rows, mode),
     income_by_category: aggregateIncomeByCategory(rows, mode),
     by_profile: aggregateByProfile(rows, mode),
