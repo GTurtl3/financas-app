@@ -123,9 +123,16 @@ export function removeBill(id) {
 // Saldo atual total (inicial + movimentos) para a previsão
 export function currentTotalBalance() {
   const db = getDatabase();
-  return db.prepare(`SELECT COALESCE(SUM(COALESCE(a.statement_balance,
-    a.initial_balance + COALESCE(tx.total, 0))), 0) AS total FROM accounts a
-    LEFT JOIN (SELECT account_id, SUM(amount) AS total FROM transactions GROUP BY account_id) tx
+  // Mesmo saldo atual das contas: extrato + movimentos posteriores à data dele.
+  return db.prepare(`SELECT COALESCE(SUM(CASE
+      WHEN a.statement_balance IS NULL THEN a.initial_balance + COALESCE(tx.total, 0)
+      WHEN a.statement_balance_date IS NULL THEN a.statement_balance
+      ELSE a.statement_balance + COALESCE(tx.after_total, 0) END), 0) AS total
+    FROM accounts a
+    LEFT JOIN (SELECT t.account_id, SUM(t.amount) AS total,
+        SUM(CASE WHEN t.date > a2.statement_balance_date THEN t.amount ELSE 0 END) AS after_total
+      FROM transactions t JOIN accounts a2 ON a2.id = t.account_id
+      GROUP BY t.account_id) tx
       ON tx.account_id = a.id WHERE a.is_active = 1`).get().total;
 }
 

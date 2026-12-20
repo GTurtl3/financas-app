@@ -182,9 +182,13 @@ function ensureDefaultTagsSeeded(db) {
   `);
 }
 
-function isDatabaseSeeded(db) {
-  const row = db.prepare('SELECT COUNT(*) AS total FROM accounts').get();
-  return row.total > 0;
+function tableExists(db, name) {
+  return Boolean(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(name));
+}
+
+function seedAlreadyDone(db) {
+  if (!tableExists(db, 'app_settings')) return false;
+  return Boolean(db.prepare("SELECT value FROM app_settings WHERE key = 'seed_completed'").get());
 }
 
 function notifyDatabaseWrite() {
@@ -236,6 +240,13 @@ function applySchemaAndSeed(db) {
   registerSearchFunction(db);
   suppressWriteHook = true;
   try {
+    // Antes do schema: BD nova (sem tabelas) vs BD existente. Contar contas
+    // ressuscitava o seed depois de o utilizador apagar tudo; o marcador
+    // persistente + esta deteção garantem seed uma única vez, só no arranque
+    // inicial. BDs antigas sem tabela de tags recebem as tags base uma vez.
+    const isFreshDatabase = !tableExists(db, 'accounts');
+    const hadTagsTable = tableExists(db, 'tags');
+    const alreadySeeded = seedAlreadyDone(db);
     runSqlFile(db, 'schema.sql');
     ensurePeopleTypeColumn(db);
     ensureTransactionPersonIdColumn(db);
@@ -243,10 +254,14 @@ function applySchemaAndSeed(db) {
     ensureRulePersonIdColumn(db);
     ensureGenericAccounts(db);
     ensureStatementBalanceColumns(db);
-    if (!isDatabaseSeeded(db)) {
-      runSqlFile(db, 'seed.sql');
-    }
-    ensureDefaultTagsSeeded(db);
+    db.transaction(() => {
+      if (isFreshDatabase && !alreadySeeded) {
+        runSqlFile(db, 'seed.sql');
+      } else if (!hadTagsTable && !alreadySeeded) {
+        ensureDefaultTagsSeeded(db);
+      }
+      db.prepare("INSERT OR IGNORE INTO app_settings (key, value) VALUES ('seed_completed', '1')").run();
+    })();
   } finally {
     suppressWriteHook = false;
   }

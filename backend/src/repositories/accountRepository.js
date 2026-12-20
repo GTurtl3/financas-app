@@ -1,18 +1,34 @@
 // Imports
 import { getDatabase } from '../db/database.js';
 
+// Saldo atual: com saldo de extrato, é esse saldo mais os movimentos
+// posteriores à data do extrato (os anteriores já estão nele; somá-los
+// outra vez duplicava). Sem data do extrato (legado), fica o saldo do
+// extrato. A diferença/reconciliação compara só até à data do extrato.
+const BALANCE_SELECT = `
+      a.*,
+      (a.initial_balance + COALESCE(SUM(t.amount), 0)) AS computed_balance,
+      CASE
+        WHEN a.statement_balance IS NULL
+          THEN a.initial_balance + COALESCE(SUM(t.amount), 0)
+        WHEN a.statement_balance_date IS NULL THEN a.statement_balance
+        ELSE a.statement_balance + COALESCE(SUM(
+          CASE WHEN t.date > a.statement_balance_date THEN t.amount ELSE 0 END), 0)
+      END AS current_balance,
+      CASE WHEN a.statement_balance IS NULL THEN NULL
+        ELSE (a.initial_balance + COALESCE(SUM(
+          CASE WHEN a.statement_balance_date IS NULL OR t.date <= a.statement_balance_date
+            THEN t.amount ELSE 0 END), 0)) - a.statement_balance END AS balance_difference,
+      CASE WHEN a.statement_balance IS NOT NULL
+        AND (a.initial_balance + COALESCE(SUM(
+          CASE WHEN a.statement_balance_date IS NULL OR t.date <= a.statement_balance_date
+            THEN t.amount ELSE 0 END), 0)) = a.statement_balance THEN 1 ELSE 0 END AS is_reconciled`;
+
 // Main Logic
 export function findAllWithBalance() {
   const db = getDatabase();
   return db.prepare(`
-    SELECT
-      a.*,
-      (a.initial_balance + COALESCE(SUM(t.amount), 0)) AS computed_balance,
-      COALESCE(a.statement_balance, a.initial_balance + COALESCE(SUM(t.amount), 0)) AS current_balance,
-      CASE WHEN a.statement_balance IS NULL THEN NULL
-        ELSE (a.initial_balance + COALESCE(SUM(t.amount), 0)) - a.statement_balance END AS balance_difference,
-      CASE WHEN a.statement_balance IS NOT NULL
-        AND (a.initial_balance + COALESCE(SUM(t.amount), 0)) = a.statement_balance THEN 1 ELSE 0 END AS is_reconciled
+    SELECT ${BALANCE_SELECT}
     FROM accounts a
     LEFT JOIN transactions t ON t.account_id = a.id
     GROUP BY a.id
@@ -23,14 +39,7 @@ export function findAllWithBalance() {
 export function findByIdWithBalance(id) {
   const db = getDatabase();
   return db.prepare(`
-    SELECT
-      a.*,
-      (a.initial_balance + COALESCE(SUM(t.amount), 0)) AS computed_balance,
-      COALESCE(a.statement_balance, a.initial_balance + COALESCE(SUM(t.amount), 0)) AS current_balance,
-      CASE WHEN a.statement_balance IS NULL THEN NULL
-        ELSE (a.initial_balance + COALESCE(SUM(t.amount), 0)) - a.statement_balance END AS balance_difference,
-      CASE WHEN a.statement_balance IS NOT NULL
-        AND (a.initial_balance + COALESCE(SUM(t.amount), 0)) = a.statement_balance THEN 1 ELSE 0 END AS is_reconciled
+    SELECT ${BALANCE_SELECT}
     FROM accounts a
     LEFT JOIN transactions t ON t.account_id = a.id
     WHERE a.id = ?

@@ -43,7 +43,7 @@ function syncDebtStatus(debtId) {
   debtRepo.updateStatus(debtId, nextStatus);
 }
 
-function validateDebtCompatibility(debtId, personId, settlementDirection) {
+function validateDebtCompatibility(debtId, personId, settlementDirection, amount = null) {
   if (!debtId) return;
 
   const debt = debtRepo.findById(debtId);
@@ -58,6 +58,9 @@ function validateDebtCompatibility(debtId, personId, settlementDirection) {
   }
   if (debt.direction === 'I_OWE' && settlementDirection !== 'I_PAID') {
     throw createHttpError(400, 'Uma dívida que tu deves só pode ser abatida com "I_PAID".');
+  }
+  if (amount !== null && settlementRepo.sumForDebt(debtId) + amount > debt.amount) {
+    throw createHttpError(400, 'O acerto excede o montante em falta da dívida.');
   }
 }
 
@@ -238,7 +241,7 @@ export function createSettlement(payload) {
       });
     }
 
-    validateDebtCompatibility(debtId, personId, resolved.direction);
+    validateDebtCompatibility(debtId, personId, resolved.direction, amount);
 
     const settlement = settlementRepo.create({
       person_id: personId,

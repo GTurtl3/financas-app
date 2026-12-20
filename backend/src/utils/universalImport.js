@@ -292,10 +292,13 @@ function parseMt940(text) {
     if (m61) {
       flush();
       const amountAbs = parseAmountUniversal(m61[5], ',') || 0;
+      // C crédito (+), D débito (-); RC/RD são estornos: RC anula um crédito
+      // (sai, -) e RD anula um débito (entra, +).
+      const sign = (m61[4] === 'D' || m61[4] === 'RC') ? -1 : 1;
       current = {
         date: `20${m61[1]}-${m61[2]}-${m61[3]}`,
         description: 'Movimento MT940',
-        amount: (m61[4].includes('D') ? -1 : 1) * Math.abs(amountAbs),
+        amount: sign * Math.abs(amountAbs),
         balance: null, timestamp: '', raw: { line61: line }
       };
       continue;

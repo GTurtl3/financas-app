@@ -250,7 +250,17 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
     const cookie = String(req.headers.cookie || '');
     const match = cookie.split(';').map((p) => p.trim()).find((p) => p.startsWith(`${SESSION_COOKIE}=`));
     if (!headerToken && !match) return null;
-    const token = headerToken || decodeURIComponent(match.slice(SESSION_COOKIE.length + 1));
+    let token = headerToken;
+    if (!token) {
+      try {
+        token = decodeURIComponent(match.slice(SESSION_COOKIE.length + 1));
+      } catch {
+        // Cookie malformado (ex.: '%') é erro do cliente, não 500.
+        const error = new Error('Cookie de sessão malformado.');
+        error.status = 400;
+        throw error;
+      }
+    }
     const session = sessions.get(sha256(token));
     if (!session) return null;
     if (session.expiresAt <= now()) {
