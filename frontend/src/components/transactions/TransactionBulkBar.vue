@@ -1,7 +1,7 @@
 <script setup>
 // Imports
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { CheckSquare, History, X } from 'lucide-vue-next';
+import { CheckSquare, History, Trash2, X } from 'lucide-vue-next';
 import { useI18n } from '../../i18n/index.js';
 import { lastChoiceId, recentChoiceIds, rememberChoice } from '../../composables/useRecentChoices.js';
 const { t } = useI18n();
@@ -12,7 +12,7 @@ const props = defineProps({
   categories: { type: Array, default: () => [] },
   tags: { type: Array, default: () => [] }
 });
-const emit = defineEmits(['apply-category', 'apply-type', 'apply-tag', 'clear']);
+const emit = defineEmits(['apply-category', 'apply-type', 'apply-tag', 'delete-selected', 'clear']);
 
 // Variables
 const bulkCategoryId = ref('');
@@ -89,9 +89,14 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut));
         <CheckSquare class="h-5 w-5 text-primary-bright" aria-hidden="true" />
         {{ selectedCount }} {{ t('movimento(s) selecionado(s)') }}
       </p>
+      <div class="flex flex-wrap gap-2">
+      <button type="button" class="inline-flex min-h-11 items-center gap-1 rounded-lg bg-negative px-3 text-sm font-semibold text-white hover:opacity-90" @click="emit('delete-selected')">
+        <Trash2 class="h-4 w-4" aria-hidden="true" /> {{ t('Eliminar selecionados') }} ({{ selectedCount }})
+      </button>
       <button type="button" class="inline-flex min-h-11 items-center gap-1 rounded-lg border border-line-strong px-3 text-sm font-medium hover:bg-surface-2" @click="emit('clear')">
         <X class="h-4 w-4" aria-hidden="true" /> {{ t('Limpar seleção') }}
       </button>
+      </div>
     </div>
 
     <p v-if="nothingChosen" class="mt-2 text-sm" role="status">

@@ -1342,5 +1342,16 @@ export default {
   "Fundir o perfil duplicado em {0}? Podes desfazer depois.": "Merge the duplicate profile into {0}? You can undo later.",
   "Perfis fundidos. Podes desfazer.": "Profiles merged. You can undo.",
   "Sem problemas de limpeza detetados.": "No cleanup issues detected.",
-  "Levantamento": "Cash withdrawal"
+  "Levantamento": "Cash withdrawal",
+  "Saldo do extrato": "Statement balance",
+  "diferença movimentos vs extrato: {0}": "movements vs statement difference: {0}",
+  "reconciliado": "reconciled",
+  "Sem saldo de extrato — soma de movimentos, pode não ser o saldo real": "No statement balance — sum of movements, may not be the real balance",
+  "Eliminar selecionados": "Delete selected",
+  "Eliminar {0} movimento(s) selecionado(s)? Podes desfazer depois.": "Delete {0} selected transaction(s)? You can undo afterwards.",
+  "{0} movimento(s) eliminado(s).": "{0} transaction(s) deleted.",
+  "Selecionar todas ({0})": "Select all ({0})",
+  "Selecionar nenhuma": "Select none",
+  "Selecionar ≥ 80%": "Select ≥ 80%",
+  "Aplicar {0} sugestões, incluindo {1} com confiança abaixo de 80%? Podes desfazer o lote.": "Apply {0} suggestions, including {1} below 80% confidence? You can undo the batch."
 };

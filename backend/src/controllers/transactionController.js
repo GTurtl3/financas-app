@@ -21,6 +21,10 @@ export function bulkUpdate(req, res, next) {
   }
 }
 
+export function bulkDelete(req, res, next) {
+  try { res.json(transactionService.bulkDeleteTransactions(req.body)); } catch (error) { next(error); }
+}
+
 export function autoLinkTransfers(req, res, next) {
   try {
     const result = transactionService.autoLinkTransferPairs();

@@ -34,7 +34,7 @@ export function loansOutstandingCents(db = getDatabase()) {
 export function getSummary() {
   const db = getDatabase();
   const accounts = db.prepare(`
-    SELECT COALESCE(SUM(a.initial_balance + COALESCE(tx.total,0)),0) AS total
+    SELECT COALESCE(SUM(COALESCE(a.statement_balance, a.initial_balance + COALESCE(tx.total,0))),0) AS total
     FROM accounts a
     LEFT JOIN (SELECT account_id, SUM(amount) AS total FROM transactions GROUP BY account_id) tx
       ON tx.account_id = a.id

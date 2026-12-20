@@ -1,6 +1,6 @@
 <script setup>
 // Imports
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useI18n } from '../../i18n/index.js';
 import { automationService } from '../../services/automationService.js';
 import { formatSignedCents, formatDatePt } from '../../utils/formatters.js';
@@ -15,6 +15,11 @@ const suggestions = ref([]);
 const duplicates = ref([]);
 const recurring = ref([]);
 const selected = ref(new Set());
+const selectAllMode = ref(false);
+const excluded = ref(new Set());
+const selectedCount = computed(() => selectAllMode.value ? Math.max(totalSuggestions.value - excluded.value.size, 0) : selected.value.size);
+const lowConfidenceCount = computed(() => Math.max(totalSuggestions.value - selectableSuggestions.value, 0));
+const isSuggestionSelected = (s) => selectAllMode.value ? !excluded.value.has(s.transaction_id) : selected.value.has(s.transaction_id);
 const learn = ref(false); // opt-in: evitar explosão de regras aprendidas
 const lastBatchId = ref(null);
 const status = ref('');
@@ -55,6 +60,8 @@ async function load(preserveStatus = false) {
     duplicates.value = result.duplicates || [];
     recurring.value = result.recurring_candidates || [];
     selected.value = new Set(suggestions.value.filter((s) => s.confidence >= 0.8).map((s) => s.transaction_id));
+    selectAllMode.value = false;
+    excluded.value = new Set();
     if (!preserveStatus) status.value = t('{0} sugestões encontradas.', [totalSuggestions.value]);
   } catch (error) {
     emit('error', error.message);
@@ -64,14 +71,51 @@ async function load(preserveStatus = false) {
 }
 
 function toggle(id, checked) {
+  if (selectAllMode.value) {
+    const next = new Set(excluded.value);
+    if (checked) next.delete(id); else next.add(id);
+    excluded.value = next;
+    return;
+  }
   const next = new Set(selected.value);
   if (checked) next.add(id); else next.delete(id);
   selected.value = next;
 }
+function selectAllSuggestions() {
+  selectAllMode.value = true;
+  excluded.value = new Set();
+  selected.value = new Set(suggestions.value.map((s) => s.transaction_id));
+}
+function selectNoneSuggestions() {
+  selectAllMode.value = false;
+  excluded.value = new Set();
+  selected.value = new Set();
+}
+function selectHighConfidence() {
+  selectAllMode.value = false;
+  excluded.value = new Set();
+  selected.value = new Set(suggestions.value.filter((s) => s.confidence >= 0.8).map((s) => s.transaction_id));
+}
 
 async function applySelected() {
+  if (selectAllMode.value) {
+    const expected = selectedCount.value;
+    if (!expected) return;
+    if (lowConfidenceCount.value > 0 && !window.confirm(t('Aplicar {0} sugestões, incluindo {1} com confiança abaixo de 80%? Podes desfazer o lote.', [expected, lowConfidenceCount.value]))) return;
+    applying.value = true;
+    try {
+      const result = await automationService.applySuggestions({ apply_all: true, min_confidence: 0, excluded_ids: [...excluded.value], expected_total: expected, learn: learn.value });
+      lastBatchId.value = result.batch_id;
+      await load(true);
+      status.value = t('{0} sugestões aplicadas. Restam {1}.', [result.applied, totalSuggestions.value]);
+      emit('success', status.value); emit('refresh');
+    } catch (error) { emit('error', error.message); } finally { applying.value = false; }
+    return;
+  }
   const items = suggestions.value.filter((s) => selected.value.has(s.transaction_id));
   if (!items.length) return;
+  const low = items.filter((s) => s.confidence < 0.8).length;
+  if (low > 0 && !window.confirm(t('Aplicar {0} sugestões, incluindo {1} com confiança abaixo de 80%? Podes desfazer o lote.', [items.length, low]))) return;
   applying.value = true;
   try {
     const result = await automationService.applySuggestions({ items, learn: learn.value });
@@ -88,7 +132,7 @@ async function applySelected() {
 }
 
 async function applyAll() {
-  const excluded = suggestions.value.filter((x) => x.confidence >= 0.8 && !selected.value.has(x.transaction_id)).map((x) => x.transaction_id);
+  const excluded = suggestions.value.filter((x) => x.confidence >= 0.8 && !isSuggestionSelected(x)).map((x) => x.transaction_id);
   const expected = selectableSuggestions.value - excluded.length;
   if (!window.confirm(t('Aplicar {0} sugestões selecionáveis (confiança ≥ 80%)? Podes desfazer o lote.', [expected]))) return;
   applying.value = true;
@@ -252,8 +296,11 @@ onMounted(() => load());
           <input v-model="learn" type="checkbox" class="h-5 w-5" />
           {{ t('Aprender como regra para o futuro') }}
         </label>
-        <button type="button" class="btn-primary" :disabled="applying || selected.size === 0" @click="applySelected">
-          {{ t('Aplicar selecionadas ({0})', [selected.size]) }}
+        <button type="button" class="btn-secondary" :disabled="applying" @click="selectAllSuggestions">{{ t('Selecionar todas ({0})', [totalSuggestions]) }}</button>
+        <button type="button" class="btn-secondary" :disabled="applying || selectedCount === 0" @click="selectNoneSuggestions">{{ t('Selecionar nenhuma') }}</button>
+        <button type="button" class="btn-secondary" :disabled="applying" @click="selectHighConfidence">{{ t('Selecionar ≥ 80%') }}</button>
+        <button type="button" class="btn-primary" :disabled="applying || selectedCount === 0" @click="applySelected">
+          {{ t('Aplicar selecionadas ({0})', [selectedCount]) }}
         </button>
         <button v-if="totalSuggestions > suggestions.length" type="button" class="btn-secondary" :disabled="applying" @click="applyAll">{{ t('Aplicar todas as selecionáveis ({0})', [selectableSuggestions]) }}</button>
         <button v-if="lastBatchId" type="button" class="btn-secondary" @click="undoLast">{{ t('Desfazer lote') }}</button>
@@ -265,7 +312,7 @@ onMounted(() => load());
             <input
               type="checkbox"
               class="mt-1 h-5 w-5 shrink-0"
-              :checked="selected.has(s.transaction_id)"
+              :checked="isSuggestionSelected(s)"
               :aria-label="t('Selecionar sugestão para {0}', [s.description])"
               @change="toggle(s.transaction_id, $event.target.checked)"
             />

@@ -525,10 +525,12 @@ function auditStats(allRows, rows, mode, internalExcluded, filtered = false, tra
       difference: movementsSum - flowNet,
       components,
       accounts_initial_balance: accounts.reduce((n, a) => n + a.initial_balance, 0),
-      accounts_current_balance: accounts.reduce((n, a) => n + a.current_balance, 0),
+      accounts_current_balance: accounts.reduce((n, a) => n + (a.computed_balance ?? a.current_balance), 0),
+      accounts_statement_balance: accounts.reduce((n, a) => n + (a.statement_balance ?? a.computed_balance ?? a.current_balance), 0),
+      accounts_balance_difference: accounts.reduce((n, a) => n + (a.balance_difference || 0), 0),
       // Sem filtros de data/conta: inicial + movimentos = saldo atual.
       balance_check: filtered ? null : accounts.reduce((n, a) => n + a.initial_balance, 0) + movementsSum
-        - accounts.reduce((n, a) => n + a.current_balance, 0)
+        - accounts.reduce((n, a) => n + (a.computed_balance ?? a.current_balance), 0)
     },
     anomalies
   };

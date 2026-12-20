@@ -163,6 +163,12 @@ function ensureGenericAccounts(db) {
   if (fkErrors.length > 0) throw new Error('Falha de integridade após migração de accounts.');
 }
 
+function ensureStatementBalanceColumns(db) {
+  const cols = db.prepare('PRAGMA table_info(accounts)').all().map((c) => c.name);
+  if (!cols.includes('statement_balance')) db.exec('ALTER TABLE accounts ADD COLUMN statement_balance INTEGER');
+  if (!cols.includes('statement_balance_date')) db.exec('ALTER TABLE accounts ADD COLUMN statement_balance_date TEXT');
+}
+
 function ensureDefaultTagsSeeded(db) {
   const row = db.prepare('SELECT COUNT(*) AS total FROM tags').get();
   if (row.total > 0) return;
@@ -236,6 +242,7 @@ function applySchemaAndSeed(db) {
     ensureCategoriesSupportBothType(db);
     ensureRulePersonIdColumn(db);
     ensureGenericAccounts(db);
+    ensureStatementBalanceColumns(db);
     if (!isDatabaseSeeded(db)) {
       runSqlFile(db, 'seed.sql');
     }

@@ -401,6 +401,18 @@ async function handleBulkTag(tagId) {
   }
 }
 
+async function handleBulkDelete() {
+  if (!window.confirm(t('Eliminar {0} movimento(s) selecionado(s)? Podes desfazer depois.', [selectedCount.value]))) return;
+  errorMessage.value = '';
+  try {
+    const res = await transactionService.bulkDelete(bulkPayload({}));
+    lastBulkBatchId.value = res.batch_id;
+    clearSelection();
+    await loadTransactions();
+    showTemporaryFeedback(t('{0} movimento(s) eliminado(s).', [res.deletedCount]));
+  } catch (error) { errorMessage.value = error.message; }
+}
+
 async function handleAutoLinkTransfers() {
   autoLinking.value = true;
   errorMessage.value = '';
@@ -442,6 +454,8 @@ async function handleDeleteTransaction(tx) {
   if (!window.confirm(t('Eliminar "{0}" ({1})?', [tx.description, formatCents(tx.amount)]))) return;
   try {
     await transactionService.remove(tx.id);
+    selectedIds.value = selectedIds.value.filter((id) => id !== tx.id);
+    excludedIds.value = excludedIds.value.filter((id) => id !== tx.id);
     await loadTransactions();
   } catch (error) {
     errorMessage.value = error.message;
@@ -572,6 +586,7 @@ onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
       @apply-category="handleBulkCategory"
       @apply-type="handleBulkType"
       @apply-tag="handleBulkTag"
+      @delete-selected="handleBulkDelete"
       @clear="clearSelection"
     />
 
