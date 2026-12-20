@@ -284,7 +284,7 @@ export function findSimilarMovement(accountId, amount, date, maxExistingId) {
   `).get(maxExistingId, accountId, amount, date, date, date);
 }
 
-export function findUnlinkedSettlementCandidates(limit = 300) {
+export function findUnlinkedSettlementCandidates(limit = 300, offset = 0) {
   const db = getDatabase();
   return db.prepare(`
     SELECT t.*, a.name AS account_name

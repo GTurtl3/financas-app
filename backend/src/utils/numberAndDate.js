@@ -18,6 +18,9 @@ function cleanNumericString(raw) {
     } else {
       text = text.replace(/,/g, '');
     }
+  } else if (/^-?\d{1,3}([.,]\d{3})+$/.test(text)) {
+    // "1.234" / "1,234" sem cêntimos é milhar, não decimal (erro x1000).
+    text = text.replace(/[.,]/g, '');
   } else if (lastComma > -1) {
     text = text.replace(',', '.');
   }

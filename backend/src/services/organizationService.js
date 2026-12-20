@@ -22,7 +22,10 @@ function topEntry(counts) {
 function confidenceFromHistory(best, total) {
   if (!best || total === 0) return 0;
   const share = best.count / total;
-  return Math.round(Math.min(0.98, 0.45 + share * 0.4 + Math.min(best.count, 5) * 0.03) * 100) / 100;
+  const raw = Math.min(0.98, 0.45 + share * 0.4 + Math.min(best.count, 5) * 0.03);
+  // Poucos exemplos não chegam ao limiar de aplicar-todas (>=0,80).
+  const capped = best.count < 3 ? Math.min(raw, 0.79) : raw;
+  return Math.round(capped * 100) / 100;
 }
 
 // --- Data loading ---
@@ -97,7 +100,10 @@ function suggestForTransaction(tx, ctx) {
     const bestCat = topEntry(hist.categories);
     if (!categoryId && bestCat) {
       categoryId = bestCat.id;
-      confidence = Math.max(confidence, confidenceFromHistory(bestCat, hist.total));
+      const historyConfidence = confidenceFromHistory(bestCat, hist.total);
+      // Categoria é o campo principal: não herda 100% de regra só-tag/pessoa.
+      confidence = confidence > 0 ? Math.min(confidence, Math.max(historyConfidence, 0.5)) : historyConfidence;
+      if (reasons.includes('RULE') && !rule.category_id) confidence = historyConfidence;
       reasons.push('HISTORY');
     }
     const bestPerson = topEntry(hist.people);
