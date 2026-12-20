@@ -42,6 +42,8 @@ export const backupService = {
   },
   getSettings() { return apiClient.get('/backup/settings'); },
   getSecurityStatus() { return apiClient.get('/security/status'); },
+  getAnonymizedDiagnostic() { return apiClient.get('/security/diagnostic'); },
+  deleteDatabase(payload) { return apiClient.post('/security/delete-database', payload, { idempotencyKey: true }); },
   updateSettings(payload) { return apiClient.put('/backup/settings', payload); },
   runNow() { return apiClient.post('/backup/run-now', {}); },
   restore(file, passphrase) {

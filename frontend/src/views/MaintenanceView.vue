@@ -48,6 +48,13 @@ const recoveryKitText = ref('');
 const auditEntries = ref([]);
 const authSessions = ref([]);
 const securityStatus = ref(null);
+const diagnostic = ref(null);
+const diagnosticBusy = ref(false);
+const dangerConfirm = ref('');
+const dangerPassphrase = ref('');
+const dangerScope = ref({ delete_backups: false, delete_keys: false, delete_sessions: false });
+const dangerBusy = ref(false);
+const isLocalDesktop = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 const pairingCode = ref('');
 const newPin = ref('');
 const pinSet = ref(false);
@@ -181,6 +188,39 @@ async function handleDownloadBackup() {
   }
 }
 
+async function previewDiagnostic() {
+  diagnosticBusy.value = true;
+  try { diagnostic.value = await backupService.getAnonymizedDiagnostic(); }
+  catch (error) { showError(error.message); }
+  finally { diagnosticBusy.value = false; }
+}
+function downloadDiagnostic() {
+  if (!diagnostic.value) return;
+  const blob = new Blob([JSON.stringify(diagnostic.value, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'financas-diagnostico-anonimizado.json';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+async function handleDeleteDatabase() {
+  dangerBusy.value = true;
+  try {
+    const result = await backupService.deleteDatabase({
+      confirm: dangerConfirm.value,
+      passphrase: dangerPassphrase.value,
+      ...dangerScope.value
+    });
+    showSuccess(t('Base de dados apagada e seed limpo criado. Backup verificado: {0}. Podes restaurá-lo em Restauro para desfazer.', [result.pre_delete_backup]));
+    dangerConfirm.value = '';
+    dangerPassphrase.value = '';
+    setTimeout(() => window.location.reload(), 1500);
+  } catch (error) { showError(error.message); }
+  finally { dangerBusy.value = false; }
+}
 async function handleDownloadKit() {
   try {
     await backupService.downloadRecoveryKit();
@@ -424,6 +464,17 @@ watch(() => route.query.tab, (nextTab) => {
         </div>
       </section>
 
+
+      <section class="border-t border-line pt-4" aria-labelledby="diagnostico-titulo">
+        <h3 id="diagnostico-titulo" class="text-sm font-bold text-ink">{{ t('Diagnóstico anonimizado') }}</h3>
+        <p class="text-sm text-muted mt-1">{{ t('JSON pequeno só com contagens agregadas, anos, intervalos de valores e prefixos genéricos. Não inclui descrições, nomes, contas, IBAN, valores exatos nem datas exatas. Revê a pré-visualização antes de descarregar ou partilhar.') }}</p>
+        <div class="mt-3 flex flex-wrap gap-3">
+          <button type="button" :disabled="diagnosticBusy" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="previewDiagnostic">{{ diagnosticBusy ? t('A gerar diagnóstico...') : t('Pré-visualizar diagnóstico') }}</button>
+          <button v-if="diagnostic" type="button" class="min-h-[44px] rounded-lg bg-inkbtn px-4 py-2 text-sm font-semibold text-inkbtn-ink hover:bg-inkbtn-hover" @click="downloadDiagnostic">{{ t('Descarregar diagnóstico JSON') }}</button>
+        </div>
+        <pre v-if="diagnostic" class="mt-3 max-h-80 overflow-auto rounded-lg border border-line bg-surface-2 p-3 text-xs text-ink" tabindex="0" :aria-label="t('Pré-visualização do diagnóstico anonimizado')">{{ JSON.stringify(diagnostic, null, 2) }}</pre>
+      </section>
+
       <section class="border-t border-line pt-4" aria-labelledby="kit-titulo">
         <h3 id="kit-titulo" class="text-sm font-bold text-ink">{{ t('Kit de Recuperação') }}</h3>
         <p class="text-sm text-muted mt-1">{{ t('Contém a chave que desencripta os backups. Guarda-o fora do computador (por exemplo, numa pen ou cofre de passwords). Quem tiver o kit consegue ler os backups — trata-o como uma password.') }}</p>
@@ -505,6 +556,29 @@ watch(() => route.query.tab, (nextTab) => {
           <li v-else>{{ t('A base de dados não está encriptada em repouso. Ativa o Cofre acima ou a encriptação de disco do sistema (BitLocker, FileVault ou LUKS).') }}</li>
         </ul>
       </section>
+
+      <section v-if="isLocalDesktop" class="border-t border-negative-line pt-4" aria-labelledby="zona-perigo-titulo">
+        <h3 id="zona-perigo-titulo" class="text-sm font-bold text-negative">{{ t('Zona de perigo — apagar base de dados') }}</h3>
+        <p class="text-sm text-muted mt-1">{{ t('Só neste computador (localhost) e com confirmação de PIN recente. Antes de apagar, é criado e verificado um backup encriptado; podes restaurá-lo depois para desfazer. A app recomeça com seed limpo.') }}</p>
+        <fieldset class="mt-3 space-y-2 text-sm text-ink">
+          <legend class="font-medium">{{ t('Âmbito opcional') }}</legend>
+          <label class="flex min-h-[44px] items-center gap-2"><input v-model="dangerScope.delete_backups" type="checkbox" class="h-5 w-5" />{{ t('Apagar backups antigos (mantém o backup pré-eliminação)') }}</label>
+          <label class="flex min-h-[44px] items-center gap-2"><input v-model="dangerScope.delete_keys" type="checkbox" class="h-5 w-5" />{{ t('Apagar chaves e PIN (exige passphrase de backup)') }}</label>
+          <label class="flex min-h-[44px] items-center gap-2"><input v-model="dangerScope.delete_sessions" type="checkbox" class="h-5 w-5" />{{ t('Revogar todas as sessões') }}</label>
+        </fieldset>
+        <div class="mt-3 grid gap-3 sm:grid-cols-2">
+          <div>
+            <label for="danger-confirm" class="mb-1 block text-xs font-medium text-ink-2">{{ t('Escreve {0} para confirmar', [t('APAGAR')]) }}</label>
+            <input id="danger-confirm" v-model="dangerConfirm" type="text" autocomplete="off" class="min-h-[44px] w-full rounded-lg border border-negative-line bg-surface px-3 py-2 text-sm text-ink" />
+          </div>
+          <div v-if="dangerScope.delete_keys">
+            <label for="danger-passphrase" class="mb-1 block text-xs font-medium text-ink-2">{{ t('Passphrase do backup (mín. 8 caracteres)') }}</label>
+            <input id="danger-passphrase" v-model="dangerPassphrase" type="password" autocomplete="new-password" class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
+          </div>
+        </div>
+        <button type="button" :disabled="dangerBusy || dangerConfirm.trim().toUpperCase() !== t('APAGAR') || (dangerScope.delete_keys && dangerPassphrase.length < 8)" class="mt-3 min-h-[44px] rounded-lg bg-negative px-5 py-2.5 text-sm font-semibold text-white" @click="handleDeleteDatabase">{{ dangerBusy ? t('A apagar...') : t('Apagar base de dados') }}</button>
+      </section>
+
       <section class="border-t border-line pt-4" aria-labelledby="auditoria-titulo">
         <h3 id="auditoria-titulo" class="text-sm font-bold text-ink">{{ t('Registo de auditoria local') }}</h3>
         <p v-if="!auditEntries.length" class="text-sm text-muted mt-1">{{ t('Sem registos ainda.') }}</p>

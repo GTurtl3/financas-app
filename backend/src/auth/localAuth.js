@@ -79,7 +79,7 @@ export function createBootstrapCode(secret, now = Date.now()) {
 
 // --- Public API ---
 export function createLocalAuth({ databasePath, secret, disabled = false, apiToken = '', now = () => Date.now() } = {}) {
-  const instanceSecret = secret || (databasePath ? readInstanceSecret(databasePath) : null) || crypto.randomBytes(32);
+  let instanceSecret = secret || (databasePath ? readInstanceSecret(databasePath) : null) || crypto.randomBytes(32);
   const sessions = new Map(); // tokenHash -> sessão
   const usedBootstrap = new Map(); // hash -> expiração
   const pairingCodes = new Map(); // codeHash -> expiração
@@ -520,6 +520,26 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
       saveSessionsBestEffort();
     },
     verifyPin: verifyPinValue,
+    clearAllSessions() {
+      sessions.clear();
+      pairingCodes.clear();
+      usedBootstrap.clear();
+      if (sessionsPath) { try { fs.unlinkSync(sessionsPath); } catch { /* já removido */ } }
+    },
+    rotateInstanceSecret() {
+      instanceSecret = crypto.randomBytes(32);
+      usedBootstrap.clear();
+      if (databasePath) {
+        const secretPath = instanceSecretPath(databasePath);
+        fs.mkdirSync(path.dirname(secretPath), { recursive: true });
+        restrict(path.dirname(secretPath), 0o700);
+        const staging = `${secretPath}.tmp-${crypto.randomUUID()}`;
+        fs.writeFileSync(staging, `${instanceSecret.toString('base64')}\n`, { mode: 0o600 });
+        restrict(staging, 0o600);
+        fs.renameSync(staging, secretPath);
+        restrict(secretPath, 0o600);
+      }
+    },
     autoLockMinutes: () => Number(loadSettings().autoLockMinutes) || 0
   };
 }

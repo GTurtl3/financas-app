@@ -393,6 +393,10 @@ export function unlockVault(body = {}) {
   throw createHttpError(401, lastError?.message || 'Não foi possível desbloquear o Cofre.');
 }
 
+export function resetVaultStateForDatabaseDeletion() {
+  wipeUnlockedState();
+}
+
 export function lockVault() {
   if (!unlockedState) return getVaultStatus();
   flushVault();
