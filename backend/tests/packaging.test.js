@@ -217,6 +217,9 @@ test('release: artefactos aninhados achatados, só ficheiros, checksums certos',
   write('deb/FinancasApp_1.0.0_amd64.deb', 'deb');
   write('msi/FinancasApp_1.0.0_x64_en-US.msi', 'msi');
   write('dmg/FinancasApp_1.0.0_aarch64.dmg', 'dmg');
+  // Ferramentas do bundler nunca vão para a release (lixo da v1.1.4).
+  write('appimage/linuxdeploy-07333c6-x86_64.AppImage', 'tool');
+  write('appimage/linuxdeploy-plugin-appimage.AppImage', 'tool');
   const script = path.join(repoRoot, 'scripts', 'flatten-release.mjs');
   const run = spawnSync(process.execPath, [script, dist], { encoding: 'utf-8' });
   assert.equal(run.status, 0, run.stderr);
@@ -248,6 +251,12 @@ test('release: artefactos aninhados achatados, só ficheiros, checksums certos',
   const clash = spawnSync(process.execPath, [script, dist], { encoding: 'utf-8' });
   assert.notEqual(clash.status, 0);
   assert.match(clash.stderr, /Colisão/);
+  fs.rmSync(path.join(dist, 'a'), { recursive: true, force: true });
+  fs.rmSync(path.join(dist, 'b'), { recursive: true, force: true });
+  write('notas.txt', 'lixo');
+  const unknown = spawnSync(process.execPath, [script, dist], { encoding: 'utf-8' });
+  assert.notEqual(unknown.status, 0);
+  assert.match(unknown.stderr, /inesperado/);
   fs.rmSync(dir, { recursive: true, force: true });
 
   // O workflow (preparado em packaging/ ou já ativo) usa o flatten e só
@@ -258,4 +267,15 @@ test('release: artefactos aninhados achatados, só ficheiros, checksums certos',
   assert.match(workflow, /node scripts\/flatten-release\.mjs dist/);
   assert.doesNotMatch(workflow, /gh release create "\$GITHUB_REF_NAME" dist\/\*/);
   assert.match(workflow, /find dist -maxdepth 1 -type f/);
+});
+
+test('versão sincronizada em todos os pacotes e Tauri', () => {
+  const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(repoRoot, rel), 'utf-8'));
+  const version = readJson('package.json').version;
+  assert.match(version, /^\d+\.\d+\.\d+$/);
+  for (const rel of ['backend/package.json', 'frontend/package.json', 'apps/desktop/package.json', 'apps/mobile/package.json', 'apps/desktop/src-tauri/tauri.conf.json']) {
+    assert.equal(readJson(rel).version, version, rel);
+  }
+  const cargo = fs.readFileSync(path.join(repoRoot, 'apps/desktop/src-tauri/Cargo.toml'), 'utf-8');
+  assert.match(cargo, new RegExp(`^version = "${version.replaceAll('.', '\\.')}"`, 'm'));
 });
