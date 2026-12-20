@@ -41,7 +41,7 @@ function encodePng(size, pixelAt) {
     chunk('IEND', Buffer.alloc(0))
   ]);
 }
-function iconPng(size, maskable) {
+export function iconPng(size, maskable = false) {
   const margin = size * (maskable ? 0.18 : 0.10);
   const heights = [0.30, 0.45, 0.62, 0.82];
   const barWidth = (size - 2 * margin) / 6;
