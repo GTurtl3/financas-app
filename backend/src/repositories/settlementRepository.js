@@ -54,12 +54,29 @@ export function countForTransaction(transactionId) {
   return row.total;
 }
 
+export function originalTypeForTransaction(transactionId) {
+  const db = getDatabase();
+  const row = db.prepare(`
+    SELECT original_transaction_type AS type FROM debt_settlements
+    WHERE transaction_id = ? AND original_transaction_type IS NOT NULL
+      AND original_transaction_type != 'DEBT_SETTLEMENT'
+    ORDER BY id ASC LIMIT 1
+  `).get(transactionId);
+  return row?.type || null;
+}
+
+export function countForDebt(debtId) {
+  const db = getDatabase();
+  return db.prepare('SELECT COUNT(*) AS total FROM debt_settlements WHERE debt_id = ?').get(debtId).total;
+}
+
 export function create(data) {
   const db = getDatabase();
   const result = db.prepare(`
     INSERT INTO debt_settlements (
-      person_id, debt_id, transaction_id, direction, payment_method, amount, date, notes
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      person_id, debt_id, transaction_id, direction, payment_method, amount, date, notes,
+      original_transaction_type
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     data.person_id,
     data.debt_id ?? null,
@@ -68,7 +85,8 @@ export function create(data) {
     data.payment_method,
     data.amount,
     data.date,
-    data.notes ?? null
+    data.notes ?? null,
+    data.original_transaction_type ?? null
   );
 
   return findById(result.lastInsertRowid);

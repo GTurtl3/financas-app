@@ -57,6 +57,6 @@ test('insights: subida de preço, anomalia, anual/CSV, custo por pessoa', () => 
   assert.ok(r.anomaly.ratio >= 2);
   assert.equal(r.annualCount, 8);
   assert.equal(r.csvLines, 9);
-  assert.ok(r.csvHeader.includes('Valor (EUR)'));
+  assert.ok(r.csvHeader.includes('Moeda'));
   assert.equal(r.personTotal, 30000);
 });

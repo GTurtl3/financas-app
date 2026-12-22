@@ -122,6 +122,7 @@ export function detectInternalTransferIds(rows) {
   for (const out of outgoing) {
     for (const inc of byAmount.get(Math.abs(out.amount)) || []) {
       if (out.account_id === inc.account_id) continue;
+      if (normalizeCurrency(out.account_currency) !== normalizeCurrency(inc.account_currency)) continue;
       const days = Math.abs((Date.parse(inc.date) - Date.parse(out.date)) / 86400000);
       if (days > 2) continue;
       if (!TRANSFER_HINT.test(`${out.description || ''} ${inc.description || ''}`)) continue;
@@ -132,19 +133,46 @@ export function detectInternalTransferIds(rows) {
   const used = new Set();
   let amount = 0;
   let count = 0;
+  const amountByCurrency = {};
   for (const { out, inc } of pairs) {
     if (used.has(out.id) || used.has(inc.id)) continue;
     used.add(out.id); used.add(inc.id);
-    amount += Math.abs(out.amount); count += 1;
+    const currency = normalizeCurrency(out.account_currency);
+    amountByCurrency[currency] = (amountByCurrency[currency] || 0) + Math.abs(out.amount);
+    if (currency === BASE_CURRENCY) amount += Math.abs(out.amount);
+    count += 1;
   }
-  return { ids: used, pairs: count, amount };
+  return { ids: used, pairs: count, amount, amount_by_currency: amountByCurrency };
+}
+
+function eurRows(rows) {
+  return rows.filter((tx) => normalizeCurrency(tx.account_currency) === BASE_CURRENCY);
+}
+
+function rowsByCurrency(rows) {
+  const grouped = {};
+  for (const tx of rows) {
+    const currency = normalizeCurrency(tx.account_currency);
+    grouped[currency] = grouped[currency] || [];
+    grouped[currency].push(tx);
+  }
+  return grouped;
+}
+
+function aggregateByCurrency(rows, aggregate) {
+  return Object.fromEntries(
+    Object.entries(rowsByCurrency(rows)).map(([currency, list]) => [currency, aggregate(list)])
+  );
 }
 
 function excludeInternalTransfers(rows) {
   const detected = detectInternalTransferIds(rows);
   return {
     rows: rows.filter((t) => !detected.ids.has(t.id)),
-    internal_transfers_excluded: { pairs: detected.pairs, amount: detected.amount }
+    internal_transfers_excluded: {
+      pairs: detected.pairs, amount: detected.amount,
+      amount_by_currency: detected.amount_by_currency, currency: BASE_CURRENCY
+    }
   };
 }
 
@@ -445,7 +473,7 @@ function validateMonthString(month) {
   if (!month) {
     return new Date().toISOString().slice(0, 7);
   }
-  if (!/^\d{4}-\d{2}$/.test(month)) {
+  if (typeof month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
     throw createHttpError(400, 'O parâmetro "month" deve estar no formato YYYY-MM.');
   }
   return month;
@@ -455,7 +483,13 @@ function validateMonthString(month) {
 // Não altera dados. Explica porque totais brutos podem parecer errados:
 // transferências tipo TRF contam como fluxo, categorias incompatíveis com o
 // tipo do movimento, sinais trocados e anos com muito movimento bruto.
-function auditStats(allRows, rows, mode, internalExcluded, filtered = false, transferRows = []) {
+function auditStats(allRowsInput, rowsInput, mode, internalExcluded, filtered = false, transferRowsInput = []) {
+  // Auditoria principal em EUR; outras moedas contadas à parte com aviso.
+  const allRows = eurRows(allRowsInput);
+  const rows = eurRows(rowsInput);
+  const transferRows = eurRows(transferRowsInput);
+  const countsByCurrency = Object.fromEntries(
+    Object.entries(rowsByCurrency(allRowsInput)).map(([c, list]) => [c, list.length]));
   const anomalies = [];
   const addAnomaly = (code, count, amount, extra = {}) => {
     if (count > 0) anomalies.push({ code, count, amount, ...extra });
@@ -530,9 +564,29 @@ function auditStats(allRows, rows, mode, internalExcluded, filtered = false, tra
     } else if (tx.type === 'EXPENSE' && tx.owed_to_me_split) addComponent('OWED_SPLIT', diff);
     else addComponent('OTHER', diff);
   }
-  const accounts = accountRepo.findAllWithBalance();
+  const accountsAll = accountRepo.findAllWithBalance();
+  const accounts = accountsAll.filter((a) => normalizeCurrency(a.currency) === BASE_CURRENCY);
+  const accountsByCurrency = {};
+  for (const account of accountsAll) {
+    const currency = normalizeCurrency(account.currency);
+    accountsByCurrency[currency] = accountsByCurrency[currency]
+      || { initial_balance: 0, current_balance: 0, statement_balance: 0, balance_difference: 0 };
+    accountsByCurrency[currency].initial_balance += account.initial_balance;
+    accountsByCurrency[currency].current_balance += account.computed_balance ?? account.current_balance;
+    accountsByCurrency[currency].statement_balance
+      += account.statement_balance ?? account.computed_balance ?? account.current_balance;
+    accountsByCurrency[currency].balance_difference += account.balance_difference || 0;
+  }
+  const movementsByCurrency = {};
+  for (const tx of [...allRowsInput, ...transferRowsInput]) {
+    const currency = normalizeCurrency(tx.account_currency);
+    movementsByCurrency[currency] = (movementsByCurrency[currency] || 0) + tx.amount;
+  }
   return {
     mode,
+    currency: BASE_CURRENCY,
+    transactions_by_currency: countsByCurrency,
+    multi_currency_warning: multiCurrencyWarning(countsByCurrency),
     included: {
       transactions: rows.length,
       income: totals.income,
@@ -555,6 +609,8 @@ function auditStats(allRows, rows, mode, internalExcluded, filtered = false, tra
       accounts_current_balance: accounts.reduce((n, a) => n + (a.computed_balance ?? a.current_balance), 0),
       accounts_statement_balance: accounts.reduce((n, a) => n + (a.statement_balance ?? a.computed_balance ?? a.current_balance), 0),
       accounts_balance_difference: accounts.reduce((n, a) => n + (a.balance_difference || 0), 0),
+      movements_sum_by_currency: movementsByCurrency,
+      accounts_by_currency: accountsByCurrency,
       // Sem filtros de data/conta: inicial + movimentos = saldo atual.
       balance_check: filtered ? null : accounts.reduce((n, a) => n + a.initial_balance, 0) + movementsSum
         - accounts.reduce((n, a) => n + (a.computed_balance ?? a.current_balance), 0)
@@ -593,8 +649,12 @@ export function getDashboardSummary(query = {}) {
       ...monthTotals,
       transaction_count: monthRows.length
     },
-    top_categories: aggregateByCategory(monthRows, 'REAL_COST').slice(0, 5),
-    top_profiles: aggregateByProfile(monthRows, 'REAL_COST').slice(0, 5),
+    top_categories: aggregateByCategory(eurRows(monthRows), 'REAL_COST').slice(0, 5),
+    top_categories_by_currency: aggregateByCurrency(monthRows,
+      (list) => aggregateByCategory(list, 'REAL_COST').slice(0, 5)),
+    top_profiles: aggregateByProfile(eurRows(monthRows), 'REAL_COST').slice(0, 5),
+    top_profiles_by_currency: aggregateByCurrency(monthRows,
+      (list) => aggregateByProfile(list, 'REAL_COST').slice(0, 5)),
     quarantine_pending: quarantineRepo.countPending(),
     uncategorized_count: statsRepo.countUncategorizedTransactions(),
     people_summary: peopleSummary,
@@ -616,11 +676,16 @@ export function getStatsOverview(query = {}) {
     filters: { mode, startDate, endDate, accountIds },
     available_years: statsRepo.findAvailableYears(),
     totals: { ...totalsWithCurrency(rows, mode), internal_transfers_excluded },
-    by_category: aggregateByCategory(rows, mode),
-    income_by_category: aggregateIncomeByCategory(rows, mode),
-    by_profile: aggregateByProfile(rows, mode),
-    by_tag: aggregateByTag(rows, mode),
-    monthly_evolution: aggregateMonthlyEvolution(rows, mode),
+    by_category: aggregateByCategory(eurRows(rows), mode),
+    by_category_by_currency: aggregateByCurrency(rows, (list) => aggregateByCategory(list, mode)),
+    income_by_category: aggregateIncomeByCategory(eurRows(rows), mode),
+    income_by_category_by_currency: aggregateByCurrency(rows, (list) => aggregateIncomeByCategory(list, mode)),
+    by_profile: aggregateByProfile(eurRows(rows), mode),
+    by_profile_by_currency: aggregateByCurrency(rows, (list) => aggregateByProfile(list, mode)),
+    by_tag: aggregateByTag(eurRows(rows), mode),
+    by_tag_by_currency: aggregateByCurrency(rows, (list) => aggregateByTag(list, mode)),
+    monthly_evolution: aggregateMonthlyEvolution(eurRows(rows), mode),
+    monthly_evolution_by_currency: aggregateByCurrency(rows, (list) => aggregateMonthlyEvolution(list, mode)),
     people_breakdown: people,
     audit: auditStats(allRows, rows, mode, internal_transfers_excluded, Boolean(startDate || endDate || accountIds.length), statsRepo.findTransfersForAudit({ startDate, endDate, accountIds }))
   };
@@ -655,7 +720,9 @@ export function getPeriodsStats(query = {}) {
     mode,
     year: targetYear,
     available_years: availableYears,
-    periods: aggregateByPeriod(rows, { granularity, mode, year: targetYear }),
-    totals: { ...aggregateTotals(rows, mode), internal_transfers_excluded }
+    periods: aggregateByPeriod(eurRows(rows), { granularity, mode, year: targetYear }),
+    periods_by_currency: aggregateByCurrency(rows,
+      (list) => aggregateByPeriod(list, { granularity, mode, year: targetYear })),
+    totals: { ...totalsWithCurrency(rows, mode), internal_transfers_excluded }
   };
 }

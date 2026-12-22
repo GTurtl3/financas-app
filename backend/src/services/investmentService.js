@@ -1,7 +1,8 @@
 // Investimentos: posições, preços manuais/importados (sem chamadas externas),
 // rentabilidade e dividendos registados.
 import { getDatabase } from '../db/database.js';
-import { createHttpError, requireInteger, requireNonEmptyString, requirePositiveInteger, requireValidDate } from '../utils/validation.js';
+import { createHttpError, optionalId, optionalString, requireInteger, requireNonEmptyString, requirePlainObject, requirePositiveInteger, requireValidDate } from '../utils/validation.js';
+import { BASE_CURRENCY, multiCurrencyWarning, normalizeCurrency, totalsByCurrency } from '../utils/currency.js';
 import { parseAmountUniversal } from '../utils/universalImport.js';
 
 function enrich(position, dividends) {
@@ -29,24 +30,40 @@ export function listPositions() {
   const enriched = positions.map((p) => enrich(p,
     db.prepare('SELECT * FROM investment_dividends WHERE position_id = ? ORDER BY date').all(p.id)));
   const active = enriched.filter((p) => p.is_active);
+  // Totais principais só EUR; outras moedas separadas, sem conversão.
+  const eur = active.filter((p) => normalizeCurrency(p.currency) === BASE_CURRENCY);
+  const valueByCurrency = totalsByCurrency(
+    active.map((p) => ({ currency: p.currency, amount_cents: p.value_cents })));
   return {
     positions: enriched,
     totals: {
-      cost_basis_cents: active.reduce((s, p) => s + p.cost_basis_cents, 0),
-      value_cents: active.reduce((s, p) => s + p.value_cents, 0),
-      gain_cents: active.reduce((s, p) => s + p.gain_cents, 0),
-      dividends_cents: active.reduce((s, p) => s + p.dividends_cents, 0)
+      cost_basis_cents: eur.reduce((s, p) => s + p.cost_basis_cents, 0),
+      value_cents: eur.reduce((s, p) => s + p.value_cents, 0),
+      gain_cents: eur.reduce((s, p) => s + p.gain_cents, 0),
+      dividends_cents: eur.reduce((s, p) => s + p.dividends_cents, 0),
+      value_by_currency: valueByCurrency,
+      currency: BASE_CURRENCY,
+      multi_currency_warning: multiCurrencyWarning(valueByCurrency)
     }
   };
 }
 
 function validatePosition(payload, existing = {}) {
+  requirePlainObject(payload);
   const quantityMilli = payload.quantity_milli !== undefined
     ? requireInteger(payload.quantity_milli, 'quantity_milli')
     : payload.quantity !== undefined ? Math.round(Number(payload.quantity) * 1000)
       : existing.quantity_milli ?? 0;
-  if (!Number.isFinite(quantityMilli) || quantityMilli < 0) {
+  if (!Number.isSafeInteger(quantityMilli) || quantityMilli < 0 || quantityMilli > 1000000000000) {
     throw createHttpError(400, 'Quantidade inválida.');
+  }
+  if (payload.currency !== undefined
+    && (typeof payload.currency !== 'string' || !/^[A-Za-z]{3}$/.test(payload.currency.trim()))) {
+    throw createHttpError(400, 'O campo "currency" deve ser um código ISO de 3 letras.');
+  }
+  if (payload.symbol !== undefined && typeof payload.symbol === 'string'
+    && !/^[A-Za-z0-9._-]{1,20}$/.test(payload.symbol.trim())) {
+    throw createHttpError(400, 'O campo "symbol" tem caracteres inválidos.');
   }
   const nonNegative = (value, field, fallback) => {
     const result = value !== undefined ? requireInteger(value, field) : fallback ?? 0;
@@ -55,13 +72,13 @@ function validatePosition(payload, existing = {}) {
   };
   return {
     symbol: payload.symbol !== undefined ? requireNonEmptyString(payload.symbol, 'symbol').toUpperCase() : existing.symbol,
-    name: payload.name !== undefined ? String(payload.name) : existing.name ?? '',
+    name: payload.name !== undefined ? (optionalString(payload.name, 'name') || '') : existing.name ?? '',
     asset_type: payload.asset_type !== undefined ? requireNonEmptyString(payload.asset_type, 'asset_type') : existing.asset_type || 'STOCK',
     quantity_milli: quantityMilli,
     avg_cost_cents: nonNegative(payload.avg_cost_cents, 'avg_cost_cents', existing.avg_cost_cents),
     current_price_cents: nonNegative(payload.current_price_cents, 'current_price_cents', existing.current_price_cents),
-    currency: payload.currency !== undefined ? String(payload.currency).trim().toUpperCase() : existing.currency || 'EUR',
-    account_id: payload.account_id !== undefined ? payload.account_id : existing.account_id ?? null,
+    currency: payload.currency !== undefined ? normalizeCurrency(payload.currency) : existing.currency || 'EUR',
+    account_id: payload.account_id !== undefined ? optionalId(payload.account_id, 'account_id') : existing.account_id ?? null,
     is_active: payload.is_active !== undefined ? (payload.is_active ? 1 : 0) : existing.is_active ?? 1
   };
 }
@@ -70,6 +87,9 @@ export function createPosition(payload) {
   const data = validatePosition(payload);
   if (!data.symbol) throw createHttpError(400, 'symbol é obrigatório.');
   const db = getDatabase();
+  if (data.account_id && !db.prepare('SELECT id FROM accounts WHERE id = ?').get(data.account_id)) {
+    throw createHttpError(400, 'A conta indicada não existe.');
+  }
   const result = db.prepare(`INSERT INTO investment_positions
       (symbol, name, asset_type, quantity_milli, avg_cost_cents, current_price_cents, currency, account_id, is_active)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -83,6 +103,9 @@ export function updatePosition(id, payload) {
   const existing = db.prepare('SELECT * FROM investment_positions WHERE id = ?').get(id);
   if (!existing) throw createHttpError(404, 'Posição não encontrada.');
   const data = validatePosition(payload, existing);
+  if (data.account_id && !db.prepare('SELECT id FROM accounts WHERE id = ?').get(data.account_id)) {
+    throw createHttpError(400, 'A conta indicada não existe.');
+  }
   db.prepare(`UPDATE investment_positions SET symbol=?, name=?, asset_type=?, quantity_milli=?,
       avg_cost_cents=?, current_price_cents=?, currency=?, account_id=?, is_active=?, updated_at=datetime('now')
     WHERE id=?`).run(data.symbol, data.name, data.asset_type, data.quantity_milli, data.avg_cost_cents,
@@ -97,6 +120,7 @@ export function deletePosition(id) {
 }
 
 export function addDividend(positionId, payload) {
+  requirePlainObject(payload);
   const db = getDatabase();
   if (!db.prepare('SELECT id FROM investment_positions WHERE id = ?').get(positionId)) {
     throw createHttpError(404, 'Posição não encontrada.');
@@ -104,13 +128,14 @@ export function addDividend(positionId, payload) {
   const amount = requirePositiveInteger(payload.amount_cents, 'amount_cents');
   const date = requireValidDate(payload.date || new Date().toISOString().slice(0, 10), 'date');
   const result = db.prepare(`INSERT INTO investment_dividends (position_id, amount_cents, date, notes)
-    VALUES (?, ?, ?, ?)`).run(positionId, amount, date, payload.notes || null);
+    VALUES (?, ?, ?, ?)`).run(positionId, amount, date, optionalString(payload.notes, 'notes'));
   return db.prepare('SELECT * FROM investment_dividends WHERE id = ?').get(result.lastInsertRowid);
 }
 
 // Importação manual de preços: linhas "SIMBOLO;preço" ou "SIMBOLO,preço".
 export function importPrices(csvText) {
   if (typeof csvText !== 'string' || !csvText.trim()) throw createHttpError(400, 'Cola linhas SIMBOLO;preço.');
+  if (csvText.length > 200000) throw createHttpError(400, 'Texto de preços demasiado longo.');
   const db = getDatabase();
   let updated = 0; const unknown = [];
   for (const line of csvText.split(/\r?\n/)) {

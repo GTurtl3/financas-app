@@ -47,35 +47,30 @@ export function remove(id) {
   getDatabase().prepare('DELETE FROM budgets WHERE id = ?').run(id);
 }
 
-// Gasto líquido do mês: despesas menos reembolsos, em cêntimos positivos
-export function spentInMonth({ categoryId = null, tagId = null, month }) {
+// Gasto por moeda do mês (o orçamento é EUR; outras moedas vão à parte).
+export function spentByCurrencyInMonth({ categoryId = null, tagId = null, month }) {
   const db = getDatabase();
   const from = `${month}-01`;
   const [y, m] = month.split('-').map(Number);
   const to = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
-
-  if (categoryId) {
-    const row = db.prepare(`
-      SELECT COALESCE(SUM(CASE
-        WHEN type = 'EXPENSE' THEN -amount
-        WHEN type = 'REFUND' THEN -amount
-        ELSE 0 END), 0) AS spent
-      FROM transactions
-      WHERE category_id = ? AND date >= ? AND date < ?
-        AND type IN ('EXPENSE', 'REFUND')
-    `).get(categoryId, from, to);
-    return row.spent;
-  }
-
-  const row = db.prepare(`
-    SELECT COALESCE(SUM(CASE
-      WHEN t.type = 'EXPENSE' THEN -t.amount
-      WHEN t.type = 'REFUND' THEN -t.amount
-      ELSE 0 END), 0) AS spent
+  const joinTags = tagId ? 'JOIN transaction_tags tt ON tt.transaction_id = t.id' : '';
+  const filter = categoryId ? 't.category_id = ?' : 'tt.tag_id = ?';
+  const rows = db.prepare(`
+    SELECT COALESCE(a.currency, 'EUR') AS currency,
+      COALESCE(SUM(CASE WHEN t.type IN ('EXPENSE', 'REFUND') THEN -t.amount ELSE 0 END), 0) AS spent
     FROM transactions t
-    JOIN transaction_tags tt ON tt.transaction_id = t.id
-    WHERE tt.tag_id = ? AND t.date >= ? AND t.date < ?
-      AND t.type IN ('EXPENSE', 'REFUND')
-  `).get(tagId, from, to);
-  return row.spent;
+    JOIN accounts a ON a.id = t.account_id
+    ${joinTags}
+    WHERE ${filter} AND t.date >= ? AND t.date < ? AND t.type IN ('EXPENSE', 'REFUND')
+    GROUP BY a.currency
+  `).all(categoryId || tagId, from, to);
+  const totals = {};
+  for (const row of rows) totals[String(row.currency).toUpperCase()] = row.spent;
+  return totals;
 }
+
+// Gasto líquido do mês em EUR: despesas menos reembolsos, cêntimos positivos
+export function spentInMonth({ categoryId = null, tagId = null, month }) {
+  return spentByCurrencyInMonth({ categoryId, tagId, month }).EUR || 0;
+}
+

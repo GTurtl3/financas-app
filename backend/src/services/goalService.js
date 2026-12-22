@@ -1,7 +1,7 @@
 // Objetivos de poupança: meta, prazo, contribuições (ligáveis a movimento),
 // progresso e previsão de data ao ritmo atual.
 import { getDatabase } from '../db/database.js';
-import { createHttpError, requireInteger, requireNonEmptyString, requirePositiveInteger, requireValidDate } from '../utils/validation.js';
+import { createHttpError, optionalId, optionalString, requireInteger, requireNonEmptyString, requirePlainObject, requirePositiveInteger, requireValidDate } from '../utils/validation.js';
 
 function enrich(goal, contributions, today = new Date()) {
   const saved = contributions.reduce((s, c) => s + c.amount_cents, 0);
@@ -16,8 +16,13 @@ function enrich(goal, contributions, today = new Date()) {
   let forecastDate = null;
   if (remaining === 0) forecastDate = contributions.at(-1)?.date || null;
   else if (monthlyPace > 0) {
-    const forecast = new Date(today.getTime() + (remaining / monthlyPace) * 30.44 * 24 * 60 * 60 * 1000);
-    forecastDate = forecast.toISOString().slice(0, 10);
+    // Ritmo mínimo (ex.: 1 cêntimo/mês) daria uma data absurda/inválida:
+    // além de 100 anos, sem previsão em vez de data partida.
+    const monthsNeeded = remaining / monthlyPace;
+    if (monthsNeeded <= 1200) {
+      const forecast = new Date(today.getTime() + monthsNeeded * 30.44 * 24 * 60 * 60 * 1000);
+      if (!Number.isNaN(forecast.getTime())) forecastDate = forecast.toISOString().slice(0, 10);
+    }
   }
   let requiredMonthly = null;
   if (goal.deadline && remaining > 0) {
@@ -37,6 +42,7 @@ export function listGoals() {
 }
 
 function validateGoal(payload, existing = {}) {
+  requirePlainObject(payload);
   const target = payload.target_cents !== undefined
     ? requirePositiveInteger(payload.target_cents, 'target_cents') : existing.target_cents;
   let deadline = payload.deadline !== undefined ? payload.deadline : existing.deadline ?? null;
@@ -44,8 +50,8 @@ function validateGoal(payload, existing = {}) {
   return {
     name: payload.name !== undefined ? requireNonEmptyString(payload.name, 'name') : existing.name,
     target_cents: target, deadline,
-    account_id: payload.account_id !== undefined ? payload.account_id : existing.account_id ?? null,
-    notes: payload.notes !== undefined ? payload.notes : existing.notes ?? null,
+    account_id: payload.account_id !== undefined ? optionalId(payload.account_id, 'account_id') : existing.account_id ?? null,
+    notes: payload.notes !== undefined ? optionalString(payload.notes, 'notes') : existing.notes ?? null,
     is_active: payload.is_active !== undefined ? (payload.is_active ? 1 : 0) : existing.is_active ?? 1
   };
 }
@@ -55,7 +61,7 @@ export function createGoal(payload) {
   if (!data.name || !data.target_cents) throw createHttpError(400, 'name e target_cents são obrigatórios.');
   const db = getDatabase();
   if (data.account_id && !db.prepare('SELECT id FROM accounts WHERE id = ?').get(data.account_id)) {
-    throw createHttpError(404, 'Conta não encontrada.');
+    throw createHttpError(400, 'A conta indicada não existe.');
   }
   const result = db.prepare(`INSERT INTO savings_goals (name, target_cents, deadline, account_id, notes, is_active)
     VALUES (?, ?, ?, ?, ?, ?)`).run(data.name, data.target_cents, data.deadline, data.account_id, data.notes, data.is_active);
@@ -67,6 +73,9 @@ export function updateGoal(id, payload) {
   const existing = db.prepare('SELECT * FROM savings_goals WHERE id = ?').get(id);
   if (!existing) throw createHttpError(404, 'Objetivo não encontrado.');
   const data = validateGoal(payload, existing);
+  if (data.account_id && !db.prepare('SELECT id FROM accounts WHERE id = ?').get(data.account_id)) {
+    throw createHttpError(400, 'A conta indicada não existe.');
+  }
   db.prepare(`UPDATE savings_goals SET name=?, target_cents=?, deadline=?, account_id=?, notes=?, is_active=? WHERE id=?`)
     .run(data.name, data.target_cents, data.deadline, data.account_id, data.notes, data.is_active, id);
   return listGoals().find((g) => g.id === id);
@@ -79,6 +88,7 @@ export function deleteGoal(id) {
 }
 
 export function addContribution(goalId, payload) {
+  requirePlainObject(payload);
   const db = getDatabase();
   if (!db.prepare('SELECT id FROM savings_goals WHERE id = ?').get(goalId)) {
     throw createHttpError(404, 'Objetivo não encontrado.');
@@ -86,12 +96,12 @@ export function addContribution(goalId, payload) {
   const amount = requireInteger(payload.amount_cents, 'amount_cents');
   if (amount === 0) throw createHttpError(400, 'amount_cents não pode ser zero.');
   const date = requireValidDate(payload.date || new Date().toISOString().slice(0, 10), 'date');
-  const transactionId = payload.transaction_id || null;
+  const transactionId = optionalId(payload.transaction_id, 'transaction_id');
   if (transactionId && !db.prepare('SELECT id FROM transactions WHERE id = ?').get(transactionId)) {
     throw createHttpError(404, 'Movimento não encontrado.');
   }
   const result = db.prepare(`INSERT INTO goal_contributions (goal_id, amount_cents, date, transaction_id, notes)
-    VALUES (?, ?, ?, ?, ?)`).run(goalId, amount, date, transactionId, payload.notes || null);
+    VALUES (?, ?, ?, ?, ?)`).run(goalId, amount, date, transactionId, optionalString(payload.notes, 'notes'));
   return db.prepare('SELECT * FROM goal_contributions WHERE id = ?').get(result.lastInsertRowid);
 }
 

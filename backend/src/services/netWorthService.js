@@ -2,7 +2,7 @@
 // Investimentos entram quando a tabela de posições existir (módulo seguinte);
 // até lá valem 0 sem partir BDs antigas.
 import { getDatabase } from '../db/database.js';
-import { createHttpError, requireEnum, requireInteger, requireNonEmptyString, requireValidDate } from '../utils/validation.js';
+import { createHttpError, optionalString, requireEnum, requireInteger, requireNonEmptyString, requirePlainObject, requireValidDate } from '../utils/validation.js';
 import { BASE_CURRENCY, multiCurrencyWarning, totalsByCurrency } from '../utils/currency.js';
 
 const KINDS = ['ASSET', 'LIABILITY'];
@@ -42,11 +42,15 @@ export function getSummary() {
   const accountRows = db.prepare(`
     SELECT a.currency, CASE
         WHEN a.statement_balance IS NULL THEN a.initial_balance + COALESCE(tx.total, 0)
-        WHEN a.statement_balance_date IS NULL THEN a.statement_balance
+        WHEN a.statement_balance_date IS NULL THEN a.statement_balance + COALESCE(tx.after_record_total, 0)
         ELSE a.statement_balance + COALESCE(tx.after_total, 0) END AS balance
     FROM accounts a
     LEFT JOIN (SELECT t.account_id, SUM(t.amount) AS total,
-        SUM(CASE WHEN t.date > a2.statement_balance_date THEN t.amount ELSE 0 END) AS after_total
+        SUM(CASE WHEN t.date > a2.statement_balance_date
+          OR (a2.statement_balance_max_tx_id IS NOT NULL AND t.id > a2.statement_balance_max_tx_id)
+          THEN t.amount ELSE 0 END) AS after_total,
+        SUM(CASE WHEN a2.statement_balance_max_tx_id IS NOT NULL
+          AND t.id > a2.statement_balance_max_tx_id THEN t.amount ELSE 0 END) AS after_record_total
       FROM transactions t JOIN accounts a2 ON a2.id = t.account_id
       GROUP BY t.account_id) tx
       ON tx.account_id = a.id
@@ -94,6 +98,7 @@ export function listItems() {
 }
 
 function validateItem(payload, existing = {}) {
+  requirePlainObject(payload);
   const value = payload.value_cents !== undefined ? requireInteger(payload.value_cents, 'value_cents') : existing.value_cents ?? 0;
   if (value < 0) throw createHttpError(400, 'value_cents não pode ser negativo.');
   return {
@@ -101,7 +106,7 @@ function validateItem(payload, existing = {}) {
     kind: payload.kind !== undefined ? requireEnum(payload.kind, KINDS, 'kind') : existing.kind,
     category: payload.category !== undefined ? requireNonEmptyString(payload.category, 'category') : existing.category || 'OTHER',
     value_cents: value,
-    notes: payload.notes !== undefined ? payload.notes : existing.notes ?? null,
+    notes: payload.notes !== undefined ? optionalString(payload.notes, 'notes') : existing.notes ?? null,
     is_active: payload.is_active !== undefined ? (payload.is_active ? 1 : 0) : existing.is_active ?? 1
   };
 }
@@ -136,14 +141,15 @@ export function createSnapshot(date = new Date().toISOString().slice(0, 10)) {
   requireValidDate(date, 'date');
   const summary = getSummary();
   const db = getDatabase();
+  // Componentes somam o total: owed_to_me entra no snapshot como no resumo.
   db.prepare(`INSERT INTO net_worth_snapshots
-      (date, accounts_cents, assets_cents, investments_cents, liabilities_cents, debts_cents, total_cents)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+      (date, accounts_cents, assets_cents, investments_cents, liabilities_cents, debts_cents, owed_to_me_cents, total_cents)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(date) DO UPDATE SET accounts_cents=excluded.accounts_cents, assets_cents=excluded.assets_cents,
       investments_cents=excluded.investments_cents, liabilities_cents=excluded.liabilities_cents,
-      debts_cents=excluded.debts_cents, total_cents=excluded.total_cents`)
+      debts_cents=excluded.debts_cents, owed_to_me_cents=excluded.owed_to_me_cents, total_cents=excluded.total_cents`)
     .run(date, summary.accounts_cents, summary.assets_cents, summary.investments_cents,
-      summary.liabilities_cents, summary.debts_cents, summary.total_cents);
+      summary.liabilities_cents, summary.debts_cents, summary.owed_to_me_cents, summary.total_cents);
   return db.prepare('SELECT * FROM net_worth_snapshots WHERE date = ?').get(date);
 }
 

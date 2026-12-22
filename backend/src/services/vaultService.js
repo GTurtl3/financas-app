@@ -363,6 +363,15 @@ export function unlockVault(body = {}) {
       };
       registerDatabaseWriteHook(markDirty);
       dirty = true;
+      if (candidate.source === 'previous' && fs.existsSync(vaultPath())) {
+        // Atual corrompido: quarentenar antes do flush, senão a escrita
+        // atómica renomeava-o sobre o .prev (a única geração boa).
+        const quarantine = `${vaultPath()}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+        try {
+          fs.renameSync(vaultPath(), quarantine);
+          restrictPath(quarantine, 0o600);
+        } catch { /* flush seguinte ainda tenta; .prev pode ser substituído */ }
+      }
       logAudit('VAULT_UNLOCK', 'vault', null, {
         generation: decrypted.generation,
         recovered_from_previous: candidate.source === 'previous'

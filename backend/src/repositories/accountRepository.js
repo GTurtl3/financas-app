@@ -11,9 +11,13 @@ const BALANCE_SELECT = `
       CASE
         WHEN a.statement_balance IS NULL
           THEN a.initial_balance + COALESCE(SUM(t.amount), 0)
-        WHEN a.statement_balance_date IS NULL THEN a.statement_balance
+        WHEN a.statement_balance_date IS NULL THEN a.statement_balance + COALESCE(SUM(
+          CASE WHEN a.statement_balance_max_tx_id IS NOT NULL
+            AND t.id > a.statement_balance_max_tx_id THEN t.amount ELSE 0 END), 0)
         ELSE a.statement_balance + COALESCE(SUM(
-          CASE WHEN t.date > a.statement_balance_date THEN t.amount ELSE 0 END), 0)
+          CASE WHEN t.date > a.statement_balance_date
+            OR (a.statement_balance_max_tx_id IS NOT NULL
+              AND t.id > a.statement_balance_max_tx_id) THEN t.amount ELSE 0 END), 0)
       END AS current_balance,
       CASE WHEN a.statement_balance IS NULL THEN NULL
         ELSE (a.initial_balance + COALESCE(SUM(
@@ -96,7 +100,8 @@ export function findActiveCashAccount() {
 export function recordStatementBalance(id, balance, date) {
   const db = getDatabase();
   // Só avança: extrato antigo reimportado não substitui saldo mais recente.
-  return db.prepare(`UPDATE accounts SET statement_balance = ?, statement_balance_date = ?
+  return db.prepare(`UPDATE accounts SET statement_balance = ?, statement_balance_date = ?,
+      statement_balance_max_tx_id = (SELECT COALESCE(MAX(id), 0) FROM transactions WHERE account_id = ?)
     WHERE id = ? AND (statement_balance_date IS NULL OR statement_balance_date <= ?)`)
-    .run(balance, date, id, date);
+    .run(balance, date, id, id, date);
 }

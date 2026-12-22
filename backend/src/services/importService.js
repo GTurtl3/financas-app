@@ -11,18 +11,19 @@ import { readRowsFromBuffer } from '../utils/fileReader.js';
 import { parseSantanderRows } from '../utils/parsers/santanderParser.js';
 import { parseRevolutRows } from '../utils/parsers/revolutParser.js';
 import { buildExternalHash, normalizeText } from '../utils/numberAndDate.js';
-import { createHttpError, requireEnum, requireNonEmptyString } from '../utils/validation.js';
+import { createHttpError, isPlainObject, optionalId, requireEnum, requireNonEmptyString } from '../utils/validation.js';
 import { analyzeStatement, previewFromAnalysis, BUILTIN_PROFILES } from '../utils/universalImport.js';
 import { analyzeStatementInWorker, readRowsInWorker } from '../utils/parseInWorker.js';
 import { validateMovements, validateUploadBatch } from '../utils/importSecurity.js';
+import { snapshotTransactionRefs } from '../utils/transactionRefs.js';
 
 // Variables
 const RESOLVE_ACTIONS = ['IMPORT', 'IGNORE'];
 
 // Helper Methods
-function parseByAccountType(parserType, rawRows) {
+function parseByAccountType(parserType, rawRows, accountCurrency = 'EUR') {
   if (parserType === 'SANTANDER') return parseSantanderRows(rawRows);
-  if (parserType === 'REVOLUT') return parseRevolutRows(rawRows);
+  if (parserType === 'REVOLUT') return parseRevolutRows(rawRows, accountCurrency);
   throw createHttpError(400, 'Esta conta está configurada como MANUAL e não suporta importação automática.');
 }
 
@@ -243,12 +244,51 @@ export function listImportProfiles() {
   return [...BUILTIN_PROFILES, ...saved];
 }
 
-export function saveImportProfile({ name, format = 'delimited', mapping = {} }) {
+const PROFILE_FORMATS = ['delimited', 'tsv', 'excel', 'ofx', 'qif', 'mt940', 'pdf'];
+const MAPPING_HEADER_KEYS = ['dateHeader', 'descriptionHeader', 'amountHeader', 'balanceHeader', 'debitHeader', 'creditHeader', 'currencyHeader'];
+const MAPPING_INDEX_KEYS = ['date', 'description', 'amount', 'balance', 'debit', 'credit', 'currency', 'headerRow'];
+
+function validateImportMapping(mapping) {
+  if (mapping === null || mapping === undefined) return {};
+  if (!isPlainObject(mapping)) throw createHttpError(400, 'mapping tem de ser um objeto.');
+  const clean = {};
+  for (const [key, value] of Object.entries(mapping)) {
+    if (value === null || value === undefined) continue;
+    if (MAPPING_HEADER_KEYS.includes(key)) {
+      if (typeof value !== 'string' || value.length > 200) {
+        throw createHttpError(400, `mapping.${key} inválido.`);
+      }
+      clean[key] = value;
+    } else if (MAPPING_INDEX_KEYS.includes(key)) {
+      if (!Number.isInteger(value) || value < 0 || value > 100) {
+        throw createHttpError(400, `mapping.${key} inválido.`);
+      }
+      clean[key] = value;
+    } else if (key === 'dateFormat') {
+      clean[key] = requireEnum(value, ['DMY', 'MDY', 'YMD'], 'mapping.dateFormat');
+    } else if (key === 'decimalSeparator') {
+      clean[key] = requireEnum(value, [',', '.'], 'mapping.decimalSeparator');
+    } else if (key === 'invertSign') {
+      if (typeof value !== 'boolean') throw createHttpError(400, 'mapping.invertSign inválido.');
+      clean[key] = value;
+    } else {
+      throw createHttpError(400, `mapping.${key} não é suportado.`);
+    }
+  }
+  return clean;
+}
+
+export function saveImportProfile(payload = {}) {
+  if (!isPlainObject(payload)) throw createHttpError(400, 'Perfil de importação inválido.');
+  const { name, format = 'delimited', mapping = {} } = payload;
   const db = getDatabase();
   const validName = requireNonEmptyString(name, 'name');
+  if (validName.length > 120) throw createHttpError(400, 'name é demasiado longo.');
+  const validFormat = requireEnum(format, PROFILE_FORMATS, 'format');
+  const validMapping = validateImportMapping(mapping);
   db.prepare(`INSERT INTO import_profiles (name, format, mapping) VALUES (?, ?, ?)
     ON CONFLICT(name) DO UPDATE SET format = excluded.format, mapping = excluded.mapping`)
-    .run(validName, format, JSON.stringify(mapping || {}));
+    .run(validName, validFormat, JSON.stringify(validMapping));
   return listImportProfiles().find((profile) => profile.name === validName);
 }
 
@@ -388,8 +428,14 @@ function importParsed({ accountId, parserOverride, effectiveMapping, saveProfile
       throw createHttpError(400, 'Não foi possível reconhecer movimentos neste ficheiro. Usa a pré-visualização e ajusta o mapeamento de colunas.');
     }
   } else {
-    ({ movements, ignoredCount } = parseByAccountType(parserType, rawRows));
+    ({ movements, ignoredCount } = parseByAccountType(parserType, rawRows, account.currency || 'EUR'));
   }
+  // Movimentos noutra moeda nunca entram numa conta de moeda diferente
+  // (contam como ignorados; a app não converte câmbio).
+  const accountCurrency = String(account.currency || 'EUR').toUpperCase();
+  const sameCurrency = movements.filter((m) => !m.currency || m.currency === accountCurrency);
+  ignoredCount += movements.length - sameCurrency.length;
+  movements = sameCurrency;
   validateMovements(movements);
 
   const counters = {
@@ -529,6 +575,12 @@ export function getQuarantineCount() {
 
 export function resolveQuarantineItem(id, action, overrides = {}) {
   requireEnum(action, RESOLVE_ACTIONS, 'action');
+  if (!isPlainObject(overrides)) throw createHttpError(400, 'Opções de resolução inválidas.');
+  const overrideCategoryId = overrides.category_id === undefined
+    ? undefined : optionalId(overrides.category_id, 'category_id');
+  const overrideType = overrides.type === undefined || overrides.type === null
+    ? null : requireEnum(overrides.type,
+      ['INCOME', 'EXPENSE', 'TRANSFER', 'REFUND', 'DEBT_SETTLEMENT'], 'type');
   const item = quarantineRepo.findById(id);
 
   if (!item) {
@@ -546,11 +598,11 @@ export function resolveQuarantineItem(id, action, overrides = {}) {
 
     const createdTx = transactionRepo.create({
       account_id: item.account_id,
-      category_id: overrides.category_id !== undefined ? overrides.category_id : item.suggested_category_id,
+      category_id: overrideCategoryId !== undefined ? overrideCategoryId : item.suggested_category_id,
       date: item.date,
       amount: item.amount,
       description: item.description,
-      type: overrides.type || item.suggested_type,
+      type: overrideType || item.suggested_type,
       external_hash: item.external_hash,
       source: 'IMPORT'
     });
@@ -564,7 +616,9 @@ export function resolveQuarantineItem(id, action, overrides = {}) {
 
 export function bulkResolveQuarantine(ids, action) {
   requireEnum(action, RESOLVE_ACTIONS, 'action');
-  const uniqueIds = [...new Set((Array.isArray(ids) ? ids : []).map(Number).filter(Boolean))].slice(0, 2000);
+  if (!Array.isArray(ids)) throw createHttpError(400, 'ids tem de ser uma lista.');
+  if (ids.length > 2000) throw createHttpError(400, 'Máximo de 2000 registos por lote.');
+  const uniqueIds = [...new Set(ids.map(Number).filter(Boolean))];
   if (uniqueIds.length === 0) {
     throw createHttpError(400, 'Indica pelo menos um ID para resolver em lote.');
   }
@@ -592,6 +646,14 @@ export function undoQuarantineBulk(batchId) {
   return db.transaction(() => {
     for (const item of [...snapshot].reverse()) {
       if (item.transaction_id) {
+        // Se o movimento importado já foi ligado/acertado entretanto,
+        // desfazer apagá-lo-ia e partiria essas referências.
+        const refs = snapshotTransactionRefs(db, [item.transaction_id]);
+        const tx = db.prepare('SELECT linked_transaction_id FROM transactions WHERE id = ?')
+          .get(item.transaction_id);
+        if (refs.length > 0 || tx?.linked_transaction_id) {
+          throw createHttpError(409, 'Um movimento importado já tem ligações ou acertos; desfaz primeiro essas ligações.');
+        }
         db.prepare('DELETE FROM transaction_tags WHERE transaction_id = ?').run(item.transaction_id);
         db.prepare('DELETE FROM transactions WHERE id = ?').run(item.transaction_id);
       }

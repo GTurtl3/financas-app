@@ -15,7 +15,17 @@ import { logAudit } from './auditService.js';
 import { isVaultEnabled, resetVaultStateForDatabaseDeletion } from './vaultService.js';
 
 // --- Helpers ---
+function isLoopbackRemoteAddress(address) {
+  const value = String(address || '').trim().toLowerCase().replace(/^::ffff:/, '');
+  return value === '::1' || value === '127.0.0.1' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(value);
+}
+
 export function assertDesktopLocalRequest(req) {
+  // Host/Origin são cabeçalhos forjáveis por uma sessão remota (ex.: via
+  // Tailscale com Host: localhost): exigir também socket loopback real.
+  if (!isLoopbackRemoteAddress(req.socket?.remoteAddress || req.connection?.remoteAddress)) {
+    throw createHttpError(403, 'Apagar a base de dados só é permitido no browser deste computador (localhost), não por telemóvel ou acesso remoto.');
+  }
   const forwarded = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'forwarded']
     .some((header) => req.headers?.[header]);
   const origin = req.headers?.origin;
@@ -88,9 +98,16 @@ export function deleteDatabase(body = {}, auth = null) {
   const dbPath = resolveDatabasePath();
   const dataDir = path.dirname(dbPath);
   const suffix = `.delete-tmp-${crypto.randomUUID()}`;
+  // Rollback/staging de restauro são cópias em claro da BD: apagam-se sempre.
+  const stagingLeftovers = (fs.existsSync(dataDir) ? fs.readdirSync(dataDir) : [])
+    .filter((name) => name.startsWith(`${path.basename(dbPath)}.restore-tmp-`)
+      || name.startsWith(`${path.basename(vaultPathFor(dbPath))}.tmp-`)
+      || name.startsWith(`${path.basename(vaultPathFor(dbPath))}.corrupt-`))
+    .map((name) => path.join(dataDir, name));
   const candidates = [
     dbPath, `${dbPath}-wal`, `${dbPath}-shm`,
-    vaultPathFor(dbPath), `${vaultPathFor(dbPath)}.prev`, `${dbPath}.pre-vault.bak`
+    vaultPathFor(dbPath), `${vaultPathFor(dbPath)}.prev`, `${dbPath}.pre-vault.bak`,
+    `${dbPath}.pre-restore-rollback`, ...stagingLeftovers
   ];
   const moved = [];
   closeDatabase();
@@ -132,6 +149,10 @@ export function deleteDatabase(body = {}, auth = null) {
   }
   if (scope.delete_keys) {
     unlinkIfExists(path.join(dataDir, 'backup.key'));
+    // Chaves preservadas de Kits anteriores também desencriptam backups.
+    for (const name of fs.existsSync(dataDir) ? fs.readdirSync(dataDir) : []) {
+      if (name.startsWith('backup.key.previous-')) unlinkIfExists(path.join(dataDir, name));
+    }
     unlinkIfExists(path.join(dataDir, 'auth-settings.json'));
     try { auth?.rotateInstanceSecret?.(); } catch { warnings.push('instance_secret'); }
   }

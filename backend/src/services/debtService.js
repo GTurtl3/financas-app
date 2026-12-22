@@ -7,8 +7,12 @@ import * as transactionRepo from '../repositories/transactionRepository.js';
 import * as accountRepo from '../repositories/accountRepository.js';
 import {
   createHttpError,
+  isPlainObject,
+  optionalId,
+  optionalString,
   requireEnum,
   requireNonEmptyString,
+  requirePlainObject,
   requirePositiveInteger,
   requireValidDate
 } from '../utils/validation.js';
@@ -64,7 +68,7 @@ function validateDebtCompatibility(debtId, personId, settlementDirection, amount
   }
 }
 
-function resolveBankTransferSettlement({ transactionId, amount, direction }) {
+function resolveBankTransferSettlement({ transactionId, amount, direction, personId = null }) {
   if (!transactionId) {
     throw createHttpError(400, 'Para acertos bancários é obrigatório indicar "transaction_id".');
   }
@@ -84,9 +88,23 @@ function resolveBankTransferSettlement({ transactionId, amount, direction }) {
   if (alreadyAllocated + amount > Math.abs(tx.amount)) {
     throw createHttpError(400, 'O valor dos acertos excede o montante da transação bancária.');
   }
+  // Um par TRANSFER/REFUND ligado não pode virar acerto: destruía a ligação
+  // e o tipo do outro lado. Desligar primeiro é decisão explícita do utilizador.
+  if (tx.linked_transaction_id || tx.type === 'TRANSFER' || tx.type === 'REFUND') {
+    throw createHttpError(400, 'Este movimento faz parte de um par ligado (transferência/reembolso) e não pode ser usado como acerto.');
+  }
+  if (personId !== null && tx.person_id && tx.person_id !== personId) {
+    throw createHttpError(400, 'A transação bancária está associada a outra pessoa.');
+  }
 
-  transactionRepo.updateType(transactionId, 'DEBT_SETTLEMENT');
-  return { transactionId, direction: resolvedDirection, date: tx.date };
+  const originalType = tx.type === 'DEBT_SETTLEMENT'
+    ? (settlementRepo.originalTypeForTransaction(transactionId) || tx.type)
+    : tx.type;
+  return { transactionId, direction: resolvedDirection, date: tx.date, originalType };
+}
+
+function applyBankSettlementType(resolved) {
+  if (resolved.transactionId) transactionRepo.updateType(resolved.transactionId, 'DEBT_SETTLEMENT');
 }
 
 function resolveCashSettlement({ person, amount, direction, date, reflectInCashAccount }) {
@@ -104,6 +122,7 @@ function resolveCashSettlement({ person, amount, direction, date, reflectInCashA
     const signedAmount = direction === 'PAID_ME' ? amount : -amount;
     const tx = transactionRepo.create({
       account_id: cashAccount.id,
+      person_id: person.id,
       date,
       amount: signedAmount,
       description: `Acerto em dinheiro (${person.name})`,
@@ -117,16 +136,18 @@ function resolveCashSettlement({ person, amount, direction, date, reflectInCashA
 }
 
 // Main Logic
-export function listDebts(query) {
+export function listDebts(query = {}) {
+  requirePlainObject(query, 'query');
   return debtRepo.findAll({
-    personId: query.personId ? Number(query.personId) : null,
-    status: query.status || null,
-    direction: query.direction || null,
-    transactionId: query.transactionId ? Number(query.transactionId) : null
+    personId: query.personId ? optionalId(query.personId, 'personId') : null,
+    status: query.status ? requireEnum(query.status, ['OPEN', 'PARTIAL', 'SETTLED'], 'status') : null,
+    direction: query.direction ? requireEnum(query.direction, DEBT_DIRECTIONS, 'direction') : null,
+    transactionId: query.transactionId ? optionalId(query.transactionId, 'transactionId') : null
   });
 }
 
 export function createAvulsaDebt(payload) {
+  requirePlainObject(payload);
   const personId = requirePositiveInteger(payload.person_id, 'person_id');
   assertPersonExists(personId);
 
@@ -141,17 +162,29 @@ export function createAvulsaDebt(payload) {
 }
 
 export function splitTransaction(payload) {
+  requirePlainObject(payload);
   const transactionId = requirePositiveInteger(payload.transaction_id, 'transaction_id');
   const tx = transactionRepo.findById(transactionId);
   if (!tx) {
     throw createHttpError(404, 'Transação não encontrada.');
   }
 
-  if (!Array.isArray(payload.splits) || payload.splits.length === 0) {
-    throw createHttpError(400, 'Indica pelo menos uma divisão em "splits".');
+  if (!Array.isArray(payload.splits) || payload.splits.length === 0 || payload.splits.length > 100) {
+    throw createHttpError(400, 'Indica entre 1 e 100 divisões em "splits".');
+  }
+  if (payload.splits.some((split) => !isPlainObject(split))) {
+    throw createHttpError(400, 'Cada divisão em "splits" deve ser um objeto.');
+  }
+  if (['TRANSFER', 'REFUND', 'DEBT_SETTLEMENT'].includes(tx.type) || tx.linked_transaction_id) {
+    throw createHttpError(400, 'Movimentos de transferência, reembolso ou acerto não podem ser divididos em dívidas.');
   }
 
   const defaultDirection = tx.amount < 0 ? 'OWED_TO_ME' : 'I_OWE';
+  for (const split of payload.splits) {
+    if (split.direction && requireEnum(split.direction, DEBT_DIRECTIONS, 'direction') !== defaultDirection) {
+      throw createHttpError(400, 'A direção da divisão não corresponde ao sinal do movimento.');
+    }
+  }
   const existingSum = debtRepo.sumForTransaction(transactionId);
   const newSum = payload.splits.reduce((acc, s) => acc + requirePositiveInteger(s.amount, 'amount'), 0);
 
@@ -183,14 +216,38 @@ export function splitTransaction(payload) {
 }
 
 export function updateDebt(id, payload) {
+  requirePlainObject(payload);
   const existing = debtRepo.findById(id);
   if (!existing) {
     throw createHttpError(404, 'Dívida não encontrada.');
   }
 
+  const nextDirection = payload.direction ? requireEnum(payload.direction, DEBT_DIRECTIONS, 'direction') : existing.direction;
+  const nextAmount = payload.amount !== undefined ? requirePositiveInteger(payload.amount, 'amount') : existing.amount;
+  const settled = settlementRepo.sumForDebt(id);
+  if (nextAmount < settled) {
+    throw createHttpError(400, 'O valor da dívida não pode ficar abaixo do já acertado.');
+  }
+  if (nextDirection !== existing.direction && settled > 0) {
+    throw createHttpError(400, 'Não é possível mudar a direção de uma dívida com acertos registados.');
+  }
+  if (existing.transaction_id) {
+    const tx = transactionRepo.findById(existing.transaction_id);
+    if (tx) {
+      const others = debtRepo.sumForTransaction(existing.transaction_id) - existing.amount;
+      if (others + nextAmount > Math.abs(tx.amount)) {
+        throw createHttpError(400, 'O valor excede o montante do movimento dividido.');
+      }
+      const expected = tx.amount < 0 ? 'OWED_TO_ME' : 'I_OWE';
+      if (nextDirection !== expected) {
+        throw createHttpError(400, 'A direção não corresponde ao sinal do movimento dividido.');
+      }
+    }
+  }
+
   const updated = debtRepo.update(id, {
-    direction: payload.direction ? requireEnum(payload.direction, DEBT_DIRECTIONS, 'direction') : existing.direction,
-    amount: payload.amount !== undefined ? requirePositiveInteger(payload.amount, 'amount') : existing.amount,
+    direction: nextDirection,
+    amount: nextAmount,
     description: payload.description !== undefined
       ? requireNonEmptyString(payload.description, 'description')
       : existing.description,
@@ -206,16 +263,20 @@ export function deleteDebt(id) {
   if (!existing) {
     throw createHttpError(404, 'Dívida não encontrada.');
   }
+  if (settlementRepo.countForDebt(id) > 0) {
+    throw createHttpError(409, 'Esta dívida tem acertos registados. Apaga primeiro os acertos.');
+  }
   debtRepo.remove(id);
 }
 
 export function createSettlement(payload) {
+  requirePlainObject(payload);
   const personId = requirePositiveInteger(payload.person_id, 'person_id');
   const person = assertPersonExists(personId);
 
   const paymentMethod = requireEnum(payload.payment_method, PAYMENT_METHODS, 'payment_method');
   const amount = requirePositiveInteger(payload.amount, 'amount');
-  const debtId = payload.debt_id ? requirePositiveInteger(payload.debt_id, 'debt_id') : null;
+  const debtId = optionalId(payload.debt_id, 'debt_id');
   const requestedDirection = payload.direction
     ? requireEnum(payload.direction, SETTLEMENT_DIRECTIONS, 'direction')
     : null;
@@ -228,7 +289,8 @@ export function createSettlement(payload) {
       resolved = resolveBankTransferSettlement({
         transactionId: txId,
         amount,
-        direction: requestedDirection
+        direction: requestedDirection,
+        personId
       });
     } else {
       const date = requireValidDate(payload.date, 'date');
@@ -242,6 +304,7 @@ export function createSettlement(payload) {
     }
 
     validateDebtCompatibility(debtId, personId, resolved.direction, amount);
+    if (paymentMethod === 'BANK_TRANSFER') applyBankSettlementType(resolved);
 
     const settlement = settlementRepo.create({
       person_id: personId,
@@ -251,7 +314,8 @@ export function createSettlement(payload) {
       payment_method: paymentMethod,
       amount,
       date: payload.date ? requireValidDate(payload.date, 'date') : resolved.date,
-      notes: payload.notes ? String(payload.notes).trim() : null
+      notes: optionalString(payload.notes, 'notes'),
+      original_transaction_type: resolved.originalType || null
     });
 
     syncDebtStatus(debtId);
@@ -262,6 +326,7 @@ export function createSettlement(payload) {
 }
 
 export function createBulkSettlements(payload) {
+  requirePlainObject(payload);
   const personId = requirePositiveInteger(payload.person_id, 'person_id');
   assertPersonExists(personId);
 
@@ -272,7 +337,7 @@ export function createBulkSettlements(payload) {
     throw createHttpError(400, 'O máximo permitido por lote é de 10000 acertos.');
   }
 
-  const uniqueTxIds = [...new Set(payload.transactionIds.map((id) => requirePositiveInteger(Number(id), 'transactionIds')))];
+  const uniqueTxIds = [...new Set(payload.transactionIds.map((id) => optionalId(id, 'transactionIds')))];
   const db = getDatabase();
 
   const created = db.transaction(() => {
@@ -293,8 +358,10 @@ export function createBulkSettlements(payload) {
       const resolved = resolveBankTransferSettlement({
         transactionId: txId,
         amount: remainingAmount,
-        direction
+        direction,
+        personId
       });
+      applyBankSettlementType(resolved);
 
       const settlement = settlementRepo.create({
         person_id: personId,
@@ -304,7 +371,8 @@ export function createBulkSettlements(payload) {
         payment_method: 'BANK_TRANSFER',
         amount: remainingAmount,
         date: resolved.date,
-        notes: 'Acerto associado em lote'
+        notes: 'Acerto associado em lote',
+        original_transaction_type: resolved.originalType || null
       });
       inserted.push(settlement);
     }
@@ -337,8 +405,14 @@ export function deleteSettlement(id) {
         const tx = transactionRepo.findById(settlement.transaction_id);
         if (tx && settlement.payment_method === 'CASH') {
           transactionRepo.remove(tx.id);
-        } else if (tx) {
-          transactionRepo.updateType(tx.id, tx.amount < 0 ? 'EXPENSE' : 'INCOME');
+        } else if (tx && tx.type === 'DEBT_SETTLEMENT') {
+          // Repor o tipo que o movimento tinha antes do acerto (guardado
+          // no acerto); legado sem registo cai para despesa/receita.
+          const original = settlement.original_transaction_type
+            && settlement.original_transaction_type !== 'DEBT_SETTLEMENT'
+            ? settlement.original_transaction_type
+            : (tx.amount < 0 ? 'EXPENSE' : 'INCOME');
+          transactionRepo.updateType(tx.id, original);
         }
       }
     }

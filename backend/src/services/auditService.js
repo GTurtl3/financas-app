@@ -6,6 +6,7 @@ import { undoQuarantineBulk } from './importService.js';
 import { undoBulkCreateProfiles, undoDeletePerson } from './personService.js';
 import { undoCleanupAction } from './cleanupService.js';
 import { undoAutoLinkTransfers } from './transactionService.js';
+import { restoreTransactionRefs } from '../utils/transactionRefs.js';
 
 // Main Logic
 // Registo de auditoria local. Nunca guardar segredos/passphrases em details.
@@ -25,7 +26,7 @@ export function listAudit(limit = 50) {
   ).all(Math.min(Math.max(limit, 1), 200)).map((row) => ({
     ...row,
     details: row.details ? JSON.parse(row.details) : null,
-    undoable: ['TRANSACTION_DELETE', 'ORGANIZATION_BATCH', 'QUARANTINE_BULK', 'TRANSACTION_BULK', 'TRANSACTION_BULK_DELETE', 'PEOPLE_BULK', 'DUPLICATE_DELETE', 'DUPLICATE_DISMISSED', 'RECURRING_DISMISSED', 'RECURRING_CREATED', 'ACCOUNT_MERGE', 'PEOPLE_MERGE', 'RULE_CLEANUP', 'CATEGORY_MERGE', 'TAG_MERGE', 'PERSON_DELETE', 'TRANSFER_AUTO_LINK'].includes(row.action) && !row.undone_at
+    undoable: ['TRANSACTION_DELETE', 'ORGANIZATION_BATCH', 'QUARANTINE_BULK', 'TRANSACTION_BULK', 'TRANSACTION_BULK_DELETE', 'PEOPLE_BULK', 'DUPLICATE_DELETE', 'DUPLICATE_DISMISSED', 'RECURRING_DISMISSED', 'RECURRING_CREATED', 'ACCOUNT_MERGE', 'PEOPLE_MERGE', 'RULE_CLEANUP', 'CATEGORY_MERGE', 'TAG_MERGE', 'PERSON_DELETE', 'TRANSFER_AUTO_LINK', 'RULES_APPLY'].includes(row.action) && !row.undone_at
   }));
 }
 
@@ -40,7 +41,7 @@ export function undoAuditEntry(id) {
   if (entry.action === 'PEOPLE_BULK' && !entry.undone_at) return undoBulkCreateProfiles(id);
   if (entry.action === 'PERSON_DELETE' && !entry.undone_at) return undoDeletePerson(id);
   if (entry.action === 'TRANSFER_AUTO_LINK' && !entry.undone_at) return undoAutoLinkTransfers(id);
-  if (entry.action === 'TRANSACTION_BULK' && !entry.undone_at) {
+  if ((entry.action === 'TRANSACTION_BULK' || entry.action === 'RULES_APPLY') && !entry.undone_at) {
     const { snapshot = [] } = JSON.parse(entry.details || '{}');
     return db.transaction(() => {
       for (const item of snapshot) {
@@ -70,10 +71,19 @@ export function undoAuditEntry(id) {
         }
       }
       for (const s of snapshot) {
-        if (s.linked_transaction_id && idMap.has(s.linked_transaction_id)) {
-          db.prepare('UPDATE transactions SET linked_transaction_id = ? WHERE id = ?')
-            .run(idMap.get(s.linked_transaction_id), idMap.get(s.id));
+        const linkedId = s.linked_transaction_id
+          ? (idMap.get(s.linked_transaction_id)
+            ?? (db.prepare('SELECT id FROM transactions WHERE id = ?').get(s.linked_transaction_id)
+              ? s.linked_transaction_id : null))
+          : null;
+        if (linkedId) {
+          db.prepare('UPDATE transactions SET linked_transaction_id = ? WHERE id = ? AND linked_transaction_id IS NULL')
+            .run(linkedId, idMap.get(s.id));
+          // Simetria: o par sobrevivente também volta a apontar para cá.
+          db.prepare('UPDATE transactions SET linked_transaction_id = ? WHERE id = ? AND linked_transaction_id IS NULL')
+            .run(idMap.get(s.id), linkedId);
         }
+        restoreTransactionRefs(db, s.refs, idMap);
       }
       db.prepare("UPDATE audit_log SET undone_at = datetime('now') WHERE id = ?").run(id);
       return { undone: snapshot.length, batch_id: entry.id };
@@ -86,21 +96,31 @@ export function undoAuditEntry(id) {
   if (!snapshot) throw createHttpError(400, 'Sem snapshot para desfazer.');
 
   const restore = db.transaction(() => {
+    const linkedId = snapshot.linked_transaction_id
+      && db.prepare('SELECT id FROM transactions WHERE id = ?').get(snapshot.linked_transaction_id)
+      ? snapshot.linked_transaction_id : null;
     const result = db.prepare(`
       INSERT INTO transactions (
         account_id, category_id, person_id, date, amount, description,
-        notes, type, external_hash, source
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        notes, type, linked_transaction_id, external_hash, source
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       snapshot.account_id, snapshot.category_id ?? null, snapshot.person_id ?? null,
       snapshot.date, snapshot.amount, snapshot.description, snapshot.notes ?? null,
-      snapshot.type, snapshot.external_hash ?? null, snapshot.source || 'MANUAL'
+      snapshot.type, linkedId, snapshot.external_hash ?? null, snapshot.source || 'MANUAL'
     );
     const newId = Number(result.lastInsertRowid);
+    if (linkedId) {
+      db.prepare('UPDATE transactions SET linked_transaction_id = ? WHERE id = ? AND linked_transaction_id IS NULL')
+        .run(newId, linkedId);
+    }
     for (const tagId of snapshot.tag_ids || []) {
       db.prepare('INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) VALUES (?, ?)')
         .run(newId, tagId);
     }
+    // Repor FKs que o delete anulou (dívidas, acertos, faturas, etc.),
+    // só onde continuam NULL.
+    restoreTransactionRefs(db, snapshot.refs, new Map([[snapshot.id, newId]]));
     db.prepare("UPDATE audit_log SET undone_at = datetime('now') WHERE id = ?").run(id);
     return newId;
   });

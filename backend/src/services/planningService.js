@@ -7,12 +7,17 @@ import * as tagRepo from '../repositories/tagRepository.js';
 import * as transactionRepo from '../repositories/transactionRepository.js';
 import {
   createHttpError,
+  optionalId,
+  optionalString,
   requireEnum,
   requireInteger,
+  requireIntegerInRange,
   requireNonEmptyString,
+  requirePlainObject,
   requirePositiveInteger,
   requireValidDate
 } from '../utils/validation.js';
+import { BASE_CURRENCY, multiCurrencyWarning, normalizeCurrency } from '../utils/currency.js';
 
 // Variables
 const PERIODICITIES = ['WEEKLY', 'MONTHLY', 'QUARTERLY', 'YEARLY'];
@@ -28,6 +33,7 @@ export function addPeriod(dateStr, periodicity, intervalCount = 1) {
   const months = { MONTHLY: 1, QUARTERLY: 3, YEARLY: 12 }[periodicity] * intervalCount;
   const totalMonths = (y * 12 + (m - 1)) + months;
   const ny = Math.floor(totalMonths / 12);
+  if (ny > 9999) return '9999-12-31';
   const nm = (totalMonths % 12) + 1;
   const lastDay = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
   const nd = Math.min(d, lastDay);
@@ -36,8 +42,11 @@ export function addPeriod(dateStr, periodicity, intervalCount = 1) {
 
 export function expandOccurrences(recurring, fromDate, toDate) {
   const occurrences = [];
-  let date = recurring.next_due_date;
+  // Âncora na data inicial: 31 jan -> 28 fev -> 31 mar (sem deriva para 28).
+  const anchor = recurring.next_due_date;
+  const interval = Math.min(Math.max(1, recurring.interval_count || 1), 52);
   let guard = 0;
+  let date = anchor;
   while (date <= toDate && guard < 200) {
     if (date >= fromDate || occurrences.length === 0) {
       occurrences.push({
@@ -48,13 +57,14 @@ export function expandOccurrences(recurring, fromDate, toDate) {
         due_date: date,
         account_id: recurring.account_id,
         account_name: recurring.account_name || null,
+        currency: normalizeCurrency(recurring.account_currency),
         category_name: recurring.category_name || null,
         tag_name: recurring.tag_name || null,
         person_name: recurring.person_name || null
       });
     }
-    date = addPeriod(date, recurring.periodicity, recurring.interval_count || 1);
     guard += 1;
+    date = addPeriod(anchor, recurring.periodicity, interval * guard);
   }
   return occurrences.filter((o) => o.due_date <= toDate);
 }
@@ -69,8 +79,7 @@ function addDays(dateStr, days) {
 }
 
 function parseOptionalId(raw, field) {
-  if (raw === null || raw === undefined || raw === '') return null;
-  return requirePositiveInteger(Number(raw), field);
+  return optionalId(raw, field);
 }
 
 function assertRelations({ account_id, category_id, tag_id, person_id }) {
@@ -89,6 +98,7 @@ function assertRelations({ account_id, category_id, tag_id, person_id }) {
 }
 
 function validateRecurring(payload, existing = {}) {
+  requirePlainObject(payload);
   const data = {
     name: payload.name !== undefined ? requireNonEmptyString(payload.name, 'name') : existing.name,
     amount: payload.amount !== undefined ? requireInteger(Number(payload.amount), 'amount') : existing.amount,
@@ -96,7 +106,7 @@ function validateRecurring(payload, existing = {}) {
       ? requireEnum(payload.periodicity, PERIODICITIES, 'periodicity')
       : (existing.periodicity || 'MONTHLY'),
     interval_count: payload.interval_count !== undefined
-      ? requirePositiveInteger(Number(payload.interval_count), 'interval_count')
+      ? requireIntegerInRange(Number(payload.interval_count), 'interval_count', 1, 52)
       : (existing.interval_count || 1),
     next_due_date: payload.next_due_date !== undefined
       ? requireValidDate(payload.next_due_date, 'next_due_date')
@@ -106,7 +116,7 @@ function validateRecurring(payload, existing = {}) {
     tag_id: payload.tag_id !== undefined ? parseOptionalId(payload.tag_id, 'tag_id') : (existing.tag_id ?? null),
     person_id: payload.person_id !== undefined ? parseOptionalId(payload.person_id, 'person_id') : (existing.person_id ?? null),
     match_keywords: payload.match_keywords !== undefined
-      ? (payload.match_keywords ? String(payload.match_keywords).trim() : null)
+      ? optionalString(payload.match_keywords, 'match_keywords', { maxLength: 500 })
       : (existing.match_keywords ?? null),
     is_active: payload.is_active !== undefined ? (payload.is_active ? 1 : 0) : (existing.is_active ?? 1)
   };
@@ -118,6 +128,7 @@ function validateRecurring(payload, existing = {}) {
 }
 
 function validateBill(payload, existing = {}) {
+  requirePlainObject(payload);
   const data = {
     name: payload.name !== undefined ? requireNonEmptyString(payload.name, 'name') : existing.name,
     amount: payload.amount !== undefined ? requireInteger(Number(payload.amount), 'amount') : existing.amount,
@@ -130,7 +141,7 @@ function validateBill(payload, existing = {}) {
     tag_id: payload.tag_id !== undefined ? parseOptionalId(payload.tag_id, 'tag_id') : (existing.tag_id ?? null),
     person_id: payload.person_id !== undefined ? parseOptionalId(payload.person_id, 'person_id') : (existing.person_id ?? null),
     recurring_id: payload.recurring_id !== undefined ? parseOptionalId(payload.recurring_id, 'recurring_id') : (existing.recurring_id ?? null),
-    notes: payload.notes !== undefined ? (payload.notes ? String(payload.notes).trim() : null) : (existing.notes ?? null)
+    notes: payload.notes !== undefined ? optionalString(payload.notes, 'notes') : (existing.notes ?? null)
   };
   if (!data.name || data.amount === undefined || data.amount === 0 || !data.due_date) {
     throw createHttpError(400, 'Nome, valor (diferente de zero) e prazo são obrigatórios.');
@@ -195,11 +206,13 @@ export function deleteBill(id) {
 export function generateBillFromRecurring(recurringId) {
   const recurring = planningRepo.findRecurringById(recurringId);
   if (!recurring) throw createHttpError(404, 'Pagamento recorrente não encontrado.');
+  if (!recurring.is_active) throw createHttpError(400, 'Este pagamento recorrente está inativo.');
+  // Qualquer estado conta: regenerar após PAID/CANCELLED duplicava a fatura.
   const existing = planningRepo.findAllBills().some(
-    (b) => b.recurring_id === recurringId && b.due_date === recurring.next_due_date && b.status === 'PENDING'
+    (b) => b.recurring_id === recurringId && b.due_date === recurring.next_due_date
   );
   if (existing) {
-    throw createHttpError(409, 'Já existe uma fatura pendente para esta ocorrência.');
+    throw createHttpError(409, 'Já existe uma fatura para esta ocorrência.');
   }
   return createBill({
     name: recurring.name,
@@ -230,6 +243,7 @@ export function forecast(days = 90) {
       amount: b.amount,
       due_date: b.due_date,
       account_name: b.account_name || null,
+      currency: normalizeCurrency(b.account_currency),
       category_name: b.category_name || null,
       tag_name: b.tag_name || null,
       person_name: b.person_name || null,
@@ -249,12 +263,15 @@ export function forecast(days = 90) {
   const events = [...billEvents, ...recurringEvents]
     .sort((a, b) => a.due_date.localeCompare(b.due_date) || a.amount - b.amount);
 
-  let balance = planningRepo.currentTotalBalance();
+  const balancesByCurrency = planningRepo.currentBalancesByCurrency();
+  let balance = balancesByCurrency[BASE_CURRENCY] || 0;
   const startBalance = balance;
   let minBalance = balance;
   let minDate = today;
   for (const event of events) {
-    balance += event.amount;
+    // Saldo projetado é EUR: eventos de contas noutra moeda ficam listados
+    // mas não somam como se fossem EUR.
+    if (normalizeCurrency(event.currency) === BASE_CURRENCY) balance += event.amount;
     event.projected_balance = balance;
     if (balance < minBalance) {
       minBalance = balance;
@@ -282,6 +299,9 @@ export function forecast(days = 90) {
     from: today,
     to: toDate,
     start_balance: startBalance,
+    start_balance_by_currency: balancesByCurrency,
+    currency: BASE_CURRENCY,
+    multi_currency_warning: multiCurrencyWarning(balancesByCurrency),
     end_balance: balance,
     min_balance: minBalance,
     min_balance_date: minDate,
@@ -345,29 +365,48 @@ export function reconcileSuggestions() {
   }).filter((s) => s.matches.length > 0);
 }
 
-export function confirmReconcile({ kind, id, transaction_id }) {
-  const txId = requirePositiveInteger(Number(transaction_id), 'transaction_id');
+export function confirmReconcile(payload = {}) {
+  requirePlainObject(payload);
+  const { kind } = payload;
+  requireEnum(kind, ['bill', 'recurring'], 'kind');
+  const id = requirePositiveInteger(Number(payload.id), 'id');
+  const txId = optionalId(payload.transaction_id, 'transaction_id');
+  if (!txId) throw createHttpError(400, 'Indica o movimento em "transaction_id".');
   const tx = transactionRepo.findById(txId);
   if (!tx) throw createHttpError(404, 'Movimento não encontrado.');
+  // Um movimento só reconcilia uma vez.
+  if (planningRepo.transactionAlreadyReconciled(txId)) {
+    throw createHttpError(409, 'Este movimento já foi usado numa reconciliação.');
+  }
+  const assertAmountMatches = (expectedAmount) => {
+    if (Math.sign(expectedAmount) !== Math.sign(tx.amount)) {
+      throw createHttpError(400, 'O sinal do movimento não corresponde ao valor esperado.');
+    }
+    const tolerance = Math.max(1, Math.round(Math.abs(expectedAmount) * 0.01));
+    if (Math.abs(Math.abs(expectedAmount) - Math.abs(tx.amount)) > tolerance) {
+      throw createHttpError(400, 'O valor do movimento não corresponde ao valor esperado.');
+    }
+  };
 
   if (kind === 'bill') {
     const bill = planningRepo.findBillById(id);
     if (!bill) throw createHttpError(404, 'Fatura não encontrada.');
     if (bill.status !== 'PENDING') throw createHttpError(409, 'A fatura já não está pendente.');
+    assertAmountMatches(bill.amount);
     return { bill: withEffectiveStatus(planningRepo.markBillPaid(id, txId)) };
   }
 
-  if (kind === 'recurring') {
-    const recurring = planningRepo.findRecurringById(id);
-    if (!recurring) throw createHttpError(404, 'Pagamento recorrente não encontrado.');
-    let next = recurring.next_due_date;
-    let guard = 0;
-    while (next <= tx.date && guard < 200) {
-      next = addPeriod(next, recurring.periodicity, recurring.interval_count || 1);
-      guard += 1;
-    }
-    return { recurring: planningRepo.advanceRecurring(id, next, txId) };
+  const recurring = planningRepo.findRecurringById(id);
+  if (!recurring) throw createHttpError(404, 'Pagamento recorrente não encontrado.');
+  if (!recurring.is_active) throw createHttpError(400, 'Este pagamento recorrente está inativo.');
+  assertAmountMatches(recurring.amount);
+  const anchor = recurring.next_due_date;
+  const interval = Math.min(Math.max(1, recurring.interval_count || 1), 52);
+  let next = anchor;
+  let guard = 0;
+  while (next <= tx.date && guard < 200) {
+    guard += 1;
+    next = addPeriod(anchor, recurring.periodicity, interval * guard);
   }
-
-  throw createHttpError(400, 'Tipo de reconciliação inválido (bill|recurring).');
+  return { recurring: planningRepo.advanceRecurring(id, next, txId) };
 }

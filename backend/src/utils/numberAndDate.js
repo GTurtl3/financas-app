@@ -62,6 +62,14 @@ export function parseAmountToCents(rawValue) {
   return Math.round(parsed * 100);
 }
 
+function realDateOrNull(year, month, day) {
+  const y = Number(year); const m = Number(month); const d = Number(day);
+  if (!Number.isInteger(y) || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return null;
+  return `${y}-${pad2(m)}-${pad2(d)}`;
+}
+
 export function parseFlexibleDate(rawValue) {
   if (rawValue === null || rawValue === undefined || rawValue === '') {
     return null;
@@ -70,7 +78,7 @@ export function parseFlexibleDate(rawValue) {
   if (typeof rawValue === 'number') {
     const parsed = XLSX.SSF.parse_date_code(rawValue);
     if (!parsed) return null;
-    return `${parsed.y}-${pad2(parsed.m)}-${pad2(parsed.d)}`;
+    return realDateOrNull(parsed.y, parsed.m, parsed.d);
   }
 
   if (rawValue instanceof Date && !Number.isNaN(rawValue.getTime())) {
@@ -80,12 +88,12 @@ export function parseFlexibleDate(rawValue) {
   const text = normalizeText(rawValue);
   const dmyMatch = text.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
   if (dmyMatch) {
-    return `${dmyMatch[3]}-${dmyMatch[2]}-${dmyMatch[1]}`;
+    return realDateOrNull(dmyMatch[3], dmyMatch[2], dmyMatch[1]);
   }
 
   const ymdMatch = text.match(/^(\d{4})[-/](\d{2})[-/](\d{2})/);
   if (ymdMatch) {
-    return `${ymdMatch[1]}-${ymdMatch[2]}-${ymdMatch[3]}`;
+    return realDateOrNull(ymdMatch[1], ymdMatch[2], ymdMatch[3]);
   }
 
   return null;

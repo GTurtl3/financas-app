@@ -4,7 +4,10 @@ import {
   createHttpError,
   isSqliteUniqueError,
   requireEnum,
-  requireNonEmptyString
+  requireHexColor,
+  requireIconName,
+  requireNonEmptyString,
+  requirePlainObject
 } from '../utils/validation.js';
 
 // Variables
@@ -12,20 +15,22 @@ const CATEGORY_TYPES = ['EXPENSE', 'INCOME', 'BOTH'];
 
 // Validation
 function validateCreatePayload(payload) {
+  requirePlainObject(payload);
   return {
     name: requireNonEmptyString(payload.name, 'name'),
     type: requireEnum(payload.type, CATEGORY_TYPES, 'type'),
-    color: payload.color ? requireNonEmptyString(payload.color, 'color') : '#64748B',
-    icon: payload.icon ? requireNonEmptyString(payload.icon, 'icon') : 'tag'
+    color: payload.color ? requireHexColor(payload.color) : '#64748B',
+    icon: payload.icon ? requireIconName(payload.icon) : 'tag'
   };
 }
 
 function validateUpdatePayload(existing, payload) {
+  requirePlainObject(payload);
   return {
     name: payload.name !== undefined ? requireNonEmptyString(payload.name, 'name') : existing.name,
     type: payload.type !== undefined ? requireEnum(payload.type, CATEGORY_TYPES, 'type') : existing.type,
-    color: payload.color !== undefined ? requireNonEmptyString(payload.color, 'color') : existing.color,
-    icon: payload.icon !== undefined ? requireNonEmptyString(payload.icon, 'icon') : existing.icon
+    color: payload.color !== undefined ? requireHexColor(payload.color) : existing.color,
+    icon: payload.icon !== undefined ? requireIconName(payload.icon) : existing.icon
   };
 }
 

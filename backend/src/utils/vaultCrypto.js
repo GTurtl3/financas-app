@@ -138,8 +138,15 @@ export function generateRecoveryKeyBytes() {
   return crypto.randomBytes(KEY_LENGTH);
 }
 
+function recoveryChecksum(bytes) {
+  return crypto.createHash('sha256').update(bytes).digest().subarray(0, 2);
+}
+
 export function formatRecoveryKey(bytes) {
   assertKey(bytes);
+  // 2 bytes de checksum no fim: erro de transcrição deteta-se já na
+  // reintrodução, sem esperar pela falha de desencriptação.
+  bytes = Buffer.concat([bytes, recoveryChecksum(bytes)]);
   let bits = 0;
   let value = 0;
   let encoded = '';
@@ -174,8 +181,13 @@ export function decodeRecoveryKey(text) {
     }
   }
   const decoded = Buffer.from(bytes);
-  if (decoded.length !== KEY_LENGTH) throw new Error(INVALID_MESSAGE);
-  return decoded;
+  if (decoded.length === KEY_LENGTH) return decoded; // formato legado, sem checksum
+  if (decoded.length !== KEY_LENGTH + 2) throw new Error(INVALID_MESSAGE);
+  const key = decoded.subarray(0, KEY_LENGTH);
+  if (!crypto.timingSafeEqual(decoded.subarray(KEY_LENGTH), recoveryChecksum(key))) {
+    throw new Error(INVALID_MESSAGE);
+  }
+  return Buffer.from(key);
 }
 
 // --- Public API ---

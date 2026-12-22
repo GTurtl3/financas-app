@@ -18,7 +18,20 @@ export function ensurePrivateDirectory(dirPath) {
 
 export function sensitivePaths(databasePath) {
   const dir = path.dirname(databasePath);
+  const base = path.basename(databasePath);
+  let dynamic = [];
+  try {
+    dynamic = fs.readdirSync(dir)
+      .filter((name) => name.startsWith('backup.key.previous-')
+        || name === `${base}.pre-restore-rollback`
+        || name.startsWith(`${base}.restore-tmp-`)
+        || name.startsWith(`${base}.vault.tmp-`)
+        || name.startsWith(`${base}.vault.corrupt-`)
+        || name === 'database-deletions.log')
+      .map((name) => ({ name: `dynamic:${name}`, path: path.join(dir, name), expected: FILE_MODE }));
+  } catch { /* pasta ainda não existe */ }
   return [
+    ...dynamic,
     { name: 'data_dir', path: dir, expected: DIR_MODE },
     { name: 'database', path: databasePath, expected: FILE_MODE },
     { name: 'database_wal', path: `${databasePath}-wal`, expected: FILE_MODE },

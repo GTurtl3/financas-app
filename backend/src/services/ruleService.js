@@ -9,9 +9,11 @@ import * as tagRepo from '../repositories/tagRepository.js';
 import * as tagService from './tagService.js';
 import {
   createHttpError,
+  optionalId,
   requireEnum,
-  requireInteger,
-  requireNonEmptyString
+  requireIntegerInRange,
+  requireNonEmptyString,
+  requirePlainObject
 } from '../utils/validation.js';
 
 // Variables
@@ -76,9 +78,10 @@ export function createRuleMatcher(activeRules = ruleRepo.findActive()) {
 
 // Validation
 function validateCreatePayload(payload) {
-  const categoryId = payload.category_id ? Number(payload.category_id) : null;
-  const personId = payload.person_id ? Number(payload.person_id) : null;
-  const accountId = payload.account_id ? Number(payload.account_id) : null;
+  requirePlainObject(payload);
+  const categoryId = optionalId(payload.category_id, 'category_id');
+  const personId = optionalId(payload.person_id, 'person_id');
+  const accountId = optionalId(payload.account_id, 'account_id');
   const tagIds = payload.tag_ids !== undefined ? tagService.assertTagIdsExist(payload.tag_ids) : [];
   assertRelationsExist(categoryId, personId, accountId);
 
@@ -89,21 +92,22 @@ function validateCreatePayload(payload) {
     person_id: personId,
     auto_type: payload.auto_type ? requireEnum(payload.auto_type, AUTO_TYPES, 'auto_type') : null,
     account_id: accountId,
-    priority: payload.priority !== undefined ? requireInteger(payload.priority, 'priority') : 10,
+    priority: payload.priority !== undefined ? requireIntegerInRange(payload.priority, 'priority', -1000, 1000) : 10,
     is_active: payload.is_active !== undefined ? (payload.is_active ? 1 : 0) : 1,
     tag_ids: tagIds
   };
 }
 
 function validateUpdatePayload(existing, payload) {
+  requirePlainObject(payload);
   const categoryId = payload.category_id !== undefined
-    ? (payload.category_id ? Number(payload.category_id) : null)
+    ? optionalId(payload.category_id, 'category_id')
     : existing.category_id;
   const personId = payload.person_id !== undefined
-    ? (payload.person_id ? Number(payload.person_id) : null)
+    ? optionalId(payload.person_id, 'person_id')
     : existing.person_id;
   const accountId = payload.account_id !== undefined
-    ? (payload.account_id ? Number(payload.account_id) : null)
+    ? optionalId(payload.account_id, 'account_id')
     : existing.account_id;
   const tagIds = payload.tag_ids !== undefined
     ? tagService.assertTagIdsExist(payload.tag_ids)
@@ -122,7 +126,7 @@ function validateUpdatePayload(existing, payload) {
       ? (payload.auto_type ? requireEnum(payload.auto_type, AUTO_TYPES, 'auto_type') : null)
       : existing.auto_type,
     account_id: accountId,
-    priority: payload.priority !== undefined ? requireInteger(payload.priority, 'priority') : existing.priority,
+    priority: payload.priority !== undefined ? requireIntegerInRange(payload.priority, 'priority', -1000, 1000) : existing.priority,
     is_active: payload.is_active !== undefined ? (payload.is_active ? 1 : 0) : existing.is_active,
     tag_ids: tagIds
   };
@@ -168,37 +172,48 @@ export function applyRulesToUncategorized() {
   return db.transaction(() => {
     let updatedCount = 0;
     let tagsAdded = 0;
+    const snapshot = [];
 
     for (const tx of transactions) {
       const match = matchRule(tx.description, tx.account_id);
 
-      // Modo não-destrutivo: preenche apenas campos vazios e acumula tags novas
+      // Só preencher vazios: categoria/pessoa em falta e tags novas.
+      // O tipo nunca está vazio — sobrescrevê-lo apagava escolhas manuais
+      // (auto_type continua a aplicar-se a movimentos novos/importados).
       const nextCategoryId = tx.category_id ?? match.category_id;
       const nextPersonId = tx.person_id ?? match.person_id;
-      const canOverrideType = tx.type === 'EXPENSE' || tx.type === 'INCOME';
-      const nextType = canOverrideType && match.auto_type ? match.auto_type : tx.type;
 
       const fieldsChanged =
         nextCategoryId !== tx.category_id ||
-        nextPersonId !== tx.person_id ||
-        nextType !== tx.type;
+        nextPersonId !== tx.person_id;
+      const existingTagIds = db.prepare(
+        'SELECT tag_id FROM transaction_tags WHERE transaction_id = ?').all(tx.id).map((r) => r.tag_id);
+      const newTagIds = match.tag_ids.filter((id) => !existingTagIds.includes(id));
+
+      if (!fieldsChanged && !newTagIds.length) continue;
+      snapshot.push({
+        transaction_id: tx.id, category_id: tx.category_id,
+        person_id: tx.person_id, type: tx.type, tag_ids: existingTagIds
+      });
 
       if (fieldsChanged) {
         transactionRepo.updateRuleTargets(tx.id, {
           category_id: nextCategoryId,
           person_id: nextPersonId,
-          type: nextType
+          type: tx.type
         });
       }
-
-      const newlyAddedTags = tagRepo.addTagsToTransaction(tx.id, match.tag_ids);
-      tagsAdded += newlyAddedTags;
-
-      if (fieldsChanged || newlyAddedTags > 0) {
-        updatedCount += 1;
-      }
+      tagsAdded += tagRepo.addTagsToTransaction(tx.id, newTagIds);
+      updatedCount += 1;
     }
 
-    return { checked: transactions.length, updated: updatedCount, tagsAdded };
+    let batchId = null;
+    if (snapshot.length) {
+      const audit = db.prepare(
+        "INSERT INTO audit_log (action, entity, details) VALUES ('RULES_APPLY', 'transaction', ?)"
+      ).run(JSON.stringify({ snapshot }));
+      batchId = Number(audit.lastInsertRowid);
+    }
+    return { checked: transactions.length, updated: updatedCount, tagsAdded, batch_id: batchId };
   })();
 }

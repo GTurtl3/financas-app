@@ -5,7 +5,8 @@ import {
   isSqliteUniqueError,
   requireEnum,
   requireInteger,
-  requireNonEmptyString
+  requireNonEmptyString,
+  requirePlainObject
 } from '../utils/validation.js';
 
 // Variables
@@ -14,11 +15,13 @@ const PARSER_TYPES = ['SANTANDER', 'REVOLUT', 'MANUAL', 'GENERIC'];
 
 // Validation
 function validateCurrency(value) {
-  const currency = String(value || '').trim().toUpperCase();
+  if (typeof value !== 'string') throw createHttpError(400, 'Moeda inválida (usa código ISO, ex.: EUR).');
+  const currency = value.trim().toUpperCase();
   if (!/^[A-Z]{3}$/.test(currency)) throw createHttpError(400, 'Moeda inválida (usa código ISO, ex.: EUR).');
   return currency;
 }
 function validateCreatePayload(payload) {
+  requirePlainObject(payload);
   return {
     name: requireNonEmptyString(payload.name, 'name'),
     type: requireEnum(payload.type, ACCOUNT_TYPES, 'type'),
@@ -31,6 +34,7 @@ function validateCreatePayload(payload) {
 }
 
 function validateUpdatePayload(existing, payload) {
+  requirePlainObject(payload);
   return {
     name: payload.name !== undefined ? requireNonEmptyString(payload.name, 'name') : existing.name,
     type: payload.type !== undefined ? requireEnum(payload.type, ACCOUNT_TYPES, 'type') : existing.type,
