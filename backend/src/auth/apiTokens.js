@@ -117,7 +117,7 @@ export function createApiTokens({ databasePath, now = () => Date.now() } = {}) {
     res.on('finish', () => {
       if (!usagePath) return;
       try {
-        fs.appendFileSync(usagePath, `${JSON.stringify({ ts: new Date(now()).toISOString(), token_id: req.apiAccess.id, label: req.apiAccess.label, scope: req.apiAccess.scope, method: req.method, path: req.path, status: res.statusCode })}\n`, { mode: 0o600 });
+        fs.appendFileSync(usagePath, `${JSON.stringify({ ts: new Date(now()).toISOString(), token_id: req.apiAccess.id, label: String(req.apiAccess.label).replace(/[^\w .@-]/g, ''), scope: req.apiAccess.scope, method: req.method, path: String(req.path).replace(/[^\w/.-]/g, ''), status: res.statusCode })}\n`, { mode: 0o600 });
         restrict(usagePath, 0o600);
       } catch { /* log best-effort */ }
     });

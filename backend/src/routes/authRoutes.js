@@ -126,11 +126,11 @@ export function createAuthRouter(auth) {
 
   // Acessos API por âmbito: só sessão reautenticada gere; o token em
   // claro só aparece na resposta de criação.
-  router.get('/api-tokens', recentAuth, (req, res) => res.json({ tokens: auth.apiTokens?.list() || [] }));
-  router.post('/api-tokens', recentAuth, (req, res, next) => {
+  router.get('/api-tokens', pinLimiter, recentAuth, (req, res) => res.json({ tokens: auth.apiTokens?.list() || [] }));
+  router.post('/api-tokens', pinLimiter, recentAuth, (req, res, next) => {
     try { return res.status(201).json(auth.apiTokens.create(req.body || {})); } catch (e) { return next(e); }
   });
-  router.delete('/api-tokens/:id', recentAuth, (req, res) => {
+  router.delete('/api-tokens/:id', pinLimiter, recentAuth, (req, res) => {
     if (!auth.apiTokens?.revoke(req.params.id)) return res.status(404).json({ error: 'Acesso API não encontrado.' });
     return res.json({ revoked: true });
   });
