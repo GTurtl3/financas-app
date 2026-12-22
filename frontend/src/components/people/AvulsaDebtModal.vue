@@ -1,6 +1,7 @@
 <script setup>
 // Imports
 import { useI18n } from '../../i18n/index.js';
+import { localTodayISO } from '../../utils/localDate.js';
 const { t } = useI18n();
 import { useModalFocus } from '../../composables/useModalFocus.js';
 import { reactive, ref, watch } from 'vue';
@@ -22,7 +23,7 @@ const form = reactive({
   direction: 'OWED_TO_ME',
   amountEuros: '',
   description: '',
-  date: new Date().toISOString().slice(0, 10)
+  date: localTodayISO()
 });
 
 // Helper Methods
@@ -31,7 +32,7 @@ function resetForm() {
   form.direction = 'OWED_TO_ME';
   form.amountEuros = '';
   form.description = '';
-  form.date = new Date().toISOString().slice(0, 10);
+  form.date = localTodayISO();
 }
 
 // Main Logic

@@ -4,6 +4,15 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Actionable lists everywhere: insights, forecast alerts/events, budgets and
+  goal contributions now link to or act on the underlying records; goals,
+  loans and net-worth items can be edited, not just created/deleted.
+- Auto-organize and auto-link transfers ask for confirmation first; totals
+  state their scope/period, buttons carry contextual aria-labels, and
+  Portuguese text no longer leaks into English mode.
+- "Today" uses the local timezone (never UTC); only the active language
+  dictionary is downloaded (lazy PT/EN chunks).
+
 - Backup moved out of Organize into More → System ("Backup and security");
   the old Organize backup route (`/organizar?tab=BACKUP`, plus `/backup`)
   redirects there. Organize now only has Import, Cleanup, and

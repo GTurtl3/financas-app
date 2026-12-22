@@ -1,5 +1,6 @@
 // Imports
 import { apiClient, fetchWithReauth, newIdempotencyKey } from './apiClient.js';
+import { localTodayISO } from '../utils/localDate.js';
 import { t } from '../i18n/index.js';
 import { apiUrl } from './runtimeConfig.js';
 
@@ -27,7 +28,7 @@ export const vaultService = {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `financas-export-${new Date().toISOString().slice(0, 10)}.sqlite`;
+    link.download = `financas-export-${localTodayISO()}.sqlite`;
     document.body.appendChild(link);
     link.click();
     link.remove();

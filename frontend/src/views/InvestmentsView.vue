@@ -1,5 +1,6 @@
 <script setup>
 import { useI18n } from '../i18n/index.js';
+import { localTodayISO } from '../utils/localDate.js';
 const { t } = useI18n();
 import { onMounted, reactive, ref } from 'vue';
 import { investmentService } from '../services/investmentService.js';
@@ -32,7 +33,7 @@ async function addDividend(position) {
   const cents = parseEurosToCents(dividend[position.id]);
   if (!cents || cents <= 0) { errorMessage.value = t('Dividendo inválido.'); return; }
   try {
-    await investmentService.addDividend(position.id, { amount_cents: cents, date: new Date().toISOString().slice(0, 10) });
+    await investmentService.addDividend(position.id, { amount_cents: cents, date: localTodayISO() });
     dividend[position.id] = ''; await load();
   } catch (error) { errorMessage.value = error.message; }
 }
@@ -55,6 +56,7 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
   <div class="space-y-6">
     <PageHeader :title="t('Investimentos')" :description="t('Posições e dividendos locais. Preços manuais/importados — sem chamadas externas.')" />
     <ErrorSummary :message="errorMessage" />
+    <p class="text-sm text-muted">{{ t('Totais de hoje, todas as posições; dividendos acumulados desde sempre.') }}</p>
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3" :aria-label="t('Totais de investimentos')">
       <div class="rounded-xl border border-line bg-surface p-4"><p class="text-xs text-muted">{{ t('Valor atual') }}</p><p class="text-lg font-bold tabular-nums text-ink">{{ formatCents(data.totals.value_cents || 0) }}</p></div>
       <div class="rounded-xl border border-line bg-surface p-4"><p class="text-xs text-muted">{{ t('Custo') }}</p><p class="text-lg font-bold tabular-nums text-ink">{{ formatCents(data.totals.cost_basis_cents || 0) }}</p></div>
@@ -85,13 +87,13 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
           <p class="text-sm text-ink">{{ t('Valor') }} {{ formatCents(position.value_cents) }} · {{ formatSignedCents(position.gain_cents) }} ({{ position.gain_percent }}{{ t('%) · dividendos') }} {{ formatCents(position.dividends_cents) }} {{ t('· retorno total') }} {{ position.total_return_percent }}%</p>
         </div>
         <div class="flex gap-2">
-          <button type="button" class="min-h-10 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" @click="updatePrice(position)">{{ t('Atualizar preço') }}</button>
-          <button type="button" class="min-h-10 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" @click="remove(position)">{{ t('Eliminar') }}</button>
+          <button type="button" class="min-h-10 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="t('Atualizar preço de {0}', [position.symbol])" @click="updatePrice(position)">{{ t('Atualizar preço') }}</button>
+          <button type="button" class="min-h-10 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="t('Eliminar posição {0}', [position.symbol])" @click="remove(position)">{{ t('Eliminar') }}</button>
         </div>
       </div>
       <form class="flex flex-wrap gap-3 items-end" @submit.prevent="addDividend(position)">
-        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Dividendo recebido (€)') }} <input v-model="dividend[position.id]" type="text" inputmode="decimal" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
-        <button type="submit" class="min-h-10 rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink">{{ t('Registar dividendo') }}</button>
+        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Dividendo recebido (€)') }} <input v-model="dividend[position.id]" type="text" inputmode="decimal" :aria-label="t('Dividendo recebido de {0} (€)', [position.symbol])" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
+        <button type="submit" class="min-h-10 rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink" :aria-label="t('Registar dividendo de {0}', [position.symbol])">{{ t('Registar dividendo') }}</button>
       </form>
     </section>
     <p v-if="data.positions.length === 0" class="text-sm text-muted">{{ t('Sem posições ainda.') }}</p>

@@ -1,6 +1,7 @@
 <script setup>
 // Imports
 import { useI18n } from '../../i18n/index.js';
+import { localTodayISO } from '../../utils/localDate.js';
 const { t } = useI18n();
 import { useModalFocus } from '../../composables/useModalFocus.js';
 import { computed, reactive, ref, watch } from 'vue';
@@ -32,7 +33,7 @@ const form = reactive({
   debt_id: '',
   transaction_id: '',
   amountEuros: '',
-  date: new Date().toISOString().slice(0, 10),
+  date: localTodayISO(),
   reflect_in_cash_account: true,
   notes: ''
 });
@@ -65,7 +66,7 @@ function initForm() {
     form.payment_method = 'CASH';
     form.transaction_id = '';
     form.direction = (props.person?.net_balance ?? 0) >= 0 ? 'PAID_ME' : 'I_PAID';
-    form.date = new Date().toISOString().slice(0, 10);
+    form.date = localTodayISO();
     form.reflect_in_cash_account = true;
 
     const targetDebt = props.openDebts.find((d) => d.id === props.preselectedDebtId);
