@@ -4,6 +4,16 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Listas acionáveis em todo o lado: insights, alertas/eventos da previsão,
+  orçamentos e contribuições de objetivos ligam ou agem sobre os registos;
+  objetivos, créditos e bens do património podem ser editados, não só
+  criados/eliminados.
+- Auto-organizar e auto-ligar transferências pedem confirmação primeiro; os
+  totais indicam âmbito/período, os botões têm aria-labels contextuais e já
+  não aparece português em modo inglês.
+- "Hoje" usa o fuso horário local (nunca UTC); só o dicionário do idioma
+  ativo é descarregado (chunks PT/EN preguiçosos).
+
 - Backup saiu de Organizar para Mais → Sistema ("Backup e segurança");
   a rota antiga do backup em Organizar (`/organizar?tab=BACKUP`, e
   `/backup`) redireciona para lá. Organizar fica só com Importar,

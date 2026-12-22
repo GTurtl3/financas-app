@@ -1,10 +1,13 @@
 // i18n leve próprio (sem dependências): a chave é o texto-fonte PT-PT.
 // pt.js é o mapa identidade; en.js traduz as mesmas chaves (teste de
-// paridade em backend/tests/i18n-parity.test.js). Dados do utilizador
+// paridade em backend/tests/i18nParity.test.js). Dados do utilizador
 // (categorias, perfis, descrições) nunca passam por t().
+//
+// Lazy: só o dicionário do idioma ativo é carregado (import dinâmico →
+// chunk separado por idioma). O outro só entra se o utilizador trocar.
+// Até o dicionário chegar, t() devolve a própria chave (texto PT-PT),
+// por isso nunca aparece uma chave crua ilegível.
 import { computed, ref } from 'vue';
-import pt from './pt.js';
-import en from './en.js';
 
 export const LOCALES = [
   { id: 'pt', label: 'Português (PT-PT)', intl: 'pt-PT' },
@@ -12,7 +15,11 @@ export const LOCALES = [
 ];
 
 const STORAGE_KEY = 'financas-locale';
-const dictionaries = { pt, en };
+const loaders = {
+  pt: () => import('./pt.js'),
+  en: () => import('./en.js')
+};
+const cache = new Map();
 
 function detectLocale() {
   try {
@@ -25,25 +32,48 @@ function detectLocale() {
 }
 
 export const locale = ref(detectLocale());
+const activeDictionary = ref(null);
 
 export const intlLocale = computed(
   () => LOCALES.find((l) => l.id === locale.value)?.intl || 'pt-PT'
 );
 
-export function setLocale(id) {
-  if (id !== 'pt' && id !== 'en') return;
-  locale.value = id;
-  try { localStorage.setItem(STORAGE_KEY, id); } catch { /* ignore */ }
-  if (typeof document !== 'undefined') {
-    document.documentElement.lang = intlLocale.value;
-    document.title = t('Finanças Pessoais');
+async function loadDictionary(id) {
+  if (!cache.has(id)) {
+    const mod = await loaders[id]();
+    cache.set(id, mod.default);
   }
+  return cache.get(id);
+}
+
+// Carrega o dicionário inicial; main.js espera por isto antes de montar
+// a app para não haver flash de PT em modo EN.
+export async function initI18n() {
+  activeDictionary.value = await loadDictionary(locale.value);
+  applyDocumentLocale();
+}
+
+function applyDocumentLocale() {
+  if (typeof document === 'undefined') return;
+  document.documentElement.lang = intlLocale.value;
+  document.title = t('Finanças Pessoais');
+}
+
+export async function setLocale(id) {
+  if (id !== 'pt' && id !== 'en') return;
+  const dictionary = await loadDictionary(id);
+  // Troca idioma e dicionário juntos: a UI nunca fica a meio (EN com
+  // dicionário PT ou vice-versa).
+  locale.value = id;
+  activeDictionary.value = dictionary;
+  try { localStorage.setItem(STORAGE_KEY, id); } catch { /* ignore */ }
+  applyDocumentLocale();
 }
 
 // t('Movimentos') / t('{0} movimentos em quarentena', [n])
 export function t(key, params) {
-  const dict = dictionaries[locale.value] || pt;
-  let text = dict[key] ?? pt[key] ?? key;
+  const dict = activeDictionary.value;
+  let text = (dict && dict[key]) ?? key;
   if (params) {
     params.forEach((value, i) => {
       text = text.replaceAll(`{${i}}`, String(value));

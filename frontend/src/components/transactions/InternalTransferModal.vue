@@ -1,6 +1,7 @@
 <script setup>
 // Imports
 import { useI18n } from '../../i18n/index.js';
+import { localTodayISO } from '../../utils/localDate.js';
 const { t } = useI18n();
 import { useModalFocus } from '../../composables/useModalFocus.js';
 import { reactive, ref, watch } from 'vue';
@@ -22,7 +23,7 @@ const form = reactive({
   from_account_id: '',
   to_account_id: '',
   amountEuros: '',
-  date: new Date().toISOString().slice(0, 10),
+  date: localTodayISO(),
   description: t('Transferência Interna')
 });
 
@@ -32,7 +33,7 @@ function initForm() {
   form.from_account_id = props.accounts[0]?.id || '';
   form.to_account_id = props.accounts[1]?.id || props.accounts[0]?.id || '';
   form.amountEuros = '';
-  form.date = new Date().toISOString().slice(0, 10);
+  form.date = localTodayISO();
   form.description = t('Transferência Interna');
 }
 

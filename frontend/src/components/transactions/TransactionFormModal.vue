@@ -1,6 +1,7 @@
 <script setup>
 // Imports
 import { useI18n } from '../../i18n/index.js';
+import { localTodayISO } from '../../utils/localDate.js';
 const { t } = useI18n();
 import { useModalFocus } from '../../composables/useModalFocus.js';
 import { reactive, ref, watch } from 'vue';
@@ -63,7 +64,7 @@ function resetForm() {
     form.category_id = '';
     form.person_id = '';
     form.tag_ids = [];
-    form.date = new Date().toISOString().slice(0, 10);
+    form.date = localTodayISO();
     form.amountEuros = '';
     form.direction = 'OUT';
     form.description = '';

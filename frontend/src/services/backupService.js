@@ -1,4 +1,5 @@
 import { t } from '../i18n/index.js';
+import { localTodayISO } from '../utils/localDate.js';
 import { apiClient, fetchWithReauth } from './apiClient.js';
 import { apiUrl } from './runtimeConfig.js';
 
@@ -35,7 +36,7 @@ export const backupService = {
 
     const blob = await response.blob();
     const headerName = extractFilenameFromHeader(response.headers.get('Content-Disposition'));
-    const fallbackName = t("financas-backup-{0}.sqlite", [new Date().toISOString().slice(0, 10)]);
+    const fallbackName = t("financas-backup-{0}.sqlite", [localTodayISO()]);
     triggerBrowserDownload(blob, headerName || fallbackName);
 
     return headerName || fallbackName;

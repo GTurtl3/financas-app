@@ -1,4 +1,5 @@
 import { intlLocale } from '../i18n/index.js';
+import { localYearMonth } from './localDate.js';
 
 // Variables
 const TYPE_LABELS = {
@@ -51,7 +52,7 @@ export function formatDatePt(isoDate) {
 export const formatDate = formatDatePt;
 
 export function getCurrentYearMonth() {
-  return new Date().toISOString().slice(0, 7);
+  return localYearMonth();
 }
 
 export function getTransactionTypeMeta(type) {

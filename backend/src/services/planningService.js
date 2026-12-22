@@ -266,6 +266,9 @@ export function forecast(days = 90) {
     .filter((e) => e.overdue || e.due_date <= addDays(today, 7))
     .map((e) => ({
       type: e.overdue ? 'OVERDUE' : 'DUE_SOON',
+      kind: e.kind,
+      bill_id: e.bill_id ?? null,
+      recurring_id: e.recurring_id ?? null,
       name: e.name,
       amount: e.amount,
       due_date: e.due_date

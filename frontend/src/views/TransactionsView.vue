@@ -53,15 +53,16 @@ const { sortKey: sortBy, sortDir, toggleSort, setSort } = useSortable({
   onChange: () => { pagination.offset = 0; loadTransactions(true); }
 });
 
+// Filtros iniciais vindos de links (insights/orçamentos): ?search=&categoryId=&tagId=&startDate=&endDate=
 const filters = reactive({
-  search: '',
+  search: typeof route.query.search === 'string' ? route.query.search : '',
   accountId: '',
-  categoryId: '',
+  categoryId: typeof route.query.categoryId === 'string' ? route.query.categoryId : '',
   type: '',
   personId: '',
-  tagId: '',
-  startDate: '',
-  endDate: '',
+  tagId: typeof route.query.tagId === 'string' ? route.query.tagId : '',
+  startDate: typeof route.query.startDate === 'string' ? route.query.startDate : '',
+  endDate: typeof route.query.endDate === 'string' ? route.query.endDate : '',
   uncategorized: route.query.uncategorized === 'true',
   year: ''
 });
@@ -361,6 +362,7 @@ async function handleBulkDelete() {
 }
 
 async function handleAutoLinkTransfers() {
+  if (!window.confirm(t('Procurar e ligar automaticamente pares de transferências internas (mesmo valor, sinais opostos, contas diferentes)? Os movimentos ligados deixam de contar como receita/despesa.'))) return;
   autoLinking.value = true;
   errorMessage.value = '';
   try {
@@ -379,17 +381,17 @@ async function handleAutoLinkTransfers() {
 }
 
 async function handleAutoOrganizeAll() {
+  if (!window.confirm(t('Auto-organizar tudo agora? Aplica as tuas regras explícitas e entidades conhecidas a movimentos sem categoria, cria/associa perfis e liga transferências internas. Heurísticas incertas continuam a aparecer como sugestões para confirmares.'))) return;
   autoOrganizing.value = true;
   errorMessage.value = '';
   try {
     const res = await automationService.autoOrganize();
     await Promise.all([loadReferenceData(), loadTransactions()]);
     const totalCat = res.rulesApplied + res.autoCategorized;
-    showTemporaryFeedback(
-      `Auto-organização concluída: ${totalCat} movimento(s) categorizados (${res.rulesApplied} por regras, ${res.autoCategorized} 
-      entidades conhecidas), ${res.profilesCreated} perfil(is) criados, ${res.transactionsLinkedToProfiles} 
-      movimento(s) associados a perfis e ${res.transfersLinked} transferência(s) ligadas.`
-    );
+    showTemporaryFeedback(t(
+      'Auto-organização concluída: {0} movimento(s) categorizados ({1} por regras, {2} entidades conhecidas), {3} perfil(is) criados, {4} movimento(s) associados a perfis e {5} transferência(s) ligadas.',
+      [totalCat, res.rulesApplied, res.autoCategorized, res.profilesCreated, res.transactionsLinkedToProfiles, res.transfersLinked]
+    ));
   } catch (error) {
     errorMessage.value = error.message;
   } finally {

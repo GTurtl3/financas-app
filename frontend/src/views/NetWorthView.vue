@@ -3,7 +3,8 @@ import { useI18n } from '../i18n/index.js';
 const { t } = useI18n();
 import { computed, onMounted, reactive, ref } from 'vue';
 import { netWorthService } from '../services/netWorthService.js';
-import { formatCents, parseEurosToCents } from '../utils/formatters.js';
+import { formatCents, formatDatePt, parseEurosToCents, centsToEuroInput } from '../utils/formatters.js';
+import { localTodayISO } from '../utils/localDate.js';
 
 const summary = ref(null);
 const snapshots = ref([]);
@@ -39,19 +40,33 @@ async function load() {
   } catch (error) { errorMessage.value = error.message; }
 }
 
+const editingItemId = ref(null);
+function resetForm() {
+  editingItemId.value = null;
+  Object.assign(form, { name: '', kind: 'ASSET', category: 'OTHER', valueEuros: '0.00' });
+}
+function startEditItem(item) {
+  editingItemId.value = item.id;
+  Object.assign(form, {
+    name: item.name, kind: item.kind, category: item.category || 'OTHER',
+    valueEuros: centsToEuroInput(item.value_cents)
+  });
+}
 async function addItem() {
   const cents = parseEurosToCents(form.valueEuros);
   if (cents === null || cents < 0) { errorMessage.value = t('Valor inválido.'); return; }
+  const payload = { name: form.name.trim(), kind: form.kind, category: form.category, value_cents: cents };
   try {
-    await netWorthService.createItem({ name: form.name.trim(), kind: form.kind, category: form.category, value_cents: cents });
-    form.name = ''; form.valueEuros = '0.00';
+    if (editingItemId.value) await netWorthService.updateItem(editingItemId.value, payload);
+    else await netWorthService.createItem(payload);
+    resetForm();
     await load();
   } catch (error) { errorMessage.value = error.message; }
 }
 
-async function removeItem(id) {
-  if (!window.confirm(t('Eliminar este item de património?'))) return;
-  try { await netWorthService.deleteItem(id); await load(); } catch (error) { errorMessage.value = error.message; }
+async function removeItem(item) {
+  if (!window.confirm(t('Eliminar "{0}" do património?', [item.name]))) return;
+  try { await netWorthService.deleteItem(item.id); await load(); } catch (error) { errorMessage.value = error.message; }
 }
 
 async function snapshot() {
@@ -70,6 +85,7 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
     <PageHeader :title="t('Património líquido')" :description="t('Contas + bens + investimentos − passivos − dívidas, com evolução no tempo.')" />
     <ErrorSummary :message="errorMessage" />
 
+    <p class="text-sm text-muted">{{ t('Valores de hoje ({0}): saldos atuais de todas as contas ativas, bens/passivos manuais e investimentos, menos dívidas e créditos.', [formatDatePt(localTodayISO())]) }}</p>
     <section class="grid grid-cols-2 lg:grid-cols-3 gap-3" :aria-label="t('Resumo do património')">
       <div v-for="card in cards" :key="card.label" class="rounded-xl border border-line bg-surface p-4">
         <p class="text-xs font-medium text-muted">{{ t(card.label) }}</p>
@@ -112,14 +128,18 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
         </label>
         <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Valor (€)') }} <input v-model="form.valueEuros" required type="text" inputmode="decimal" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </label>
-        <button type="submit" class="min-h-10 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink">{{ t('Adicionar') }}</button>
+        <span class="flex gap-2">
+          <button type="submit" class="min-h-10 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink">{{ editingItemId ? t('Guardar alterações') : t('Adicionar') }}</button>
+          <button v-if="editingItemId" type="button" class="min-h-10 rounded-lg border border-line-strong px-3 py-2 text-sm text-ink-2" @click="resetForm">{{ t('Cancelar') }}</button>
+        </span>
       </form>
       <ul v-if="summary && summary.items.length" class="divide-y divide-line">
         <li v-for="item in summary.items" :key="item.id" class="flex items-center justify-between gap-3 py-2 text-sm">
-          <span class="text-ink">{{ item.name }} <span class="text-muted">({{ item.kind === 'ASSET' ? 'bem' : 'passivo' }})</span></span>
+          <span class="text-ink">{{ item.name }} <span class="text-muted">({{ item.kind === 'ASSET' ? t('bem') : t('passivo') }})</span></span>
           <span class="flex items-center gap-3">
             <span class="tabular-nums font-medium text-ink">{{ formatCents(item.value_cents) }}</span>
-            <button type="button" class="min-h-10 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="t('Eliminar {0}', [item.name])" @click="removeItem(item.id)">{{ t('Eliminar') }}</button>
+            <button type="button" class="min-h-10 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="t('Editar {0}', [item.name])" @click="startEditItem(item)">{{ t('Editar') }}</button>
+            <button type="button" class="min-h-10 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="t('Eliminar {0}', [item.name])" @click="removeItem(item)">{{ t('Eliminar') }}</button>
           </span>
         </li>
       </ul>

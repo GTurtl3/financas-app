@@ -1,32 +1,53 @@
 <script setup>
 import { useI18n } from '../i18n/index.js';
+import { localTodayISO } from '../utils/localDate.js';
 const { t } = useI18n();
 import { onMounted, reactive, ref } from 'vue';
 import { goalService } from '../services/goalService.js';
 import { accountService } from '../services/accountService.js';
-import { formatCents, parseEurosToCents } from '../utils/formatters.js';
+import { formatCents, formatDatePt, parseEurosToCents, centsToEuroInput } from '../utils/formatters.js';
 const goals = ref([]); const accounts = ref([]); const errorMessage = ref('');
 const form = reactive({ name: '', targetEuros: '', deadline: '', account_id: '' });
 const contribution = reactive({});
+const editingGoalId = ref(null);
+const formOpen = ref(false);
 async function load() {
   try { [goals.value, accounts.value] = await Promise.all([goalService.list(), accountService.getAll()]); }
   catch (error) { errorMessage.value = error.message; }
 }
+function resetForm() {
+  editingGoalId.value = null;
+  Object.assign(form, { name: '', targetEuros: '', deadline: '', account_id: '' });
+}
+function startEditGoal(goal) {
+  editingGoalId.value = goal.id;
+  Object.assign(form, {
+    name: goal.name, targetEuros: centsToEuroInput(goal.target_cents),
+    deadline: goal.deadline || '', account_id: goal.account_id || ''
+  });
+  formOpen.value = true;
+}
 async function addGoal() {
   const cents = parseEurosToCents(form.targetEuros);
   if (!cents || cents <= 0) { errorMessage.value = t('Meta inválida.'); return; }
+  const payload = { name: form.name.trim(), target_cents: cents, deadline: form.deadline || null, account_id: form.account_id ? Number(form.account_id) : null };
   try {
-    await goalService.create({ name: form.name.trim(), target_cents: cents, deadline: form.deadline || null, account_id: form.account_id ? Number(form.account_id) : null });
-    form.name = ''; form.targetEuros = ''; form.deadline = ''; await load();
+    if (editingGoalId.value) await goalService.update(editingGoalId.value, payload);
+    else await goalService.create(payload);
+    resetForm(); await load();
   } catch (error) { errorMessage.value = error.message; }
 }
 async function addContribution(goal) {
   const cents = parseEurosToCents(contribution[goal.id]);
   if (!cents) { errorMessage.value = t('Contribuição inválida.'); return; }
   try {
-    await goalService.addContribution(goal.id, { amount_cents: cents, date: new Date().toISOString().slice(0, 10) });
+    await goalService.addContribution(goal.id, { amount_cents: cents, date: localTodayISO() });
     contribution[goal.id] = ''; await load();
   } catch (error) { errorMessage.value = error.message; }
+}
+async function removeContribution(goal, item) {
+  if (!window.confirm(t('Eliminar a contribuição de {0} em {1} para "{2}"?', [formatCents(item.amount_cents), formatDatePt(item.date), goal.name]))) return;
+  try { await goalService.deleteContribution(item.id); await load(); } catch (error) { errorMessage.value = error.message; }
 }
 async function removeGoal(goal) {
   if (!window.confirm(t('Eliminar o objetivo "{0}"?', [goal.name]))) return;
@@ -40,8 +61,8 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
   <div class="space-y-6">
     <PageHeader :title="t('Objetivos de poupança')" :description="t('Metas com prazo, contribuições, progresso e previsão ao ritmo atual.')" />
     <ErrorSummary :message="errorMessage" />
-    <details class="rounded-xl border border-line bg-surface px-5 py-2">
-      <summary class="cursor-pointer py-2 font-semibold text-ink">{{ t('Criar objetivo') }}</summary>
+    <details class="rounded-xl border border-line bg-surface px-5 py-2" :open="formOpen" @toggle="formOpen = $event.target.open">
+      <summary class="cursor-pointer py-2 font-semibold text-ink">{{ editingGoalId ? t('Editar objetivo') : t('Criar objetivo') }}</summary>
       <form class="grid pb-4 pt-2 grid-cols-1 sm:grid-cols-5 gap-3 items-end" @submit.prevent="addGoal">
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2 sm:col-span-2">{{ t('Nome') }} <input v-model="form.name" required type="text" :placeholder="t('Ex.: Fundo de emergência')" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
       </label>
@@ -54,30 +75,42 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
           <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
         </select>
       </label>
-      <button type="submit" class="min-h-10 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink">{{ t('Criar objetivo') }}</button>
+      <span class="flex gap-2">
+        <button type="submit" class="min-h-10 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink">{{ editingGoalId ? t('Guardar alterações') : t('Criar objetivo') }}</button>
+        <button v-if="editingGoalId" type="button" class="min-h-10 rounded-lg border border-line-strong px-3 py-2 text-sm text-ink-2" @click="resetForm">{{ t('Cancelar') }}</button>
+      </span>
     </form>
     </details>
     <section v-for="goal in goals" :key="goal.id" class="rounded-xl border border-line bg-surface p-5 space-y-3" :aria-label="t('Objetivo {0}', [goal.name])">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 class="text-base font-semibold text-ink">{{ goal.name }} <span v-if="goal.achieved" class="text-positive-strong">{{ t('· atingido ✓') }}</span></h2>
-          <p class="text-sm text-muted">{{ formatCents(goal.saved_cents) }} de {{ formatCents(goal.target_cents) }} {{ t('· faltam') }} {{ formatCents(goal.remaining_cents) }}<span v-if="goal.deadline"> {{ t('· prazo') }} {{ goal.deadline }}</span></p>
-          <p class="text-sm text-muted">{{ t('Ritmo:') }} {{ formatCents(goal.monthly_pace_cents) }}{{ t('/mês') }}<span v-if="goal.forecast_date"> {{ t('· previsão:') }} {{ goal.forecast_date }}</span><span v-if="goal.required_monthly_cents"> {{ t('· necessário:') }} {{ formatCents(goal.required_monthly_cents) }}{{ t('/mês') }}</span></p>
+          <p class="text-sm text-muted">{{ t('{0} de {1}', [formatCents(goal.saved_cents), formatCents(goal.target_cents)]) }} {{ t('· faltam') }} {{ formatCents(goal.remaining_cents) }}<span v-if="goal.deadline"> {{ t('· prazo') }} {{ formatDatePt(goal.deadline) }}</span></p>
+          <p class="text-sm text-muted">{{ t('Ritmo (média mensal desde a primeira contribuição):') }} {{ formatCents(goal.monthly_pace_cents) }}{{ t('/mês') }}<span v-if="goal.forecast_date"> {{ t('· previsão:') }} {{ formatDatePt(goal.forecast_date) }}</span><span v-if="goal.required_monthly_cents"> {{ t('· necessário até ao prazo:') }} {{ formatCents(goal.required_monthly_cents) }}{{ t('/mês') }}</span></p>
         </div>
-        <button type="button" class="min-h-10 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" @click="removeGoal(goal)">{{ t('Eliminar') }}</button>
+        <span class="flex gap-2">
+          <button type="button" class="min-h-10 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="t('Editar objetivo {0}', [goal.name])" @click="startEditGoal(goal)">{{ t('Editar') }}</button>
+          <button type="button" class="min-h-10 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="t('Eliminar objetivo {0}', [goal.name])" @click="removeGoal(goal)">{{ t('Eliminar') }}</button>
+        </span>
       </div>
-      <div class="h-3 rounded-full bg-surface-2" role="progressbar" :aria-valuenow="goal.progress_percent" aria-valuemin="0" aria-valuemax="100" :aria-label="`Progresso ${goal.progress_percent}%`">
+      <div class="h-3 rounded-full bg-surface-2" role="progressbar" :aria-valuenow="goal.progress_percent" aria-valuemin="0" aria-valuemax="100" :aria-label="t('Progresso de {0}: {1}% da meta', [goal.name, goal.progress_percent])">
         <div class="h-3 rounded-full bg-primary" :style="{ width: `${Math.min(100, goal.progress_percent)}%` }" />
       </div>
       <p class="text-xs text-muted">{{ goal.progress_percent }}{{ t('% da meta') }}</p>
       <form class="flex flex-wrap gap-3 items-end" @submit.prevent="addContribution(goal)">
-        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Nova contribuição (€)') }} <input v-model="contribution[goal.id]" type="text" inputmode="decimal" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
+        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Nova contribuição (€)') }} <input v-model="contribution[goal.id]" type="text" inputmode="decimal" :aria-label="t('Nova contribuição para {0} (€)', [goal.name])" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </label>
-        <button type="submit" class="min-h-10 rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink">{{ t('Adicionar') }}</button>
+        <button type="submit" class="min-h-10 rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink" :aria-label="t('Adicionar contribuição a {0}', [goal.name])">{{ t('Adicionar') }}</button>
       </form>
-      <ul v-if="goal.contributions.length" class="text-sm text-muted space-y-1">
-        <li v-for="item in goal.contributions" :key="item.id">{{ item.date }} · {{ formatCents(item.amount_cents) }}<span v-if="item.transaction_id"> {{ t('· movimento #') }}{{ item.transaction_id }}</span></li>
-      </ul>
+      <div v-if="goal.contributions.length" class="space-y-1">
+        <p class="text-xs font-medium text-muted">{{ t('Contribuições (todas, {0} no total)', [goal.contributions.length]) }}</p>
+        <ul class="text-sm text-muted space-y-1">
+          <li v-for="item in goal.contributions" :key="item.id" class="flex items-center justify-between gap-3">
+            <span>{{ formatDatePt(item.date) }} · {{ formatCents(item.amount_cents) }}<span v-if="item.transaction_id"> {{ t('· movimento #') }}{{ item.transaction_id }}</span></span>
+            <button type="button" class="min-h-10 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="t('Eliminar contribuição de {0} em {1} para {2}', [formatCents(item.amount_cents), formatDatePt(item.date), goal.name])" @click="removeContribution(goal, item)">{{ t('Eliminar') }}</button>
+          </li>
+        </ul>
+      </div>
     </section>
     <p v-if="goals.length === 0" class="text-sm text-muted">{{ t('Sem objetivos ainda. Cria o primeiro acima.') }}</p>
   </div>

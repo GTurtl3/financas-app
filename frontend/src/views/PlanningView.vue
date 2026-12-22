@@ -3,8 +3,10 @@
 import { useI18n } from '../i18n/index.js';
 const { t } = useI18n();
 import { computed, onMounted, reactive, ref } from 'vue';
-import { CalendarClock, Plus, Trash2, Pencil, Check, AlertTriangle } from 'lucide-vue-next';
+import { RouterLink, useRoute } from 'vue-router';
+import { Plus, Trash2, Pencil, Check } from 'lucide-vue-next';
 import { planningService } from '../services/planningService.js';
+import PlanningForecastPanel from '../components/planning/PlanningForecastPanel.vue';
 import { budgetService } from '../services/budgetService.js';
 import { accountService } from '../services/accountService.js';
 import { categoryService } from '../services/categoryService.js';
@@ -13,7 +15,10 @@ import { tagService } from '../services/tagService.js';
 import { formatCents, formatSignedCents, formatDatePt, parseEurosToCents, centsToEuroInput } from '../utils/formatters.js';
 
 // Variables
-const activeTab = ref('FORECAST');
+const route = useRoute();
+const initialTab = ['FORECAST', 'BUDGETS', 'RECURRING', 'BILLS', 'RECONCILE'].includes(route.query.tab)
+  ? route.query.tab : 'FORECAST';
+const activeTab = ref(initialTab);
 const horizonDays = ref(90);
 const forecast = ref(null);
 const recurring = ref([]);
@@ -41,13 +46,14 @@ const billForm = reactive({
   tag_id: '', person_id: ''
 });
 
-const periodicityLabel = {
+// computed: os rótulos têm de seguir a troca de idioma (lazy i18n).
+const periodicityLabel = computed(() => ({
   WEEKLY: t('Semanal'), MONTHLY: t('Mensal'), QUARTERLY: t('Trimestral'), YEARLY: t('Anual')
-};
+}));
 
-const billStatusLabel = {
-  PENDING: t('Pendente'), PAID: t('Paga'), CANCELLED: 'Cancelada', OVERDUE: t('Em atraso')
-};
+const billStatusLabel = computed(() => ({
+  PENDING: t('Pendente'), PAID: t('Paga'), CANCELLED: t('Cancelada'), OVERDUE: t('Em atraso')
+}));
 
 const tabs = [
   { id: 'FORECAST', label: 'Previsão' },
@@ -141,10 +147,10 @@ async function submitRecurring() {
   try {
     if (editingRecurringId.value) {
       await planningService.updateRecurring(editingRecurringId.value, payload);
-      showSuccess('Pagamento recorrente atualizado.');
+      showSuccess(t('Pagamento recorrente atualizado.'));
     } else {
       await planningService.createRecurring(payload);
-      showSuccess('Pagamento recorrente criado.');
+      showSuccess(t('Pagamento recorrente criado.'));
     }
     resetRecurringForm();
     await loadAll();
@@ -255,6 +261,39 @@ async function removeBill(bill) {
   }
 }
 
+// Ações reais a partir da lista de previsão/alertas (APIs existentes).
+async function markForecastBillPaid(billId, name) {
+  try {
+    await planningService.updateBill(billId, { status: 'PAID' });
+    showSuccess(t('Fatura "{0}" marcada como paga.', [name]));
+    await loadAll();
+  } catch (error) { showError(error); }
+}
+function editForecastRecurring(recurringId) {
+  const item = recurring.value.find((r) => r.id === recurringId);
+  if (!item) return;
+  activeTab.value = 'RECURRING';
+  startEditRecurring(item);
+}
+function editForecastBill(billId) {
+  const bill = bills.value.find((b) => b.id === billId);
+  if (!bill) return;
+  activeTab.value = 'BILLS';
+  startEditBill(bill);
+}
+function budgetTransactionsLink(item) {
+  const month = budgetStatus.value?.month;
+  const query = {};
+  if (item.category_id) query.categoryId = item.category_id;
+  if (item.tag_id) query.tagId = item.tag_id;
+  if (month) {
+    const [y, m] = month.split('-').map(Number);
+    query.startDate = `${month}-01`;
+    query.endDate = `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
+  }
+  return { path: '/movimentos', query };
+}
+
 async function confirmMatch(suggestion, match) {
   try {
     await planningService.confirmReconcile({
@@ -262,7 +301,7 @@ async function confirmMatch(suggestion, match) {
       id: suggestion.expected.id,
       transaction_id: match.transaction.id
     });
-    showSuccess(`Reconciliado: "${suggestion.expected.name}".`);
+    showSuccess(t('Reconciliado: "{0}".', [suggestion.expected.name]));
     await loadAll();
   } catch (error) {
     showError(error);
@@ -357,103 +396,15 @@ onMounted(loadAll);
     </div>
 
     <!-- Previsão -->
-    <section v-if="activeTab === 'FORECAST' && forecast" class="space-y-4">
-      <div class="flex flex-wrap items-center gap-2" role="group" :aria-label="t('Horizonte da previsão')">
-        <span class="text-xs font-medium text-muted">{{ t('Horizonte:') }}</span>
-        <button
-          v-for="days in [30, 90]"
-          :key="days"
-          type="button"
-          :aria-pressed="horizonDays === days"
-          class="min-h-[40px] rounded-lg px-3 text-xs font-semibold"
-          :class="horizonDays === days
-            ? 'bg-inkbtn text-inkbtn-ink'
-            : 'bg-surface border border-line text-ink-2 hover:bg-surface-2'"
-          @click="changeHorizon(days)"
-        >
-          {{ days }} dias
-        </button>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div class="bg-surface rounded-xl border border-line p-4 shadow-sm">
-          <p class="text-xs font-medium text-muted">{{ t('Saldo atual') }}</p>
-          <p class="mt-1 text-xl font-bold text-ink tabular-nums">{{ formatCents(forecast.start_balance) }}</p>
-        </div>
-        <div class="bg-surface rounded-xl border border-line p-4 shadow-sm">
-          <p class="text-xs font-medium text-muted">{{ t('Saldo mínimo previsto') }}</p>
-          <p
-            class="mt-1 text-xl font-bold tabular-nums"
-            :class="forecast.min_balance < 0 ? 'text-negative' : 'text-ink'"
-          >
-            {{ formatCents(forecast.min_balance) }}
-          </p>
-          <p class="text-xs text-muted">em {{ formatDatePt(forecast.min_balance_date) }}</p>
-        </div>
-        <div class="bg-surface rounded-xl border border-line p-4 shadow-sm">
-          <p class="text-xs font-medium text-muted">{{ t('Saldo no fim do horizonte') }}</p>
-          <p class="mt-1 text-xl font-bold text-ink tabular-nums">{{ formatCents(forecast.end_balance) }}</p>
-          <p class="text-xs text-muted">{{ t('até') }} {{ formatDatePt(forecast.to) }}</p>
-        </div>
-      </div>
-
-      <div v-if="forecast.alerts.length" class="space-y-2">
-        <div
-          v-for="(alert, i) in forecast.alerts"
-          :key="i"
-          class="flex items-center gap-2 rounded-lg border border-warning-line bg-warning-soft p-3 text-sm text-warning-ink"
-          role="alert"
-        >
-          <AlertTriangle class="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>
-            <strong>{{ alert.name }}</strong> — {{ formatSignedCents(alert.amount) }}
-            em {{ formatDatePt(alert.due_date) }}
-            <template v-if="alert.type === 'OVERDUE'">{{ t('(em atraso)') }}</template>
-            <template v-else-if="alert.type === 'DUE_SOON'">{{ t('(vence em ≤7 dias)') }}</template>
-          </span>
-        </div>
-      </div>
-
-      <div class="bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
-        <div class="px-5 py-4 border-b border-line flex items-center gap-2">
-          <CalendarClock class="h-5 w-5 text-positive" aria-hidden="true" />
-          <h2 class="text-base font-semibold text-ink">{{ t('Próximos pagamentos e recebimentos') }}</h2>
-        </div>
-        <p v-if="forecast.events.length === 0" class="p-6 text-sm text-muted text-center">
-{{ t('Nada previsto neste horizonte. Adiciona recorrentes ou faturas nas outras secções.') }} </p>
-        <ul v-else class="divide-y divide-line">
-          <li
-            v-for="(event, i) in forecast.events"
-            :key="i"
-            class="px-4 sm:px-5 py-3 flex items-start justify-between gap-3"
-          >
-            <div class="min-w-0">
-              <p class="text-sm font-medium text-ink truncate">
-                {{ event.name }}
-                <span v-if="event.overdue" class="ml-1 rounded-full bg-negative-soft px-2 py-0.5 text-xs font-semibold text-negative">
-{{ t('Em atraso') }} </span>
-              </p>
-              <p class="text-xs text-muted">
-                {{ formatDatePt(event.due_date) }}
-                <template v-if="event.account_name"> · {{ event.account_name }}</template>
-                <template v-if="event.category_name"> · {{ event.category_name }}</template>
-                <template v-if="event.tag_name"> · #{{ event.tag_name }}</template>
-                · {{ event.kind === 'bill' ? t('Fatura') : t('Recorrente') }}
-              </p>
-            </div>
-            <div class="text-right shrink-0">
-              <p
-                class="text-sm font-semibold tabular-nums"
-                :class="event.amount >= 0 ? 'text-positive' : 'text-ink'"
-              >
-                {{ formatSignedCents(event.amount) }}
-              </p>
-              <p class="text-xs text-muted tabular-nums">saldo {{ formatCents(event.projected_balance) }}</p>
-            </div>
-          </li>
-        </ul>
-      </div>
-    </section>
+    <PlanningForecastPanel
+      v-if="activeTab === 'FORECAST' && forecast"
+      :forecast="forecast"
+      :horizon-days="horizonDays"
+      @horizon="changeHorizon"
+      @mark-paid="markForecastBillPaid"
+      @edit-bill="editForecastBill"
+      @edit-recurring="editForecastRecurring"
+    />
 
 
     <!-- Orçamentos -->
@@ -499,6 +450,7 @@ onMounted(loadAll);
         </div>
       </form>
 
+      <p v-if="budgetStatus" class="text-sm text-muted">{{ t('Âmbito: despesas de {0} (mês atual), por categoria/tag.', [budgetStatus.month]) }}</p>
       <p v-if="budgetStatus && budgetStatus.items.length === 0" class="bg-surface rounded-xl border border-line p-6 text-sm text-muted text-center">
 {{ t('Sem orçamentos. Define um limite mensal por categoria ou tag.') }} </p>
       <div v-else-if="budgetStatus" class="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -520,7 +472,7 @@ onMounted(loadAll);
                 >{{ item.alert === 'EXCEEDED' ? t('Limite excedido') : t('≥80% do limite') }}</span>
               </h3>
               <p class="text-xs text-muted">
-                {{ formatCents(item.spent) }} de {{ formatCents(item.effective_limit) }}
+                {{ t('{0} de {1}', [formatCents(item.spent), formatCents(item.effective_limit)]) }}
                 <template v-if="item.rollover"> {{ t('(inclui rollover') }} {{ formatSignedCents(item.rollover) }})</template>
               </p>
             </div>
@@ -552,9 +504,12 @@ onMounted(loadAll);
           <p class="text-xs text-muted">
             {{ item.percent }}{{ t('% · restam') }} {{ formatCents(item.remaining) }}
             <template v-if="item.days_left > 0">
-{{ t('· podes gastar') }} <strong class="text-ink-2">{{ formatCents(item.daily_allowance) }}/dia</strong>
-{{ t('nos próximos') }} {{ item.days_left }} dias
+              {{ t('· podes gastar') }} <strong class="text-ink-2">{{ t('{0}/dia', [formatCents(item.daily_allowance)]) }}</strong>
+              {{ t('nos próximos {0} dias', [item.days_left]) }}
             </template>
+          </p>
+          <p>
+            <RouterLink :to="budgetTransactionsLink(item)" class="text-xs font-medium text-accent underline" :aria-label="t('Ver movimentos de {0} em {1}', [item.name, budgetStatus.month])">{{ t('Ver movimentos deste mês') }}</RouterLink>
           </p>
         </article>
       </div>
@@ -653,7 +608,7 @@ onMounted(loadAll);
                 class="mr-2 text-sm font-semibold tabular-nums"
                 :class="item.amount >= 0 ? 'text-positive' : 'text-ink'"
               >{{ formatSignedCents(item.amount) }}</span>
-              <button type="button" class="min-h-[40px] rounded-lg border border-line-strong px-2.5 text-xs text-ink-2 hover:bg-surface-2" @click="generateBill(item)">
+              <button type="button" class="min-h-[40px] rounded-lg border border-line-strong px-2.5 text-xs text-ink-2 hover:bg-surface-2" :aria-label="t('Gerar fatura de {0}', [item.name])" @click="generateBill(item)">
 {{ t('Gerar fatura') }} </button>
               <button type="button" :aria-label="t('Editar {0}', [item.name])" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-muted hover:text-ink" @click="startEditRecurring(item)">
                 <Pencil class="w-4 h-4" aria-hidden="true" />
@@ -752,6 +707,7 @@ onMounted(loadAll);
                 v-if="bill.status === 'PENDING'"
                 type="button"
                 class="min-h-[40px] inline-flex items-center gap-1 rounded-lg bg-positive-soft px-2.5 text-xs font-semibold text-positive-strong hover:bg-positive-soft"
+                :aria-label="t('Marcar fatura {0} como paga', [bill.name])"
                 @click="setBillStatus(bill, 'PAID')"
               >
                 <Check class="w-4 h-4" aria-hidden="true" /> {{ t('Paga') }} </button>
@@ -803,6 +759,7 @@ onMounted(loadAll);
             <button
               type="button"
               class="min-h-[40px] rounded-lg bg-primary px-3 text-xs font-semibold text-primary-ink hover:bg-primary-hover"
+              :aria-label="t('Confirmar match de {0} com {1}', [suggestion.expected.name, match.transaction.description])"
               @click="confirmMatch(suggestion, match)"
             >
 {{ t('Confirmar match') }} </button>

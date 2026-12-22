@@ -63,6 +63,21 @@ const activeTotals = computed(() =>
   viewMode.value === 'CUSTOM' ? overviewData.value?.totals : periodsData.value?.totals
 );
 
+const totalsScope = computed(() => {
+  const account = filters.accountId
+    ? (accounts.value.find((a) => String(a.id) === String(filters.accountId))?.name || t('conta selecionada'))
+    : t('todas as contas');
+  const mode = filters.mode === 'REAL_COST' ? t('custo real') : t('fluxo de caixa');
+  let period;
+  if (drilldownPeriod.value) period = drilldownPeriod.value;
+  else if (viewMode.value === 'MONTH') period = t('ano {0}', [selectedYear.value]);
+  else if (viewMode.value === 'YEAR') period = t('todos os anos');
+  else period = (filters.startDate || filters.endDate)
+    ? t('{0} a {1}', [filters.startDate || '…', filters.endDate || '…'])
+    : t('todo o histórico');
+  return t('{0} · {1} · {2}', [period, account, mode]);
+});
+
 const categorySubtitle = computed(() => {
   if (drilldownPeriod.value) return t('Filtro ativo: {0}', [drilldownPeriod.value]);
   if (viewMode.value === 'MONTH') return t('Ano {0}', [selectedYear.value]);
@@ -194,22 +209,26 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
       <summary class="cursor-pointer py-2 font-semibold text-ink">{{ t('Insights') }}</summary>
     <section v-if="insights && (insights.price_rises.length || insights.anomalies.length || insights.person_costs.length)" class="rounded-xl border border-line bg-surface p-4" aria-labelledby="insights-titulo">
       <h2 id="insights-titulo" class="text-lg font-semibold text-ink">{{ t('Insights') }}</h2>
+      <p class="mt-1 text-xs text-muted">{{ t('Âmbito: subidas vs mediana dos pagamentos anteriores do recorrente; anomalias = mês atual vs mediana dos 6 meses anteriores; custo por pessoa = total desde sempre (meses mostrados: últimos 12).') }}</p>
       <ul v-if="insights.price_rises.length" class="mt-2 space-y-1 text-sm text-ink">
-        <li v-for="rise in insights.price_rises" :key="rise.recurring_id">
-{{ t('Subida de preço:') }} <strong>{{ rise.name }}</strong> {{ t('passou para') }} {{ formatCents(rise.latest_amount) }}
-          (+{{ rise.increase_percent }}{{ t('% vs mediana anterior') }} {{ formatCents(rise.previous_median) }}).
+        <li v-for="rise in insights.price_rises" :key="rise.recurring_id" class="flex flex-wrap items-center justify-between gap-2">
+          <span>{{ t('Subida de preço:') }} <strong>{{ rise.name }}</strong> {{ t('passou para') }} {{ formatCents(rise.latest_amount) }}
+          (+{{ rise.increase_percent }}{{ t('% vs mediana anterior') }} {{ formatCents(rise.previous_median) }}).</span>
+          <RouterLink :to="{ path: '/planeamento', query: { tab: 'RECURRING' } }" class="shrink-0 text-xs font-medium text-accent underline" :aria-label="t('Rever recorrente {0} no planeamento', [rise.name])">{{ t('Rever recorrente') }}</RouterLink>
         </li>
       </ul>
       <ul v-if="insights.anomalies.length" class="mt-2 space-y-1 text-sm text-ink">
-        <li v-for="item in insights.anomalies" :key="item.category">
-{{ t('Despesa anómala em') }} <strong>{{ item.category }}</strong>: {{ formatCents(-item.current_month_spent) }} {{ t('este mês,') }} {{ item.ratio }}{{ t('× a mediana dos meses anteriores (') }}{{ formatCents(-item.previous_median) }}).
+        <li v-for="item in insights.anomalies" :key="item.category" class="flex flex-wrap items-center justify-between gap-2">
+          <span>{{ t('Despesa anómala em') }} <strong>{{ item.category }}</strong>: {{ formatCents(-item.current_month_spent) }} {{ t('este mês,') }} {{ item.ratio }}{{ t('× a mediana dos meses anteriores (') }}{{ formatCents(-item.previous_median) }}).</span>
+          <RouterLink :to="{ path: '/movimentos', query: { search: item.category } }" class="shrink-0 text-xs font-medium text-accent underline" :aria-label="t('Ver movimentos de {0}', [item.category])">{{ t('Ver movimentos') }}</RouterLink>
         </li>
       </ul>
       <div v-if="insights.person_costs.length" class="mt-3">
-        <h3 class="text-sm font-bold text-ink">{{ t('Custo por pessoa/entidade') }}</h3>
+        <h3 class="text-sm font-bold text-ink">{{ t('Custo por pessoa/entidade (total; meses: últimos 12)') }}</h3>
         <ul class="mt-1 space-y-1 text-sm text-ink">
-          <li v-for="person in insights.person_costs.slice(0, 5)" :key="person.person_id">
-            {{ person.name }}: {{ formatCents(-person.total) }} {{ t('no total') }} <span class="text-muted">({{ person.months.map((m) => `${m.month}: ${formatCents(-m.cost)}`).join(' · ') }})</span>
+          <li v-for="person in insights.person_costs.slice(0, 5)" :key="person.person_id" class="flex flex-wrap items-center justify-between gap-2">
+            <span>{{ person.name }}: {{ formatCents(-person.total) }} {{ t('no total') }} <span class="text-muted">({{ person.months.map((m) => `${m.month}: ${formatCents(-m.cost)}`).join(' · ') }})</span></span>
+            <RouterLink to="/pessoas" class="shrink-0 text-xs font-medium text-accent underline" :aria-label="t('Abrir perfil de {0}', [person.name])">{{ t('Abrir perfil') }}</RouterLink>
           </li>
         </ul>
       </div>
@@ -318,17 +337,20 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
 
     <template v-else-if="activeTotals && overviewData">
       <!-- KPIs -->
+      <p class="text-sm text-muted">{{ t('Âmbito dos totais: {0}.', [totalsScope]) }}</p>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <SummaryStatCard :title="t('Receitas')" :value="formatCents(activeTotals.income)" tone="positive" />
-        <SummaryStatCard :title="t('Despesas')" :value="formatCents(activeTotals.expense)" tone="negative" />
+        <SummaryStatCard :title="t('Receitas')" :value="formatCents(activeTotals.income)" :subtitle="totalsScope" tone="positive" />
+        <SummaryStatCard :title="t('Despesas')" :value="formatCents(activeTotals.expense)" :subtitle="totalsScope" tone="negative" />
         <SummaryStatCard
           :title="t('Balanço Líquido')"
           :value="formatCents(activeTotals.net)"
+          :subtitle="totalsScope"
           :tone="activeTotals.net >= 0 ? 'positive' : 'negative'"
         />
         <SummaryStatCard
           :title="t('Taxa de Poupança')"
           :value="activeTotals.savings_rate !== null ? `${activeTotals.savings_rate}%` : '—'"
+          :subtitle="totalsScope"
           tone="accent"
         />
       </div>

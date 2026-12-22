@@ -98,14 +98,14 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
         <button type="submit" class="min-h-10 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink">{{ t('Simular') }}</button>
       </form>
       <p v-if="simResult" class="text-sm text-ink">
-{{ t('Final:') }} <strong>{{ formatCents(simResult.final_cents) }}</strong> {{ t('· contribuído') }} {{ formatCents(simResult.contributed_cents) }} {{ t('· juros') }} {{ formatCents(simResult.interest_cents) }} em {{ simResult.months }} meses.
+{{ t('Final:') }} <strong>{{ formatCents(simResult.final_cents) }}</strong> {{ t('· contribuído') }} {{ formatCents(simResult.contributed_cents) }} {{ t('· juros') }} {{ formatCents(simResult.interest_cents) }} {{ t('em {0} meses.', [simResult.months]) }}
       </p>
     </section>
     <section v-if="subscriptions" class="rounded-xl border border-line bg-surface p-5 space-y-2" aria-labelledby="subs-title">
       <h2 id="subs-title" class="text-base font-semibold text-ink">{{ t('Custo anual das subscrições') }}</h2>
-      <p class="text-sm text-ink">{{ t('Total:') }} <strong>{{ formatCents(subscriptions.total_annual_cents) }}/ano</strong></p>
+      <p class="text-sm text-ink">{{ t('Total:') }} <strong>{{ t('{0}/ano', [formatCents(subscriptions.total_annual_cents)]) }}</strong> <span class="text-muted">{{ t('(recorrentes ativos, anualizado)') }}</span></p>
       <ul class="text-sm text-muted space-y-1">
-        <li v-for="item in subscriptions.items" :key="item.name">{{ item.name }} · {{ formatCents(item.annual_cents) }}/ano</li>
+        <li v-for="item in subscriptions.items" :key="item.name">{{ item.name }} · {{ t('{0}/ano', [formatCents(item.annual_cents)]) }}</li>
       </ul>
       <p v-if="subscriptions.items.length === 0" class="text-sm text-muted">{{ t('Sem pagamentos recorrentes ativos.') }}</p>
     </section>

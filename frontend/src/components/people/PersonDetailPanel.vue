@@ -314,7 +314,7 @@ const balanceLabel = computed(() => {
               <div class="flex items-center gap-2">
                 <p class="font-medium text-ink truncate">{{ debt.description }}</p>
                 <span class="px-2 py-0.5 rounded-full text-xs font-medium border" :class="statusBadge[debt.status]">
-                  {{ statusLabel[debt.status] }}
+                  {{ t(statusLabel[debt.status]) }}
                 </span>
               </div>
               <p class="text-xs text-muted mt-0.5">

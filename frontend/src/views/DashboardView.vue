@@ -7,6 +7,7 @@ import { RouterLink } from 'vue-router';
 import { AlertTriangle, CheckCircle2, Tag, UploadCloud } from 'lucide-vue-next';
 import { statsService } from '../services/statsService.js';
 import { formatCents, getCurrentYearMonth } from '../utils/formatters.js';
+import { intlLocale } from '../i18n/index.js';
 import PageHeader from '../components/layout/PageHeader.vue';
 import EmptyState from '../components/layout/EmptyState.vue';
 import ErrorSummary from '../components/layout/ErrorSummary.vue';
@@ -17,6 +18,12 @@ const loading = ref(false);
 const errorMessage = ref('');
 const dashboard = ref(null);
 
+const selectedMonthLabel = computed(() => {
+  const [y, m] = selectedMonth.value.split('-').map(Number);
+  if (!y || !m) return selectedMonth.value;
+  return new Intl.DateTimeFormat(intlLocale.value, { month: 'long', year: 'numeric' })
+    .format(new Date(y, m - 1, 1));
+});
 const needsAttention = computed(() => dashboard.value
   ? dashboard.value.quarantine_pending + dashboard.value.uncategorized_count
   : 0);
@@ -142,27 +149,27 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
 
         <section aria-labelledby="como-vai-mes" class="rounded-xl border border-line bg-surface p-5 shadow-sm">
           <div class="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="como-vai-mes" class="text-base font-semibold text-ink">{{ t('Como vai o mês') }}</h2>
+            <h2 id="como-vai-mes" class="text-base font-semibold text-ink">{{ t('Como vai o mês') }} <span class="font-normal text-muted">· {{ selectedMonthLabel }}</span></h2>
             <RouterLink to="/estatisticas" class="text-sm font-medium text-accent underline">{{ t('Ver análise') }}</RouterLink>
           </div>
           <dl class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
-              <dt class="text-sm text-muted">{{ t('Receitas do Mês') }}</dt>
+              <dt class="text-sm text-muted">{{ t('Receitas de {0}', [selectedMonthLabel]) }}</dt>
               <dd class="mt-1 text-xl font-bold tabular-nums text-positive">{{ formatCents(dashboard.current_month.income) }}</dd>
             </div>
             <div>
-              <dt class="text-sm text-muted">{{ t('Despesas Reais') }}</dt>
+              <dt class="text-sm text-muted">{{ t('Despesas reais de {0}', [selectedMonthLabel]) }}</dt>
               <dd class="mt-1 text-xl font-bold tabular-nums text-negative">{{ formatCents(dashboard.current_month.expense) }}</dd>
             </div>
             <div>
-              <dt class="text-sm text-muted">{{ t('Balanço Líquido') }}</dt>
+              <dt class="text-sm text-muted">{{ t('Balanço líquido de {0}', [selectedMonthLabel]) }}</dt>
               <dd class="mt-1 text-xl font-bold tabular-nums" :class="dashboard.current_month.net >= 0 ? 'text-positive' : 'text-negative'">
                 {{ formatCents(dashboard.current_month.net) }}
               </dd>
             </div>
           </dl>
           <p v-if="dashboard.people_summary.net_balance !== 0" class="mt-4 border-t border-line pt-3 text-sm text-muted">
-            {{ t('Saldo com Pessoas') }}:
+            {{ t('Saldo atual com pessoas (todas)') }}:
             <strong class="tabular-nums text-ink">{{ formatCents(dashboard.people_summary.net_balance) }}</strong>
             · {{ t('Devem-te {0} · Deves {1}', [formatCents(dashboard.people_summary.total_owed_to_me), formatCents(dashboard.people_summary.total_i_owe)]) }}
           </p>
