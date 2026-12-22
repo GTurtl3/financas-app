@@ -5,6 +5,7 @@ import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import { rateLimit } from 'express-rate-limit';
 import healthRoutes from './routes/healthRoutes.js';
 import accountRoutes from './routes/accountRoutes.js';
 import categoryRoutes from './routes/categoryRoutes.js';
@@ -99,6 +100,9 @@ function configureMiddleware(app, auth) {
   const vaultRouter = createVaultRouter(auth);
   app.use('/api/vault', vaultRouter);
   app.use(`/api/${API_VERSION}/vault`, vaultRouter);
+  // Teto global generoso por IP antes da autorização; limites finos
+  // por token/rota continuam nos middlewares próprios.
+  app.use('/api', rateLimit({ windowMs: 60 * 1000, limit: 1000, standardHeaders: true, legacyHeaders: false }));
   app.use('/api', auth.requireAuth);
   if (auth.apiTokens) app.use('/api', auth.apiTokens.middleware);
   app.use('/api', createVaultGate());
