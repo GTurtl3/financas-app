@@ -7,7 +7,8 @@ import { RouterLink } from 'vue-router';
 import { statsService } from '../services/statsService.js';
 import { insightsService } from '../services/insightsService.js';
 import { accountService } from '../services/accountService.js';
-import { formatCents } from '../utils/formatters.js';
+import { formatCents, formatLocaleNumber } from '../utils/formatters.js';
+import { createRequestSequencer } from '../utils/requestSequence.js';
 import SummaryStatCard from '../components/dashboard/SummaryStatCard.vue';
 import CategoryDoughnutChart from '../components/stats/CategoryDoughnutChart.vue';
 import MonthlyEvolutionBarChart from '../components/stats/MonthlyEvolutionBarChart.vue';
@@ -59,8 +60,12 @@ const anomalyLabel = (code) => ({
   GROSS_CHURN_YEAR: t('Ano com muito movimento bruto e líquido pequeno')
 }[code] || code);
 
+// Em drilldown os totais são os do período selecionado (overview), não os
+// do ano inteiro (periods) — o rótulo diz o mês/ano em foco.
 const activeTotals = computed(() =>
-  viewMode.value === 'CUSTOM' ? overviewData.value?.totals : periodsData.value?.totals
+  (viewMode.value === 'CUSTOM' || drilldownPeriod.value)
+    ? overviewData.value?.totals
+    : periodsData.value?.totals
 );
 
 const totalsScope = computed(() => {
@@ -132,24 +137,33 @@ function applyQuickPreset(preset) {
 }
 
 // Main Logic
-async function loadOverviewOnly() {
+const statsSeq = createRequestSequencer();
+
+async function loadOverviewOnly(token = statsSeq.next()) {
   const range = getOverviewDateRange();
-  overviewData.value = await statsService.getOverview({
+  const data = await statsService.getOverview({
     mode: filters.mode,
     accountId: filters.accountId,
     startDate: range.startDate,
     endDate: range.endDate
   });
+  if (!statsSeq.isCurrent(token)) return;
+  overviewData.value = data;
 }
 
 async function loadAllStats(resetDrilldown = false) {
   if (resetDrilldown) drilldownPeriod.value = null;
+  if (viewMode.value === 'CUSTOM' && filters.startDate && filters.endDate && filters.startDate > filters.endDate) {
+    errorMessage.value = t('A data de início é posterior à data de fim. Corrige o intervalo.');
+    return;
+  }
+  const token = statsSeq.next();
   loading.value = true;
   errorMessage.value = '';
 
   try {
     if (viewMode.value === 'CUSTOM') {
-      await loadOverviewOnly();
+      await loadOverviewOnly(token);
     } else {
       const pRes = await statsService.getPeriods({
         granularity: viewMode.value,
@@ -157,17 +171,18 @@ async function loadAllStats(resetDrilldown = false) {
         year: viewMode.value === 'MONTH' ? selectedYear.value : undefined,
         accountId: filters.accountId
       });
+      if (!statsSeq.isCurrent(token)) return;
       periodsData.value = pRes;
       availableYears.value = pRes.available_years;
       if (viewMode.value === 'MONTH' && pRes.year) {
         selectedYear.value = pRes.year;
       }
-      await loadOverviewOnly();
+      await loadOverviewOnly(token);
     }
   } catch (error) {
-    errorMessage.value = error.message;
+    if (statsSeq.isCurrent(token)) errorMessage.value = error.message;
   } finally {
-    loading.value = false;
+    if (statsSeq.isCurrent(token)) loading.value = false;
   }
 }
 
@@ -185,17 +200,36 @@ function setViewMode(nextView) {
 
 async function handleSelectPeriod(period) {
   drilldownPeriod.value = drilldownPeriod.value === period ? null : period;
+  errorMessage.value = '';
+  const token = statsSeq.next();
   try {
-    await loadOverviewOnly();
+    await loadOverviewOnly(token);
   } catch (error) {
-    errorMessage.value = error.message;
+    if (statsSeq.isCurrent(token)) errorMessage.value = error.message;
   }
 }
 
+// Categoria clicável: abre Movimentos filtrados (pesquisa + intervalo ativo).
+function categoryMovementsLink(cat) {
+  const range = getOverviewDateRange();
+  const query = { search: cat.category_name };
+  if (cat.category_id) query.categoryId = String(cat.category_id);
+  if (range.startDate) query.startDate = range.startDate;
+  if (range.endDate) query.endDate = range.endDate;
+  return { path: '/movimentos', query };
+}
+
 // Lifecycle
+const secondaryError = ref('');
 onMounted(async () => {
-  accountService.getAll().then((v) => { accounts.value = v; }).catch(() => {});
-  insightsService.getInsights().then((data) => { insights.value = data; }).catch(() => {});
+  // Falhas secundárias são visíveis (não catch vazio): sem contas o filtro
+  // fica incompleto e sem insights a secção desaparece — o utilizador sabe.
+  accountService.getAll()
+    .then((v) => { accounts.value = v; })
+    .catch((error) => { secondaryError.value = t('Não foi possível carregar as contas: {0}', [error.message]); });
+  insightsService.getInsights()
+    .then((data) => { insights.value = data; })
+    .catch((error) => { secondaryError.value = t('Não foi possível carregar os insights: {0}', [error.message]); });
   await loadAllStats(true);
 });
 import PageHeader from '../components/layout/PageHeader.vue';
@@ -213,13 +247,13 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
       <ul v-if="insights.price_rises.length" class="mt-2 space-y-1 text-sm text-ink">
         <li v-for="rise in insights.price_rises" :key="rise.recurring_id" class="flex flex-wrap items-center justify-between gap-2">
           <span>{{ t('Subida de preço:') }} <strong>{{ rise.name }}</strong> {{ t('passou para') }} {{ formatCents(rise.latest_amount) }}
-          (+{{ rise.increase_percent }}{{ t('% vs mediana anterior') }} {{ formatCents(rise.previous_median) }}).</span>
+          (+{{ formatLocaleNumber(rise.increase_percent, 1) }}{{ t('% vs mediana anterior') }} {{ formatCents(rise.previous_median) }}).</span>
           <RouterLink :to="{ path: '/planeamento', query: { tab: 'RECURRING' } }" class="shrink-0 text-xs font-medium text-accent underline" :aria-label="t('Rever recorrente {0} no planeamento', [rise.name])">{{ t('Rever recorrente') }}</RouterLink>
         </li>
       </ul>
       <ul v-if="insights.anomalies.length" class="mt-2 space-y-1 text-sm text-ink">
         <li v-for="item in insights.anomalies" :key="item.category" class="flex flex-wrap items-center justify-between gap-2">
-          <span>{{ t('Despesa anómala em') }} <strong>{{ item.category }}</strong>: {{ formatCents(-item.current_month_spent) }} {{ t('este mês,') }} {{ item.ratio }}{{ t('× a mediana dos meses anteriores (') }}{{ formatCents(-item.previous_median) }}).</span>
+          <span>{{ t('Despesa anómala em') }} <strong>{{ item.category }}</strong>: {{ formatCents(-item.current_month_spent) }} {{ t('este mês,') }} {{ formatLocaleNumber(item.ratio, 1) }}{{ t('× a mediana dos meses anteriores (') }}{{ formatCents(-item.previous_median) }}).</span>
           <RouterLink :to="{ path: '/movimentos', query: { search: item.category } }" class="shrink-0 text-xs font-medium text-accent underline" :aria-label="t('Ver movimentos de {0}', [item.category])">{{ t('Ver movimentos') }}</RouterLink>
         </li>
       </ul>
@@ -250,21 +284,21 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
             type="button"
             class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
             :class="viewMode === 'MONTH' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'"
-            @click="setViewMode('MONTH')"
+            :aria-pressed="viewMode === 'MONTH'" @click="setViewMode('MONTH')"
           >
 {{ t('Mensal') }} </button>
           <button
             type="button"
             class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
             :class="viewMode === 'YEAR' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'"
-            @click="setViewMode('YEAR')"
+            :aria-pressed="viewMode === 'YEAR'" @click="setViewMode('YEAR')"
           >
 {{ t('Anual') }} </button>
           <button
             type="button"
             class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
             :class="viewMode === 'CUSTOM' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'"
-            @click="setViewMode('CUSTOM')"
+            :aria-pressed="viewMode === 'CUSTOM'" @click="setViewMode('CUSTOM')"
           >
 {{ t('Personalizado') }} </button>
         </div>
@@ -275,14 +309,14 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
             type="button"
             class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
             :class="filters.mode === 'REAL_COST' ? 'bg-inkbtn text-inkbtn-ink shadow-sm' : 'text-ink-2 hover:text-ink'"
-            @click="setMode('REAL_COST')"
+            :aria-pressed="filters.mode === 'REAL_COST'" @click="setMode('REAL_COST')"
           >
 {{ t('Custo Real') }} </button>
           <button
             type="button"
             class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
             :class="filters.mode === 'CASH_FLOW' ? 'bg-inkbtn text-inkbtn-ink shadow-sm' : 'text-ink-2 hover:text-ink'"
-            @click="setMode('CASH_FLOW')"
+            :aria-pressed="filters.mode === 'CASH_FLOW'" @click="setMode('CASH_FLOW')"
           >
 {{ t('Fluxo de Caixa') }} </button>
         </div>
@@ -332,6 +366,7 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
     </div>
 
     <ErrorSummary :message="errorMessage" />
+    <p v-if="secondaryError" role="alert" class="rounded-xl border border-warning-line bg-warning-soft px-4 py-2.5 text-sm text-warning-ink">{{ secondaryError }}</p>
 
     <div v-if="loading" class="text-sm text-muted">{{ t('A calcular estatísticas...') }}</div>
 
@@ -349,7 +384,7 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
         />
         <SummaryStatCard
           :title="t('Taxa de Poupança')"
-          :value="activeTotals.savings_rate !== null ? `${activeTotals.savings_rate}%` : '—'"
+          :value="activeTotals.savings_rate !== null ? `${formatLocaleNumber(activeTotals.savings_rate, 1)}%` : '—'"
           :subtitle="totalsScope"
           tone="accent"
         />
@@ -430,17 +465,23 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
           <CategoryDoughnutChart :categories="overviewData.by_category" />
 
           <div v-if="overviewData.by_category.length > 0" class="divide-y divide-line pt-2">
-            <div v-for="cat in overviewData.by_category" :key="cat.category_name" class="py-2 flex items-center justify-between text-xs">
+            <RouterLink
+              v-for="cat in overviewData.by_category"
+              :key="cat.category_name"
+              :to="categoryMovementsLink(cat)"
+              class="flex min-h-11 items-center justify-between gap-2 py-2 text-xs hover:bg-surface-2"
+              :aria-label="t('Ver movimentos de {0} no período selecionado', [cat.category_name])"
+            >
               <div class="flex items-center gap-2">
                 <span class="w-2.5 h-2.5 rounded-full" :style="{ backgroundColor: cat.category_color }"></span>
                 <span class="font-medium text-ink">{{ cat.category_name }}</span>
                 <span class="text-muted">({{ cat.transaction_count }})</span>
               </div>
               <div class="flex items-center gap-3">
-                <span class="text-muted">{{ cat.percentage }}%</span>
+                <span class="text-muted">{{ formatLocaleNumber(cat.percentage, 1) }}%</span>
                 <span class="font-semibold text-ink w-20 text-right">{{ formatCents(cat.total_amount) }}</span>
               </div>
-            </div>
+            </RouterLink>
           </div>
         </div>
       </div>
@@ -448,7 +489,10 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
       <!-- Resumo por Pessoa -->
       <div class="bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
         <div class="px-5 py-4 border-b border-line flex items-center justify-between">
-          <h2 class="text-base font-semibold text-ink">{{ t('Resumo de Dívidas por Pessoa') }}</h2>
+          <div>
+            <h2 class="text-base font-semibold text-ink">{{ t('Resumo de Dívidas por Pessoa') }}</h2>
+            <p class="text-xs text-muted">{{ t('Âmbito: desde sempre, todas as contas (não segue o filtro de período/conta acima).') }}</p>
+          </div>
           <RouterLink to="/pessoas" class="text-xs font-medium text-positive hover:underline">{{ t('Gerir pessoas →') }}</RouterLink>
         </div>
 

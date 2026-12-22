@@ -7,7 +7,7 @@ export const ruleService = {
     return apiClient.get('/rules');
   },
   create(payload) {
-    return apiClient.post('/rules', payload);
+    return apiClient.post('/rules', payload, { idempotencyKey: true });
   },
   update(id, payload) {
     return apiClient.put(`/rules/${id}`, payload);
@@ -16,6 +16,6 @@ export const ruleService = {
     return apiClient.delete(`/rules/${id}`);
   },
   applyRetroactively() {
-    return apiClient.post('/rules/apply', {});
+    return apiClient.post('/rules/apply', {}, { idempotencyKey: true });
   }
 };

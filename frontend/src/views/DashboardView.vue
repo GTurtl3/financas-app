@@ -11,6 +11,7 @@ import { intlLocale } from '../i18n/index.js';
 import PageHeader from '../components/layout/PageHeader.vue';
 import EmptyState from '../components/layout/EmptyState.vue';
 import ErrorSummary from '../components/layout/ErrorSummary.vue';
+import { createRequestSequencer } from '../utils/requestSequence.js';
 
 // --- Variables ---
 const selectedMonth = ref(getCurrentYearMonth());
@@ -32,15 +33,19 @@ const isEmpty = computed(() => dashboard.value
   && dashboard.value.total_net_worth === 0);
 
 // --- Main Logic ---
+const dashboardSeq = createRequestSequencer();
 async function loadDashboard() {
+  const token = dashboardSeq.next();
   loading.value = true;
   errorMessage.value = '';
   try {
-    dashboard.value = await statsService.getDashboard(selectedMonth.value);
+    const data = await statsService.getDashboard(selectedMonth.value);
+    if (!dashboardSeq.isCurrent(token)) return;
+    dashboard.value = data;
   } catch (error) {
-    errorMessage.value = error.message;
+    if (dashboardSeq.isCurrent(token)) errorMessage.value = error.message;
   } finally {
-    loading.value = false;
+    if (dashboardSeq.isCurrent(token)) loading.value = false;
   }
 }
 

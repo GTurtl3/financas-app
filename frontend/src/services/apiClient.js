@@ -42,20 +42,27 @@ async function peekErrorCode(response) {
 // com o mesmo corpo e a mesma Idempotency-Key.
 async function fetchWithTimeout(url, init) {
   const { timeoutMs = 15000, ...rest } = init;
-  if (!timeoutMs || rest.signal) return fetch(url, rest);
+  if (!timeoutMs && !rest.signal) return fetch(url, rest);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let timedOut = false;
+  const timer = timeoutMs ? setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs) : null;
+  const onExternalAbort = () => controller.abort();
+  if (rest.signal) {
+    if (rest.signal.aborted) controller.abort();
+    else rest.signal.addEventListener('abort', onExternalAbort, { once: true });
+  }
   try {
     return await fetch(url, { ...rest, signal: controller.signal });
   } catch (error) {
-    if (error?.name === 'AbortError') {
+    if (error?.name === 'AbortError' && timedOut) {
       const timeoutError = new Error(t('O pedido demorou demasiado. Verifica se a app está a correr e tenta outra vez.'));
       timeoutError.code = 'TIMEOUT';
       throw timeoutError;
     }
     throw error;
   } finally {
-    clearTimeout(timer);
+    if (timer) clearTimeout(timer);
+    rest.signal?.removeEventListener?.('abort', onExternalAbort);
   }
 }
 
@@ -118,6 +125,7 @@ function jsonRequest(method, path, body, options) {
     method,
     timeoutMs: options?.timeoutMs ?? 60000,
     headers: buildHeaders(options, true),
+    signal: options?.signal,
     body: JSON.stringify(body)
   }).then(handleResponse).then((data) => { notifyOrganizeUpdated(); return data; });
 }
@@ -126,6 +134,8 @@ function jsonRequest(method, path, body, options) {
 export const apiClient = {
   get(path, params, options) {
     return fetchWithReauth(apiUrl(`${path}${buildQueryString(params)}`), {
+      timeoutMs: options?.timeoutMs,
+      signal: options?.signal,
       headers: buildHeaders(options)
     }).then(handleResponse);
   },
@@ -145,6 +155,8 @@ export const apiClient = {
   delete(path, options) {
     return fetchWithReauth(apiUrl(path), {
       method: 'DELETE',
+      timeoutMs: options?.timeoutMs,
+      signal: options?.signal,
       headers: buildHeaders(options)
     }).then(handleResponse).then((data) => { notifyOrganizeUpdated(); return data; });
   },
@@ -154,6 +166,7 @@ export const apiClient = {
       method: 'POST',
       timeoutMs: options?.timeoutMs ?? 600000,
       headers: buildHeaders(options),
+      signal: options?.signal,
       body: formData
     }).then(handleResponse).then((data) => { notifyOrganizeUpdated(); return data; });
   }

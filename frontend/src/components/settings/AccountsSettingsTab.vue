@@ -6,6 +6,9 @@ import { reactive, ref } from 'vue';
 import { Pencil, Trash2 } from 'lucide-vue-next';
 import { accountService } from '../../services/accountService.js';
 import { centsToEuroInput, formatCents, parseEurosToCents } from '../../utils/formatters.js';
+import { useActionBusy } from '../../composables/useActionBusy.js';
+import { useListControls } from '../../composables/useListControls.js';
+import ListControls from '../layout/ListControls.vue';
 
 // Props & Emits
 const props = defineProps({
@@ -19,10 +22,19 @@ const form = reactive({
   name: '',
   type: 'BANK',
   parser_type: 'MANUAL',
-  initialBalanceEuros: '0.00',
+  initialBalanceEuros: centsToEuroInput(0),
   currency: 'EUR',
   is_active: true
 });
+
+const { isBusy, run: runBusy } = useActionBusy();
+const accountSortOptions = [
+  { value: 'name', label: 'Nome', get: (a) => a.name },
+  { value: 'balance', label: 'Saldo atual', get: (a) => a.current_balance },
+  { value: 'type', label: 'Tipo', get: (a) => a.type }
+];
+const { query: accQuery, sortValue: accSort, sortDir: accSortDir, page: accPage, visibleRows: visibleAccounts, totalFiltered: accTotal, totalPages: accPages, toggleSortDir: toggleAccSortDir } =
+  useListControls(() => props.accounts, { searchText: (a) => `${a.name} ${a.type} ${a.parser_type}`, sortOptions: accountSortOptions, pageSize: 20 });
 
 // Helper Methods
 function resetForm() {
@@ -30,7 +42,7 @@ function resetForm() {
   form.name = '';
   form.type = 'BANK';
   form.parser_type = 'MANUAL';
-  form.initialBalanceEuros = '0.00';
+  form.initialBalanceEuros = centsToEuroInput(0);
   form.currency = 'EUR';
   form.is_active = true;
 }
@@ -42,7 +54,7 @@ function startEdit(account) {
   form.parser_type = account.parser_type;
   form.initialBalanceEuros = centsToEuroInput(account.initial_balance);
   form.currency = account.currency || 'EUR';
-  form.is_active = account.is_active === 1;
+  form.is_active = account.is_active !== 0;
 }
 
 // Main Logic
@@ -53,6 +65,7 @@ async function handleSubmit() {
     return;
   }
 
+  await runBusy('account-save', async () => {
   try {
     const payload = {
       name: form.name.trim(),
@@ -73,16 +86,20 @@ async function handleSubmit() {
   } catch (error) {
     emit('error', error.message);
   }
+  });
 }
 
 async function handleDelete(account) {
   if (!window.confirm(t('Eliminar a conta "{0}"?', [account.name]))) return;
-  try {
-    await accountService.remove(account.id);
-    emit('refresh');
-  } catch (error) {
-    emit('error', error.message);
-  }
+  await runBusy(`account-delete:${account.id}`, async () => {
+    try {
+      await accountService.remove(account.id);
+      if (editingId.value === account.id) resetForm();
+      emit('refresh');
+    } catch (error) {
+      emit('error', error.message);
+    }
+  });
 }
 </script>
 
@@ -122,15 +139,21 @@ async function handleDelete(account) {
         <input id="accountssettingstab-currency" v-model="form.currency" type="text" maxlength="3" required class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm uppercase" />
       </div>
       <div class="flex gap-2">
-        <button type="submit" class="flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
-          {{ editingId ? t('Atualizar') : t('Adicionar') }}
+        <button type="submit" :disabled="isBusy('account-save')" class="flex-1 min-h-11 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
+          {{ isBusy('account-save') ? t('A guardar…') : editingId ? t('Atualizar') : t('Adicionar') }}
         </button>
         <button v-if="editingId" type="button" class="rounded-lg border border-line-strong bg-surface px-3 py-2 text-xs text-ink-2" @click="resetForm">
 {{ t('Cancelar') }} </button>
       </div>
     </form>
+    <ListControls
+      v-if="accounts.length"
+      v-model:query="accQuery" v-model:sort-value="accSort" v-model:page="accPage"
+      :sort-dir="accSortDir" :sort-options="accountSortOptions" :total="accTotal" :total-pages="accPages"
+      :search-label="t('Pesquisar contas')" @toggle-sort-dir="toggleAccSortDir"
+    />
     <div class="divide-y divide-line border border-line rounded-xl overflow-hidden">
-      <div v-for="acc in accounts" :key="acc.id" class="px-4 py-3 bg-surface flex items-center justify-between gap-4 text-sm">
+      <div v-for="acc in visibleAccounts" :key="acc.id" class="px-4 py-3 bg-surface flex items-center justify-between gap-4 text-sm">
         <div>
           <p class="font-semibold text-ink">
             {{ acc.name }}
@@ -143,10 +166,10 @@ async function handleDelete(account) {
 
         <div class="flex items-center gap-3">
           <span class="font-bold text-ink">{{ formatCents(acc.current_balance) }}</span>
-          <button type="button" :aria-label="t('Editar conta {0}', [acc.name])" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-muted hover:text-ink-2" @click="startEdit(acc)">
+          <button type="button" :aria-label="t('Editar conta {0}', [acc.name])" class="min-w-11 min-h-11 flex items-center justify-center text-muted hover:text-ink-2" @click="startEdit(acc)">
             <Pencil class="w-4 h-4" />
           </button>
-          <button type="button" :aria-label="t('Eliminar conta {0}', [acc.name])" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-muted hover:text-negative" @click="handleDelete(acc)">
+          <button type="button" :disabled="isBusy(`account-delete:${acc.id}`)" :aria-label="t('Eliminar conta {0}', [acc.name])" class="min-w-11 min-h-11 flex items-center justify-center text-muted hover:text-negative" @click="handleDelete(acc)">
             <Trash2 class="w-4 h-4" />
           </button>
         </div>

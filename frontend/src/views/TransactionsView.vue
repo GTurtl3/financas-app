@@ -28,6 +28,8 @@ import { useModalSubmission } from '../composables/useModalSubmission.js';
 import { useTransactionSelection } from '../composables/useTransactionSelection.js';
 import TransactionsTable from '../components/transactions/TransactionsTable.vue';
 import TransactionsActionsHeader from '../components/transactions/TransactionsActionsHeader.vue';
+import { createRequestSequencer } from '../utils/requestSequence.js';
+import { useActionBusy } from '../composables/useActionBusy.js';
 
 // Variables
 const route = useRoute();
@@ -109,10 +111,14 @@ function buildApiFilters() {
   };
 }
 
+let feedbackTimer = null;
 function showTemporaryFeedback(message) {
   feedbackMessage.value = message;
-  setTimeout(() => { feedbackMessage.value = ''; }, 6000);
+  clearTimeout(feedbackTimer); // timer anterior não apaga a mensagem nova
+  feedbackTimer = setTimeout(() => { feedbackMessage.value = ''; }, 6000);
 }
+const { isBusy, run: runBusy } = useActionBusy();
+const bulkBusy = () => isBusy('bulk');
 
 function extractSuggestedKeyword(description) {
   const cleaned = String(description || '')
@@ -142,21 +148,40 @@ async function loadReferenceData() {
   if (failed) errorMessage.value = failed.reason?.message || t('Erro ao carregar dados.');
 }
 
+const txSeq = createRequestSequencer();
 async function loadTransactions(clear = false) {
+  const token = txSeq.next();
   loading.value = true;
   errorMessage.value = '';
   if (clear) clearSelection();
   try {
     const res = await transactionService.getAll(buildApiFilters());
+    if (!txSeq.isCurrent(token)) return;
+    // Clamp: eliminar o último da página não deixa página vazia.
+    if (res.items.length === 0 && res.total > 0 && pagination.offset >= res.total) {
+      pagination.offset = Math.floor((res.total - 1) / pagination.limit) * pagination.limit;
+      return loadTransactions(clear);
+    }
     transactions.value = res.items;
     totalCount.value = res.total;
     filteredSummary.value = res.summary || { income: 0, expense: 0, net: 0 };
   } catch (error) {
-    errorMessage.value = error.message;
+    if (txSeq.isCurrent(token)) errorMessage.value = error.message;
   } finally {
-    loading.value = false;
+    if (txSeq.isCurrent(token)) loading.value = false;
   }
 }
+
+// Âmbito visível dos totais (todos os filtrados, não só a página).
+import { computed } from 'vue';
+const totalsScope = computed(() => {
+  const period = filters.year
+    ? t('ano {0}', [filters.year])
+    : (filters.startDate || filters.endDate)
+      ? t('{0} a {1}', [filters.startDate || '…', filters.endDate || '…'])
+      : t('todo o histórico');
+  return t('Totais de todos os {0} movimentos filtrados ({1}), não só desta página.', [totalCount.value, period]);
+});
 
 function applyFilters() {
   pagination.offset = 0;
@@ -251,6 +276,8 @@ async function handleSaveLink(payload) {
 
 async function handleQuickCategoryChange(tx, event) {
   const newCategoryId = event.target.value ? Number(event.target.value) : null;
+  errorMessage.value = '';
+  await runBusy(`quick-category:${tx.id}`, async () => {
   try {
     await transactionService.update(tx.id, { category_id: newCategoryId });
     await loadTransactions();
@@ -270,10 +297,13 @@ async function handleQuickCategoryChange(tx, event) {
     }
   } catch (error) {
     errorMessage.value = error.message;
+    event.target.value = tx.category_id || '';
   }
+  });
 }
 
 async function handleSaveQuickRule({ keyword, categoryId, categoryName }) {
+  if (savingRule.value) return;
   savingRule.value = true;
   errorMessage.value = '';
   try {
@@ -299,17 +329,21 @@ function confirmBulk() {
 }
 async function undoBulk() {
   if (!lastBulkBatchId.value) return;
-  try {
-    await transactionService.bulkUndo(lastBulkBatchId.value);
-    lastBulkBatchId.value = null;
-    clearSelection();
-    await loadTransactions();
-    showTemporaryFeedback(t('Lote desfeito.'));
-  } catch (error) { errorMessage.value = error.message; }
+  errorMessage.value = '';
+  await runBusy('bulk-undo', async () => {
+    try {
+      await transactionService.bulkUndo(lastBulkBatchId.value);
+      lastBulkBatchId.value = null;
+      clearSelection();
+      await loadTransactions();
+      showTemporaryFeedback(t('Lote desfeito.'));
+    } catch (error) { errorMessage.value = error.message; }
+  });
 }
 async function handleBulkCategory(categoryId) {
   if (!confirmBulk()) return;
   errorMessage.value = '';
+  await runBusy('bulk', async () => {
   try {
     const res = await transactionService.bulkUpdate(bulkPayload({ category_id: categoryId }));
     lastBulkBatchId.value = res.batch_id;
@@ -319,11 +353,13 @@ async function handleBulkCategory(categoryId) {
   } catch (error) {
     errorMessage.value = error.message;
   }
+  });
 }
 
 async function handleBulkType(type) {
   if (!confirmBulk()) return;
   errorMessage.value = '';
+  await runBusy('bulk', async () => {
   try {
     const res = await transactionService.bulkUpdate(bulkPayload({ type }));
     lastBulkBatchId.value = res.batch_id;
@@ -333,11 +369,13 @@ async function handleBulkType(type) {
   } catch (error) {
     errorMessage.value = error.message;
   }
+  });
 }
 
 async function handleBulkTag(tagId) {
   if (!confirmBulk()) return;
   errorMessage.value = '';
+  await runBusy('bulk', async () => {
   try {
     const res = await transactionService.bulkUpdate(bulkPayload({ add_tag_ids: [tagId] }));
     lastBulkBatchId.value = res.batch_id;
@@ -347,21 +385,25 @@ async function handleBulkTag(tagId) {
   } catch (error) {
     errorMessage.value = error.message;
   }
+  });
 }
 
 async function handleBulkDelete() {
   if (!window.confirm(t('Eliminar {0} movimento(s) selecionado(s)? Podes desfazer depois.', [selectedCount.value]))) return;
   errorMessage.value = '';
-  try {
-    const res = await transactionService.bulkDelete(bulkPayload({}));
-    lastBulkBatchId.value = res.batch_id;
-    clearSelection();
-    await loadTransactions();
-    showTemporaryFeedback(t('{0} movimento(s) eliminado(s).', [res.deletedCount]));
-  } catch (error) { errorMessage.value = error.message; }
+  await runBusy('bulk', async () => {
+    try {
+      const res = await transactionService.bulkDelete(bulkPayload({}));
+      lastBulkBatchId.value = res.batch_id;
+      clearSelection();
+      await loadTransactions();
+      showTemporaryFeedback(t('{0} movimento(s) eliminado(s).', [res.deletedCount]));
+    } catch (error) { errorMessage.value = error.message; }
+  });
 }
 
 async function handleAutoLinkTransfers() {
+  if (autoLinking.value) return;
   if (!window.confirm(t('Procurar e ligar automaticamente pares de transferências internas (mesmo valor, sinais opostos, contas diferentes)? Os movimentos ligados deixam de contar como receita/despesa.'))) return;
   autoLinking.value = true;
   errorMessage.value = '';
@@ -381,6 +423,7 @@ async function handleAutoLinkTransfers() {
 }
 
 async function handleAutoOrganizeAll() {
+  if (autoOrganizing.value) return;
   if (!window.confirm(t('Auto-organizar tudo agora? Aplica as tuas regras explícitas e entidades conhecidas a movimentos sem categoria, cria/associa perfis e liga transferências internas. Heurísticas incertas continuam a aparecer como sugestões para confirmares.'))) return;
   autoOrganizing.value = true;
   errorMessage.value = '';
@@ -401,18 +444,22 @@ async function handleAutoOrganizeAll() {
 
 async function handleDeleteTransaction(tx) {
   if (!window.confirm(t('Eliminar "{0}" ({1})?', [tx.description, formatCents(tx.amount)]))) return;
-  try {
-    await transactionService.remove(tx.id);
-    removeFromSelection(tx.id);
-    await loadTransactions();
-  } catch (error) {
-    errorMessage.value = error.message;
-  }
+  errorMessage.value = '';
+  await runBusy(`delete:${tx.id}`, async () => {
+    try {
+      await transactionService.remove(tx.id);
+      removeFromSelection(tx.id);
+      await loadTransactions();
+    } catch (error) {
+      errorMessage.value = error.message;
+    }
+  });
 }
 
 // Lifecycle
 function onEscapeClear(event) {
   if (event.key !== 'Escape' || selectedCount.value === 0) return;
+  if (document.querySelector('[aria-modal="true"]')) return;
   if (event.target instanceof HTMLElement && event.target.matches('input, textarea, select')) return;
   clearSelection();
   showTemporaryFeedback(t('Seleção limpa.'));
@@ -421,7 +468,7 @@ onMounted(async () => {
   window.addEventListener('keydown', onEscapeClear);
   await Promise.allSettled([loadReferenceData(), loadTransactions()]);
 });
-onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
+onUnmounted(() => { window.removeEventListener('keydown', onEscapeClear); clearTimeout(feedbackTimer); });
 </script>
 
 <template>
@@ -445,6 +492,7 @@ onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
       @apply="applyFilters"
       @reset="resetFilters"
     />
+    <p class="text-sm text-muted">{{ totalsScope }}</p>
     <section class="grid grid-cols-3 gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-center sm:text-left" :aria-label="t('Totais dos movimentos filtrados')">
       <div><p class="text-xs text-muted">{{ t('Receitas') }}</p><p class="font-bold tabular-nums text-positive">{{ formatCents(filteredSummary.income) }}</p></div>
       <div><p class="text-xs text-muted">{{ t('Despesas') }}</p><p class="font-bold tabular-nums text-negative">{{ formatCents(filteredSummary.expense) }}</p></div>
@@ -475,6 +523,7 @@ onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
       :selected-count="selectedCount"
       :categories="categories"
       :tags="tags"
+      :busy="bulkBusy()"
       @apply-category="handleBulkCategory"
       @apply-type="handleBulkType"
       @apply-tag="handleBulkTag"
@@ -484,7 +533,7 @@ onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
 
     <div v-if="feedbackMessage || lastBulkBatchId" class="flex flex-wrap items-center gap-3 rounded-lg bg-positive-soft border border-positive-line p-3 text-sm text-positive-strong" role="status">
       <span>{{ feedbackMessage }}</span>
-      <button v-if="lastBulkBatchId" type="button" class="min-h-11 rounded-lg border border-positive-line bg-surface px-3 font-medium text-ink" @click="undoBulk">{{ t('Desfazer lote') }}</button>
+      <button v-if="lastBulkBatchId" type="button" :disabled="isBusy('bulk-undo')" class="min-h-11 rounded-lg border border-positive-line bg-surface px-3 font-medium text-ink" @click="undoBulk">{{ isBusy('bulk-undo') ? t('A desfazer…') : t('Desfazer lote') }}</button>
     </div>
 
     <ErrorSummary :message="errorMessage" />
@@ -513,14 +562,14 @@ onUnmounted(() => window.removeEventListener('keydown', onEscapeClear));
           <button
             type="button"
             :disabled="pagination.offset === 0"
-            class="min-h-[40px] rounded-md border border-line-strong px-3"
+            class="min-h-[44px] rounded-md border border-line-strong px-3"
             @click="prevPage"
           >
 {{ t('Anterior') }} </button>
           <button
             type="button"
             :disabled="pagination.offset + pagination.limit >= totalCount"
-            class="min-h-[40px] rounded-md border border-line-strong px-3"
+            class="min-h-[44px] rounded-md border border-line-strong px-3"
             @click="nextPage"
           >
 {{ t('Seguinte') }} </button>

@@ -7,7 +7,7 @@ export const accountService = {
     return apiClient.get('/accounts');
   },
   create(payload) {
-    return apiClient.post('/accounts', payload);
+    return apiClient.post('/accounts', payload, { idempotencyKey: true });
   },
   update(id, payload) {
     return apiClient.put(`/accounts/${id}`, payload);

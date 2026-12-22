@@ -5,9 +5,12 @@ const { t } = useI18n();
 import { reactive, ref } from 'vue';
 import { Hash, Pencil, Trash2 } from 'lucide-vue-next';
 import { tagService } from '../../services/tagService.js';
+import { useActionBusy } from '../../composables/useActionBusy.js';
+import { useListControls } from '../../composables/useListControls.js';
+import ListControls from '../layout/ListControls.vue';
 
 // Props & Emits
-defineProps({
+const props = defineProps({
   tags: { type: Array, default: () => [] }
 });
 const emit = defineEmits(['refresh', 'error']);
@@ -18,6 +21,14 @@ const form = reactive({
   name: '',
   color: '#6366F1'
 });
+
+const { isBusy, run: runBusy } = useActionBusy();
+const tagSortOptions = [
+  { value: 'name', label: 'Nome', get: (tag) => tag.name },
+  { value: 'usage', label: 'Utilização', get: (tag) => tag.usage_count || 0 }
+];
+const { query: tagQuery, sortValue: tagSort, sortDir: tagSortDir, page: tagPage, visibleRows: visibleTags, totalFiltered: tagTotal, totalPages: tagPages, toggleSortDir: toggleTagSortDir } =
+  useListControls(() => props.tags, { searchText: (tag) => tag.name, sortOptions: tagSortOptions, pageSize: 30 });
 
 // Helper Methods
 function resetForm() {
@@ -34,6 +45,7 @@ function startEdit(tag) {
 
 // Main Logic
 async function handleSubmit() {
+  await runBusy('tag-save', async () => {
   try {
     const payload = { name: form.name.trim(), color: form.color };
     if (editingId.value) {
@@ -46,16 +58,20 @@ async function handleSubmit() {
   } catch (error) {
     emit('error', error.message);
   }
+  });
 }
 
 async function handleDelete(tag) {
   if (!window.confirm(t('Eliminar a tag "#{0}"?', [tag.name]))) return;
-  try {
-    await tagService.remove(tag.id);
-    emit('refresh');
-  } catch (error) {
-    emit('error', error.message);
-  }
+  await runBusy(`tag-delete:${tag.id}`, async () => {
+    try {
+      await tagService.remove(tag.id);
+      if (editingId.value === tag.id) resetForm();
+      emit('refresh');
+    } catch (error) {
+      emit('error', error.message);
+    }
+  });
 }
 </script>
 
@@ -78,16 +94,22 @@ async function handleDelete(tag) {
         <input id="tag-color" v-model="form.color" type="color" class="h-[44px] w-full rounded-lg border border-line-strong bg-surface p-1" />
       </div>
       <div class="flex gap-2">
-        <button type="submit" class="flex-1 min-h-[44px] rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
-          {{ editingId ? t('Atualizar') : t('Criar Tag') }}
+        <button type="submit" :disabled="isBusy('tag-save')" class="flex-1 min-h-[44px] rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
+          {{ isBusy('tag-save') ? t('A guardar…') : editingId ? t('Atualizar') : t('Criar Tag') }}
         </button>
         <button v-if="editingId" type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 text-xs text-ink-2" @click="resetForm">
 {{ t('Cancelar') }} </button>
       </div>
     </form>
 
+    <ListControls
+      v-if="tags.length"
+      v-model:query="tagQuery" v-model:sort-value="tagSort" v-model:page="tagPage"
+      :sort-dir="tagSortDir" :sort-options="tagSortOptions" :total="tagTotal" :total-pages="tagPages"
+      :search-label="t('Pesquisar tags')" @toggle-sort-dir="toggleTagSortDir"
+    />
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-      <div v-for="tag in tags" :key="tag.id" class="bg-surface rounded-xl border border-line p-3.5 flex items-center justify-between">
+      <div v-for="tag in visibleTags" :key="tag.id" class="bg-surface rounded-xl border border-line p-3.5 flex items-center justify-between">
         <div class="flex items-center gap-2.5 min-w-0">
           <span
             class="w-8 h-8 rounded-lg flex items-center justify-center text-white shrink-0"
@@ -101,10 +123,10 @@ async function handleDelete(tag) {
           </div>
         </div>
         <div class="flex items-center gap-1">
-          <button type="button" :aria-label="t('Editar tag {0}', [tag.name])" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-muted hover:text-ink" @click="startEdit(tag)">
+          <button type="button" :aria-label="t('Editar tag {0}', [tag.name])" class="min-w-11 min-h-11 flex items-center justify-center text-muted hover:text-ink" @click="startEdit(tag)">
             <Pencil class="w-4 h-4" />
           </button>
-          <button type="button" :aria-label="t('Eliminar tag {0}', [tag.name])" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-muted hover:text-negative" @click="handleDelete(tag)">
+          <button type="button" :disabled="isBusy(`tag-delete:${tag.id}`)" :aria-label="t('Eliminar tag {0}', [tag.name])" class="min-w-11 min-h-11 flex items-center justify-center text-muted hover:text-negative" @click="handleDelete(tag)">
             <Trash2 class="w-4 h-4" />
           </button>
         </div>

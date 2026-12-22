@@ -128,6 +128,7 @@ function finish() {
 
 // Lifecycle
 watch(searchTerm, () => { page.value = 1; });
+watch(pageCount, (count) => { if (page.value > count) page.value = count; });
 watch(() => props.open, (isOpen) => {
   if (isOpen) loadCandidates();
 });
@@ -192,17 +193,17 @@ watch(() => props.open, (isOpen) => {
           <tbody class="divide-y divide-line">
             <tr v-for="(cand, idx) in pagedCandidates" :key="idx" class="hover:bg-surface-2">
               <td class="px-3 py-2.5">
-                <input v-model="cand.selected" type="checkbox" class="rounded border-line-strong text-positive" />
+                <label class="flex min-h-11 min-w-11 items-center justify-center"><input v-model="cand.selected" type="checkbox" class="h-5 w-5 rounded border-line-strong text-positive" :aria-label="t('Selecionar candidato {0}', [cand.name])" /></label>
               </td>
               <td class="px-3 py-2.5">
                 <input
                   v-model="cand.name"
                   type="text"
-                  class="w-full min-w-[170px] rounded-md border border-line-strong px-2.5 py-1 text-xs font-medium"
+                  class="min-h-11 w-full min-w-[170px] rounded-md border border-line-strong px-2.5 py-1 text-xs font-medium" :aria-label="t('Nome do candidato')"
                 />
               </td>
               <td class="px-3 py-2.5">
-                <select v-model="cand.type" class="rounded-md border border-line-strong bg-surface px-2 py-1 text-xs">
+                <select v-model="cand.type" class="min-h-11 rounded-md border border-line-strong bg-surface px-2 py-1 text-xs" :aria-label="t('Tipo de {0}', [cand.name])">
                   <option value="PERSON">{{ t('Pessoa') }}</option>
                   <option value="ENTITY">{{ t('Entidade') }}</option>
                 </select>

@@ -2,7 +2,7 @@
 // Imports
 import { useI18n } from '../i18n/index.js';
 const { t } = useI18n();
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { UploadCloud, Sparkles, Sliders } from 'lucide-vue-next';
 import { accountService } from '../services/accountService.js';
@@ -17,7 +17,6 @@ import RulesSettingsTab from '../components/settings/RulesSettingsTab.vue';
 import CategoriesSettingsTab from '../components/settings/CategoriesSettingsTab.vue';
 import TagsSettingsTab from '../components/settings/TagsSettingsTab.vue';
 import AccountsSettingsTab from '../components/settings/AccountsSettingsTab.vue';
-import LanguageSwitcher from '../components/layout/LanguageSwitcher.vue';
 import { importService } from '../services/importService.js';
 
 // --- Public API ---
@@ -47,10 +46,12 @@ function selectMainTab(tab) {
   router.replace({ query: { tab } });
 }
 
+let successTimer = null;
 function showSuccess(msg) {
   errorMessage.value = '';
   successMessage.value = msg;
-  setTimeout(() => { successMessage.value = ''; }, 6000);
+  clearTimeout(successTimer);
+  successTimer = setTimeout(() => { successMessage.value = ''; }, 6000);
 }
 
 function showError(msg) {
@@ -74,8 +75,19 @@ async function loadStructureData() {
 }
 
 // Lifecycle
-async function loadOrganizeBreakdown() { organizeBreakdown.value = await importService.getQuarantineCount().catch(() => null); }
+async function loadOrganizeBreakdown() {
+  try {
+    organizeBreakdown.value = await importService.getQuarantineCount();
+  } catch (error) {
+    // Manter último valor, mas a falha fica visível (não catch vazio).
+    showError(t('Não foi possível atualizar o resumo por organizar: {0}', [error.message]));
+  }
+}
 onMounted(() => { loadStructureData(); loadOrganizeBreakdown(); window.addEventListener('organize-updated', loadOrganizeBreakdown); });
+onUnmounted(() => {
+  window.removeEventListener('organize-updated', loadOrganizeBreakdown);
+  clearTimeout(successTimer);
+});
 watch(() => route.query.tab, (nextTab) => {
   if (ALLOWED_TABS.value.includes(nextTab)) {
     activeTab.value = nextTab;
@@ -87,7 +99,6 @@ watch(() => route.query.tab, (nextTab) => {
   <div class="space-y-6">
     <div>
       <h1 class="text-2xl font-bold text-ink">{{ props.section === 'organize' ? t('Organizar') : t('Sistema') }}</h1>
-      <LanguageSwitcher />
       <p class="text-sm text-muted">{{ props.section === 'organize' ? t('Importa extratos, revê duplicados e trata do que falta categorizar.') : t('Backup, segurança, sessões e recuperação da base de dados local.') }}</p>
       <ul v-if="props.section === 'organize' && organizeBreakdown" class="mt-3 flex flex-wrap gap-2 text-sm" :aria-label="t('Resumo por organizar')">
         <li class="rounded-full border border-line bg-surface px-3 py-1.5">{{ t('Quarentena') }}: <strong>{{ organizeBreakdown.pending }}</strong></li>
@@ -148,7 +159,7 @@ watch(() => route.query.tab, (nextTab) => {
     </div>
 
     <!-- Tab 1: Importar & Quarentena -->
-    <ImportQuarantineView v-if="activeTab === 'IMPORT'" />
+    <ImportQuarantineView v-if="activeTab === 'IMPORT'" embedded />
 
     <!-- Tab 2: Limpeza & Automação -->
     <CleanupAutomationTab
@@ -164,7 +175,7 @@ watch(() => route.query.tab, (nextTab) => {
       <div class="flex flex-wrap gap-2 border-b border-line pb-3">
         <button
           type="button"
-          class="min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors"
+          class="min-h-[44px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors"
           :class="structureSubTab === 'RULES' ? 'bg-primary text-primary-ink' : 'bg-surface border border-line text-ink-2'"
           :aria-pressed="structureSubTab === 'RULES'"
           @click="structureSubTab = 'RULES'"
@@ -173,7 +184,7 @@ watch(() => route.query.tab, (nextTab) => {
         </button>
         <button
           type="button"
-          class="min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors"
+          class="min-h-[44px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors"
           :class="structureSubTab === 'TAGS' ? 'bg-primary text-primary-ink' : 'bg-surface border border-line text-ink-2'"
           :aria-pressed="structureSubTab === 'TAGS'"
           @click="structureSubTab = 'TAGS'"
@@ -182,7 +193,7 @@ watch(() => route.query.tab, (nextTab) => {
         </button>
         <button
           type="button"
-          class="min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors"
+          class="min-h-[44px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors"
           :class="structureSubTab === 'CATEGORIES' ? 'bg-primary text-primary-ink' : 'bg-surface border border-line text-ink-2'"
           :aria-pressed="structureSubTab === 'CATEGORIES'"
           @click="structureSubTab = 'CATEGORIES'"
@@ -191,7 +202,7 @@ watch(() => route.query.tab, (nextTab) => {
         </button>
         <button
           type="button"
-          class="min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors"
+          class="min-h-[44px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors"
           :class="structureSubTab === 'ACCOUNTS' ? 'bg-primary text-primary-ink' : 'bg-surface border border-line text-ink-2'"
           :aria-pressed="structureSubTab === 'ACCOUNTS'"
           @click="structureSubTab = 'ACCOUNTS'"

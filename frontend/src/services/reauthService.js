@@ -14,6 +14,8 @@ export const reauthState = reactive({
 
 let pendingConfirmation = null;
 let resolvePinAttempt = null;
+let activeReauthAbort = null;
+let cancelRequested = false;
 
 // --- Helper Methods ---
 // O backend devolve { error, code? }; aceita o código em qualquer dos campos.
@@ -45,6 +47,7 @@ async function confirmWithPin() {
   reauthState.open = true;
   reauthState.busy = false;
   reauthState.errorMessage = '';
+  cancelRequested = false;
   try {
     // PIN errado/não confirmado: mostra o erro no modal e pede outra vez.
     // O pedido original só é repetido uma vez, depois de confirmar.
@@ -54,18 +57,29 @@ async function confirmWithPin() {
 
       reauthState.busy = true;
       let response;
+      // Timeout: sem isto um fetch pendurado prendia o modal (busy
+      // desativava cancelar/Escape) para sempre.
+      const controller = new AbortController();
+      activeReauthAbort = controller;
+      const timer = setTimeout(() => controller.abort(), 15000);
       try {
         response = await fetch(apiUrl('/auth/reauthenticate'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...nativeHeaders() },
           credentials: 'include',
+          signal: controller.signal,
           body: JSON.stringify({ pin })
         });
       } catch {
         reauthState.busy = false;
+        if (cancelRequested) throw cancelledError();
         reauthState.errorMessage = t('Não foi possível confirmar o PIN. Tenta outra vez.');
         continue;
+      } finally {
+        clearTimeout(timer);
+        if (activeReauthAbort === controller) activeReauthAbort = null;
       }
+      if (cancelRequested) { reauthState.busy = false; throw cancelledError(); }
       reauthState.busy = false;
       if (response.ok) return;
 
@@ -99,7 +113,10 @@ export function submitReauthPin(pin) {
 }
 
 export function cancelReauth() {
-  if (reauthState.busy || !resolvePinAttempt) return;
+  // Cancelar também durante busy: aborta o fetch em curso.
+  cancelRequested = true;
+  activeReauthAbort?.abort();
+  if (!resolvePinAttempt) return;
   const resolve = resolvePinAttempt;
   resolvePinAttempt = null;
   resolve(null);

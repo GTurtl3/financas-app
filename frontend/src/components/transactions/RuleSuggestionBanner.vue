@@ -55,7 +55,7 @@ watch(() => props.suggestion, (nextVal) => {
         class="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-ink hover:bg-primary-hover"
         @click="handleSave"
       >
-        {{ saving ? 'A aplicar...' : t('Guardar regra e aplicar aos semelhantes') }}
+        {{ saving ? t('A aplicar...') : t('Guardar regra e aplicar aos semelhantes') }}
       </button>
       <button :aria-label="t('Dispensar')"
         type="button"

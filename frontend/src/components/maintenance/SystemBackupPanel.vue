@@ -5,7 +5,11 @@
 // --- Imports ---
 import { useI18n } from '../../i18n/index.js';
 const { t, intlLocale } = useI18n();
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { backendText } from '../../utils/backendText.js';
+import { useActionBusy } from '../../composables/useActionBusy.js';
+import { useListControls } from '../../composables/useListControls.js';
+import ListControls from '../layout/ListControls.vue';
 import { ShieldCheck, Download } from 'lucide-vue-next';
 import { backupService } from '../../services/backupService.js';
 import { authService } from '../../services/authService.js';
@@ -38,11 +42,29 @@ const autoLockMinutes = ref(15);
 const savedAutoLockMinutes = ref(0);
 const pinFeedback = ref('');
 const pinFeedbackError = ref(false);
+const { isBusy, run: runBusy } = useActionBusy();
+const pairingSecondsLeft = ref(0);
+let pairingTimer = null;
+const auditSortOptions = [
+  { value: 'created', label: 'Data', get: (e) => e.created_at },
+  { value: 'action', label: 'Ação', get: (e) => e.action }
+];
+const { query: auditQuery, sortValue: auditSort, sortDir: auditSortDir, page: auditPage, visibleRows: visibleAudit, totalFiltered: auditTotal, totalPages: auditPages, toggleSortDir: toggleAuditSortDir } =
+  useListControls(auditEntries, { searchText: (e) => `${e.action} ${e.created_at}`, sortOptions: auditSortOptions, pageSize: 15, defaultSort: 'created' });
 
 // --- Helper Methods ---
 async function loadAuthTab() {
-  authSessions.value = (await authService.sessions().catch(() => ({ sessions: [] }))).sessions;
-  const status = await authService.status().catch(() => null);
+  try {
+    authSessions.value = (await authService.sessions()).sessions;
+  } catch (error) {
+    emit('error', t('Não foi possível carregar as sessões: {0}', [error.message]));
+  }
+  let status = null;
+  try {
+    status = await authService.status();
+  } catch (error) {
+    emit('error', t('Não foi possível carregar o estado de segurança: {0}', [error.message]));
+  }
   if (status) {
     pinSet.value = Boolean(status.pin_set);
     autoLockMinutes.value = Number(status.auto_lock_minutes) || 0;
@@ -51,19 +73,46 @@ async function loadAuthTab() {
 }
 
 async function generatePairingCode() {
+  await runBusy('pairing-code', async () => {
+    try {
+      pairingCode.value = (await authService.pairingCode()).code;
+      pairingSecondsLeft.value = 120;
+      clearInterval(pairingTimer);
+      pairingTimer = setInterval(() => {
+        pairingSecondsLeft.value -= 1;
+        if (pairingSecondsLeft.value <= 0) {
+          pairingSecondsLeft.value = 0;
+          pairingCode.value = '';
+          clearInterval(pairingTimer);
+        }
+      }, 1000);
+    } catch (error) { emit('error', error.message); }
+  });
+}
+async function copyPairingCode() {
   try {
-    pairingCode.value = (await authService.pairingCode()).code;
-  } catch (error) { emit('error', error.message); }
+    await navigator.clipboard.writeText(pairingCode.value);
+    emit('success', t('Código de emparelhamento copiado.'));
+  } catch {
+    emit('error', t('Não foi possível copiar automaticamente. Copia o código manualmente.'));
+  }
 }
 
-async function revokeAuthSession(id) {
-  try {
-    await authService.revokeSession(id);
-    await loadAuthTab();
-  } catch (error) { emit('error', error.message); }
+async function revokeAuthSession(session) {
+  const warning = session.current
+    ? t('Revogar ESTA sessão? Vais ser desligado neste dispositivo e terás de emparelhar outra vez.')
+    : t('Revogar a sessão "{0}"?', [session.label]);
+  if (!window.confirm(warning)) return;
+  await runBusy(`revoke:${session.id}`, async () => {
+    try {
+      await authService.revokeSession(session.id);
+      await loadAuthTab();
+    } catch (error) { emit('error', error.message); }
+  });
 }
 
 async function savePin() {
+  await runBusy('pin-save', async () => {
   try {
     await authService.setPin(newPin.value, autoLockMinutes.value);
     newPin.value = '';
@@ -73,24 +122,38 @@ async function savePin() {
       ? t('PIN guardado. A sessão bloqueia após {0} minutos sem atividade.', [autoLockMinutes.value])
       : t('PIN guardado. O bloqueio automático está desligado (0 minutos).');
   } catch (error) { pinFeedbackError.value = true; pinFeedback.value = error.message; }
+  });
 }
 
 async function removePin() {
+  if (!window.confirm(t('Remover o PIN de bloqueio?'))) return;
+  await runBusy('pin-remove', async () => {
   try {
     await authService.removePin();
     await loadAuthTab();
     pinFeedbackError.value = false;
     pinFeedback.value = t('PIN removido.');
   } catch (error) { pinFeedbackError.value = true; pinFeedback.value = error.message; }
+  });
 }
 
 async function loadBackupTab() {
-  autoBackup.value = await backupService.getSettings().catch(() => null);
-  securityStatus.value = await backupService.getSecurityStatus().catch(() => null);
-  auditEntries.value = await backupService.getAudit().catch(() => []);
+  const jobs = [
+    [t('definições de backup'), () => backupService.getSettings(), (v) => { autoBackup.value = v; }],
+    [t('estado de segurança'), () => backupService.getSecurityStatus(), (v) => { securityStatus.value = v; }],
+    [t('registo de auditoria'), () => backupService.getAudit(), (v) => { auditEntries.value = v; }]
+  ];
+  const results = await Promise.allSettled(jobs.map(([, run]) => run()));
+  const failed = [];
+  results.forEach((result, i) => {
+    if (result.status === 'fulfilled') jobs[i][2](result.value);
+    else failed.push(jobs[i][0]);
+  });
+  if (failed.length) emit('error', t('Não foi possível carregar: {0}.', [failed.join(', ')]));
 }
 
 async function saveAutoBackup() {
+  await runBusy('auto-backup-save', async () => {
   try {
     autoBackup.value = await backupService.updateSettings({
       enabled: autoBackup.value.enabled,
@@ -98,36 +161,44 @@ async function saveAutoBackup() {
     });
     emit('success', t('Definições de backup automático guardadas.'));
   } catch (error) { emit('error', error.message); }
+  });
 }
 
 async function runBackupNow() {
+  await runBusy('backup-now', async () => {
   try {
     const result = await backupService.runNow();
-    emit('success', t('Backup criado: {0}{1}.', [result.filename, result.encrypted ? ' (encriptado)' : ' (em claro)']));
+    emit('success', t('Backup criado: {0}{1}.', [result.filename, result.encrypted ? ` (${t('encriptado')})` : ` (${t('em claro')})`]));
     await loadBackupTab();
   } catch (error) { emit('error', error.message); }
+  });
 }
 
 async function handleRestore() {
   if (!restoreFile.value) return;
   if (!window.confirm(t('Restaurar substitui a base de dados atual (é criado um backup pré-restauro). Continuar?'))) return;
+  await runBusy('restore', async () => {
   try {
     await backupService.restore(restoreFile.value, restorePassphrase.value);
     restorePassphrase.value = '';
     emit('success', t('Base de dados restaurada. Recarrega a página.'));
     await loadBackupTab();
   } catch (error) { emit('error', error.message); }
+  });
 }
 
 async function undoEntry(entry) {
+  await runBusy(`audit-undo:${entry.id}`, async () => {
   try {
     await backupService.undoAudit(entry.id);
     emit('success', t('Ação desfeita.'));
     await loadBackupTab();
   } catch (error) { emit('error', error.message); }
+  });
 }
 
 async function handleDownloadBackup() {
+  if (downloadingBackup.value) return;
   downloadingBackup.value = true;
   try {
     const filename = await backupService.downloadSqliteBackup(backupPassphrase.value);
@@ -141,6 +212,7 @@ async function handleDownloadBackup() {
 }
 
 async function previewDiagnostic() {
+  if (diagnosticBusy.value) return;
   diagnosticBusy.value = true;
   try { diagnostic.value = await backupService.getAnonymizedDiagnostic(); }
   catch (error) { emit('error', error.message); }
@@ -161,6 +233,7 @@ function downloadDiagnostic() {
 }
 
 async function handleDeleteDatabase() {
+  if (dangerBusy.value) return;
   dangerBusy.value = true;
   try {
     const result = await backupService.deleteDatabase({
@@ -177,24 +250,29 @@ async function handleDeleteDatabase() {
 }
 
 async function handleDownloadKit() {
+  await runBusy('kit-download', async () => {
   try {
     await backupService.downloadRecoveryKit();
     emit('success', t('Kit de Recuperação descarregado. Guarda-o fora do computador.'));
   } catch (error) { emit('error', error.message); }
+  });
 }
 
 async function handleImportKit() {
   if (!window.confirm(t('Importar o kit substitui a chave de backup local. Continuar?'))) return;
+  await runBusy('kit-import', async () => {
   try {
     await backupService.importRecoveryKit(recoveryKitText.value);
     recoveryKitText.value = '';
     emit('success', t('Kit de Recuperação importado.'));
     await loadBackupTab();
   } catch (error) { emit('error', error.message); }
+  });
 }
 
 // --- Lifecycle ---
 onMounted(() => { loadBackupTab(); loadAuthTab(); });
+onUnmounted(() => clearInterval(pairingTimer));
 </script>
 
 <template>
@@ -236,7 +314,7 @@ onMounted(() => { loadBackupTab(); loadAuthTab(); });
 
     <section v-if="autoBackup" class="border-t border-line pt-4" aria-labelledby="auto-backup-titulo">
       <h3 id="auto-backup-titulo" class="text-sm font-bold text-ink">{{ t('Backup automático') }}</h3>
-      <p class="text-sm text-muted mt-1">{{ t(autoBackup.note) }} {{ t('Corre enquanto o servidor estiver ligado; guarda os 10 mais recentes na pasta backups junto à BD.') }}</p>
+      <p class="text-sm text-muted mt-1">{{ backendText(autoBackup.note) }} {{ t('Corre enquanto o servidor estiver ligado; guarda os 10 mais recentes na pasta backups junto à BD.') }}</p>
       <div class="mt-3 flex flex-wrap items-end gap-3">
         <label class="flex min-h-[44px] items-center gap-2 text-sm text-ink">
           <input v-model="autoBackup.enabled" type="checkbox" class="h-5 w-5" />
@@ -245,8 +323,8 @@ onMounted(() => { loadBackupTab(); loadAuthTab(); });
           <label for="auto-backup-interval" class="mb-1 block text-xs font-medium text-ink-2">{{ t('Intervalo (horas)') }}</label>
           <input id="auto-backup-interval" v-model.number="autoBackup.interval_hours" type="number" min="1" max="720" class="min-h-[44px] w-28 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </div>
-        <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="saveAutoBackup">{{ t('Guardar') }}</button>
-        <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="runBackupNow">{{ t('Fazer backup agora') }}</button>
+        <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" :disabled="isBusy('auto-backup-save')" @click="saveAutoBackup">{{ isBusy('auto-backup-save') ? t('A guardar…') : t('Guardar') }}</button>
+        <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" :disabled="isBusy('backup-now')" @click="runBackupNow">{{ isBusy('backup-now') ? t('A fazer backup…') : t('Fazer backup agora') }}</button>
         <span v-if="autoBackup.last_run_at" class="text-xs text-muted">{{ t('Último:') }} {{ new Date(autoBackup.last_run_at).toLocaleString(intlLocale) }}</span>
       </div>
     </section>
@@ -266,12 +344,12 @@ onMounted(() => { loadBackupTab(); loadAuthTab(); });
       <h3 id="kit-titulo" class="text-sm font-bold text-ink">{{ t('Kit de Recuperação') }}</h3>
       <p class="text-sm text-muted mt-1">{{ t('Contém a chave que desencripta os backups. Guarda-o fora do computador (por exemplo, numa pen ou cofre de passwords). Quem tiver o kit consegue ler os backups — trata-o como uma password.') }}</p>
       <div class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
-        <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="handleDownloadKit">{{ t('Descarregar Kit de Recuperação') }}</button>
+        <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" :disabled="isBusy('kit-download')" @click="handleDownloadKit">{{ t('Descarregar Kit de Recuperação') }}</button>
         <div class="flex-1">
           <label for="recovery-kit" class="mb-1 block text-xs font-medium text-ink-2">{{ t('Colar kit para importar (JSON ou chave)') }}</label>
           <input id="recovery-kit" v-model="recoveryKitText" type="password" autocomplete="off" class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </div>
-        <button type="button" :disabled="!recoveryKitText" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="handleImportKit">{{ t('Importar kit') }}</button>
+        <button type="button" :disabled="!recoveryKitText || isBusy('kit-import')" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="handleImportKit">{{ t('Importar kit') }}</button>
       </div>
     </section>
 
@@ -287,7 +365,7 @@ onMounted(() => { loadBackupTab(); loadAuthTab(); });
           <label for="restore-passphrase" class="mb-1 block text-xs font-medium text-ink-2">{{ t('Passphrase (se encriptado)') }}</label>
           <input id="restore-passphrase" v-model="restorePassphrase" type="password" autocomplete="current-password" class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </div>
-        <button type="button" :disabled="!restoreFile" class="min-h-[44px] rounded-lg bg-negative-solid px-5 py-2.5 text-sm font-semibold text-white" @click="handleRestore">{{ t('Restaurar') }}</button>
+        <button type="button" :disabled="!restoreFile || isBusy('restore')" class="min-h-[44px] rounded-lg bg-negative-solid px-5 py-2.5 text-sm font-semibold text-white" @click="handleRestore">{{ isBusy('restore') ? t('A restaurar…') : t('Restaurar') }}</button>
       </div>
     </section>
 
@@ -296,13 +374,17 @@ onMounted(() => { loadBackupTab(); loadAuthTab(); });
       <h3 id="auth-titulo" class="text-sm font-bold text-ink">{{ t('Sessões e emparelhamento') }}</h3>
       <p class="text-sm text-muted mt-1">{{ t('Cada dispositivo precisa de sessão própria, válida 30 dias e mantida após reiniciar a app (o PIN pode voltar a bloquear). Gera um código (válido 2 minutos, uso único) e escreve-o no telemóvel. Revoga sessões que já não reconheças.') }}</p>
       <div class="mt-3 flex flex-wrap items-center gap-3">
-        <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="generatePairingCode">{{ t('Gerar código de emparelhamento') }}</button>
-        <strong v-if="pairingCode" class="text-lg tracking-widest text-ink">{{ pairingCode }}</strong>
+        <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" :disabled="isBusy('pairing-code')" @click="generatePairingCode">{{ t('Gerar código de emparelhamento') }}</button>
+        <span v-if="pairingCode" class="flex flex-wrap items-center gap-2">
+          <strong class="text-lg tracking-widest text-ink">{{ pairingCode }}</strong>
+          <span class="text-sm text-muted" role="status">{{ t('Expira em {0} s', [pairingSecondsLeft]) }}</span>
+          <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink" @click="copyPairingCode">{{ t('Copiar código') }}</button>
+        </span>
       </div>
       <ul class="mt-3 space-y-2">
         <li v-for="session in authSessions" :key="session.id" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3 text-sm">
           <span class="text-ink">{{ session.label }} <span v-if="session.current" class="text-muted">({{ t('esta sessão') }})</span></span>
-          <button type="button" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface-2" @click="revokeAuthSession(session.id)">{{ t('Revogar') }}</button>
+          <button type="button" :disabled="isBusy(`revoke:${session.id}`)" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface-2" :aria-label="session.current ? t('Revogar esta sessão') : t('Revogar sessão {0}', [session.label])" @click="revokeAuthSession(session)">{{ session.current ? t('Revogar esta sessão') : t('Revogar') }}</button>
         </li>
       </ul>
       <p class="mt-4 text-sm text-muted" role="status">
@@ -321,8 +403,8 @@ onMounted(() => { loadBackupTab(); loadAuthTab(); });
           <label for="auto-lock" class="mb-1 block text-xs font-medium text-ink-2">{{ t('Bloquear após (minutos, 0 = nunca)') }}</label>
           <input id="auto-lock" v-model.number="autoLockMinutes" type="number" min="0" max="1440" class="min-h-[44px] w-28 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </div>
-        <button type="button" :disabled="!pinSet && !newPin" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="savePin">{{ t('Guardar PIN') }}</button>
-        <button type="button" :disabled="!pinSet" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="removePin">{{ t('Remover PIN') }}</button>
+        <button type="button" :disabled="(!pinSet && !newPin) || isBusy('pin-save')" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="savePin">{{ t('Guardar PIN') }}</button>
+        <button type="button" :disabled="!pinSet || isBusy('pin-remove')" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="removePin">{{ t('Remover PIN') }}</button>
       </div>
       <p v-if="pinSet" class="mt-2 text-xs text-muted">{{ t('Para mudar só os minutos, deixa o PIN vazio e guarda. Para trocar o PIN, escreve o novo.') }}</p>
       <p class="mt-2 text-xs text-muted">{{ t('O PIN bloqueia a sessão e a API neste dispositivo; não encripta a base de dados. Para encriptar os dados em disco, ativa o Cofre abaixo. Um PIN de 6 a 8 dígitos é mais seguro.') }}</p>
@@ -369,12 +451,21 @@ onMounted(() => { loadBackupTab(); loadAuthTab(); });
     <section class="border-t border-line pt-4" aria-labelledby="auditoria-titulo">
       <h3 id="auditoria-titulo" class="text-sm font-bold text-ink">{{ t('Registo de auditoria local') }}</h3>
       <p v-if="!auditEntries.length" class="text-sm text-muted mt-1">{{ t('Sem registos ainda.') }}</p>
-      <ul v-else class="mt-2 space-y-2">
-        <li v-for="entry in auditEntries" :key="entry.id" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3 text-sm">
-          <span class="text-ink">{{ entry.action }} <span class="text-muted">· {{ entry.created_at }}</span></span>
-          <button v-if="entry.undoable" type="button" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface-2" @click="undoEntry(entry)">{{ t('Desfazer eliminação') }}</button>
+      <template v-else>
+      <div class="mt-3">
+        <ListControls
+          v-model:query="auditQuery" v-model:sort-value="auditSort" v-model:page="auditPage"
+          :sort-dir="auditSortDir" :sort-options="auditSortOptions" :total="auditTotal" :total-pages="auditPages"
+          :search-label="t('Pesquisar auditoria')" @toggle-sort-dir="toggleAuditSortDir"
+        />
+      </div>
+      <ul class="mt-2 space-y-2">
+        <li v-for="entry in visibleAudit" :key="entry.id" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3 text-sm">
+          <span class="text-ink">{{ backendText(entry.action) }} <span class="text-muted">· {{ entry.created_at }}</span></span>
+          <button v-if="entry.undoable" type="button" :disabled="isBusy(`audit-undo:${entry.id}`)" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-surface-2" :aria-label="t('Desfazer eliminação de {0}', [backendText(entry.action)])" @click="undoEntry(entry)">{{ t('Desfazer eliminação') }}</button>
         </li>
       </ul>
+      </template>
     </section>
   </div>
 </template>

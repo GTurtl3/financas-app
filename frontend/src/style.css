@@ -401,3 +401,26 @@
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
+/* Alvos de toque ≥44px (WCAG 2.5.8): fora de @layer para vencer utilities
+   como min-h-10/min-h-[40px] que encolhiam controlos abaixo do mínimo. */
+button,
+[role='button'],
+summary,
+input:not([type='checkbox']):not([type='radio']),
+select,
+textarea {
+  min-height: 2.75rem;
+}
+button:has(> svg:only-child) {
+  min-width: 2.75rem;
+}
+/* Checkbox/radio: o alvo é o label que o envolve (≥44px de altura). */
+label:has(> input[type='checkbox']),
+label:has(> input[type='radio']) {
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}

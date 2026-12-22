@@ -167,7 +167,7 @@ watch(() => props.open, (isOpen) => {
           </div>
           <div>
             <label for="transactionformmodal-field-5" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Valor (€)') }}</label>
-            <input id="transactionformmodal-field-5" v-model="form.amountEuros" type="text" required placeholder="0.00" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
+            <input id="transactionformmodal-field-5" v-model="form.amountEuros" type="text" required :placeholder="centsToEuroInput(0)" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
           </div>
         </div>
 
@@ -200,7 +200,7 @@ watch(() => props.open, (isOpen) => {
               :key="tag.id"
               type="button"
               :aria-pressed="form.tag_ids.includes(tag.id)"
-              class="min-h-[40px] px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors"
+              class="min-h-[44px] px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors"
               :class="form.tag_ids.includes(tag.id)
                 ? 'bg-inkbtn text-inkbtn-ink border-inkbtn'
                 : 'bg-surface text-ink-2 border-line-strong hover:bg-surface-2'"

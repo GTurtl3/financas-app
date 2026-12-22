@@ -55,14 +55,14 @@ export const importService = {
   },
 
   resolveItem(id, payload) {
-    return apiClient.post(`/imports/quarantine/${id}/resolve`, payload);
+    return apiClient.post(`/imports/quarantine/${id}/resolve`, payload, { idempotencyKey: true });
   },
 
   bulkResolve(ids, action) {
-    return apiClient.post('/imports/quarantine/bulk-resolve', { ids, action });
+    return apiClient.post('/imports/quarantine/bulk-resolve', { ids, action }, { idempotencyKey: true });
   },
 
   bulkUndo(batchId) {
-    return apiClient.post('/imports/quarantine/bulk-undo', { batch_id: batchId });
+    return apiClient.post('/imports/quarantine/bulk-undo', { batch_id: batchId }, { idempotencyKey: true });
   }
 };
