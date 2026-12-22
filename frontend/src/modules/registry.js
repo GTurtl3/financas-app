@@ -1,7 +1,7 @@
 // Registo de módulos (frontend). Navegação e rotas são geradas a partir
 // daqui; cada vista é carregada com import() dinâmico (code-splitting por
 // módulo/rota, sem chunk monolítico).
-import { Home, ArrowLeftRight, Inbox, BarChart3, LayoutGrid, Settings } from 'lucide-vue-next';
+import { Home, ArrowLeftRight, Inbox, BarChart3, LayoutGrid } from 'lucide-vue-next';
 
 export const modules = [
   {
@@ -36,7 +36,7 @@ export const modules = [
     enabled: true,
     nav: [],
     routes: [
-      { path: '/manutencao', name: 'maintenance', title: 'Manutenção', load: () => import('../views/MaintenanceView.vue') }
+      { path: '/manutencao', name: 'maintenance', title: 'Sistema', load: () => import('../views/MaintenanceView.vue') }
     ]
   }
 ];
@@ -45,11 +45,13 @@ export const enabledModules = modules.filter((m) => m.enabled);
 
 export const navItems = enabledModules.flatMap((m) => m.nav);
 
-export const maintenanceItem = {
-  to: '/manutencao',
-  label: 'Sistema',
-  icon: Settings
-};
+// Rotas que vivem dentro de "Mais" (tudo o que não é destino principal,
+// mais o próprio /mais): fonte única para sidebar e navegação móvel.
+const navPaths = new Set(navItems.map((item) => item.to));
+export const morePaths = [
+  '/mais',
+  ...enabledModules.flatMap((m) => m.routes.map((r) => r.path)).filter((path) => !navPaths.has(path))
+];
 
 export function moduleRoutes() {
   return enabledModules.flatMap((m) =>

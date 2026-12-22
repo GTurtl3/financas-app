@@ -186,8 +186,8 @@ a via browser/PWA acima não precisa de instalação extra.
   reintroduzida para ativar); a BD vive depois em memória e é persistida
   atomicamente a cada alteração. A ativação migra a BD atual com um backup
   pré-Cofre verificado (`.pre-vault.bak`, removido após o primeiro
-  desbloqueio com sucesso). Desativar/exportar em claro estão no Centro de
-  Manutenção com credencial + confirmação escrita. Os backups continuam
+  desbloqueio com sucesso). Desativar/exportar em claro estão em
+  Mais → Sistema, com credencial + confirmação escrita. Os backups continuam
   encriptados à parte e o restauro funciona em modo Cofre.
 - Registo de auditoria local e desfazer eliminação de movimentos.
 
@@ -477,7 +477,7 @@ financas-app/
         ├── modules/           # Manifesto de módulos (frontend)
         ├── views/             # Dashboard, Movimentos, Perfis, Análise,
         │                      # Planeamento, Património, Objetivos,
-        │                      # Investimentos, Créditos, Relatórios, Manutenção
+        │                      # Investimentos, Créditos, Relatórios, Sistema (em Mais)
         ├── components/  services/  router/  utils/
 ```
 

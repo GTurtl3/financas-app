@@ -103,7 +103,7 @@ async function handleApplyRetroactively() {
   applying.value = true;
   try {
     const res = await ruleService.applyRetroactively();
-    emit('success', t('Regras 2.0 aplicadas: {0} movimento(s) atualizado(s) e {1} tag(s) adicionada(s).', [res.updated, res.tagsAdded || 0]));
+    emit('success', t('Regras aplicadas: {0} movimento(s) atualizado(s) e {1} tag(s) adicionada(s).', [res.updated, res.tagsAdded || 0]));
   } catch (error) {
     emit('error', error.message);
   } finally {
@@ -191,7 +191,7 @@ async function handleApplyRetroactively() {
           <button v-if="editingId" type="button" class="min-h-[40px] rounded-lg border border-line-strong bg-surface px-3 text-xs text-ink-2" @click="resetForm">
 {{ t('Cancelar') }} </button>
           <button type="submit" class="min-h-[40px] rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
-            {{ editingId ? t('Atualizar Regra') : t('Criar Regra 2.0') }}
+            {{ editingId ? t('Atualizar regra') : t('Criar regra') }}
           </button>
         </div>
       </div>
