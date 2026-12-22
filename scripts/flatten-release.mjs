@@ -44,14 +44,22 @@ function removeBundlerTooling(dir) {
   }
 }
 
+// Idempotente: um SHA256SUMS.txt de uma corrida anterior (na raiz ou
+// aninhado num artefacto) é sempre apagado e regenerado no fim.
+function removeStaleChecksums(dir) {
+  for (const file of collectFiles(dir)) {
+    if (path.basename(file) === 'SHA256SUMS.txt') fs.rmSync(file);
+  }
+}
+
 // --- Public API ---
 export function flattenRelease(dir) {
   const root = path.resolve(dir);
   if (!fs.existsSync(root)) throw new Error(`Pasta de artefactos não existe: ${root}`);
   removeBundlerTooling(root);
+  removeStaleChecksums(root);
   for (const file of collectFiles(root)) {
     const name = path.basename(file);
-    if (name === 'SHA256SUMS.txt') continue;
     if (!ALLOWED_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext))) {
       throw new Error(`Artefacto inesperado na release: ${name}`);
     }

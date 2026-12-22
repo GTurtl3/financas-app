@@ -205,7 +205,7 @@ test('.gitignore ** bloqueia dados sem esconder código imports', (t) => {
   }
 });
 
-test('.dockerignore usa ** e reabre código imports', () => {
+test('.dockerignore allowlist ** com denylist de segunda camada e código imports', () => {
   const content = fs.readFileSync(path.join(repoRoot, '.dockerignore'), 'utf-8');
   for (const pattern of [
     '**/.env', '**/.env.*', '**/backup.key', '**/instance.secret',
@@ -225,13 +225,13 @@ test('publish GHCR: gate antes do push, digest antes das tags', () => {
   const activeWorkflow = fs.readFileSync(
     path.join(repoRoot, '.github/workflows/publish-image.yml'), 'utf-8'
   );
-  // A cópia em packaging/security só existe antes do movimento manual para
-  // .github/workflows; se existir, tem de ser idêntica ao workflow ativo.
+  // A cópia em packaging/security é a versão preparada para o David mover
+  // para .github/workflows (a integração não tem essa permissão): pode
+  // divergir do ativo e é ela que tem de cumprir os invariantes abaixo.
   const packagingCopy = path.join(repoRoot, 'packaging/security/publish-image.yml');
-  if (fs.existsSync(packagingCopy)) {
-    assert.equal(fs.readFileSync(packagingCopy, 'utf-8'), activeWorkflow);
-  }
-  const workflow = activeWorkflow;
+  const workflow = fs.existsSync(packagingCopy)
+    ? fs.readFileSync(packagingCopy, 'utf-8')
+    : activeWorkflow;
 
   // Gate: verify com testes/build/scan e publish dependente dele.
   assert.match(workflow, /needs: verify/);
