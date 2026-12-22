@@ -9,7 +9,7 @@ import { formatSignedCents, formatDatePt, getTransactionTypeMeta } from '../../u
 import SortableTh from '../SortableTh.vue';
 
 // --- Public API ---
-defineProps({
+const props = defineProps({
   transactions: { type: Array, default: () => [] },
   categories: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
@@ -21,6 +21,10 @@ defineProps({
   totalCount: { type: Number, default: 0 }
 });
 const emit = defineEmits(['toggle-select-all', 'sort', 'toggle-row', 'change-category', 'link', 'split', 'edit', 'delete', 'prev', 'next']);
+import { computed } from 'vue';
+const someOnPageSelected = computed(() =>
+  props.transactions.some((tx) => props.isSelected(tx.id)) && !props.allOnPageSelected
+);
 </script>
 
 <template>
@@ -30,13 +34,16 @@ const emit = defineEmits(['toggle-select-all', 'sort', 'toggle-row', 'change-cat
         <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted">
           <tr>
             <th class="px-3 py-3 w-10">
-              <input
-                type="checkbox"
-                :checked="allOnPageSelected"
-                class="rounded border-line-strong"
-                :aria-label="t('Selecionar página')"
-                @change="emit('toggle-select-all')"
-              />
+              <label class="inline-flex min-h-11 min-w-11 items-center justify-center">
+                <input
+                  type="checkbox"
+                  :checked="allOnPageSelected"
+                  :indeterminate="someOnPageSelected"
+                  class="rounded border-line-strong"
+                  :aria-label="t('Selecionar página')"
+                  @change="emit('toggle-select-all')"
+                />
+              </label>
             </th>
             <SortableTh class="px-4 py-3" column="date" :label="t('Data')" :active-key="sortBy" :direction="sortDir" @sort="emit('sort', $event)" />
             <SortableTh class="px-4 py-3" column="description" :label="t('Descrição')" :active-key="sortBy" :direction="sortDir" @sort="emit('sort', $event)" />
@@ -56,12 +63,15 @@ const emit = defineEmits(['toggle-select-all', 'sort', 'toggle-row', 'change-cat
           </tr>
           <tr v-for="tx in transactions" :key="tx.id" class="hover:bg-surface-2">
             <td class="px-3 py-3">
-              <input
-                type="checkbox"
-                :checked="isSelected(tx.id)"
-                class="rounded border-line-strong"
-                @change="emit('toggle-row', tx.id)"
-              />
+              <label class="inline-flex min-h-11 min-w-11 items-center justify-center">
+                <input
+                  type="checkbox"
+                  :checked="isSelected(tx.id)"
+                  class="rounded border-line-strong"
+                  :aria-label="t('Selecionar movimento {0}', [tx.description])"
+                  @change="emit('toggle-row', tx.id)"
+                />
+              </label>
             </td>
             <td class="px-4 py-3 whitespace-nowrap text-ink-2">{{ formatDatePt(tx.date) }}</td>
             <td class="px-4 py-3 max-w-xs">
@@ -85,7 +95,8 @@ const emit = defineEmits(['toggle-select-all', 'sort', 'toggle-row', 'change-cat
             <td class="px-4 py-3">
               <select
                 :value="tx.category_id || ''"
-                class="rounded-md border border-line bg-surface px-2 py-1 text-xs text-ink-2 focus:border-primary"
+                :aria-label="t('Categoria de {0}', [tx.description])"
+                class="min-h-11 rounded-md border border-line bg-surface px-2 py-1 text-xs text-ink-2 focus:border-primary"
                 @change="emit('change-category', tx, $event)"
               >
                 <option value="">{{ t('Sem categoria') }}</option>
@@ -94,7 +105,7 @@ const emit = defineEmits(['toggle-select-all', 'sort', 'toggle-row', 'change-cat
             </td>
             <td class="px-4 py-3 whitespace-nowrap">
               <span class="px-2 py-0.5 rounded-full text-xs font-medium border" :class="getTransactionTypeMeta(tx.type).badgeClass">
-                {{ t(getTransactionTypeMeta(tx.type).label) }}
+                {{ getTransactionTypeMeta(tx.type).label }}
               </span>
               <span v-if="tx.linked_transaction_id" :title="t('Ligado a outro movimento')" class="ml-1 inline-flex text-muted">
                 <Link2 class="w-3.5 h-3.5" />
@@ -105,33 +116,33 @@ const emit = defineEmits(['toggle-select-all', 'sort', 'toggle-row', 'change-cat
             </td>
             <td class="px-4 py-3 whitespace-nowrap text-right">
               <div class="inline-flex items-center gap-1.5">
-                <button :aria-label="t('Ligar a outro movimento (Transferência / Reembolso)')"
+                <button :aria-label="t('Ligar {0} a outro movimento', [tx.description])"
                   type="button"
-                  :title="t('Ligar a outro movimento (Transferência / Reembolso)')"
+                  :title="t('Ligar {0} a outro movimento', [tx.description])"
                   class="p-1.5 rounded-md text-info-ink hover:bg-info-soft"
                   @click="emit('link', tx)"
                 >
                   <Link2 class="w-4 h-4" />
                 </button>
-                <button :aria-label="t('Dividir com pessoas')"
+                <button :aria-label="t('Dividir {0} com pessoas', [tx.description])"
                   type="button"
-                  :title="t('Dividir com pessoas')"
+                  :title="t('Dividir {0} com pessoas', [tx.description])"
                   class="p-1.5 rounded-md text-accent hover:bg-accent-soft"
                   @click="emit('split', tx)"
                 >
                   <Users class="w-4 h-4" />
                 </button>
-                <button :aria-label="t('Editar movimento')"
+                <button :aria-label="t('Editar movimento {0}', [tx.description])"
                   type="button"
-                  :title="t('Editar movimento')"
+                  :title="t('Editar movimento {0}', [tx.description])"
                   class="p-1.5 rounded-md text-ink-2 hover:bg-surface-2"
                   @click="emit('edit', tx)"
                 >
                   <Pencil class="w-4 h-4" />
                 </button>
-                <button :aria-label="t('Eliminar')"
+                <button :aria-label="t('Eliminar movimento {0}', [tx.description])"
                   type="button"
-                  :title="t('Eliminar')"
+                  :title="t('Eliminar movimento {0}', [tx.description])"
                   class="p-1.5 rounded-md text-negative hover:bg-negative-soft"
                   @click="emit('delete', tx)"
                 >

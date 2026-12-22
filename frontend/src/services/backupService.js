@@ -46,7 +46,7 @@ export const backupService = {
   getAnonymizedDiagnostic() { return apiClient.get('/security/diagnostic'); },
   deleteDatabase(payload) { return apiClient.post('/security/delete-database', payload, { idempotencyKey: true }); },
   updateSettings(payload) { return apiClient.put('/backup/settings', payload); },
-  runNow() { return apiClient.post('/backup/run-now', {}); },
+  runNow() { return apiClient.post('/backup/run-now', {}, { idempotencyKey: true }); },
   restore(file, passphrase) {
     const formData = new FormData();
     formData.append('file', file);
@@ -64,5 +64,5 @@ export const backupService = {
   },
   importRecoveryKit(kit) { return apiClient.post('/backup/recovery-kit/import', { kit, confirm: 'IMPORTAR' }, { idempotencyKey: true }); },
   getAudit() { return apiClient.get('/audit', { limit: 30 }); },
-  undoAudit(id) { return apiClient.post(`/audit/${id}/undo`, {}); }
+  undoAudit(id) { return apiClient.post(`/audit/${id}/undo`, {}, { idempotencyKey: true }); }
 };

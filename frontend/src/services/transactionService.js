@@ -10,25 +10,25 @@ export const transactionService = {
     return apiClient.get(`/transactions/${id}`);
   },
   create(payload) {
-    return apiClient.post('/transactions', payload);
+    return apiClient.post('/transactions', payload, { idempotencyKey: true });
   },
   createTransfer(payload) {
-    return apiClient.post('/transactions/transfer', payload);
+    return apiClient.post('/transactions/transfer', payload, { idempotencyKey: true });
   },
   linkPair(payload) {
-    return apiClient.post('/transactions/link', payload);
+    return apiClient.post('/transactions/link', payload, { idempotencyKey: true });
   },
   bulkUpdate(payload) {
     return apiClient.patch('/transactions/bulk', payload);
   },
   bulkDelete(payload) {
-    return apiClient.post('/transactions/bulk-delete', payload);
+    return apiClient.post('/transactions/bulk-delete', payload, { idempotencyKey: true });
   },
   bulkUndo(batchId) {
-    return apiClient.post('/transactions/bulk-undo', { batch_id: batchId });
+    return apiClient.post('/transactions/bulk-undo', { batch_id: batchId }, { idempotencyKey: true });
   },
   autoLinkTransfers() {
-    return apiClient.post('/transactions/auto-link-transfers', {});
+    return apiClient.post('/transactions/auto-link-transfers', {}, { idempotencyKey: true });
   },
   getUncategorizedGroups() {
     return apiClient.get('/transactions/uncategorized-groups');

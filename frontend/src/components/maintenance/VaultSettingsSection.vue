@@ -26,9 +26,14 @@ const busy = ref(false);
 
 // Helper Methods
 async function loadStatus() {
-  status.value = await vaultService.status().catch(() => null);
+  try {
+    status.value = await vaultService.status();
+  } catch (error) {
+    emit('error', t('Não foi possível carregar o estado do Cofre: {0}', [error.message]));
+  }
 }
 async function run(action, successMessage) {
+  if (busy.value) return;
   busy.value = true;
   try {
     await action();

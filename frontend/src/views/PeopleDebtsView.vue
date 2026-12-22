@@ -2,7 +2,7 @@
 // Imports
 import { useI18n } from '../i18n/index.js';
 const { t } = useI18n();
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { UserPlus, Sparkles } from 'lucide-vue-next';
 import { personService } from '../services/personService.js';
 import { debtService } from '../services/debtService.js';
@@ -18,6 +18,10 @@ import DiscoverProfilesModal from '../components/people/DiscoverProfilesModal.vu
 import LinkProfileTransactionsModal from '../components/people/LinkProfileTransactionsModal.vue';
 import TransactionFormModal from '../components/transactions/TransactionFormModal.vue';
 import { useModalSubmission } from '../composables/useModalSubmission.js';
+import { createRequestSequencer } from '../utils/requestSequence.js';
+import { useActionBusy } from '../composables/useActionBusy.js';
+import { useListControls } from '../composables/useListControls.js';
+import ListControls from '../components/layout/ListControls.vue';
 
 // Variables
 const people = ref([]);
@@ -51,15 +55,32 @@ const filteredPeople = computed(() => {
   if (typeFilter.value === 'ALL') return people.value;
   return people.value.filter((p) => (p.type || 'PERSON') === typeFilter.value);
 });
+const peopleSortOptions = [
+  { value: 'name', label: 'Nome', get: (person) => person.name },
+  { value: 'balance', label: 'Saldo (desde sempre)', get: (person) => getSidebarSummaryValue(person) },
+  { value: 'linked', label: 'Movimentos associados', get: (person) => person.linked_count || 0 }
+];
+const { query: peopleQuery, sortValue: peopleSort, sortDir: peopleSortDir, page: peoplePage, visibleRows: visiblePeople, totalFiltered: peopleTotal, totalPages: peoplePages, toggleSortDir: togglePeopleSortDir } =
+  useListControls(filteredPeople, { searchText: (person) => `${person.name} ${person.match_keywords || ''}`, sortOptions: peopleSortOptions, pageSize: 20 });
+const { isBusy, run: runBusy } = useActionBusy();
 
 const openDebtsForSelected = computed(() =>
   (selectedPersonDetail.value?.debts || []).filter((d) => d.status !== 'SETTLED')
 );
 
 // Helper Methods
+let feedbackTimer = null;
 function showTemporaryFeedback(message) {
   feedbackMessage.value = message;
-  setTimeout(() => { feedbackMessage.value = ''; }, 5000);
+  clearTimeout(feedbackTimer);
+  feedbackTimer = setTimeout(() => { feedbackMessage.value = ''; }, 5000);
+}
+// Definição do valor na lista: saldo de dívidas, exceto entidade sem
+// dívidas onde é fluxo recebido − gasto. Ambos desde sempre.
+function sidebarValueLabel(person) {
+  return person.type === 'ENTITY' && person.net_balance === 0
+    ? t('Fluxo recebido − gasto, desde sempre')
+    : t('Saldo de dívidas, desde sempre');
 }
 
 function getSidebarSummaryValue(person) {
@@ -70,19 +91,27 @@ function getSidebarSummaryValue(person) {
 }
 
 async function loadReferenceData() {
-  const [accList, catList] = await Promise.all([
-    accountService.getAll(),
-    categoryService.getAll()
-  ]);
-  accounts.value = accList;
-  categories.value = catList;
+  try {
+    const [accList, catList] = await Promise.all([
+      accountService.getAll(),
+      categoryService.getAll()
+    ]);
+    accounts.value = accList;
+    categories.value = catList;
+  } catch (error) {
+    errorMessage.value = t('Não foi possível carregar contas/categorias: {0}', [error.message]);
+  }
 }
 
+const peopleSeq = createRequestSequencer();
 async function loadPeople(keepSelection = true) {
+  const token = peopleSeq.next();
   loadingList.value = true;
   errorMessage.value = '';
   try {
-    people.value = await personService.getAll();
+    const list = await personService.getAll();
+    if (!peopleSeq.isCurrent(token)) return;
+    people.value = list;
     if (!keepSelection || !selectedPersonId.value) {
       selectedPersonId.value = filteredPeople.value[0]?.id || people.value[0]?.id || null;
     }
@@ -92,15 +121,24 @@ async function loadPeople(keepSelection = true) {
       selectedPersonDetail.value = null;
     }
   } catch (error) {
-    errorMessage.value = error.message;
+    if (peopleSeq.isCurrent(token)) errorMessage.value = error.message;
   } finally {
-    loadingList.value = false;
+    if (peopleSeq.isCurrent(token)) loadingList.value = false;
   }
 }
 
+const detailSeq = createRequestSequencer();
 async function loadPersonDetail(personId) {
   selectedPersonId.value = personId;
-  selectedPersonDetail.value = await personService.getOne(personId);
+  errorMessage.value = '';
+  const token = detailSeq.next();
+  try {
+    const detail = await personService.getOne(personId);
+    if (!detailSeq.isCurrent(token)) return;
+    selectedPersonDetail.value = detail;
+  } catch (error) {
+    if (detailSeq.isCurrent(token)) errorMessage.value = error.message;
+  }
 }
 
 // Main Logic
@@ -129,13 +167,16 @@ async function handleSavePerson({ id, payload }) {
 
 async function handleDeletePerson(person) {
   if (!window.confirm(t('Eliminar "{0}" e todo o histórico de dívidas associado?', [person.name]))) return;
-  try {
-    await personService.remove(person.id);
-    selectedPersonId.value = null;
-    await loadPeople(false);
-  } catch (error) {
-    errorMessage.value = error.message;
-  }
+  errorMessage.value = '';
+  await runBusy(`person-delete:${person.id}`, async () => {
+    try {
+      await personService.remove(person.id);
+      selectedPersonId.value = null;
+      await loadPeople(false);
+    } catch (error) {
+      errorMessage.value = error.message;
+    }
+  });
 }
 
 async function handleTransactionsLinked(linkedCount) {
@@ -161,13 +202,15 @@ async function handleSaveEditedTransaction({ id, payload }) {
 async function handleUnlinkTransaction(tx) {
   if (!window.confirm(t('Desassociar "{0}" deste perfil? (O movimento não será apagado.)', [tx.description]))) return;
   errorMessage.value = '';
-  try {
-    await transactionService.bulkUpdate({ ids: [tx.id], person_id: null });
-    await loadPeople(true);
-    showTemporaryFeedback(t('Movimento desassociado do perfil.'));
-  } catch (error) {
-    errorMessage.value = error.message;
-  }
+  await runBusy(`unlink:${tx.id}`, async () => {
+    try {
+      await transactionService.bulkUpdate({ ids: [tx.id], person_id: null });
+      await loadPeople(true);
+      showTemporaryFeedback(t('Movimento desassociado do perfil.'));
+    } catch (error) {
+      errorMessage.value = error.message;
+    }
+  });
 }
 
 async function handleSaveAvulsaDebt(payload) {
@@ -195,33 +238,41 @@ async function handleSaveSettlement(payload) {
 async function handleBulkAcceptSuggestions(transactionIds) {
   if (!selectedPersonDetail.value || transactionIds.length === 0) return;
   errorMessage.value = '';
-  try {
-    const res = await debtService.createBulkSettlements(selectedPersonDetail.value.id, transactionIds);
-    await loadPeople(true);
-    showTemporaryFeedback(t('Registado(s) {0} acerto(s) em lote para {1}.', [res.createdCount, selectedPersonDetail.value.name]));
-  } catch (error) {
-    errorMessage.value = error.message;
-  }
+  await runBusy('bulk-settlements', async () => {
+    try {
+      const res = await debtService.createBulkSettlements(selectedPersonDetail.value.id, transactionIds);
+      await loadPeople(true);
+      showTemporaryFeedback(t('Registado(s) {0} acerto(s) em lote para {1}.', [res.createdCount, selectedPersonDetail.value.name]));
+    } catch (error) {
+      errorMessage.value = error.message;
+    }
+  });
 }
 
 async function handleDeleteDebt(debt) {
   if (!window.confirm(t('Eliminar a dívida "{0}"?', [debt.description]))) return;
-  try {
-    await debtService.remove(debt.id);
-    await loadPeople(true);
-  } catch (error) {
-    errorMessage.value = error.message;
-  }
+  errorMessage.value = '';
+  await runBusy(`debt-delete:${debt.id}`, async () => {
+    try {
+      await debtService.remove(debt.id);
+      await loadPeople(true);
+    } catch (error) {
+      errorMessage.value = error.message;
+    }
+  });
 }
 
 async function handleDeleteSettlement(settlement) {
   if (!window.confirm(t('Desfazer este acerto de contas?'))) return;
-  try {
-    await debtService.removeSettlement(settlement.id);
-    await loadPeople(true);
-  } catch (error) {
-    errorMessage.value = error.message;
-  }
+  errorMessage.value = '';
+  await runBusy(`settlement-delete:${settlement.id}`, async () => {
+    try {
+      await debtService.removeSettlement(settlement.id);
+      await loadPeople(true);
+    } catch (error) {
+      errorMessage.value = error.message;
+    }
+  });
 }
 
 async function handleProfilesDiscovered(createdCount) {
@@ -234,6 +285,7 @@ async function handleProfilesDiscovered(createdCount) {
 onMounted(async () => {
   await Promise.all([loadReferenceData(), loadPeople(false)]);
 });
+onUnmounted(() => clearTimeout(feedbackTimer));
 </script>
 
 <template>
@@ -283,33 +335,41 @@ onMounted(async () => {
               type="button"
               class="py-1 rounded-md transition-colors"
               :class="typeFilter === 'ALL' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2'"
-              @click="typeFilter = 'ALL'"
+              :aria-pressed="typeFilter === 'ALL'" @click="typeFilter = 'ALL'"
             >
 {{ t('Todos') }} </button>
             <button
               type="button"
               class="py-1 rounded-md transition-colors"
               :class="typeFilter === 'PERSON' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2'"
-              @click="typeFilter = 'PERSON'"
+              :aria-pressed="typeFilter === 'PERSON'" @click="typeFilter = 'PERSON'"
             >
 {{ t('Pessoas') }} </button>
             <button
               type="button"
               class="py-1 rounded-md transition-colors"
               :class="typeFilter === 'ENTITY' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2'"
-              @click="typeFilter = 'ENTITY'"
+              :aria-pressed="typeFilter === 'ENTITY'" @click="typeFilter = 'ENTITY'"
             >
 {{ t('Entidades') }} </button>
           </div>
         </div>
 
+        <div class="border-b border-line px-4 py-3">
+          <ListControls
+            v-model:query="peopleQuery" v-model:sort-value="peopleSort" v-model:page="peoplePage"
+            :sort-dir="peopleSortDir" :sort-options="peopleSortOptions" :total="peopleTotal" :total-pages="peoplePages"
+            :search-label="t('Pesquisar perfis')" @toggle-sort-dir="togglePeopleSortDir"
+          />
+          <p class="mt-2 text-xs text-muted">{{ t('Valor à direita: saldo de dívidas desde sempre (entidades sem dívidas: fluxo recebido − gasto, desde sempre).') }}</p>
+        </div>
         <div v-if="loadingList && people.length === 0" class="p-4 text-sm text-muted">{{ t('A carregar...') }}</div>
         <div v-else-if="filteredPeople.length === 0" class="p-5 text-sm text-muted text-center">
 {{ t('Nenhum perfil neste filtro. Usa "Detetar nos Movimentos" ou cria manualmente.') }} </div>
 
         <div v-else class="divide-y divide-line max-h-[65vh] overflow-y-auto">
           <button
-            v-for="p in filteredPeople"
+            v-for="p in visiblePeople"
             :key="p.id"
             type="button"
             class="w-full px-4 py-3 text-left flex items-center justify-between gap-2 transition-colors"
@@ -327,10 +387,12 @@ onMounted(async () => {
                 </span>
               </div>
               <p class="text-xs text-muted truncate mt-0.5">
-                {{ p.linked_count > 0 ? `${p.linked_count} mov. associado(s)` : (p.match_keywords || t('Sem palavras-chave')) }}
+                {{ p.linked_count > 0 ? t('{0} mov. associado(s)', [p.linked_count]) : (p.match_keywords || t('Sem palavras-chave')) }}
               </p>
             </div>
             <span
+              :title="sidebarValueLabel(p)"
+              :aria-label="t('{0}: {1}', [sidebarValueLabel(p), formatCents(getSidebarSummaryValue(p))])"
               class="text-xs font-bold whitespace-nowrap"
               :class="getSidebarSummaryValue(p) > 0 ? 'text-positive' : getSidebarSummaryValue(p) < 0 ? 'text-negative' : 'text-muted'"
             >
@@ -345,6 +407,7 @@ onMounted(async () => {
         <PersonDetailPanel
           v-if="selectedPersonDetail"
           :person="selectedPersonDetail"
+          :suggestions-busy="isBusy('bulk-settlements')"
           @edit-person="openEditPerson"
           @delete-person="handleDeletePerson"
           @open-link-transactions="showLinkTxModal = true"

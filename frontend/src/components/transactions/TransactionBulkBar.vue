@@ -1,6 +1,6 @@
 <script setup>
 // Imports
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { CheckSquare, History, Trash2, X } from 'lucide-vue-next';
 import { useI18n } from '../../i18n/index.js';
 import { lastChoiceId, recentChoiceIds, rememberChoice } from '../../composables/useRecentChoices.js';
@@ -10,7 +10,8 @@ const { t } = useI18n();
 const props = defineProps({
   selectedCount: { type: Number, required: true },
   categories: { type: Array, default: () => [] },
-  tags: { type: Array, default: () => [] }
+  tags: { type: Array, default: () => [] },
+  busy: { type: Boolean, default: false }
 });
 const emit = defineEmits(['apply-category', 'apply-type', 'apply-tag', 'delete-selected', 'clear']);
 
@@ -45,6 +46,10 @@ function useLastCategory() {
 }
 function onShortcut(event) {
   if (!event.altKey || event.ctrlKey || event.metaKey) return;
+  // Sem atalhos com modal aberto ou a escrever num campo.
+  if (document.querySelector('[aria-modal="true"]')) return;
+  const targetEl = event.target;
+  if (targetEl instanceof HTMLElement && (targetEl.matches('input, textarea') || targetEl.isContentEditable)) return;
   const key = event.key.toLowerCase();
   const target = key === 'c' ? categorySelect.value : key === 't' ? typeSelect.value : key === 'g' ? tagSelect.value : null;
   if (!target) return;
@@ -53,24 +58,26 @@ function onShortcut(event) {
 }
 
 // Main Logic
+// A escolha só limpa após sucesso: o pai limpa a seleção quando a ação
+// conclui (selectedCount -> 0). Se falhar, escolha e seleção ficam para retry.
+watch(() => props.selectedCount, (count) => {
+  if (count === 0) { bulkCategoryId.value = ''; bulkType.value = ''; bulkTagId.value = ''; }
+});
 function submitCategory() {
-  if (bulkCategoryId.value === '') return;
+  if (props.busy || bulkCategoryId.value === '') return;
   const parsed = bulkCategoryId.value === 'NULL' ? null : Number(bulkCategoryId.value);
   if (parsed !== null) remember('category', parsed);
   emit('apply-category', parsed);
-  bulkCategoryId.value = '';
 }
 function submitType() {
-  if (!bulkType.value) return;
+  if (props.busy || !bulkType.value) return;
   remember('type', bulkType.value);
   emit('apply-type', bulkType.value);
-  bulkType.value = '';
 }
 function submitTag() {
-  if (!bulkTagId.value) return;
+  if (props.busy || !bulkTagId.value) return;
   remember('tag', bulkTagId.value);
   emit('apply-tag', Number(bulkTagId.value));
-  bulkTagId.value = '';
 }
 
 // Lifecycle
@@ -90,7 +97,7 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut));
         {{ selectedCount }} {{ t('movimento(s) selecionado(s)') }}
       </p>
       <div class="flex flex-wrap gap-2">
-      <button type="button" class="inline-flex min-h-11 items-center gap-1 rounded-lg bg-negative-solid px-3 text-sm font-semibold text-white hover:opacity-90" @click="emit('delete-selected')">
+      <button type="button" :disabled="busy" class="inline-flex min-h-11 items-center gap-1 rounded-lg bg-negative-solid px-3 text-sm font-semibold text-white hover:opacity-90" @click="emit('delete-selected')">
         <Trash2 class="h-4 w-4" aria-hidden="true" /> {{ t('Eliminar selecionados') }} ({{ selectedCount }})
       </button>
       <button type="button" class="inline-flex min-h-11 items-center gap-1 rounded-lg border border-line-strong px-3 text-sm font-medium hover:bg-surface-2" @click="emit('clear')">
@@ -127,7 +134,7 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut));
             <option value="NULL">{{ t('Sem categoria') }}</option>
             <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
           </select>
-          <button type="button" :disabled="bulkCategoryId === ''" :aria-describedby="bulkCategoryId === '' ? 'bulk-help' : undefined" class="rounded-lg bg-primary px-3 text-sm font-semibold text-primary-ink hover:bg-primary-hover" @click="submitCategory">{{ t('Aplicar Categoria') }}</button>
+          <button type="button" :disabled="busy || bulkCategoryId === ''" :aria-describedby="bulkCategoryId === '' ? 'bulk-help' : undefined" class="rounded-lg bg-primary px-3 text-sm font-semibold text-primary-ink hover:bg-primary-hover" @click="submitCategory">{{ t('Aplicar Categoria') }}</button>
         </div>
       </div>
 
@@ -142,7 +149,7 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut));
             <option value="REFUND">{{ t('Reembolso') }}</option>
             <option value="DEBT_SETTLEMENT">{{ t('Acerto Dívida') }}</option>
           </select>
-          <button type="button" :disabled="!bulkType" :aria-describedby="!bulkType ? 'bulk-help' : undefined" class="rounded-lg bg-accent px-3 text-sm font-semibold text-accent-ink hover:bg-accent-hover" @click="submitType">{{ t('Aplicar Tipo') }}</button>
+          <button type="button" :disabled="busy || !bulkType" :aria-describedby="!bulkType ? 'bulk-help' : undefined" class="rounded-lg bg-accent px-3 text-sm font-semibold text-accent-ink hover:bg-accent-hover" @click="submitType">{{ t('Aplicar Tipo') }}</button>
         </div>
       </div>
 
@@ -153,7 +160,7 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut));
             <option value="">{{ t('Adicionar tag...') }}</option>
             <option v-for="tag in tags" :key="tag.id" :value="tag.id">#{{ tag.name }}</option>
           </select>
-          <button type="button" :disabled="!bulkTagId" :aria-describedby="!bulkTagId ? 'bulk-help' : undefined" class="rounded-lg bg-info px-3 text-sm font-semibold text-info-solid-ink hover:opacity-90" @click="submitTag">{{ t('+ Tag') }}</button>
+          <button type="button" :disabled="busy || !bulkTagId" :aria-describedby="!bulkTagId ? 'bulk-help' : undefined" class="rounded-lg bg-info px-3 text-sm font-semibold text-info-solid-ink hover:opacity-90" @click="submitTag">{{ t('+ Tag') }}</button>
         </div>
       </div>
     </div>

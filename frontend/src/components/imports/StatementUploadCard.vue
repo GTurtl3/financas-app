@@ -4,7 +4,11 @@ import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
 import { computed, onMounted, ref, watch } from 'vue';
 import { importService } from '../../services/importService.js';
-import { formatSignedCents } from '../../utils/formatters.js';
+import { formatCents, formatLocaleNumber, formatSignedCents } from '../../utils/formatters.js';
+import { backendText } from '../../utils/backendText.js';
+import { useActionBusy } from '../../composables/useActionBusy.js';
+import { useListControls } from '../../composables/useListControls.js';
+import ListControls from '../layout/ListControls.vue';
 import { isPreviewStale } from '../../utils/importPreview.js';
 import SortableTh from '../SortableTh.vue';
 import { useSortable } from '../../composables/useSortable.js';
@@ -104,7 +108,7 @@ function warningLabel(code) {
     PERIOD_OVERLAP: t('Este período já tem movimentos nesta conta.'),
     BALANCE_MISMATCH: t('O saldo do extrato não confere.'),
     NO_ACCOUNT_DETECTED: t('Não foi detetada conta no ficheiro: escolhe a conta de destino.')
-  }[code] || code;
+  }[code] || backendText(code);
 }
 const importButtonLabel = computed(() => {
   if (importing.value) return t('A importar…');
@@ -125,24 +129,32 @@ function resetPreviewState() {
   retryFiles.value = null;
 }
 function setFiles(fileList) {
-  localError.value = '';
-  resetPreviewState();
-  lastOperation.value = '';
-  emit('clear-summary');
-  const files = dedupeUploadFiles([...selectedFiles.value, ...(fileList || [])]);
+  // Validar ANTES de mexer no estado: seleção inválida não destrói a
+  // pré-visualização nem a seleção anterior.
+  const incoming = [...(fileList || [])];
+  const oversize = incoming.filter((file) => file.size > MAX_FILE_SIZE_BYTES);
+  const validIncoming = incoming.filter((file) => file.size <= MAX_FILE_SIZE_BYTES);
+  const files = dedupeUploadFiles([...selectedFiles.value, ...validIncoming]);
   if (files.length > UPLOAD_QUEUE_LIMITS.maxSelectedFiles) {
-    localError.value = t('Podes selecionar no máximo {0} ficheiros de cada vez.', [UPLOAD_QUEUE_LIMITS.maxSelectedFiles]);
-    return;
-  }
-  if (files.some((file) => file.size > MAX_FILE_SIZE_BYTES)) {
-    localError.value = t('O ficheiro excede o limite máximo de 5 MB.');
+    localError.value = t('Podes selecionar no máximo {0} ficheiros de cada vez. Nada foi alterado.', [UPLOAD_QUEUE_LIMITS.maxSelectedFiles]);
     return;
   }
   if (files.reduce((total, file) => total + file.size, 0) > UPLOAD_QUEUE_LIMITS.maxSelectedBytes) {
-    localError.value = t('A seleção excede o limite total de 1 GB.');
+    localError.value = t('A seleção excede o limite total de 1 GB. Nada foi alterado.');
     return;
   }
+  localError.value = oversize.length
+    ? t('Ignorado(s) por exceder 5 MB: {0}.', [oversize.map((file) => file.name).join(', ')])
+    : '';
+  resetPreviewState();
+  lastOperation.value = '';
+  emit('clear-summary');
   selectedFiles.value = files;
+}
+function removeFile(file) {
+  selectedFiles.value = selectedFiles.value.filter((item) => item !== file);
+  resetPreviewState();
+  lastOperation.value = '';
 }
 function onFileChange(event) {
   setFiles(event.target.files);
@@ -302,9 +314,33 @@ watch(importableAccounts, (accounts) => {
   if (!selectedAccountId.value && accounts.length > 0) selectedAccountId.value = accounts[0].id;
 }, { immediate: true });
 
-onMounted(async () => {
-  profiles.value = await importService.getProfiles().catch(() => []);
-});
+const { isBusy: isProfileBusy, run: runProfileBusy } = useActionBusy();
+const profileSortOptions = [
+  { value: 'name', label: 'Nome', get: (profile) => profile.name }
+];
+const { query: profileQuery, sortValue: profileSort, sortDir: profileSortDir, page: profilePage, visibleRows: visibleProfiles, totalFiltered: profileTotal, totalPages: profilePages, toggleSortDir: toggleProfileSortDir } =
+  useListControls(profiles, { searchText: (profile) => profile.name, sortOptions: profileSortOptions, pageSize: 10 });
+async function loadProfiles() {
+  try {
+    profiles.value = await importService.getProfiles();
+  } catch (error) {
+    localError.value = t('Não foi possível carregar os perfis de importação: {0}', [error.message]);
+  }
+}
+async function removeProfile(profile) {
+  if (!window.confirm(t('Eliminar o perfil de importação "{0}"?', [profile.name]))) return;
+  localError.value = '';
+  await runProfileBusy(`profile-delete:${profile.id}`, async () => {
+    try {
+      await importService.deleteProfile(profile.id);
+      if (String(selectedProfileId.value) === String(profile.id)) selectedProfileId.value = '';
+      await loadProfiles();
+    } catch (error) {
+      localError.value = error.message;
+    }
+  });
+}
+onMounted(loadProfiles);
 </script>
 
 <template>
@@ -325,33 +361,58 @@ onMounted(async () => {
 
     <div class="flex flex-col sm:flex-row gap-3 sm:items-end">
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">
-{{ t('Conta') }} <select v-model="selectedAccountId" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" :disabled="busy || importableAccounts.length === 0">
+{{ t('Conta') }} <select v-model="selectedAccountId" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" :disabled="busy || importableAccounts.length === 0">
           <option v-if="importableAccounts.length === 0" value="" disabled>{{ t('A carregar contas...') }}</option>
           <option v-for="acc in importableAccounts" :key="acc.id" :value="acc.id">{{ acc.name }} ({{ acc.currency || 'EUR' }})</option>
         </select>
       </label>
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">
-{{ t('Perfil de importação') }} <select v-model="selectedProfileId" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" :disabled="busy">
+{{ t('Perfil de importação') }} <select v-model="selectedProfileId" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" :disabled="busy">
           <option value="">{{ t('Deteção automática') }}</option>
           <option v-for="profile in profiles" :key="profile.id" :value="profile.id">{{ profile.name }}</option>
         </select>
       </label>
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2 flex-1" @dragover.prevent @drop.prevent="onDrop">
-{{ t('Ficheiros do extrato (vários de uma vez)') }} <input ref="fileInput" type="file" multiple accept=".csv,.tsv,.txt,.xls,.xlsx,.ofx,.qfx,.qif,.mt940,.sta,.pdf" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink file:mr-3 file:rounded-md file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-xs file:font-medium file:text-ink-2" :disabled="busy" @change="onFileChange" />
-        <span v-if="selectedFiles.length" class="text-xs text-muted">{{ selectedFiles.length }} {{ t('ficheiro(s) selecionado(s)') }} · {{ (selectedBytes / 1024 / 1024).toFixed(1) }} MB</span>
+{{ t('Ficheiros do extrato (vários de uma vez)') }} <input ref="fileInput" type="file" multiple accept=".csv,.tsv,.txt,.xls,.xlsx,.ofx,.qfx,.qif,.mt940,.sta,.pdf" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink file:mr-3 file:rounded-md file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-xs file:font-medium file:text-ink-2" :disabled="busy" @change="onFileChange" />
+        <span v-if="selectedFiles.length" class="text-xs text-muted">{{ selectedFiles.length }} {{ t('ficheiro(s) selecionado(s)') }} · {{ formatLocaleNumber(selectedBytes / 1024 / 1024, 1) }} MB</span>
       </label>
       <label class="flex items-center gap-2 text-sm text-ink-2">
         <input v-model="createDetected" type="checkbox" class="h-4 w-4" :disabled="busy" />
         {{ t('Criar/usar conta detetada no ficheiro') }}
       </label>
-      <button type="button" class="min-h-10 rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink-2" :disabled="!selectedFiles.length || busy" @click="runPreview(false)">
+      <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink-2" :disabled="!selectedFiles.length || busy" @click="runPreview(false)">
         {{ previewing ? t('A analisar…') : t('Pré-visualizar') }}
       </button>
-      <button type="button" class="min-h-10 rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink hover:bg-inkbtn-hover disabled:cursor-not-allowed" :disabled="!canUpload" @click="submitUpload">
+      <button type="button" class="min-h-11 rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink hover:bg-inkbtn-hover disabled:cursor-not-allowed" :disabled="!canUpload" @click="submitUpload">
         {{ importButtonLabel }}
       </button>
     </div>
 
+    <ul v-if="selectedFiles.length" class="space-y-1" :aria-label="t('Ficheiros selecionados')">
+      <li v-for="file in selectedFiles" :key="`${file.name}-${file.size}-${file.lastModified}`" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-2 px-3 py-1 text-sm text-ink-2">
+        <span class="break-all">{{ file.name }} <span class="text-muted">({{ formatLocaleNumber(file.size / 1024, 0) }} KB)</span></span>
+        <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium text-ink-2" :disabled="busy" :aria-label="t('Remover ficheiro {0}', [file.name])" @click="removeFile(file)">{{ t('Remover') }}</button>
+      </li>
+    </ul>
+    <details v-if="profiles.length" class="rounded-lg border border-line bg-surface-2 p-3">
+      <summary class="cursor-pointer text-sm font-semibold text-ink">{{ t('Perfis de importação guardados ({0})', [profiles.length]) }}</summary>
+      <div class="mt-3 space-y-2">
+        <ListControls
+          v-model:query="profileQuery" v-model:sort-value="profileSort" v-model:page="profilePage"
+          :sort-dir="profileSortDir" :sort-options="profileSortOptions" :total="profileTotal" :total-pages="profilePages"
+          :search-label="t('Pesquisar perfis de importação')" @toggle-sort-dir="toggleProfileSortDir"
+        />
+        <ul class="divide-y divide-line">
+          <li v-for="profile in visibleProfiles" :key="profile.id" class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm text-ink-2">
+            <span>{{ profile.name }}</span>
+            <span class="flex gap-2">
+              <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" :aria-pressed="String(selectedProfileId) === String(profile.id)" @click="selectedProfileId = profile.id">{{ t('Usar perfil') }}</button>
+              <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium text-negative" :disabled="isProfileBusy(`profile-delete:${profile.id}`)" :aria-label="t('Eliminar perfil {0}', [profile.name])" @click="removeProfile(profile)">{{ t('Eliminar') }}</button>
+            </span>
+          </li>
+        </ul>
+      </div>
+    </details>
     <div v-if="selectedFiles.length || fileResults.length" class="flex flex-wrap items-center gap-2">
       <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink-2" :disabled="busy" @click="clearSelection">{{ t('Limpar seleção') }}</button>
       <span class="text-xs text-muted">{{ t('Os concluídos saem da seleção; os falhados ficam para nova tentativa.') }}</span>
@@ -475,7 +536,7 @@ onMounted(async () => {
         </div>
       </div>
       <p v-if="preview.statementPeriod" class="text-sm font-medium text-ink" role="status">{{ t('Período do extrato:') }} {{ preview.statementPeriod.start }} → {{ preview.statementPeriod.end }}</p>
-      <p v-if="preview.warning" class="text-sm text-warning-ink" role="status">{{ preview.warning }}</p>
+      <p v-if="preview.warning" class="text-sm text-warning-ink" role="status">{{ backendText(preview.warning) }}</p>
       <p v-if="preview.detectedAccount" class="text-sm text-ink-2">{{ t('Conta detetada:') }} {{ preview.detectedAccount.suggested_name }} ({{ preview.detectedAccount.currency }})</p>
       <p v-if="preview.balanceValidation" class="text-sm" :class="preview.balanceValidation.ok ? 'text-positive-strong' : 'text-negative'" role="status">
         {{ preview.balanceValidation.ok ? t('Saldo inicial + movimentos confere com o saldo final.') : t('Saldo inicial + movimentos NÃO confere com o saldo final.') }}
@@ -483,17 +544,17 @@ onMounted(async () => {
       <div v-if="preview.headers && preview.headers.length" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <label v-for="field in mappingFields" :key="field.key" class="flex flex-col gap-1 text-xs font-medium text-ink-2">
           {{ t(field.label) }}
-          <select v-model.number="mapping[field.key]" class="min-h-10 rounded-lg border border-line-strong bg-surface px-2 py-1.5 text-sm text-ink" :disabled="busy">
+          <select v-model.number="mapping[field.key]" class="min-h-11 rounded-lg border border-line-strong bg-surface px-2 py-1.5 text-sm text-ink" :disabled="busy">
             <option :value="undefined">{{ t('— nenhuma —') }}</option>
-            <option v-for="(header, idx) in preview.headers" :key="idx" :value="idx">{{ header || `Coluna ${idx + 1}` }}</option>
+            <option v-for="(header, idx) in preview.headers" :key="idx" :value="idx">{{ header || t('Coluna {0}', [idx + 1]) }}</option>
           </select>
         </label>
         <label class="flex items-center gap-2 text-sm text-ink-2">
           <input v-model="mapping.invertSign" type="checkbox" class="h-4 w-4" :disabled="busy" /> {{ t('Inverter sinal dos valores') }} </label>
-        <button type="button" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm font-medium text-ink-2" :disabled="previewing" @click="runPreview(true)">
+        <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm font-medium text-ink-2" :disabled="previewing" @click="runPreview(true)">
 {{ t('Reanalisar com este mapeamento') }} </button>
         <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">
-{{ t('Guardar mapeamento como perfil (opcional)') }} <input v-model="saveProfileName" type="text" :placeholder="t('Ex.: Banco Exemplo CSV')" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink" />
+{{ t('Guardar mapeamento como perfil (opcional)') }} <input v-model="saveProfileName" type="text" :placeholder="t('Ex.: Banco Exemplo CSV')" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink" />
         </label>
       </div>
       <div v-if="preview.preview && preview.preview.length" class="overflow-x-auto">
@@ -534,7 +595,7 @@ onMounted(async () => {
       <p v-if="lastSummary.balance_check" class="mt-1">
         <template v-if="lastSummary.balance_check.matches">{{ t('Saldo do extrato confere com o saldo da conta.') }}</template>
         <template v-else>
-{{ t('Atenção: saldo do extrato difere do saldo da conta em') }} {{ (lastSummary.balance_check.difference / 100).toFixed(2) }} {{ t('€ (pode faltar histórico ou saldo inicial).') }} </template>
+{{ t('Atenção: saldo do extrato difere do saldo da conta em {0} (pode faltar histórico ou saldo inicial).', [formatCents(lastSummary.balance_check.difference)]) }} </template>
       </p>
     </div>
   </div>

@@ -24,9 +24,17 @@ const vaultPassphrase = ref('');
 const vaultRecoveryKey = ref('');
 const errorMessage = ref('');
 const unlocking = ref(false);
+const pairing = ref(false);
+const vaultUnlocking = ref(false);
 
 // Helper Methods
+let statusInFlight = false;
+let statusPending = false;
 async function checkStatus() {
+  // Dedupe + sequência: polling/visibility não empilham pedidos nem
+  // deixam uma resposta antiga sobrescrever uma mais recente.
+  if (statusInFlight) { statusPending = true; return; }
+  statusInFlight = true;
   try {
     const status = await authService.status();
     authenticated.value = status.authenticated;
@@ -38,19 +46,25 @@ async function checkStatus() {
     if (!ready.value) authenticated.value = false;
   } finally {
     ready.value = true;
+    statusInFlight = false;
+    if (statusPending) { statusPending = false; checkStatus(); }
   }
 }
 async function handlePair() {
+  if (pairing.value) return;
   errorMessage.value = '';
   if (nativeShell && !setApiBase(serverUrl.value)) { errorMessage.value = t('Endereço do servidor inválido. Usa HTTPS (Tailscale) ou http://localhost.'); return; }
+  pairing.value = true;
   try {
     await authService.pair(pairCode.value);
     pairCode.value = '';
     await checkStatus();
-  } catch (error) { errorMessage.value = error.message; }
+  } catch (error) { errorMessage.value = error.message; } finally { pairing.value = false; }
 }
 async function handleVaultUnlock() {
+  if (vaultUnlocking.value) return;
   errorMessage.value = '';
+  vaultUnlocking.value = true;
   try {
     const result = await vaultService.unlock({
       passphrase: vaultPassphrase.value,
@@ -62,7 +76,7 @@ async function handleVaultUnlock() {
     vaultPassphrase.value = '';
     vaultRecoveryKey.value = '';
     await checkStatus();
-  } catch (error) { errorMessage.value = error.message; }
+  } catch (error) { errorMessage.value = error.message; } finally { vaultUnlocking.value = false; }
 }
 async function handleUnlock() {
   if (!pin.value || unlocking.value) return;
@@ -123,8 +137,8 @@ onUnmounted(() => {
       <label class="block text-sm font-medium text-ink" for="vault-unlock-recovery">{{ t('Recovery Key (alternativa)') }}</label>
       <input id="vault-unlock-recovery" v-model="vaultRecoveryKey" type="text" autocomplete="off" autocapitalize="characters"
         class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-ink" />
-      <button type="submit" class="min-h-[44px] w-full rounded-lg bg-inkbtn px-5 py-2.5 font-semibold text-inkbtn-ink">
-        {{ t('Desbloquear Cofre') }}
+      <button type="submit" :disabled="vaultUnlocking" class="min-h-[44px] w-full rounded-lg bg-inkbtn px-5 py-2.5 font-semibold text-inkbtn-ink">
+        {{ vaultUnlocking ? t('A desbloquear…') : t('Desbloquear Cofre') }}
       </button>
     </form>
     <!-- Ecrã dedicado: sem navegação nem dados, só o PIN. -->
@@ -150,8 +164,8 @@ onUnmounted(() => {
       <label class="block text-sm font-medium text-ink" for="pair-code">{{ t('Código de emparelhamento') }}</label>
       <input id="pair-code" v-model="pairCode" type="text" autocomplete="one-time-code" autocapitalize="characters"
         class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-ink" />
-      <button type="submit" class="min-h-[44px] w-full rounded-lg bg-inkbtn px-5 py-2.5 font-semibold text-inkbtn-ink">
-        {{ t('Emparelhar dispositivo') }}
+      <button type="submit" :disabled="pairing || !pairCode" class="min-h-[44px] w-full rounded-lg bg-inkbtn px-5 py-2.5 font-semibold text-inkbtn-ink">
+        {{ pairing ? t('A emparelhar…') : t('Emparelhar dispositivo') }}
       </button>
     </form>
   </main>

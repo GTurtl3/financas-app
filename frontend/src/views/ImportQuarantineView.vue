@@ -2,13 +2,17 @@
 // Imports
 import { useI18n } from '../i18n/index.js';
 const { t } = useI18n();
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
+import { createRequestSequencer } from '../utils/requestSequence.js';
+import { useActionBusy } from '../composables/useActionBusy.js';
 import { importService } from '../services/importService.js';
 import { accountService } from '../services/accountService.js';
 import { categoryService } from '../services/categoryService.js';
 import { ruleService } from '../services/ruleService.js';
 import StatementUploadCard from '../components/imports/StatementUploadCard.vue';
 import QuarantineItemCard from '../components/imports/QuarantineItemCard.vue';
+
+defineProps({ embedded: { type: Boolean, default: false } });
 
 // Variables
 const accounts = ref([]);
@@ -25,7 +29,8 @@ const yearFilter = ref('');
 const confidenceFilter = ref('');
 const recommendationFilter = ref('');
 const searchFilter = ref('');
-const visibleLimit = ref(100);
+const visibleLimit = ref(25);
+const { isBusy, run: runBusy } = useActionBusy();
 const lastBatchId = ref(null);
 const feedbackMessage = ref('');
 
@@ -34,17 +39,22 @@ function notifySidebarUpdate() {
   window.dispatchEvent(new Event('quarantine-updated'));
 }
 
+const quarantineSeq = createRequestSequencer();
 async function loadQuarantine() {
+  const token = quarantineSeq.next();
   loadingQuarantine.value = true;
+  errorMessage.value = '';
   try {
-    quarantineItems.value = await importService.getQuarantine({
+    const items = await importService.getQuarantine({
       accountId: selectedAccountFilter.value || undefined
     });
+    if (!quarantineSeq.isCurrent(token)) return;
+    quarantineItems.value = items;
     selectedIds.value = selectedIds.value.filter((id) => quarantineItems.value.some((item) => item.id === id));
   } catch (error) {
-    errorMessage.value = error.message;
+    if (quarantineSeq.isCurrent(token)) errorMessage.value = error.message;
   } finally {
-    loadingQuarantine.value = false;
+    if (quarantineSeq.isCurrent(token)) loadingQuarantine.value = false;
   }
 }
 
@@ -54,13 +64,23 @@ const filteredItems = computed(() => quarantineItems.value.filter((item) =>
   (!confidenceFilter.value || item.duplicate_confidence >= Number(confidenceFilter.value)) &&
   (!recommendationFilter.value || item.recommendation === recommendationFilter.value) &&
   (!searchFilter.value || item.description.toLowerCase().includes(searchFilter.value.toLowerCase()))));
+// Grupos ordenados pelo total filtrado (não pela fatia visível).
 const groupedItems = computed(() => {
+  const totals = new Map();
+  for (const item of filteredItems.value) totals.set(item.group_key, (totals.get(item.group_key) || 0) + 1);
   const groups = new Map();
   for (const item of filteredItems.value.slice(0, visibleLimit.value)) {
-    const group = groups.get(item.group_key) || { key: item.group_key, label: item.group_label, items: [] };
+    const group = groups.get(item.group_key) || { key: item.group_key, label: item.group_label, items: [], total: totals.get(item.group_key) };
     group.items.push(item); groups.set(item.group_key, group);
   }
-  return [...groups.values()].sort((a, b) => b.items.length - a.items.length);
+  return [...groups.values()].sort((a, b) => b.total - a.total);
+});
+// Mudar filtro: seleção invisível deixa de contar para bulk destrutivo e
+// a paginação volta ao início.
+watch([yearFilter, confidenceFilter, recommendationFilter, searchFilter, selectedAccountFilter], () => {
+  visibleLimit.value = 25;
+  const visibleIds = new Set(filteredItems.value.map((item) => item.id));
+  selectedIds.value = selectedIds.value.filter((id) => visibleIds.has(id));
 });
 function toggleSelect(id) {
   selectedIds.value = selectedIds.value.includes(id)
@@ -76,7 +96,11 @@ async function handleUpload(summary) {
   try {
     lastSummary.value = summary;
     await loadQuarantine();
-    ruleSuggestions.value = await importService.getRuleSuggestions().catch(() => []);
+    try {
+      ruleSuggestions.value = await importService.getRuleSuggestions();
+    } catch (error) {
+      errorMessage.value = t('Não foi possível carregar sugestões de regras: {0}', [error.message]);
+    }
     notifySidebarUpdate();
   } catch (error) {
     errorMessage.value = error.message;
@@ -87,37 +111,49 @@ async function handleUpload(summary) {
 
 async function handleResolveItem({ id, action, category_id, type }) {
   errorMessage.value = '';
-  try {
-    await importService.resolveItem(id, { action, category_id, type });
-    await loadQuarantine();
-    notifySidebarUpdate();
-  } catch (error) {
-    errorMessage.value = error.message;
-  }
+  await runBusy(`resolve:${id}`, async () => {
+    try {
+      await importService.resolveItem(id, { action, category_id, type });
+      selectedIds.value = selectedIds.value.filter((x) => x !== id);
+      await loadQuarantine();
+      notifySidebarUpdate();
+    } catch (error) {
+      errorMessage.value = error.message;
+    }
+  });
 }
 
 async function handleBulkAction(action, ids = selectedIds.value) {
   if (!ids.length) return;
   const label = action === 'IGNORE' ? t('ignorar selecionados como duplicados') : t('importar selecionados');
   if (!window.confirm(t('Confirmas {0} ({1} itens)?', [label, ids.length]))) return;
-  try {
-    const result = await importService.bulkResolve(ids, action);
-    lastBatchId.value = result.batch_id;
-    feedbackMessage.value = t('Lote aplicado. Podes desfazer.');
-    selectedIds.value = [];
-    await loadQuarantine(); notifySidebarUpdate();
-  } catch (error) { errorMessage.value = error.message; }
+  errorMessage.value = '';
+  await runBusy('quarantine-bulk', async () => {
+    try {
+      const result = await importService.bulkResolve(ids, action);
+      lastBatchId.value = result.batch_id;
+      feedbackMessage.value = t('Lote aplicado. Podes desfazer.');
+      selectedIds.value = [];
+      await loadQuarantine(); notifySidebarUpdate();
+    } catch (error) { errorMessage.value = error.message; }
+  });
 }
 async function undoLastBatch() {
-  try {
-    await importService.bulkUndo(lastBatchId.value);
-    lastBatchId.value = null; feedbackMessage.value = t('Lote desfeito.');
-    await loadQuarantine(); notifySidebarUpdate();
-  } catch (error) { errorMessage.value = error.message; }
+  if (!lastBatchId.value) return;
+  errorMessage.value = '';
+  await runBusy('quarantine-undo', async () => {
+    try {
+      await importService.bulkUndo(lastBatchId.value);
+      lastBatchId.value = null; feedbackMessage.value = t('Lote desfeito.');
+      await loadQuarantine(); notifySidebarUpdate();
+    } catch (error) { errorMessage.value = error.message; }
+  });
 }
 
 async function acceptSuggestion(suggestion) {
   if (!suggestion.suggested_category_id) return;
+  errorMessage.value = '';
+  await runBusy(`suggestion:${suggestion.keyword}`, async () => {
   try {
     await ruleService.create({
       keyword: suggestion.keyword,
@@ -128,6 +164,7 @@ async function acceptSuggestion(suggestion) {
   } catch (error) {
     errorMessage.value = error.message;
   }
+  });
 }
 
 // Lifecycle
@@ -141,14 +178,18 @@ onMounted(async () => {
   const results = await Promise.allSettled(loads);
   const failed = results.find((r) => r.status === 'rejected');
   if (failed) errorMessage.value = failed.reason?.message || t('Erro ao carregar dados.');
-  ruleSuggestions.value = await importService.getRuleSuggestions().catch(() => []);
+  try {
+    ruleSuggestions.value = await importService.getRuleSuggestions();
+  } catch (error) {
+    errorMessage.value = t('Não foi possível carregar sugestões de regras: {0}', [error.message]);
+  }
 });
 </script>
 
 <template>
   <div class="space-y-6">
     <div>
-      <h1 class="text-2xl font-bold text-ink">{{ t('Importação & Quarentena') }}</h1>
+      <component :is="embedded ? 'h2' : 'h1'" class="text-2xl font-bold text-ink">{{ t('Importação & Quarentena') }}</component>
       <p class="text-sm text-muted">{{ t('Carrega extratos bancários e revê possíveis movimentos duplicados') }}</p>
     </div>
 
@@ -176,7 +217,7 @@ onMounted(async () => {
           <button
             v-if="suggestion.suggested_category_id"
             type="button"
-            class="min-h-10 rounded-lg bg-inkbtn px-3 py-1.5 text-xs font-medium text-inkbtn-ink hover:bg-inkbtn-hover"
+            :disabled="isBusy(`suggestion:${suggestion.keyword}`)" class="min-h-11 rounded-lg bg-inkbtn px-3 py-1.5 text-xs font-medium text-inkbtn-ink hover:bg-inkbtn-hover" :aria-label="t('Criar regra para {0}', [suggestion.keyword])"
             @click="acceptSuggestion(suggestion)"
           >
 {{ t('Criar regra') }} </button>
@@ -203,11 +244,11 @@ onMounted(async () => {
 
         <div v-if="quarantineItems.length > 0" class="flex flex-wrap items-center gap-2">
           <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" @click="selectRecommendedIgnore">{{ t('Selecionar recomendados ignorar') }}</button>
-          <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" @click="selectItems(filteredItems)">{{ t('Selecionar filtrados') }}</button>
+          <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" @click="selectItems(filteredItems)">{{ t('Selecionar todos os filtrados ({0})', [filteredItems.length]) }}</button>
           <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" :disabled="!selectedIds.length" @click="selectedIds = []">{{ t('Limpar seleção') }} ({{ selectedIds.length }})</button>
-          <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" :disabled="!selectedIds.length" @click="handleBulkAction('IGNORE')">{{ t('Ignorar selecionados') }}</button>
-          <button type="button" class="min-h-11 rounded-lg bg-inkbtn px-3 text-xs font-medium text-inkbtn-ink" :disabled="!selectedIds.length" @click="handleBulkAction('IMPORT')">{{ t('Importar selecionados') }}</button>
-          <button v-if="lastBatchId" type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" @click="undoLastBatch">{{ t('Desfazer lote') }}</button>
+          <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" :disabled="!selectedIds.length || isBusy('quarantine-bulk')" @click="handleBulkAction('IGNORE')">{{ t('Ignorar selecionados ({0})', [selectedIds.length]) }}</button>
+          <button type="button" class="min-h-11 rounded-lg bg-inkbtn px-3 text-xs font-medium text-inkbtn-ink" :disabled="!selectedIds.length || isBusy('quarantine-bulk')" @click="handleBulkAction('IMPORT')">{{ t('Importar selecionados ({0})', [selectedIds.length]) }}</button>
+          <button v-if="lastBatchId" type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" :disabled="isBusy('quarantine-undo')" @click="undoLastBatch">{{ isBusy('quarantine-undo') ? t('A desfazer…') : t('Desfazer lote') }}</button>
         </div>
       </div>
 
@@ -230,13 +271,13 @@ onMounted(async () => {
       <div v-else class="space-y-4">
         <section v-for="group in groupedItems" :key="group.key" class="space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-semibold text-ink">{{ group.label }} · {{ group.items.length }}</h3>
+            <h3 class="text-sm font-semibold text-ink">{{ group.label }} · {{ t('{0} de {1}', [group.items.length, group.total]) }}</h3>
             <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs" @click="selectItems(group.items)">{{ t('Selecionar grupo') }}</button>
           </div>
           <QuarantineItemCard v-for="item in group.items" :key="item.id" :item="item" :categories="categories"
-            :selected="selectedIds.includes(item.id)" @resolve="handleResolveItem" @toggle-select="toggleSelect" />
+            :selected="selectedIds.includes(item.id)" :busy="isBusy(`resolve:${item.id}`)" @resolve="handleResolveItem" @toggle-select="toggleSelect" />
         </section>
-        <button v-if="visibleLimit < filteredItems.length" type="button" class="min-h-11 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm" @click="visibleLimit += 100">
+        <button v-if="visibleLimit < filteredItems.length" type="button" class="min-h-11 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm" @click="visibleLimit += 25">
           {{ t('Mostrar mais') }} ({{ Math.min(visibleLimit, filteredItems.length) }}/{{ filteredItems.length }})
         </button>
       </div>

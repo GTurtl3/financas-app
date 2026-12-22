@@ -10,7 +10,7 @@ export const budgetService = {
     return apiClient.get('/budgets/status', month ? { month } : {});
   },
   create(payload) {
-    return apiClient.post('/budgets', payload);
+    return apiClient.post('/budgets', payload, { idempotencyKey: true });
   },
   update(id, payload) {
     return apiClient.put(`/budgets/${id}`, payload);

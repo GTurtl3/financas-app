@@ -9,7 +9,8 @@ import { formatCents, formatDatePt, getTransactionTypeMeta } from '../../utils/f
 const props = defineProps({
   item: { type: Object, required: true },
   categories: { type: Array, default: () => [] },
-  selected: { type: Boolean, default: false }
+  selected: { type: Boolean, default: false },
+  busy: { type: Boolean, default: false }
 });
 
 const emit = defineEmits(['resolve', 'toggle-select']);
@@ -30,6 +31,7 @@ const hasMatch = computed(() => Boolean(props.item.matched_description));
 
 // Helper Methods
 function resolve(action) {
+  if (props.busy) return;
   emit('resolve', {
     id: props.item.id,
     action,
@@ -43,8 +45,10 @@ function resolve(action) {
   <div class="bg-surface rounded-xl border border-warning-line shadow-sm p-5 space-y-4">
     <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
       <div class="min-w-0 flex gap-3">
-        <input type="checkbox" class="mt-1 h-5 w-5 shrink-0" :checked="selected"
-          :aria-label="t('Selecionar movimento em quarentena')" @change="emit('toggle-select', item.id)" />
+        <label class="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center">
+          <input type="checkbox" class="h-5 w-5" :checked="selected"
+            :aria-label="t('Selecionar movimento em quarentena {0}', [item.description])" @change="emit('toggle-select', item.id)" />
+        </label>
         <div class="min-w-0">
         <p class="text-sm font-semibold text-ink">{{ item.description }}</p>
         <p class="text-xs text-muted mt-1">
@@ -87,7 +91,7 @@ function resolve(action) {
           class="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
         >
           <option v-for="type in TYPES" :key="type" :value="type">
-            {{ t(getTransactionTypeMeta(type).label) }}
+            {{ getTransactionTypeMeta(type).label }}
           </option>
         </select>
       </label>
@@ -95,13 +99,13 @@ function resolve(action) {
       <div class="flex items-center gap-2 lg:ml-auto">
         <button
           type="button"
-          class="rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink-2 hover:bg-surface-2"
+          :disabled="busy" :aria-label="t('Ignorar {0} como duplicado', [item.description])" class="min-h-11 rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink-2 hover:bg-surface-2"
           @click="resolve('IGNORE')"
         >
 {{ t('Ignorar (duplicado)') }} </button>
         <button
           type="button"
-          class="rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink hover:bg-inkbtn-hover"
+          :disabled="busy" :aria-label="t('Importar {0} mesmo assim', [item.description])" class="min-h-11 rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink hover:bg-inkbtn-hover"
           @click="resolve('IMPORT')"
         >
 {{ t('Importar mesmo assim') }} </button>

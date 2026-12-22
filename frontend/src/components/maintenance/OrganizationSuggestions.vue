@@ -3,7 +3,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from '../../i18n/index.js';
 import { automationService } from '../../services/automationService.js';
-import { formatSignedCents, formatDatePt } from '../../utils/formatters.js';
+import { formatLocaleNumber, formatSignedCents, formatDatePt } from '../../utils/formatters.js';
 
 const { t } = useI18n();
 const emit = defineEmits(['success', 'error', 'refresh']);
@@ -19,6 +19,10 @@ const selectAllMode = ref(false);
 const excluded = ref(new Set());
 const selectedCount = computed(() => selectAllMode.value ? Math.max(totalSuggestions.value - excluded.value.size, 0) : selected.value.size);
 const lowConfidenceCount = computed(() => Math.max(totalSuggestions.value - selectableSuggestions.value, 0));
+// O botão "aplicar todas as selecionáveis" tem de contar o que realmente
+// aplica: selecionáveis menos as desselecionadas visíveis (confiança ≥ 80%).
+const deselectedSelectableIds = computed(() => suggestions.value.filter((x) => x.confidence >= 0.8 && !isSuggestionSelected(x)).map((x) => x.transaction_id));
+const applyAllCount = computed(() => Math.max(selectableSuggestions.value - deselectedSelectableIds.value.length, 0));
 const isSuggestionSelected = (s) => selectAllMode.value ? !excluded.value.has(s.transaction_id) : selected.value.has(s.transaction_id);
 const learn = ref(false); // opt-in: evitar explosão de regras aprendidas
 const lastBatchId = ref(null);
@@ -98,6 +102,7 @@ function selectHighConfidence() {
 }
 
 async function applySelected() {
+  if (applying.value) return;
   if (selectAllMode.value) {
     const expected = selectedCount.value;
     if (!expected) return;
@@ -132,8 +137,10 @@ async function applySelected() {
 }
 
 async function applyAll() {
-  const excluded = suggestions.value.filter((x) => x.confidence >= 0.8 && !isSuggestionSelected(x)).map((x) => x.transaction_id);
-  const expected = selectableSuggestions.value - excluded.length;
+  if (applying.value) return;
+  const excluded = deselectedSelectableIds.value;
+  const expected = applyAllCount.value;
+  if (!expected) return;
   if (!window.confirm(t('Aplicar {0} sugestões selecionáveis (confiança ≥ 80%)? Podes desfazer o lote.', [expected]))) return;
   applying.value = true;
   try {
@@ -146,7 +153,8 @@ async function applyAll() {
 }
 
 async function undoLast() {
-  if (!lastBatchId.value) return;
+  if (!lastBatchId.value || applying.value) return;
+  applying.value = true;
   try {
     await automationService.undoBatch(lastBatchId.value);
     lastBatchId.value = null;
@@ -156,7 +164,7 @@ async function undoLast() {
     emit('refresh');
   } catch (error) {
     emit('error', error.message);
-  }
+  } finally { applying.value = false; }
 }
 
 function dupKey(d) { return d.transaction_ids.join(':'); }
@@ -167,6 +175,7 @@ function toggleDup(d, checked) {
   selectedDups.value = next;
 }
 async function dupAction(fn, message) {
+  if (dupBusy.value) return;
   dupBusy.value = true;
   try {
     const result = await fn();
@@ -211,12 +220,14 @@ function dismissRecurring(r) {
 }
 
 async function loadCleanup() {
+  if (cleanupBusy.value) return;
   cleanupBusy.value = true;
   try { cleanup.value = await automationService.getCleanupReport(); }
   catch (error) { emit('error', error.message); }
   finally { cleanupBusy.value = false; }
 }
 async function cleanupAction(fn, message) {
+  if (cleanupBusy.value) return;
   cleanupBusy.value = true;
   try {
     const result = await fn();
@@ -302,8 +313,8 @@ onMounted(() => load());
         <button type="button" class="btn-primary" :disabled="applying || selectedCount === 0" @click="applySelected">
           {{ t('Aplicar selecionadas ({0})', [selectedCount]) }}
         </button>
-        <button v-if="totalSuggestions > suggestions.length" type="button" class="btn-secondary" :disabled="applying" @click="applyAll">{{ t('Aplicar todas as selecionáveis ({0})', [selectableSuggestions]) }}</button>
-        <button v-if="lastBatchId" type="button" class="btn-secondary" @click="undoLast">{{ t('Desfazer lote') }}</button>
+        <button v-if="totalSuggestions > suggestions.length" type="button" class="btn-secondary" :disabled="applying || applyAllCount === 0" @click="applyAll">{{ t('Aplicar todas as selecionáveis ({0})', [applyAllCount]) }}</button>
+        <button v-if="lastBatchId" type="button" class="btn-secondary" :disabled="applying" @click="undoLast">{{ t('Desfazer lote') }}</button>
       </div>
 
       <ul class="divide-y divide-line" :aria-label="t('Sugestões de organização')">
@@ -320,7 +331,7 @@ onMounted(() => load());
               <span class="block truncate text-sm font-semibold text-ink">{{ s.description }}</span>
               <span class="block text-xs text-muted">
                 {{ formatDatePt(s.date) }} · {{ formatSignedCents(s.amount) }} ·
-                {{ t('Confiança {0}%', [Math.round(s.confidence * 100)]) }} ·
+                {{ t('Confiança {0}%', [formatLocaleNumber(s.confidence * 100, 0)]) }} ·
                 {{ s.reasons.map(reasonLabel).join(', ') }}
               </span>
               <span class="mt-1 block text-sm text-ink-2">
@@ -348,7 +359,7 @@ onMounted(() => load());
         <li v-for="d in duplicates" :key="dupKey(d)" class="rounded-lg border border-line p-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-sm font-semibold text-ink">{{ d.description }} · {{ formatSignedCents(d.amount) }}</span>
-            <span class="text-xs text-muted">{{ t('Confiança {0}%', [Math.round(d.confidence * 100)]) }}</span>
+            <span class="text-xs text-muted">{{ t('Confiança {0}%', [formatLocaleNumber(d.confidence * 100, 0)]) }}</span>
           </div>
           <ul class="mt-2 space-y-2">
             <li v-for="tx in d.transactions" :key="tx.id" class="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
@@ -383,11 +394,11 @@ onMounted(() => load());
           <span class="block text-xs text-muted">
             {{ periodicityLabel(r.periodicity) }} · {{ r.count }} {{ t('movimentos') }} ·
             {{ r.is_subscription ? t('provável subscrição') : t('provável recorrente') }} ·
-            {{ t('Confiança {0}%', [Math.round(r.confidence * 100)]) }} · {{ t('último') }} {{ formatDatePt(r.last_date) }}
+            {{ t('Confiança {0}%', [formatLocaleNumber(r.confidence * 100, 0)]) }} · {{ t('último') }} {{ formatDatePt(r.last_date) }}
           </span>
           <div class="mt-2 flex flex-wrap gap-2">
             <button type="button" class="btn-primary" :disabled="dupBusy" @click="createRecurring(r)">{{ t('Criar recorrente') }}</button>
-            <button type="button" class="btn-secondary" :disabled="dupBusy" @click="toggleRecurring(r.keyword)">
+            <button type="button" class="btn-secondary" :aria-expanded="openRecurring.has(r.keyword)" @click="toggleRecurring(r.keyword)">
               {{ openRecurring.has(r.keyword) ? t('Esconder movimentos') : t('Ver movimentos') }}
             </button>
             <button type="button" class="btn-secondary" :disabled="dupBusy" @click="dismissRecurring(r)">{{ t('Ignorar') }}</button>
@@ -443,7 +454,7 @@ onMounted(() => load());
           <h5 class="text-sm font-semibold text-ink">{{ t('Perfis duplicados ({0})', [cleanup.duplicate_people.length]) }}</h5>
           <ul class="mt-2 space-y-2">
             <li v-for="g in cleanup.duplicate_people.slice(0, 10)" :key="g.target_id" class="flex flex-wrap items-center gap-2 text-sm text-ink">
-              <span>{{ g.name }} × {{ g.people.length }} · {{ t('semelhança {0}%', [Math.round((g.similarity || 1) * 100)]) }}<template v-if="g.conflict"> · {{ t('conflito de tipos') }}</template></span>
+              <span>{{ g.name }} × {{ g.people.length }} · {{ t('semelhança {0}%', [formatLocaleNumber((g.similarity || 1) * 100, 0)]) }}<template v-if="g.conflict"> · {{ t('conflito de tipos') }}</template></span>
               <button v-for="sourceId in g.source_ids" :key="sourceId" type="button" class="btn-secondary" :disabled="cleanupBusy || g.conflict" @click="mergePerson(g, sourceId)">
                 {{ t('Fundir em {0}', [g.name]) }}
               </button>
@@ -458,7 +469,7 @@ onMounted(() => load());
             <h5 class="text-sm font-semibold text-ink">{{ section.title }}</h5>
             <ul class="mt-2 space-y-2">
               <li v-for="g in cleanup[section.key].slice(0, 10)" :key="g.target_id" class="flex flex-wrap items-center gap-2 text-sm text-ink">
-                <span>{{ g.items.map((i) => i.name).join(' ≈ ') }} · {{ t('semelhança {0}%', [Math.round(g.similarity * 100)]) }}<template v-if="g.conflict"> · {{ t('conflito') }}</template></span>
+                <span>{{ g.items.map((i) => i.name).join(' ≈ ') }} · {{ t('semelhança {0}%', [formatLocaleNumber(g.similarity * 100, 0)]) }}<template v-if="g.conflict"> · {{ t('conflito') }}</template></span>
                 <button v-for="sourceId in g.source_ids" :key="sourceId" type="button" class="btn-secondary" :disabled="cleanupBusy || g.conflict" @click="mergeNamed(section.kind, g, sourceId)">
                   {{ t('Fundir em {0}', [g.name]) }}
                 </button>
@@ -470,7 +481,7 @@ onMounted(() => load());
           <h5 class="text-sm font-semibold text-ink">{{ t('Contas com nomes parecidos ({0})', [cleanup.similar_accounts.length]) }}</h5>
           <ul class="mt-1 space-y-1 text-sm text-muted">
             <li v-for="g in cleanup.similar_accounts.slice(0, 10)" :key="g.target_id">
-              {{ g.items.map((i) => i.name).join(' ≈ ') }} · {{ t('semelhança {0}%', [Math.round(g.similarity * 100)]) }}
+              {{ g.items.map((i) => i.name).join(' ≈ ') }} · {{ t('semelhança {0}%', [formatLocaleNumber(g.similarity * 100, 0)]) }}
             </li>
           </ul>
         </div>

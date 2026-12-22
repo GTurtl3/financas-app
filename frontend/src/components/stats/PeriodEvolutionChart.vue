@@ -4,7 +4,7 @@ import { useI18n } from '../../i18n/index.js';
 const { t, intlLocale, locale } = useI18n();
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Chart, registerables } from 'chart.js';
-import { applyChartTheme, tokenColor } from '../../utils/chartTheme.js';
+import { applyChartTheme, onChartThemeChange, tokenColor } from '../../utils/chartTheme.js';
 import SortableTh from '../SortableTh.vue';
 import { useSortable } from '../../composables/useSortable.js';
 
@@ -51,6 +51,7 @@ function destroyChart() {
 }
 
 async function renderChart() {
+  applyChartTheme(Chart);
   await nextTick();
   destroyChart();
   if (!canvasRef.value || props.periods.length === 0) return;
@@ -106,9 +107,10 @@ async function renderChart() {
 }
 
 // Lifecycle
-onMounted(renderChart);
+let stopThemeWatch = null;
+onMounted(() => { renderChart(); stopThemeWatch = onChartThemeChange(renderChart); });
 watch(() => [props.periods, props.granularity, locale.value], renderChart, { deep: true });
-onBeforeUnmount(destroyChart);
+onBeforeUnmount(() => { destroyChart(); stopThemeWatch?.(); });
 </script>
 
 <template>

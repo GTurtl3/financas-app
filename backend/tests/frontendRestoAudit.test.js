@@ -75,7 +75,7 @@ test('números com âmbito/período e aria-labels contextuais', () => {
   assert.ok(read('frontend/src/views/DashboardView.vue').includes('selectedMonthLabel'));
   assert.ok(read('frontend/src/views/StatsView.vue').includes('totalsScope'));
   assert.ok(read('frontend/src/components/planning/PlanningForecastPanel.vue').includes("t('Âmbito: todas as contas ativas"));
-  assert.ok(read('frontend/src/views/PlanningView.vue').includes("t('Âmbito: despesas de {0}"));
+  assert.ok(read('frontend/src/components/planning/PlanningBudgetsPanel.vue').includes("t('Âmbito: despesas de {0}"));
   assert.ok(read('frontend/src/views/NetWorthView.vue').includes("t('Valores de hoje ({0})"));
   assert.ok(read('frontend/src/views/GoalsView.vue').includes("t('Editar objetivo {0}'"));
   assert.ok(read('frontend/src/views/LoansView.vue').includes("t('Registar prestação de {0} ({1})'"));

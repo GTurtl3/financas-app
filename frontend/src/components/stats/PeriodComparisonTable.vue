@@ -2,7 +2,7 @@
 // Imports
 import { useI18n } from '../../i18n/index.js';
 const { t, intlLocale, locale } = useI18n();
-import { formatCents } from '../../utils/formatters.js';
+import { formatCents, formatLocaleNumber } from '../../utils/formatters.js';
 import SortableTh from '../SortableTh.vue';
 import { useSortable } from '../../composables/useSortable.js';
 
@@ -75,13 +75,27 @@ function handleRowClick(item) {
             :key="item.period"
             class="transition-colors"
             :class="[
-              item.transaction_count > 0 ? 'cursor-pointer hover:bg-surface-2' : 'opacity-50',
+              item.transaction_count > 0 ? 'cursor-pointer hover:bg-surface-2' : 'text-muted',
               selectedPeriod === item.period ? 'bg-accent-soft hover:bg-accent-soft' : ''
             ]"
             @click="handleRowClick(item)"
           >
             <td class="px-4 py-2.5 font-medium text-ink">
-              {{ formatPeriodDisplay(item.period) }}
+              <button
+                type="button"
+                class="min-h-11 text-left font-medium text-ink underline-offset-2 hover:underline"
+                :disabled="item.transaction_count === 0"
+                :aria-pressed="selectedPeriod === item.period"
+                :aria-label="item.transaction_count === 0
+                  ? t('{0}: sem movimentos', [formatPeriodDisplay(item.period)])
+                  : selectedPeriod === item.period
+                    ? t('Limpar filtro de {0}', [formatPeriodDisplay(item.period)])
+                    : t('Filtrar categorias por {0}', [formatPeriodDisplay(item.period)])"
+                @click.stop="handleRowClick(item)"
+              >
+                {{ formatPeriodDisplay(item.period) }}
+                <span v-if="selectedPeriod === item.period" class="ml-1 text-xs font-semibold text-accent">{{ t('(filtro ativo)') }}</span>
+              </button>
             </td>
             <td class="px-4 py-2.5 text-right text-positive font-medium">
               {{ formatCents(item.income) }}
@@ -96,7 +110,7 @@ function handleRowClick(item) {
               {{ formatCents(item.net) }}
             </td>
             <td class="px-4 py-2.5 text-right text-ink-2">
-              {{ item.savings_rate !== null ? `${item.savings_rate}%` : '—' }}
+              {{ item.savings_rate !== null ? `${formatLocaleNumber(item.savings_rate, 1)}%` : '—' }}
             </td>
             <td class="px-4 py-2.5 text-right text-xs text-muted">
               {{ item.transaction_count }}

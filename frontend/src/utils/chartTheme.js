@@ -13,3 +13,16 @@ export function applyChartTheme(Chart) {
   Chart.defaults.font.family =
     '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 }
+
+// Chama callback quando o tema muda (sistema ou data-theme manual);
+// devolve função para remover os listeners.
+export function onChartThemeChange(callback) {
+  const media = window.matchMedia('(prefers-color-scheme: dark)');
+  const observer = new MutationObserver(callback);
+  media.addEventListener?.('change', callback);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  return () => {
+    media.removeEventListener?.('change', callback);
+    observer.disconnect();
+  };
+}

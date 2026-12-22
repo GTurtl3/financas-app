@@ -7,7 +7,7 @@ export const categoryService = {
     return apiClient.get('/categories', { type });
   },
   create(payload) {
-    return apiClient.post('/categories', payload);
+    return apiClient.post('/categories', payload, { idempotencyKey: true });
   },
   update(id, payload) {
     return apiClient.put(`/categories/${id}`, payload);

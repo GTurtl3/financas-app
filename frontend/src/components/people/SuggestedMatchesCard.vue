@@ -5,10 +5,12 @@ const { t } = useI18n();
 import { computed, ref, watch } from 'vue';
 import { Sparkles, Link2, CheckCheck } from 'lucide-vue-next';
 import { formatCents, formatDatePt } from '../../utils/formatters.js';
+import { backendTextList } from '../../utils/backendText.js';
 
 // Props & Emits
 const props = defineProps({
-  suggestions: { type: Array, default: () => [] }
+  suggestions: { type: Array, default: () => [] },
+  busy: { type: Boolean, default: false }
 });
 const emit = defineEmits(['accept', 'accept-bulk']);
 
@@ -38,7 +40,7 @@ function toggleRow(txId) {
 
 // Main Logic
 function handleBulkAccept() {
-  if (selectedIds.value.length === 0) return;
+  if (props.busy || selectedIds.value.length === 0) return;
   emit('accept-bulk', [...selectedIds.value]);
 }
 
@@ -53,26 +55,26 @@ watch(() => props.suggestions, () => {
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2 text-sm font-semibold text-accent">
         <Sparkles class="w-4 h-4 text-accent" />
-{{ t('Sugestões Automáticas nos Extratos (') }}{{ suggestions.length }})
+{{ t('Sugestões Automáticas nos Extratos ({0})', [suggestions.length]) }}
       </div>
 
       <div class="flex items-center gap-2">
         <button
           type="button"
           class="rounded-lg border border-accent-line bg-surface px-2.5 py-1 text-xs font-medium text-accent hover:bg-accent-soft"
-          @click="toggleSelectAll"
+          :disabled="busy" @click="toggleSelectAll"
         >
           {{ allSelected ? t('Limpar Seleção') : t('Selecionar Todos') }}
         </button>
 
         <button
           type="button"
-          :disabled="selectedIds.length === 0"
+          :disabled="busy || selectedIds.length === 0"
           class="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-ink hover:bg-primary-hover"
           @click="handleBulkAccept"
         >
           <CheckCheck class="w-3.5 h-3.5" />
-{{ t('Associar Selecionados (') }}{{ selectedIds.length }})
+{{ busy ? t('A associar…') : t('Associar Selecionados ({0})', [selectedIds.length]) }}
         </button>
       </div>
     </div>
@@ -84,12 +86,16 @@ watch(() => props.suggestions, () => {
         class="bg-surface rounded-lg border border-accent-line p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
       >
         <div class="flex items-start gap-2.5 min-w-0">
-          <input
-            type="checkbox"
-            :checked="selectedIds.includes(tx.id)"
-            class="mt-1 rounded border-line-strong text-positive focus:ring-focus"
-            @change="toggleRow(tx.id)"
-          />
+          <label class="flex min-h-11 min-w-11 items-start justify-center">
+            <input
+              type="checkbox"
+              :checked="selectedIds.includes(tx.id)"
+              :disabled="busy"
+              :aria-label="t('Selecionar sugestão {0}', [tx.description])"
+              class="mt-1 h-5 w-5 rounded border-line-strong text-positive focus:ring-focus"
+              @change="toggleRow(tx.id)"
+            />
+          </label>
           <div class="min-w-0">
             <div class="flex items-center gap-2 text-sm">
               <span class="font-medium text-ink truncate">{{ tx.description }}</span>
@@ -98,7 +104,7 @@ watch(() => props.suggestions, () => {
               </span>
             </div>
             <p class="text-xs text-muted mt-0.5">
-              {{ formatDatePt(tx.date) }} · {{ tx.account_name }} · {{ tx.match_reasons.join(' · ') }}
+              {{ formatDatePt(tx.date) }} · {{ tx.account_name }} · {{ backendTextList(tx.match_reasons) }}
             </p>
           </div>
         </div>
@@ -106,7 +112,7 @@ watch(() => props.suggestions, () => {
         <button
           type="button"
           class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink hover:bg-accent-hover shrink-0"
-          @click="emit('accept', tx)"
+          :disabled="busy" :aria-label="t('Associar acerto {0}', [tx.description])" @click="emit('accept', tx)"
         >
           <Link2 class="w-3.5 h-3.5" />
 {{ t('Associar Acerto') }} </button>

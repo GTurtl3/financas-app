@@ -134,7 +134,7 @@ watch(() => props.open, (isOpen) => {
           :class="mode === 'TRANSFER'
             ? 'bg-inkbtn text-inkbtn-ink border-ink'
             : 'bg-surface text-ink-2 border-line-strong'"
-          :disabled="busy" @click="mode = 'TRANSFER'"
+          :disabled="busy" :aria-pressed="mode === 'TRANSFER'" @click="mode = 'TRANSFER'"
         >
 {{ t('Transferência Interna (Santander ↔ Revolut)') }} </button>
         <button
@@ -143,7 +143,7 @@ watch(() => props.open, (isOpen) => {
           :class="mode === 'REFUND'
             ? 'bg-info text-info-solid-ink border-info'
             : 'bg-surface text-ink-2 border-line-strong'"
-          :disabled="busy" @click="mode = 'REFUND'"
+          :disabled="busy" :aria-pressed="mode === 'REFUND'" @click="mode = 'REFUND'"
         >
 {{ t('Despesa ↔ Reembolso') }} </button>
       </div>

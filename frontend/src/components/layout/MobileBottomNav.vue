@@ -38,7 +38,7 @@ function isActive(path) {
         <span
           v-if="item.showOrganizeBadge && organizeCount > 0"
           class="absolute right-2 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-warning-solid px-1 text-xs font-bold text-warning-solid-ink"
-          :aria-label="organizeBreakdown ? t('{0} por organizar: {1} em quarentena, {2} sem categoria, {3} sugestões', [organizeCount, organizeBreakdown.pending, organizeBreakdown.uncategorized, organizeBreakdown.suggestions ?? 0]) : t('{0} movimentos por organizar (quarentena ou sem categoria)', [organizeCount])"
+          role="img" :aria-label="organizeBreakdown ? t('{0} por organizar: {1} em quarentena, {2} sem categoria, {3} sugestões', [organizeCount, organizeBreakdown.pending, organizeBreakdown.uncategorized, organizeBreakdown.suggestions ?? 0]) : t('{0} movimentos por organizar (quarentena ou sem categoria)', [organizeCount])"
         >{{ formatCompactCount(organizeCount) }}</span>
       </RouterLink>
     </div>

@@ -18,6 +18,8 @@ import { categoryService } from '../../services/categoryService.js';
 import { transactionService } from '../../services/transactionService.js';
 import { personService } from '../../services/personService.js';
 import { tagService } from '../../services/tagService.js';
+import { useModalSubmission } from '../../composables/useModalSubmission.js';
+import { locale } from '../../i18n/index.js';
 
 // Variables
 const route = useRoute();
@@ -31,14 +33,22 @@ const quickCategories = ref([]);
 const quickPeople = ref([]);
 const quickTags = ref([]);
 const quickToast = ref('');
+const quickError = ref('');
+const { busy: quickBusy, error: quickSubmitError, run: runQuickSubmit, reset: resetQuickSubmit } = useModalSubmission();
 let quickToastTimer = null;
 let organizeRefreshInFlight = null;
+let organizeRefreshPending = false;
 
 const pageTitle = computed(() => route.meta?.title || t('FinançasApp'));
 
 // Helper Methods
 function refreshOrganizeCount() {
-  if (organizeRefreshInFlight) return organizeRefreshInFlight;
+  if (organizeRefreshInFlight) {
+    // Não devolver só a promise antiga: agenda um refresh a seguir para
+    // o badge refletir o estado depois da última alteração.
+    organizeRefreshPending = true;
+    return organizeRefreshInFlight;
+  }
   organizeRefreshInFlight = (async () => {
     try {
       const res = await importService.getQuarantineCount();
@@ -48,12 +58,19 @@ function refreshOrganizeCount() {
       // Manter último valor conhecido; não apagar badge por falha temporária.
     } finally {
       organizeRefreshInFlight = null;
+      if (organizeRefreshPending) {
+        organizeRefreshPending = false;
+        refreshOrganizeCount();
+      }
     }
   })();
   return organizeRefreshInFlight;
 }
 
 async function openQuickAdd() {
+  if (showQuickAddModal.value || quickBusy.value) return;
+  quickError.value = '';
+  resetQuickSubmit();
   try {
     const [accs, cats, ppl, tgs] = await Promise.all([
       accountService.getAll(),
@@ -66,13 +83,17 @@ async function openQuickAdd() {
     quickPeople.value = ppl;
     quickTags.value = tgs;
     showQuickAddModal.value = true;
-  } catch {
+  } catch (error) {
     showQuickAddModal.value = false;
+    quickError.value = error?.message || t('Não foi possível abrir o novo movimento.');
   }
 }
 
 async function handleSaveQuickTransaction({ payload }) {
-  await transactionService.create(payload);
+  const ok = await runQuickSubmit(async () => {
+    await transactionService.create(payload);
+  });
+  if (!ok) return; // erro fica dentro do modal; sem duplicar em retry
   showQuickAddModal.value = false;
   window.dispatchEvent(new Event('transactions-updated'));
   quickToast.value = t('Movimento registado com sucesso.');
@@ -85,6 +106,8 @@ function isTypingTarget(target) {
 }
 function onGlobalShortcut(event) {
   if (isTypingTarget(event.target)) return;
+  // Com um modal aberto, atalhos globais não disparam por trás dele.
+  if (showQuickAddModal.value || document.querySelector('[aria-modal="true"]')) return;
   if (event.key === '?' && !event.altKey && !event.ctrlKey && !event.metaKey) {
     event.preventDefault();
     document.querySelector('[aria-label="' + t('Ajuda e atalhos de teclado') + '"]')?.click();
@@ -116,7 +139,7 @@ watch(() => route.fullPath, refreshOrganizeCount);
 watch(() => route.path, () => {
   if (mainEl.value) { mainEl.value.scrollTop = 0; mainEl.value.focus({ preventScroll: true }); }
 });
-watch(() => route.meta?.title, (title) => { document.title = `${t(title || 'FinançasApp')} · ${t('Finanças Pessoais')}`; }, { immediate: true });
+watch([() => route.meta?.title, locale], ([title]) => { document.title = `${t(title || 'FinançasApp')} · ${t('Finanças Pessoais')}`; }, { immediate: true });
 </script>
 
 <template>
@@ -154,6 +177,13 @@ watch(() => route.meta?.title, (title) => { document.title = `${t(title || 'Fina
         >
           {{ quickToast }}
         </div>
+        <div
+          v-if="quickError"
+          role="alert"
+          class="mb-4 rounded-xl border border-negative-line bg-negative-soft px-4 py-2.5 text-sm font-medium text-negative shadow-sm"
+        >
+          {{ quickError }}
+        </div>
         <p class="sr-only" role="status" aria-live="polite">{{ t(pageTitle) }}</p>
         <div class="mb-2 hidden justify-end lg:flex"><ShortcutHelp /></div>
         <slot />
@@ -172,6 +202,8 @@ watch(() => route.meta?.title, (title) => { document.title = `${t(title || 'Fina
       :categories="quickCategories"
       :people="quickPeople"
       :tags="quickTags"
+      :busy="quickBusy"
+      :submit-error="quickSubmitError"
       @close="showQuickAddModal = false"
       @save="handleSaveQuickTransaction"
     />

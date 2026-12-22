@@ -156,7 +156,7 @@ watch(() => props.open, (isOpen) => {
           <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted sticky top-0">
             <tr>
               <th class="px-3 py-2.5 w-10">
-                <input type="checkbox" :checked="allSelected" class="rounded border-line-strong" @change="toggleSelectAll" />
+                <label class="flex min-h-11 min-w-11 items-center justify-center"><input type="checkbox" :checked="allSelected" :indeterminate.prop="selectedIds.length > 0 && !allSelected" :aria-label="t('Selecionar todos os movimentos')" class="h-5 w-5 rounded border-line-strong" @change="toggleSelectAll" /></label>
               </th>
               <SortableTh class="px-3 py-2.5" column="date" :label="t('Data')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
               <SortableTh class="px-3 py-2.5" column="description" :label="t('Descrição')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
@@ -173,12 +173,15 @@ watch(() => props.open, (isOpen) => {
               @click="toggleRow(tx.id)"
             >
               <td class="px-3 py-2.5" @click.stop>
-                <input
-                  type="checkbox"
-                  :checked="selectedIds.includes(tx.id)"
-                  class="rounded border-line-strong text-positive"
-                  @change="toggleRow(tx.id)"
-                />
+                <label class="flex min-h-11 min-w-11 items-center justify-center">
+                  <input
+                    type="checkbox"
+                    :checked="selectedIds.includes(tx.id)"
+                    :aria-label="t('Selecionar movimento {0}', [tx.description])"
+                    class="h-5 w-5 rounded border-line-strong text-positive"
+                    @change="toggleRow(tx.id)"
+                  />
+                </label>
               </td>
               <td class="px-3 py-2.5 whitespace-nowrap text-xs text-ink-2">{{ formatDatePt(tx.date) }}</td>
               <td class="px-3 py-2.5 text-xs font-medium text-ink max-w-xs truncate" :title="tx.description">
@@ -187,7 +190,7 @@ watch(() => props.open, (isOpen) => {
               <td class="px-3 py-2.5 text-xs text-muted">{{ tx.account_name }}</td>
               <td class="px-3 py-2.5">
                 <span class="px-2 py-0.5 rounded-full text-xs font-medium border" :class="getTransactionTypeMeta(tx.type).badgeClass">
-                  {{ t(getTransactionTypeMeta(tx.type).label) }}
+                  {{ getTransactionTypeMeta(tx.type).label }}
                 </span>
               </td>
               <td class="px-3 py-2.5 text-right text-xs font-bold whitespace-nowrap" :class="tx.amount >= 0 ? 'text-positive' : 'text-ink'">

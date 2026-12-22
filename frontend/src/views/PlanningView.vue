@@ -2,17 +2,23 @@
 // Imports
 import { useI18n } from '../i18n/index.js';
 const { t } = useI18n();
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { Plus, Trash2, Pencil, Check } from 'lucide-vue-next';
 import { planningService } from '../services/planningService.js';
 import PlanningForecastPanel from '../components/planning/PlanningForecastPanel.vue';
+import PlanningReconcilePanel from '../components/planning/PlanningReconcilePanel.vue';
+import PlanningBudgetsPanel from '../components/planning/PlanningBudgetsPanel.vue';
 import { budgetService } from '../services/budgetService.js';
 import { accountService } from '../services/accountService.js';
 import { categoryService } from '../services/categoryService.js';
 import { personService } from '../services/personService.js';
 import { tagService } from '../services/tagService.js';
-import { formatCents, formatSignedCents, formatDatePt, parseEurosToCents, centsToEuroInput } from '../utils/formatters.js';
+import { formatCents, formatLocaleNumber, formatSignedCents, formatDatePt, parseEurosToCents, centsToEuroInput } from '../utils/formatters.js';
+import { createRequestSequencer } from '../utils/requestSequence.js';
+import { useActionBusy } from '../composables/useActionBusy.js';
+import { useListControls } from '../composables/useListControls.js';
+import ListControls from '../components/layout/ListControls.vue';
 
 // Variables
 const route = useRoute();
@@ -70,11 +76,37 @@ const budgetForm = reactive({
 });
 
 // Helper Methods
+let successTimer = null;
 function showSuccess(msg) {
   errorMessage.value = '';
   successMessage.value = msg;
-  setTimeout(() => { successMessage.value = ''; }, 5000);
+  clearTimeout(successTimer);
+  successTimer = setTimeout(() => { successMessage.value = ''; }, 5000);
 }
+const { busyKeys, isBusy, run: runBusy } = useActionBusy();
+const recurringSortOptions = [
+  { value: 'name', label: 'Nome', get: (i) => i.name },
+  { value: 'next', label: 'Próxima data', get: (i) => i.next_due_date },
+  { value: 'amount', label: 'Valor', get: (i) => i.amount }
+];
+const { query: recQuery, sortValue: recSort, sortDir: recSortDir, page: recPage, visibleRows: visibleRecurring, totalFiltered: recTotal, totalPages: recPages, toggleSortDir: toggleRecSortDir } =
+  useListControls(recurring, { searchText: (i) => `${i.name} ${i.category_name || ''} ${i.account_name || ''}`, sortOptions: recurringSortOptions, pageSize: 20 });
+const billSortOptions = [
+  { value: 'due', label: 'Prazo', get: (b) => b.due_date },
+  { value: 'name', label: 'Nome', get: (b) => b.name },
+  { value: 'amount', label: 'Valor', get: (b) => b.amount },
+  { value: 'status', label: 'Estado', get: (b) => b.effective_status }
+];
+const { query: billQuery, sortValue: billSort, sortDir: billSortDir, page: billPage, visibleRows: visibleBills, totalFiltered: billTotal, totalPages: billPages, toggleSortDir: toggleBillSortDir } =
+  useListControls(bills, { searchText: (b) => `${b.name} ${b.account_name || ''} ${b.recurring_name || ''}`, sortOptions: billSortOptions, pageSize: 20 });
+const budgetSortOptions = [
+  { value: 'name', label: 'Nome', get: (i) => i.name },
+  { value: 'percent', label: 'Percentagem do limite', get: (i) => i.percent },
+  { value: 'spent', label: 'Gasto', get: (i) => i.spent },
+  { value: 'remaining', label: 'Em falta', get: (i) => i.remaining }
+];
+const { query: budgetQuery, sortValue: budgetSort, sortDir: budgetSortDir, page: budgetPage, visibleRows: visibleBudgets, totalFiltered: budgetTotal, totalPages: budgetPages, toggleSortDir: toggleBudgetSortDir } =
+  useListControls(() => budgetStatus.value?.items ?? [], { searchText: (i) => i.name, sortOptions: budgetSortOptions, pageSize: 20 });
 
 function showError(error) {
   successMessage.value = '';
@@ -85,39 +117,45 @@ function optionalId(value) {
   return value === '' ? null : Number(value);
 }
 
+const planningSeq = createRequestSequencer();
 async function loadAll() {
-  try {
-    const [fc, rec, bl, sug, bStatus, acc, cat, ppl, tgs] = await Promise.all([
-      planningService.getForecast(horizonDays.value),
-      planningService.getRecurring(),
-      planningService.getBills(),
-      planningService.getReconcileSuggestions(),
-      budgetService.getStatus(),
-      accountService.getAll(),
-      categoryService.getAll(),
-      personService.getAll(),
-      tagService.getAll()
-    ]);
-    forecast.value = fc;
-    recurring.value = rec;
-    bills.value = bl;
-    suggestions.value = sug;
-    budgetStatus.value = bStatus;
-    accounts.value = acc;
-    categories.value = cat;
-    people.value = ppl;
-    tags.value = tgs;
-  } catch (error) {
-    showError(error);
+  const token = planningSeq.next();
+  errorMessage.value = '';
+  // allSettled: uma falha não esconde as outras 8 secções; o erro diz o quê.
+  const jobs = [
+    [t('previsão'), () => planningService.getForecast(horizonDays.value), (v) => { forecast.value = v; }],
+    [t('recorrentes'), () => planningService.getRecurring(), (v) => { recurring.value = v; }],
+    [t('faturas'), () => planningService.getBills(), (v) => { bills.value = v; }],
+    [t('reconciliação'), () => planningService.getReconcileSuggestions(), (v) => { suggestions.value = v; }],
+    [t('orçamentos'), () => budgetService.getStatus(), (v) => { budgetStatus.value = v; }],
+    [t('contas'), () => accountService.getAll(), (v) => { accounts.value = v; }],
+    [t('categorias'), () => categoryService.getAll(), (v) => { categories.value = v; }],
+    [t('perfis'), () => personService.getAll(), (v) => { people.value = v; }],
+    [t('tags'), () => tagService.getAll(), (v) => { tags.value = v; }]
+  ];
+  const results = await Promise.allSettled(jobs.map(([, run]) => run()));
+  if (!planningSeq.isCurrent(token)) return;
+  const failed = [];
+  results.forEach((result, i) => {
+    if (result.status === 'fulfilled') jobs[i][2](result.value);
+    else failed.push(jobs[i][0]);
+  });
+  if (failed.length) {
+    errorMessage.value = t('Não foi possível carregar: {0}. O resto está atualizado.', [failed.join(', ')]);
   }
 }
 
+const horizonSeq = createRequestSequencer();
 async function changeHorizon(days) {
   horizonDays.value = days;
+  errorMessage.value = '';
+  const token = horizonSeq.next();
   try {
-    forecast.value = await planningService.getForecast(days);
+    const data = await planningService.getForecast(days);
+    if (!horizonSeq.isCurrent(token)) return;
+    forecast.value = data;
   } catch (error) {
-    showError(error);
+    if (horizonSeq.isCurrent(token)) showError(error);
   }
 }
 
@@ -131,6 +169,9 @@ function resetRecurringForm() {
 }
 
 async function submitRecurring() {
+  errorMessage.value = '';
+  if (parseEurosToCents(recurringForm.amountEuros) === null) { errorMessage.value = t('Valor do recorrente inválido.'); return; }
+  await runBusy('recurring-save', async () => {
   const payload = {
     name: recurringForm.name,
     amount: parseEurosToCents(recurringForm.amountEuros),
@@ -157,6 +198,7 @@ async function submitRecurring() {
   } catch (error) {
     showError(error);
   }
+  });
 }
 
 function startEditRecurring(item) {
@@ -178,22 +220,29 @@ function startEditRecurring(item) {
 
 async function removeRecurring(item) {
   if (!window.confirm(t('Eliminar o recorrente "{0}"?', [item.name]))) return;
-  try {
-    await planningService.removeRecurring(item.id);
-    await loadAll();
-  } catch (error) {
-    showError(error);
-  }
+  errorMessage.value = '';
+  await runBusy(`recurring-delete:${item.id}`, async () => {
+    try {
+      await planningService.removeRecurring(item.id);
+      if (editingRecurringId.value === item.id) resetRecurringForm();
+      await loadAll();
+    } catch (error) {
+      showError(error);
+    }
+  });
 }
 
 async function generateBill(item) {
-  try {
-    await planningService.generateBill(item.id);
-    showSuccess(t('Fatura gerada para "{0}".', [item.name]));
-    await loadAll();
-  } catch (error) {
-    showError(error);
-  }
+  errorMessage.value = '';
+  await runBusy(`generate-bill:${item.id}`, async () => {
+    try {
+      await planningService.generateBill(item.id);
+      showSuccess(t('Fatura gerada para "{0}".', [item.name]));
+      await loadAll();
+    } catch (error) {
+      showError(error);
+    }
+  });
 }
 
 function resetBillForm() {
@@ -205,6 +254,9 @@ function resetBillForm() {
 }
 
 async function submitBill() {
+  errorMessage.value = '';
+  if (parseEurosToCents(billForm.amountEuros) === null) { errorMessage.value = t('Valor da fatura inválido.'); return; }
+  await runBusy('bill-save', async () => {
   const payload = {
     name: billForm.name,
     amount: parseEurosToCents(billForm.amountEuros),
@@ -227,6 +279,7 @@ async function submitBill() {
   } catch (error) {
     showError(error);
   }
+  });
 }
 
 function startEditBill(bill) {
@@ -243,31 +296,41 @@ function startEditBill(bill) {
 }
 
 async function setBillStatus(bill, status) {
-  try {
-    await planningService.updateBill(bill.id, { status });
-    await loadAll();
-  } catch (error) {
-    showError(error);
-  }
+  errorMessage.value = '';
+  await runBusy(`bill-status:${bill.id}`, async () => {
+    try {
+      await planningService.updateBill(bill.id, { status });
+      await loadAll();
+    } catch (error) {
+      showError(error);
+    }
+  });
 }
 
 async function removeBill(bill) {
   if (!window.confirm(t('Eliminar a fatura "{0}"?', [bill.name]))) return;
-  try {
-    await planningService.removeBill(bill.id);
-    await loadAll();
-  } catch (error) {
-    showError(error);
-  }
+  errorMessage.value = '';
+  await runBusy(`bill-delete:${bill.id}`, async () => {
+    try {
+      await planningService.removeBill(bill.id);
+      if (editingBillId.value === bill.id) resetBillForm();
+      await loadAll();
+    } catch (error) {
+      showError(error);
+    }
+  });
 }
 
 // Ações reais a partir da lista de previsão/alertas (APIs existentes).
 async function markForecastBillPaid(billId, name) {
-  try {
-    await planningService.updateBill(billId, { status: 'PAID' });
-    showSuccess(t('Fatura "{0}" marcada como paga.', [name]));
-    await loadAll();
-  } catch (error) { showError(error); }
+  errorMessage.value = '';
+  await runBusy(`bill-status:${billId}`, async () => {
+    try {
+      await planningService.updateBill(billId, { status: 'PAID' });
+      showSuccess(t('Fatura "{0}" marcada como paga.', [name]));
+      await loadAll();
+    } catch (error) { showError(error); }
+  });
 }
 function editForecastRecurring(recurringId) {
   const item = recurring.value.find((r) => r.id === recurringId);
@@ -295,6 +358,8 @@ function budgetTransactionsLink(item) {
 }
 
 async function confirmMatch(suggestion, match) {
+  errorMessage.value = '';
+  await runBusy(`confirm-match:${suggestion.expected.kind}:${suggestion.expected.id}:${match.transaction.id}`, async () => {
   try {
     await planningService.confirmReconcile({
       kind: suggestion.expected.kind,
@@ -306,6 +371,7 @@ async function confirmMatch(suggestion, match) {
   } catch (error) {
     showError(error);
   }
+  });
 }
 
 function resetBudgetForm() {
@@ -316,6 +382,10 @@ function resetBudgetForm() {
 }
 
 async function submitBudget() {
+  errorMessage.value = '';
+  const limit = parseEurosToCents(budgetForm.limitEuros);
+  if (limit === null || limit <= 0) { errorMessage.value = t('Limite mensal inválido.'); return; }
+  await runBusy('budget-save', async () => {
   const payload = {
     category_id: budgetForm.targetType === 'CATEGORY' ? optionalId(budgetForm.category_id) : null,
     tag_id: budgetForm.targetType === 'TAG' ? optionalId(budgetForm.tag_id) : null,
@@ -335,6 +405,7 @@ async function submitBudget() {
   } catch (error) {
     showError(error);
   }
+  });
 }
 
 function startEditBudget(item) {
@@ -350,16 +421,21 @@ function startEditBudget(item) {
 
 async function removeBudget(item) {
   if (!window.confirm(t('Eliminar o orçamento de "{0}"?', [item.name]))) return;
-  try {
-    await budgetService.remove(item.id);
-    await loadAll();
-  } catch (error) {
-    showError(error);
-  }
+  errorMessage.value = '';
+  await runBusy(`budget-delete:${item.id}`, async () => {
+    try {
+      await budgetService.remove(item.id);
+      if (editingBudgetId.value === item.id) resetBudgetForm();
+      await loadAll();
+    } catch (error) {
+      showError(error);
+    }
+  });
 }
 
 // Lifecycle
 onMounted(loadAll);
+onUnmounted(() => clearTimeout(successTimer));
 </script>
 
 <template>
@@ -376,7 +452,7 @@ onMounted(loadAll);
         :key="tab.id"
         type="button"
         :aria-pressed="activeTab === tab.id"
-        class="min-h-[40px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors"
+        class="min-h-[44px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors"
         :class="activeTab === tab.id
           ? 'bg-primary text-primary-ink'
           : 'bg-surface border border-line text-ink-2 hover:bg-surface-2'"
@@ -408,112 +484,29 @@ onMounted(loadAll);
 
 
     <!-- Orçamentos -->
-    <section v-else-if="activeTab === 'BUDGETS'" class="space-y-4">
-      <form
-        class="bg-surface-2 rounded-xl border border-line p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end"
-        @submit.prevent="submitBudget"
-      >
-        <div>
-          <label for="budget-target-type" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Tipo') }}</label>
-          <select id="budget-target-type" v-model="budgetForm.targetType" class="w-full min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
-            <option value="CATEGORY">{{ t('Categoria') }}</option>
-            <option value="TAG">{{ t('Tag') }}</option>
-          </select>
-        </div>
-        <div v-if="budgetForm.targetType === 'CATEGORY'">
-          <label for="budget-category" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Categoria') }}</label>
-          <select id="budget-category" v-model="budgetForm.category_id" required class="w-full min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
-            <option value="">{{ t('Escolher…') }}</option>
-            <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
-          </select>
-        </div>
-        <div v-else>
-          <label for="budget-tag" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Tag') }}</label>
-          <select id="budget-tag" v-model="budgetForm.tag_id" required class="w-full min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
-            <option value="">{{ t('Escolher…') }}</option>
-            <option v-for="tag in tags" :key="tag.id" :value="tag.id">#{{ tag.name }}</option>
-          </select>
-        </div>
-        <div>
-          <label for="budget-limit" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Limite mensal (€)') }}</label>
-          <input id="budget-limit" v-model="budgetForm.limitEuros" type="text" inputmode="decimal" required placeholder="300,00" class="w-full min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
-        </div>
-        <label class="inline-flex min-h-[44px] items-center gap-2 text-xs font-medium text-ink-2 cursor-pointer">
-          <input v-model="budgetForm.rollover_enabled" type="checkbox" class="rounded border-line-strong" />
-{{ t('Rollover do mês anterior') }} </label>
-        <div class="flex gap-2">
-          <button type="submit" class="flex-1 min-h-[44px] rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
-            {{ editingBudgetId ? t('Atualizar') : t('Criar orçamento') }}
-          </button>
-          <button v-if="editingBudgetId" type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 text-xs text-ink-2" @click="resetBudgetForm">
-{{ t('Cancelar') }} </button>
-        </div>
-      </form>
-
-      <p v-if="budgetStatus" class="text-sm text-muted">{{ t('Âmbito: despesas de {0} (mês atual), por categoria/tag.', [budgetStatus.month]) }}</p>
-      <p v-if="budgetStatus && budgetStatus.items.length === 0" class="bg-surface rounded-xl border border-line p-6 text-sm text-muted text-center">
-{{ t('Sem orçamentos. Define um limite mensal por categoria ou tag.') }} </p>
-      <div v-else-if="budgetStatus" class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <article
-          v-for="item in budgetStatus.items"
-          :key="item.id"
-          class="bg-surface rounded-xl border border-line p-4 shadow-sm space-y-2"
-        >
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <h3 class="text-sm font-semibold text-ink">
-                {{ item.name }}
-                <span
-                  v-if="item.alert !== 'OK'"
-                  class="ml-1 rounded-full px-2 py-0.5 text-xs font-semibold"
-                  :class="item.alert === 'EXCEEDED'
-                    ? 'bg-negative-soft text-negative'
-                    : 'bg-warning-soft text-warning-ink'"
-                >{{ item.alert === 'EXCEEDED' ? t('Limite excedido') : t('≥80% do limite') }}</span>
-              </h3>
-              <p class="text-xs text-muted">
-                {{ t('{0} de {1}', [formatCents(item.spent), formatCents(item.effective_limit)]) }}
-                <template v-if="item.rollover"> {{ t('(inclui rollover') }} {{ formatSignedCents(item.rollover) }})</template>
-              </p>
-            </div>
-            <div class="flex items-center gap-1 shrink-0">
-              <button type="button" :aria-label="t('Editar orçamento {0}', [item.name])" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-muted hover:text-ink" @click="startEditBudget(item)">
-                <Pencil class="w-4 h-4" aria-hidden="true" />
-              </button>
-              <button type="button" :aria-label="t('Eliminar orçamento {0}', [item.name])" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-muted hover:text-negative" @click="removeBudget(item)">
-                <Trash2 class="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-          <div
-            class="h-2.5 rounded-full bg-surface-2 overflow-hidden"
-            role="progressbar"
-            :aria-valuenow="Math.min(item.percent, 100)"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            :aria-label="t('Progresso do orçamento {0}: {1}%', [item.name, item.percent])"
-          >
-            <div
-              class="h-full rounded-full transition-all"
-              :class="item.alert === 'EXCEEDED'
-                ? 'bg-negative-solid'
-                : item.alert === 'WARNING' ? 'bg-warning-solid' : 'bg-positive'"
-              :style="{ width: `${Math.min(item.percent, 100)}%` }"
-            ></div>
-          </div>
-          <p class="text-xs text-muted">
-            {{ item.percent }}{{ t('% · restam') }} {{ formatCents(item.remaining) }}
-            <template v-if="item.days_left > 0">
-              {{ t('· podes gastar') }} <strong class="text-ink-2">{{ t('{0}/dia', [formatCents(item.daily_allowance)]) }}</strong>
-              {{ t('nos próximos {0} dias', [item.days_left]) }}
-            </template>
-          </p>
-          <p>
-            <RouterLink :to="budgetTransactionsLink(item)" class="text-xs font-medium text-accent underline" :aria-label="t('Ver movimentos de {0} em {1}', [item.name, budgetStatus.month])">{{ t('Ver movimentos deste mês') }}</RouterLink>
-          </p>
-        </article>
-      </div>
-    </section>
+    <PlanningBudgetsPanel
+      v-else-if="activeTab === 'BUDGETS'"
+      :form="budgetForm"
+      :categories="categories"
+      :tags="tags"
+      :budget-status="budgetStatus"
+      :visible-budgets="visibleBudgets"
+      :editing-budget-id="editingBudgetId"
+      :busy-keys="busyKeys"
+      v-model:query="budgetQuery"
+      v-model:sort-value="budgetSort"
+      v-model:page="budgetPage"
+      :sort-dir="budgetSortDir"
+      :sort-options="budgetSortOptions"
+      :total="budgetTotal"
+      :total-pages="budgetPages"
+      :transactions-link="budgetTransactionsLink"
+      @submit="submitBudget"
+      @reset="resetBudgetForm"
+      @edit="startEditBudget"
+      @remove="removeBudget"
+      @toggle-sort-dir="toggleBudgetSortDir"
+    />
 
     <!-- Recorrentes -->
     <section v-else-if="activeTab === 'RECURRING'" class="space-y-4">
@@ -578,19 +571,25 @@ onMounted(loadAll);
           <input v-model="recurringForm.is_active" type="checkbox" class="rounded border-line-strong" />
 {{ t('Ativo') }} </label>
         <div class="flex gap-2">
-          <button type="submit" class="flex-1 min-h-[44px] rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
-            {{ editingRecurringId ? t('Atualizar') : t('Adicionar') }}
+          <button type="submit" :disabled="isBusy('recurring-save')" class="flex-1 min-h-[44px] rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
+            {{ isBusy('recurring-save') ? t('A guardar…') : editingRecurringId ? t('Atualizar') : t('Adicionar') }}
           </button>
           <button v-if="editingRecurringId" type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 text-xs text-ink-2" @click="resetRecurringForm">
 {{ t('Cancelar') }} </button>
         </div>
       </form>
 
+      <ListControls
+        v-if="recurring.length"
+        v-model:query="recQuery" v-model:sort-value="recSort" v-model:page="recPage"
+        :sort-dir="recSortDir" :sort-options="recurringSortOptions" :total="recTotal" :total-pages="recPages"
+        :search-label="t('Pesquisar recorrentes')" @toggle-sort-dir="toggleRecSortDir"
+      />
       <div class="bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
         <p v-if="recurring.length === 0" class="p-6 text-sm text-muted text-center">
 {{ t('Sem pagamentos recorrentes. Adiciona subscrições, renda, salário…') }} </p>
         <ul v-else class="divide-y divide-line">
-          <li v-for="item in recurring" :key="item.id" class="px-4 sm:px-5 py-3 flex items-start justify-between gap-3">
+          <li v-for="item in visibleRecurring" :key="item.id" class="px-4 sm:px-5 py-3 flex items-start justify-between gap-3">
             <div class="min-w-0">
               <p class="text-sm font-medium text-ink truncate">
                 {{ item.name }}
@@ -608,12 +607,12 @@ onMounted(loadAll);
                 class="mr-2 text-sm font-semibold tabular-nums"
                 :class="item.amount >= 0 ? 'text-positive' : 'text-ink'"
               >{{ formatSignedCents(item.amount) }}</span>
-              <button type="button" class="min-h-[40px] rounded-lg border border-line-strong px-2.5 text-xs text-ink-2 hover:bg-surface-2" :aria-label="t('Gerar fatura de {0}', [item.name])" @click="generateBill(item)">
+              <button type="button" class="min-h-[44px] rounded-lg border border-line-strong px-2.5 text-xs text-ink-2 hover:bg-surface-2" :disabled="isBusy(`generate-bill:${item.id}`)" :aria-label="t('Gerar fatura de {0}', [item.name])" @click="generateBill(item)">
 {{ t('Gerar fatura') }} </button>
-              <button type="button" :aria-label="t('Editar {0}', [item.name])" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-muted hover:text-ink" @click="startEditRecurring(item)">
+              <button type="button" :aria-label="t('Editar {0}', [item.name])" class="min-w-[44px] min-h-[44px] flex items-center justify-center text-muted hover:text-ink" @click="startEditRecurring(item)">
                 <Pencil class="w-4 h-4" aria-hidden="true" />
               </button>
-              <button type="button" :aria-label="t('Eliminar {0}', [item.name])" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-muted hover:text-negative" @click="removeRecurring(item)">
+              <button type="button" :disabled="isBusy(`recurring-delete:${item.id}`)" :aria-label="t('Eliminar {0}', [item.name])" class="min-w-11 min-h-11 flex items-center justify-center text-muted hover:text-negative" @click="removeRecurring(item)">
                 <Trash2 class="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
@@ -669,7 +668,7 @@ onMounted(loadAll);
           </select>
         </div>
         <div class="flex gap-2">
-          <button type="submit" class="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
+          <button type="submit" :disabled="isBusy('bill-save')" class="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
             <Plus class="w-4 h-4" aria-hidden="true" /> {{ editingBillId ? t('Atualizar') : t('Adicionar fatura') }}
           </button>
           <button v-if="editingBillId" type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 text-xs text-ink-2" @click="resetBillForm">
@@ -677,10 +676,16 @@ onMounted(loadAll);
         </div>
       </form>
 
+      <ListControls
+        v-if="bills.length"
+        v-model:query="billQuery" v-model:sort-value="billSort" v-model:page="billPage"
+        :sort-dir="billSortDir" :sort-options="billSortOptions" :total="billTotal" :total-pages="billPages"
+        :search-label="t('Pesquisar faturas')" @toggle-sort-dir="toggleBillSortDir"
+      />
       <div class="bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
         <p v-if="bills.length === 0" class="p-6 text-sm text-muted text-center">{{ t('Sem faturas registadas.') }}</p>
         <ul v-else class="divide-y divide-line">
-          <li v-for="bill in bills" :key="bill.id" class="px-4 sm:px-5 py-3 flex items-start justify-between gap-3">
+          <li v-for="bill in visibleBills" :key="bill.id" class="px-4 sm:px-5 py-3 flex items-start justify-between gap-3">
             <div class="min-w-0">
               <p class="text-sm font-medium text-ink truncate">
                 {{ bill.name }}
@@ -706,15 +711,15 @@ onMounted(loadAll);
               <button
                 v-if="bill.status === 'PENDING'"
                 type="button"
-                class="min-h-[40px] inline-flex items-center gap-1 rounded-lg bg-positive-soft px-2.5 text-xs font-semibold text-positive-strong hover:bg-positive-soft"
-                :aria-label="t('Marcar fatura {0} como paga', [bill.name])"
+                class="min-h-[44px] inline-flex items-center gap-1 rounded-lg bg-positive-soft px-2.5 text-xs font-semibold text-positive-strong hover:bg-positive-soft"
+                :disabled="isBusy(`bill-status:${bill.id}`)" :aria-label="t('Marcar fatura {0} como paga', [bill.name])"
                 @click="setBillStatus(bill, 'PAID')"
               >
                 <Check class="w-4 h-4" aria-hidden="true" /> {{ t('Paga') }} </button>
-              <button type="button" :aria-label="t('Editar fatura {0}', [bill.name])" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-muted hover:text-ink" @click="startEditBill(bill)">
+              <button type="button" :aria-label="t('Editar fatura {0}', [bill.name])" class="min-w-[44px] min-h-[44px] flex items-center justify-center text-muted hover:text-ink" @click="startEditBill(bill)">
                 <Pencil class="w-4 h-4" aria-hidden="true" />
               </button>
-              <button type="button" :aria-label="t('Eliminar fatura {0}', [bill.name])" class="min-w-[40px] min-h-[40px] flex items-center justify-center text-muted hover:text-negative" @click="removeBill(bill)">
+              <button type="button" :disabled="isBusy(`bill-delete:${bill.id}`)" :aria-label="t('Eliminar fatura {0}', [bill.name])" class="min-w-11 min-h-11 flex items-center justify-center text-muted hover:text-negative" @click="removeBill(bill)">
                 <Trash2 class="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
@@ -724,48 +729,11 @@ onMounted(loadAll);
     </section>
 
     <!-- Reconciliação -->
-    <section v-else class="space-y-4">
-      <p class="text-sm text-muted">
-{{ t('Matches prováveis entre faturas/recorrentes e movimentos importados (valor ±1%, ±5 dias, descrição). Nada é aplicado sem confirmares.') }} </p>
-      <p v-if="suggestions.length === 0" class="bg-surface rounded-xl border border-line p-6 text-sm text-muted text-center">
-{{ t('Sem sugestões de reconciliação de momento.') }} </p>
-      <div
-        v-for="(suggestion, i) in suggestions"
-        :key="i"
-        class="bg-surface rounded-xl border border-line p-4 shadow-sm space-y-3"
-      >
-        <p class="text-sm font-semibold text-ink">
-          {{ suggestion.expected.name }}
-          <span class="font-normal text-muted">
-            — {{ formatSignedCents(suggestion.expected.amount) }} · {{ formatDatePt(suggestion.expected.due_date) }}
-            · {{ suggestion.expected.kind === 'bill' ? t('Fatura') : t('Recorrente') }}
-          </span>
-          <span v-if="suggestion.ambiguous" class="ml-1 rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning-ink">
-{{ t('Ambíguo — confirma o certo') }} </span>
-        </p>
-        <ul class="space-y-2">
-          <li
-            v-for="match in suggestion.matches"
-            :key="match.transaction.id"
-            class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-2 px-3 py-2"
-          >
-            <span class="text-sm text-ink-2">
-              {{ match.transaction.description }}
-              <span class="text-muted">
-                · {{ formatDatePt(match.transaction.date) }} · {{ formatSignedCents(match.transaction.amount) }}
-{{ t('· confiança') }} {{ match.score }}
-              </span>
-            </span>
-            <button
-              type="button"
-              class="min-h-[40px] rounded-lg bg-primary px-3 text-xs font-semibold text-primary-ink hover:bg-primary-hover"
-              :aria-label="t('Confirmar match de {0} com {1}', [suggestion.expected.name, match.transaction.description])"
-              @click="confirmMatch(suggestion, match)"
-            >
-{{ t('Confirmar match') }} </button>
-          </li>
-        </ul>
-      </div>
-    </section>
+    <PlanningReconcilePanel
+      v-else
+      :suggestions="suggestions"
+      :busy-keys="busyKeys"
+      @confirm-match="confirmMatch"
+    />
   </div>
 </template>

@@ -5,11 +5,21 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { netWorthService } from '../services/netWorthService.js';
 import { formatCents, formatDatePt, parseEurosToCents, centsToEuroInput } from '../utils/formatters.js';
 import { localTodayISO } from '../utils/localDate.js';
+import { useActionBusy } from '../composables/useActionBusy.js';
+import { useListControls } from '../composables/useListControls.js';
 
 const summary = ref(null);
 const snapshots = ref([]);
 const errorMessage = ref('');
-const form = reactive({ name: '', kind: 'ASSET', category: 'OTHER', valueEuros: '0.00' });
+const form = reactive({ name: '', kind: 'ASSET', category: 'OTHER', valueEuros: '0,00' });
+const { isBusy, run: runBusy } = useActionBusy();
+const itemSortOptions = [
+  { value: 'name', label: 'Nome', get: (i) => i.name },
+  { value: 'value', label: 'Valor', get: (i) => i.value_cents },
+  { value: 'kind', label: 'Tipo', get: (i) => i.kind }
+];
+const { query: itemQuery, sortValue: itemSort, sortDir: itemSortDir, page: itemPage, visibleRows: visibleItems, totalFiltered: itemTotal, totalPages: itemPages, toggleSortDir: toggleItemSortDir } =
+  useListControls(() => summary.value?.items ?? [], { searchText: (i) => i.name, sortOptions: itemSortOptions, pageSize: 15 });
 const { sortKey, sortDir, toggleSort, sortedRows: sortedSnapshots } = useSortable({
   key: 'networth-snapshots',
   rows: snapshots,
@@ -35,6 +45,7 @@ const chartPoints = computed(() => {
 });
 
 async function load() {
+  errorMessage.value = '';
   try {
     [summary.value, snapshots.value] = await Promise.all([netWorthService.summary(), netWorthService.snapshots()]);
   } catch (error) { errorMessage.value = error.message; }
@@ -43,7 +54,7 @@ async function load() {
 const editingItemId = ref(null);
 function resetForm() {
   editingItemId.value = null;
-  Object.assign(form, { name: '', kind: 'ASSET', category: 'OTHER', valueEuros: '0.00' });
+  Object.assign(form, { name: '', kind: 'ASSET', category: 'OTHER', valueEuros: centsToEuroInput(0) });
 }
 function startEditItem(item) {
   editingItemId.value = item.id;
@@ -53,24 +64,37 @@ function startEditItem(item) {
   });
 }
 async function addItem() {
+  errorMessage.value = '';
   const cents = parseEurosToCents(form.valueEuros);
   if (cents === null || cents < 0) { errorMessage.value = t('Valor inválido.'); return; }
   const payload = { name: form.name.trim(), kind: form.kind, category: form.category, value_cents: cents };
-  try {
-    if (editingItemId.value) await netWorthService.updateItem(editingItemId.value, payload);
-    else await netWorthService.createItem(payload);
-    resetForm();
-    await load();
-  } catch (error) { errorMessage.value = error.message; }
+  await runBusy('item-save', async () => {
+    try {
+      if (editingItemId.value) await netWorthService.updateItem(editingItemId.value, payload);
+      else await netWorthService.createItem(payload);
+      resetForm();
+      await load();
+    } catch (error) { errorMessage.value = error.message; }
+  });
 }
 
 async function removeItem(item) {
   if (!window.confirm(t('Eliminar "{0}" do património?', [item.name]))) return;
-  try { await netWorthService.deleteItem(item.id); await load(); } catch (error) { errorMessage.value = error.message; }
+  errorMessage.value = '';
+  await runBusy(`item-delete:${item.id}`, async () => {
+    try {
+      await netWorthService.deleteItem(item.id);
+      if (editingItemId.value === item.id) resetForm();
+      await load();
+    } catch (error) { errorMessage.value = error.message; }
+  });
 }
 
 async function snapshot() {
-  try { await netWorthService.createSnapshot(); await load(); } catch (error) { errorMessage.value = error.message; }
+  errorMessage.value = '';
+  await runBusy('snapshot', async () => {
+    try { await netWorthService.createSnapshot(); await load(); } catch (error) { errorMessage.value = error.message; }
+  });
 }
 
 onMounted(load);
@@ -78,6 +102,7 @@ import PageHeader from '../components/layout/PageHeader.vue';
 import SortableTh from '../components/SortableTh.vue';
 import { useSortable } from '../composables/useSortable.js';
 import ErrorSummary from '../components/layout/ErrorSummary.vue';
+import ListControls from '../components/layout/ListControls.vue';
 </script>
 
 <template>
@@ -96,7 +121,7 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
     <section class="rounded-xl border border-line bg-surface p-5 space-y-3" aria-labelledby="evolucao-title">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 id="evolucao-title" class="text-base font-semibold text-ink">{{ t('Evolução (snapshots)') }}</h2>
-        <button type="button" class="min-h-10 rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink" @click="snapshot">{{ t('Registar snapshot de hoje') }}</button>
+        <button type="button" :disabled="isBusy('snapshot')" class="min-h-11 rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink" @click="snapshot">{{ isBusy('snapshot') ? t('A registar…') : t('Registar snapshot de hoje') }}</button>
       </div>
       <svg v-if="chartPoints" viewBox="0 0 100 40" class="h-32 w-full" role="img" :aria-label="t('Gráfico de evolução do património líquido')">
         <polyline :points="chartPoints" fill="none" stroke="currentColor" stroke-width="1.5" class="text-primary" />
@@ -119,27 +144,33 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
     <section class="rounded-xl border border-line bg-surface p-5 space-y-4" aria-labelledby="bens-title">
       <h2 id="bens-title" class="text-base font-semibold text-ink">{{ t('Bens e passivos manuais') }}</h2>
       <form class="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end" @submit.prevent="addItem">
-        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2 sm:col-span-2">{{ t('Nome') }} <input v-model="form.name" required type="text" :placeholder="t('Ex.: Carro, casa, empréstimo familiar')" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
+        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2 sm:col-span-2">{{ t('Nome') }} <input v-model="form.name" required type="text" :placeholder="t('Ex.: Carro, casa, empréstimo familiar')" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </label>
-        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Tipo') }} <select v-model="form.kind" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink">
+        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Tipo') }} <select v-model="form.kind" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink">
             <option value="ASSET">{{ t('Bem (ativo)') }}</option>
             <option value="LIABILITY">{{ t('Passivo') }}</option>
           </select>
         </label>
-        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Valor (€)') }} <input v-model="form.valueEuros" required type="text" inputmode="decimal" class="min-h-10 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
+        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Valor (€)') }} <input v-model="form.valueEuros" required type="text" inputmode="decimal" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </label>
         <span class="flex gap-2">
-          <button type="submit" class="min-h-10 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink">{{ editingItemId ? t('Guardar alterações') : t('Adicionar') }}</button>
-          <button v-if="editingItemId" type="button" class="min-h-10 rounded-lg border border-line-strong px-3 py-2 text-sm text-ink-2" @click="resetForm">{{ t('Cancelar') }}</button>
+          <button type="submit" :disabled="isBusy('item-save')" class="min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink">{{ isBusy('item-save') ? t('A guardar…') : editingItemId ? t('Guardar alterações') : t('Adicionar') }}</button>
+          <button v-if="editingItemId" type="button" class="min-h-11 rounded-lg border border-line-strong px-3 py-2 text-sm text-ink-2" @click="resetForm">{{ t('Cancelar') }}</button>
         </span>
       </form>
+      <ListControls
+        v-if="summary && summary.items.length"
+        v-model:query="itemQuery" v-model:sort-value="itemSort" v-model:page="itemPage"
+        :sort-dir="itemSortDir" :sort-options="itemSortOptions" :total="itemTotal" :total-pages="itemPages"
+        :search-label="t('Pesquisar bens e passivos')" @toggle-sort-dir="toggleItemSortDir"
+      />
       <ul v-if="summary && summary.items.length" class="divide-y divide-line">
-        <li v-for="item in summary.items" :key="item.id" class="flex items-center justify-between gap-3 py-2 text-sm">
+        <li v-for="item in visibleItems" :key="item.id" class="flex items-center justify-between gap-3 py-2 text-sm">
           <span class="text-ink">{{ item.name }} <span class="text-muted">({{ item.kind === 'ASSET' ? t('bem') : t('passivo') }})</span></span>
           <span class="flex items-center gap-3">
             <span class="tabular-nums font-medium text-ink">{{ formatCents(item.value_cents) }}</span>
-            <button type="button" class="min-h-10 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="t('Editar {0}', [item.name])" @click="startEditItem(item)">{{ t('Editar') }}</button>
-            <button type="button" class="min-h-10 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="t('Eliminar {0}', [item.name])" @click="removeItem(item)">{{ t('Eliminar') }}</button>
+            <button type="button" class="min-h-11 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="t('Editar {0}', [item.name])" @click="startEditItem(item)">{{ t('Editar') }}</button>
+            <button type="button" :disabled="isBusy(`item-delete:${item.id}`)" class="min-h-11 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="t('Eliminar {0}', [item.name])" @click="removeItem(item)">{{ t('Eliminar') }}</button>
           </span>
         </li>
       </ul>

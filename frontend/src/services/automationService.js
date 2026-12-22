@@ -3,21 +3,21 @@ import { apiClient } from './apiClient.js';
 
 // Main Logic
 export const automationService = {
-  autoOrganize() { return apiClient.post('/automation/auto-organize', {}); },
+  autoOrganize() { return apiClient.post('/automation/auto-organize', {}, { idempotencyKey: true }); },
   getSuggestions() { return apiClient.get('/automation/suggestions'); },
-  applySuggestions(payload) { return apiClient.post('/automation/apply', payload); },
-  undoBatch(batchId) { return apiClient.post(`/automation/undo/${batchId}`, {}); },
-  dismissDuplicate(transactionIds) { return apiClient.post('/automation/duplicates/dismiss', { transaction_ids: transactionIds }); },
-  resolveDuplicates(items) { return apiClient.post('/automation/duplicates/resolve', { items }); },
-  undoDuplicateAction(batchId) { return apiClient.post(`/automation/duplicates/undo/${batchId}`, {}); },
-  dismissRecurring(keyword) { return apiClient.post('/automation/recurring-candidates/dismiss', { keyword }); },
-  createRecurringCandidate(keyword) { return apiClient.post('/automation/recurring-candidates/create', { keyword }); },
+  applySuggestions(payload) { return apiClient.post('/automation/apply', payload, { idempotencyKey: true }); },
+  undoBatch(batchId) { return apiClient.post(`/automation/undo/${batchId}`, {}, { idempotencyKey: true }); },
+  dismissDuplicate(transactionIds) { return apiClient.post('/automation/duplicates/dismiss', { transaction_ids: transactionIds }, { idempotencyKey: true }); },
+  resolveDuplicates(items) { return apiClient.post('/automation/duplicates/resolve', { items }, { idempotencyKey: true }); },
+  undoDuplicateAction(batchId) { return apiClient.post(`/automation/duplicates/undo/${batchId}`, {}, { idempotencyKey: true }); },
+  dismissRecurring(keyword) { return apiClient.post('/automation/recurring-candidates/dismiss', { keyword }, { idempotencyKey: true }); },
+  createRecurringCandidate(keyword) { return apiClient.post('/automation/recurring-candidates/create', { keyword }, { idempotencyKey: true }); },
   getCleanupReport() { return apiClient.get('/automation/cleanup-report'); },
-  mergeAccounts(payload) { return apiClient.post('/automation/accounts/merge', payload); },
-  mergePeople(payload) { return apiClient.post('/automation/people/merge', payload); },
-  mergeCategories(payload) { return apiClient.post('/automation/categories/merge', payload); },
-  mergeTags(payload) { return apiClient.post('/automation/tags/merge', payload); },
-  cleanupRules(payload) { return apiClient.post('/automation/rules/cleanup', payload); },
-  resolveExactDuplicates(payload) { return apiClient.post('/automation/duplicates/exact-resolve', payload); },
-  undoCleanupAction(batchId) { return apiClient.post(`/automation/cleanup/undo/${batchId}`, {}); }
+  mergeAccounts(payload) { return apiClient.post('/automation/accounts/merge', payload, { idempotencyKey: true }); },
+  mergePeople(payload) { return apiClient.post('/automation/people/merge', payload, { idempotencyKey: true }); },
+  mergeCategories(payload) { return apiClient.post('/automation/categories/merge', payload, { idempotencyKey: true }); },
+  mergeTags(payload) { return apiClient.post('/automation/tags/merge', payload, { idempotencyKey: true }); },
+  cleanupRules(payload) { return apiClient.post('/automation/rules/cleanup', payload, { idempotencyKey: true }); },
+  resolveExactDuplicates(payload) { return apiClient.post('/automation/duplicates/exact-resolve', payload, { idempotencyKey: true }); },
+  undoCleanupAction(batchId) { return apiClient.post(`/automation/cleanup/undo/${batchId}`, {}, { idempotencyKey: true }); }
 };

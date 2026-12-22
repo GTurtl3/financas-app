@@ -27,9 +27,15 @@ const feedbackMessage = ref('');
 const totalUncategorized = ref(0);
 const groups = ref([]);
 const anyApplying = computed(() => groups.value.some((group) => group.applying));
+const groupQuery = ref('');
+const filteredGroups = computed(() => {
+  const needle = groupQuery.value.trim().toLowerCase();
+  if (!needle) return groups.value;
+  return groups.value.filter((g) => `${g.entityKey} ${g.sampleDescription || ''}`.toLowerCase().includes(needle));
+});
 const { sortKey, sortDir, toggleSort, sortedRows: sortedGroups } = useSortable({
   key: 'uncategorized-groups',
-  rows: groups,
+  rows: () => filteredGroups.value,
   columns: {
     entityKey: {}, count: { defaultDir: 'desc' },
     totalAmount: { defaultDir: 'desc' }, lastDate: { defaultDir: 'desc' }
@@ -106,7 +112,7 @@ async function handleApplyGroup(group) {
     if (group.createRule) extras.push(t('regra criada'));
     if (group.createEntity) extras.push(t('entidade criada'));
     const suffix = extras.length > 0 ? ` (${extras.join(', ')})` : '';
-    feedbackMessage.value = `"${group.entityKey}" (${group.count} mov.) categorizado${suffix}.`;
+    feedbackMessage.value = t('"{0}" ({1} mov.) categorizado{2}.', [group.entityKey, group.count, suffix]);
 
     emit('applied');
   } catch (error) {
@@ -147,6 +153,9 @@ watch(() => props.open, (isOpen) => {
         {{ feedbackMessage }}
       </div>
 
+      <label class="flex max-w-sm flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Pesquisar entidades') }}
+        <input v-model="groupQuery" type="search" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" :placeholder="t('Pesquisar entidades')" />
+      </label>
       <div class="flex-1 overflow-y-auto border border-line rounded-xl">
         <div v-if="loading" class="p-8 text-sm text-muted text-center">
 {{ t('A agrupar movimentos sem categoria...') }} </div>
@@ -190,37 +199,44 @@ watch(() => props.open, (isOpen) => {
               <td class="px-4 py-3">
                 <select
                   v-model="group.selectedCategoryId"
-                  class="w-full min-w-[160px] rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-xs focus:border-primary"
+                  :aria-label="t('Categoria para {0}', [group.entityKey])"
+                  class="min-h-11 w-full min-w-[160px] rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-xs focus:border-primary"
                 >
                   <option value="">{{ t('Selecionar categoria...') }}</option>
                   <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
                 </select>
               </td>
               <td class="px-4 py-3 text-center">
-                <input
-                  v-model="group.createRule"
-                  type="checkbox"
-                  :title="t('Criar regra automática para esta palavra-chave')"
-                  class="rounded border-line-strong text-positive focus:ring-focus"
-                />
+                <label class="inline-flex min-h-11 min-w-11 items-center justify-center">
+                  <input
+                    v-model="group.createRule"
+                    type="checkbox"
+                    :title="t('Criar regra automática para esta palavra-chave')"
+                    :aria-label="t('Criar regra automática para {0}', [group.entityKey])"
+                    class="rounded border-line-strong text-positive focus:ring-focus"
+                  />
+                </label>
               </td>
               <td class="px-4 py-3 text-center">
-                <input
-                  v-model="group.createEntity"
-                  type="checkbox"
-                  :title="t('Criar perfil de Entidade em Pessoas & Entidades')"
-                  class="rounded border-line-strong text-accent focus:ring-accent"
-                />
+                <label class="inline-flex min-h-11 min-w-11 items-center justify-center">
+                  <input
+                    v-model="group.createEntity"
+                    type="checkbox"
+                    :title="t('Criar perfil de Entidade em Pessoas & Entidades')"
+                    :aria-label="t('Criar entidade {0}', [group.entityKey])"
+                    class="rounded border-line-strong text-accent focus:ring-accent"
+                  />
+                </label>
               </td>
               <td class="px-4 py-3 text-right">
                 <button
                   type="button"
                   :disabled="!group.selectedCategoryId || group.applying"
-                  class="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-ink hover:bg-primary-hover"
+                  class="inline-flex min-h-11 items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-ink hover:bg-primary-hover" :aria-label="t('Aplicar categoria a {0}', [group.entityKey])"
                   @click="handleApplyGroup(group)"
                 >
                   <Check class="w-3.5 h-3.5" />
-                  {{ group.applying ? '...' : 'Aplicar' }}
+                  {{ group.applying ? t('A aplicar…') : t('Aplicar') }}
                 </button>
               </td>
             </tr>

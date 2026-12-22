@@ -23,8 +23,18 @@ if (import.meta.env.PROD && !isNativeShell() && 'serviceWorker' in navigator) {
     let reloading = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (reloading) return;
-      reloading = true;
-      window.location.reload();
+      // Nunca recarregar a meio de um formulário/modal: adia até a página
+      // ficar livre (sem modal aberto nem campo focado com texto).
+      const busy = () => document.querySelector('[role="dialog"], [aria-modal="true"]')
+        || (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)
+          && document.activeElement.value);
+      const reloadWhenFree = () => {
+        if (reloading) return;
+        if (busy()) { setTimeout(reloadWhenFree, 5000); return; }
+        reloading = true;
+        window.location.reload();
+      };
+      reloadWhenFree();
     });
   });
 }

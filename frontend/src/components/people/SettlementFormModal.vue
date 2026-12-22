@@ -238,7 +238,7 @@ watch(() => props.open, (isOpen) => {
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label for="settlementformmodal-field-3" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Valor (€)') }}</label>
-            <input id="settlementformmodal-field-3" v-model="form.amountEuros" type="text" required placeholder="0.00" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
+            <input id="settlementformmodal-field-3" v-model="form.amountEuros" type="text" required :placeholder="centsToEuroInput(0)" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
           </div>
           <div>
             <label for="settlementformmodal-field-4" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Data') }}</label>

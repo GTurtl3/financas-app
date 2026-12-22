@@ -77,15 +77,14 @@ function handleSubmit() {
         <div class="flex justify-end gap-2">
           <button
             type="button"
-            class="min-h-[44px] rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2 disabled:opacity-50"
-            :disabled="reauthState.busy"
+            class="min-h-[44px] rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2"
             @click="cancelReauth"
           >
             {{ t('Cancelar') }}
           </button>
           <button
             type="submit"
-            class="min-h-[44px] rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-ink disabled:opacity-50"
+            class="min-h-[44px] rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-ink"
             :disabled="reauthState.busy || !pin"
           >
             {{ reauthState.busy ? t('A confirmar…') : t('Confirmar') }}

@@ -22,7 +22,7 @@ const emit = defineEmits(['horizon', 'mark-paid', 'edit-bill', 'edit-recurring']
         :key="days"
         type="button"
         :aria-pressed="horizonDays === days"
-        class="min-h-[40px] rounded-lg px-3 text-xs font-semibold"
+        class="min-h-[44px] rounded-lg px-3 text-xs font-semibold"
         :class="horizonDays === days
           ? 'bg-inkbtn text-inkbtn-ink'
           : 'bg-surface border border-line text-ink-2 hover:bg-surface-2'"
@@ -70,10 +70,10 @@ const emit = defineEmits(['horizon', 'mark-paid', 'edit-bill', 'edit-recurring']
           <template v-else-if="alert.type === 'DUE_SOON'">{{ t('(vence em ≤7 dias)') }}</template>
         </span>
         <span v-if="alert.bill_id" class="ml-auto flex shrink-0 gap-2">
-          <button type="button" class="min-h-[40px] rounded-lg bg-positive-soft px-2.5 text-xs font-semibold text-positive-strong" :aria-label="t('Marcar fatura {0} como paga', [alert.name])" @click="emit('mark-paid', alert.bill_id, alert.name)">{{ t('Marcar paga') }}</button>
-          <button type="button" class="min-h-[40px] rounded-lg border border-line-strong bg-surface px-2.5 text-xs text-ink-2" :aria-label="t('Editar fatura {0}', [alert.name])" @click="emit('edit-bill', alert.bill_id)">{{ t('Editar') }}</button>
+          <button type="button" class="min-h-[44px] rounded-lg bg-positive-soft px-2.5 text-xs font-semibold text-positive-strong" :aria-label="t('Marcar fatura {0} como paga', [alert.name])" @click="emit('mark-paid', alert.bill_id, alert.name)">{{ t('Marcar paga') }}</button>
+          <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-2.5 text-xs text-ink-2" :aria-label="t('Editar fatura {0}', [alert.name])" @click="emit('edit-bill', alert.bill_id)">{{ t('Editar') }}</button>
         </span>
-        <button v-else-if="alert.recurring_id" type="button" class="ml-auto min-h-[40px] shrink-0 rounded-lg border border-line-strong bg-surface px-2.5 text-xs text-ink-2" :aria-label="t('Editar recorrente {0}', [alert.name])" @click="emit('edit-recurring', alert.recurring_id)">{{ t('Editar recorrente') }}</button>
+        <button v-else-if="alert.recurring_id" type="button" class="ml-auto min-h-[44px] shrink-0 rounded-lg border border-line-strong bg-surface px-2.5 text-xs text-ink-2" :aria-label="t('Editar recorrente {0}', [alert.name])" @click="emit('edit-recurring', alert.recurring_id)">{{ t('Editar recorrente') }}</button>
       </div>
     </div>
 
@@ -113,9 +113,9 @@ const emit = defineEmits(['horizon', 'mark-paid', 'edit-bill', 'edit-recurring']
             </p>
             <p class="text-xs text-muted tabular-nums">{{ t('saldo previsto {0}', [formatCents(event.projected_balance)]) }}</p>
             <p class="mt-1 flex gap-2">
-              <button v-if="event.kind === 'bill' && event.bill_id" type="button" class="min-h-[40px] rounded-lg bg-positive-soft px-2.5 text-xs font-semibold text-positive-strong" :aria-label="t('Marcar fatura {0} como paga', [event.name])" @click="emit('mark-paid', event.bill_id, event.name)">{{ t('Marcar paga') }}</button>
-              <button v-if="event.kind === 'bill' && event.bill_id" type="button" class="min-h-[40px] rounded-lg border border-line-strong px-2.5 text-xs text-ink-2" :aria-label="t('Editar fatura {0}', [event.name])" @click="emit('edit-bill', event.bill_id)">{{ t('Editar') }}</button>
-              <button v-if="event.kind !== 'bill' && event.recurring_id" type="button" class="min-h-[40px] rounded-lg border border-line-strong px-2.5 text-xs text-ink-2" :aria-label="t('Editar recorrente {0}', [event.name])" @click="emit('edit-recurring', event.recurring_id)">{{ t('Editar recorrente') }}</button>
+              <button v-if="event.kind === 'bill' && event.bill_id" type="button" class="min-h-[44px] rounded-lg bg-positive-soft px-2.5 text-xs font-semibold text-positive-strong" :aria-label="t('Marcar fatura {0} como paga', [event.name])" @click="emit('mark-paid', event.bill_id, event.name)">{{ t('Marcar paga') }}</button>
+              <button v-if="event.kind === 'bill' && event.bill_id" type="button" class="min-h-[44px] rounded-lg border border-line-strong px-2.5 text-xs text-ink-2" :aria-label="t('Editar fatura {0}', [event.name])" @click="emit('edit-bill', event.bill_id)">{{ t('Editar') }}</button>
+              <button v-if="event.kind !== 'bill' && event.recurring_id" type="button" class="min-h-[44px] rounded-lg border border-line-strong px-2.5 text-xs text-ink-2" :aria-label="t('Editar recorrente {0}', [event.name])" @click="emit('edit-recurring', event.recurring_id)">{{ t('Editar recorrente') }}</button>
             </p>
           </div>
         </li>
