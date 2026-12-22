@@ -41,7 +41,7 @@ export async function removeTempFile(filePath) {
 }
 // --- Fase 5: backup automático agendável + restauro ---
 import fsSync from 'node:fs';
-import { closeDatabase, initDatabase, resolveDatabasePath } from '../db/database.js';
+import { closeDatabase, initDatabase, isDatabaseWriteGateClosed, resolveDatabasePath, setDatabaseWriteGate } from '../db/database.js';
 import { decryptAnyBackupBuffer, encryptBackupBufferV2, isEncryptedBackup } from '../utils/backupCrypto.js';
 import { ensureBackupKey, exportRecoveryKit, importRecoveryKit, listPreservedBackupKeys, readBackupKey } from '../utils/backupKey.js';
 import { createHttpError } from '../utils/validation.js';
@@ -188,7 +188,7 @@ export function startAutoBackupScheduler() {
   return timer;
 }
 
-export async function restoreBackup(buffer, passphrase = '') {
+async function restoreBackupInner(buffer, passphrase = '') {
   let plain = buffer;
   if (isEncryptedBackup(buffer)) {
     let key = null;
@@ -223,8 +223,6 @@ export async function restoreBackup(buffer, passphrase = '') {
     // Modo Cofre: trocar a BD em memória e persistir o .vault. Se a
     // persistência falhar, replaceVaultDatabase volta ao estado anterior.
     replaceVaultDatabase(plain);
-    logAudit('RESTORE', 'backup', null, { pre_restore_backup: path.basename(preRestore), vault: true });
-    flushVault();
     return { restored: true, pre_restore_backup: path.basename(preRestore), vault: true };
   }
 
@@ -262,6 +260,26 @@ export async function restoreBackup(buffer, passphrase = '') {
     initDatabase();
     throw createHttpError(400, 'O restauro falhou e a base de dados anterior foi reposta.');
   }
-  logAudit('RESTORE', 'backup', null, { pre_restore_backup: path.basename(preRestore) });
   return { restored: true, pre_restore_backup: path.basename(preRestore) };
+}
+
+// Restauro fecha o gate de escrita do início ao fim: escritas concorrentes
+// durante os awaits (backup pré-restauro, staging) recebem 503 em vez de
+// serem aceites e perdidas na troca. O audit regista-se já com gate aberto.
+export async function restoreBackup(buffer, passphrase = '') {
+  if (isDatabaseWriteGateClosed()) {
+    throw createHttpError(503, 'Restauro em curso. Aguarda um momento e tenta outra vez.');
+  }
+  setDatabaseWriteGate(true);
+  let result;
+  try {
+    result = await restoreBackupInner(buffer, passphrase);
+  } finally {
+    setDatabaseWriteGate(false);
+  }
+  logAudit('RESTORE', 'backup', null, {
+    pre_restore_backup: result.pre_restore_backup, ...(result.vault ? { vault: true } : {})
+  });
+  flushVault();
+  return result;
 }

@@ -37,7 +37,7 @@ function mapColumns(headerRow) {
   };
 }
 
-function shouldSkipRow(row, colMap) {
+function shouldSkipRow(row, colMap, accountCurrency = 'EUR') {
   if (colMap.stateIdx >= 0) {
     const state = normalizeText(row[colMap.stateIdx]).toUpperCase();
     if (IGNORED_STATES.includes(state)) return true;
@@ -45,7 +45,7 @@ function shouldSkipRow(row, colMap) {
 
   if (colMap.currencyIdx >= 0) {
     const currency = normalizeText(row[colMap.currencyIdx]).toUpperCase();
-    if (currency && currency !== 'EUR') return true;
+    if (currency && currency !== accountCurrency) return true;
   }
 
   return false;
@@ -63,8 +63,8 @@ function isPocketOrVaultMovement(row, colMap, description) {
   );
 }
 
-function parseDataRow(row, colMap) {
-  if (shouldSkipRow(row, colMap)) {
+function parseDataRow(row, colMap, accountCurrency) {
+  if (shouldSkipRow(row, colMap, accountCurrency)) {
     return { parsed: null, skipped: true };
   }
 
@@ -104,7 +104,9 @@ function parseDataRow(row, colMap) {
 }
 
 // Main Logic
-export function parseRevolutRows(rows) {
+export function parseRevolutRows(rows, accountCurrency = 'EUR') {
+  const wantedCurrency = /^[A-Z]{3}$/.test(String(accountCurrency || '').toUpperCase())
+    ? String(accountCurrency).toUpperCase() : 'EUR';
   const headerIndex = findHeaderRowIndex(rows);
   if (headerIndex === -1) {
     throw createHttpError(400, 'Cabeçalho da Revolut não encontrado no ficheiro.');
@@ -117,7 +119,7 @@ export function parseRevolutRows(rows) {
   for (let i = headerIndex + 1; i < rows.length; i++) {
     if (!rows[i].some((cell) => normalizeText(cell) !== '')) continue;
 
-    const { parsed, skipped } = parseDataRow(rows[i], colMap);
+    const { parsed, skipped } = parseDataRow(rows[i], colMap, wantedCurrency);
     if (parsed) {
       movements.push(parsed);
     } else if (skipped) {

@@ -142,6 +142,8 @@ export function findTransfersForAudit({ startDate, endDate, accountIds } = {}) {
     conditions.push(`t.account_id IN (${accountIds.map(() => '?').join(', ')})`);
     params.push(...accountIds);
   }
-  return db.prepare(`SELECT t.id, t.account_id, t.date, t.amount, t.type, t.description
-    FROM transactions t WHERE ${conditions.join(' AND ')} ORDER BY t.date ASC, t.id ASC`).all(...params);
+  return db.prepare(`SELECT t.id, t.account_id, t.date, t.amount, t.type, t.description,
+      COALESCE(a.currency, 'EUR') AS account_currency
+    FROM transactions t LEFT JOIN accounts a ON a.id = t.account_id
+    WHERE ${conditions.join(' AND ')} ORDER BY t.date ASC, t.id ASC`).all(...params);
 }

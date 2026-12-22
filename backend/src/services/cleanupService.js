@@ -3,6 +3,7 @@ import { getDatabase } from '../db/database.js';
 import { createHttpError } from '../utils/validation.js';
 import { normalizeText } from '../utils/merchant.js';
 import { similarPairs } from '../utils/nameMatch.js';
+import { restoreTransactionRefs, snapshotTransactionRefs } from '../utils/transactionRefs.js';
 
 // Limpeza assistida a partir do diagnóstico: nada é apagado/fundido
 // automaticamente. Cada ação exige confirmação do utilizador, guarda
@@ -244,15 +245,30 @@ export function mergeAccounts(payload = {}) {
     throw createHttpError(409, 'A conta mudou entretanto. Atualiza o relatório e tenta outra vez.');
   }
   const addBalance = payload.balance_mode === 'add';
+  // Com saldo de extrato numa das contas, o extrato do destino deixaria de
+  // corresponder ao conjunto fundido (perdia/duplicava movimentos da origem).
+  // Limpar o extrato faz o saldo cair para inicial+movimentos (verdadeiro);
+  // o snapshot no audit permite ao undo repor extrato de origem e destino.
+  const targetStatement = {
+    statement_balance: target.statement_balance ?? null,
+    statement_balance_date: target.statement_balance_date ?? null,
+    statement_balance_max_tx_id: target.statement_balance_max_tx_id ?? null
+  };
+  const hadStatement = source.statement_balance != null || target.statement_balance != null;
   return db.transaction(() => {
     for (const table of ACCOUNT_TABLES) moveIds(db, table, 'account_id', moved[table], targetId);
+    if (hadStatement) {
+      db.prepare(`UPDATE accounts SET statement_balance = NULL, statement_balance_date = NULL,
+        statement_balance_max_tx_id = NULL WHERE id = ?`).run(targetId);
+    }
     if (addBalance && source.initial_balance) {
       db.prepare('UPDATE accounts SET initial_balance = initial_balance + ? WHERE id = ?')
         .run(source.initial_balance, targetId);
     }
     db.prepare('DELETE FROM accounts WHERE id = ?').run(sourceId);
     const batchId = audit(db, 'ACCOUNT_MERGE', 'account', targetId, {
-      source, target_id: targetId, moved, balance_added: addBalance ? source.initial_balance : 0
+      source, target_id: targetId, moved, balance_added: addBalance ? source.initial_balance : 0,
+      target_statement: targetStatement
     });
     return { merged: true, batch_id: batchId, moved_transactions: moved.transactions.length };
   })();
@@ -371,7 +387,10 @@ export function cleanupRules(payload = {}) {
       return { deleted: snapshot.length, batch_id: batchId };
     })();
   }
-  const items = Array.isArray(payload.items) ? payload.items.slice(0, 200) : [];
+  if (Array.isArray(payload.items) && payload.items.length > 200) {
+    throw createHttpError(400, 'Máximo de 200 itens por lote.');
+  }
+  const items = Array.isArray(payload.items) ? payload.items : [];
   if (!items.length) throw createHttpError(400, 'Seleciona pelo menos um grupo de regras.');
   const report = new Map(duplicateRules(db).map((g) => [g.keep_id, g]));
   return db.transaction(() => {
@@ -420,6 +439,8 @@ export function resolveExactDuplicates(payload = {}) {
     const sorted = [...group].sort((a, b) => richness(b) - richness(a) || a.id - b.id);
     for (const tx of sorted.slice(1)) snapshot.push({ ...tx, tag_ids: tagsByTx.get(tx.id) || [], keep_id: sorted[0].id });
   }
+  const refs = snapshotTransactionRefs(db, snapshot.map((tx) => tx.id));
+  for (const tx of snapshot) tx.refs = refs.filter((ref) => ref.transaction_id === tx.id);
   return db.transaction(() => {
     for (const tx of snapshot) db.prepare('DELETE FROM transactions WHERE id = ?').run(tx.id);
     const batchId = audit(db, 'DUPLICATE_DELETE', 'transaction', null, { snapshot, exact_batch: true });
@@ -439,14 +460,23 @@ export function undoCleanupAction(batchId) {
     if (entry.action === 'ACCOUNT_MERGE') {
       const s = details.source;
       if (!db.prepare('SELECT id FROM accounts WHERE id = ?').get(s.id)) {
-        db.prepare(`INSERT INTO accounts (id, name, type, parser_type, initial_balance, currency, is_active, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`)
-          .run(s.id, s.name, s.type, s.parser_type, s.initial_balance, s.currency, s.is_active, s.created_at || null);
+        db.prepare(`INSERT INTO accounts (id, name, type, parser_type, initial_balance, currency, is_active, created_at,
+            statement_balance, statement_balance_date, statement_balance_max_tx_id)
+          VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), ?, ?, ?)`)
+          .run(s.id, s.name, s.type, s.parser_type, s.initial_balance, s.currency, s.is_active, s.created_at || null,
+            s.statement_balance ?? null, s.statement_balance_date ?? null, s.statement_balance_max_tx_id ?? null);
       }
       for (const table of ACCOUNT_TABLES) moveIds(db, table, 'account_id', details.moved?.[table] || [], s.id);
       if (details.balance_added) {
         db.prepare('UPDATE accounts SET initial_balance = initial_balance - ? WHERE id = ?')
           .run(details.balance_added, details.target_id);
+      }
+      if (details.target_statement) {
+        const ts = details.target_statement;
+        db.prepare(`UPDATE accounts SET statement_balance = ?, statement_balance_date = ?,
+          statement_balance_max_tx_id = ? WHERE id = ?`)
+          .run(ts.statement_balance ?? null, ts.statement_balance_date ?? null,
+            ts.statement_balance_max_tx_id ?? null, details.target_id);
       }
     } else if (entry.action === 'PEOPLE_MERGE') {
       const s = details.source;
@@ -503,6 +533,7 @@ export function undoCleanupAction(batchId) {
         for (const tagId of item.tag_ids || []) {
           db.prepare('INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) VALUES (?, ?)').run(item.id, tagId);
         }
+        restoreTransactionRefs(db, item.refs);
       }
     } else {
       for (const rule of details.snapshot || []) {

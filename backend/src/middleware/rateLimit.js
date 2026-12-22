@@ -8,7 +8,9 @@ export function createRateLimiter({ windowMs = 15 * 60 * 1000, max = 60, message
   return function rateLimiter(req, res, next) {
     if (skip && skip(req)) return next();
     const now = Date.now();
-    const key = `${req.ip || req.socket?.remoteAddress || 'local'}:${req.baseUrl || ''}${req.path || ''}`;
+    // /api e /api/v1 são o mesmo recurso: uma só chave, sem duplicar o teto.
+    const routePath = `${req.baseUrl || ''}${req.path || ''}`.replace(/^\/api\/v1(?=\/)/, '/api');
+    const key = `${req.ip || req.socket?.remoteAddress || 'local'}:${routePath}`;
     let entry = hits.get(key);
     if (!entry || now >= entry.resetAt) {
       entry = { count: 0, resetAt: now + windowMs };

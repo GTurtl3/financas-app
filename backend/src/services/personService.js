@@ -6,9 +6,14 @@ import * as settlementRepo from '../repositories/settlementRepository.js';
 import * as transactionRepo from '../repositories/transactionRepository.js';
 import {
   createHttpError,
+  isPlainObject,
   isSqliteUniqueError,
+  optionalId,
+  optionalString,
   requireEnum,
+  requireIdArray,
   requireNonEmptyString,
+  requirePlainObject,
   requirePositiveInteger
 } from '../utils/validation.js';
 
@@ -176,18 +181,19 @@ function scoreCandidateTransaction(tx, keywords, person, openDebts) {
 
 // Validation
 function validatePersonPayload(payload, existing = null) {
+  requirePlainObject(payload);
   return {
     name: payload.name !== undefined
       ? requireNonEmptyString(payload.name, 'name')
-      : existing.name,
+      : (existing ? existing.name : requireNonEmptyString(payload.name, 'name')),
     type: payload.type !== undefined
       ? requireEnum(payload.type, PROFILE_TYPES, 'type')
       : existing?.type || 'PERSON',
     match_keywords: payload.match_keywords !== undefined
-      ? (payload.match_keywords ? String(payload.match_keywords).trim() : null)
+      ? optionalString(payload.match_keywords, 'match_keywords', { maxLength: 1000 })
       : existing?.match_keywords ?? null,
     notes: payload.notes !== undefined
-      ? (payload.notes ? String(payload.notes).trim() : null)
+      ? optionalString(payload.notes, 'notes')
       : existing?.notes ?? null
   };
 }
@@ -249,14 +255,23 @@ export function getLinkableTransactionsForPerson(personId, searchQuery, { limit 
     throw createHttpError(404, 'Perfil não encontrado.');
   }
 
-  const search = searchQuery !== undefined ? String(searchQuery).trim() : person.name;
-  const pageSize = Math.min(Math.max(Number(limit) || 100, 1), 500);
-  const pageOffset = Math.max(Number(offset) || 0, 0);
+  if (searchQuery !== undefined && typeof searchQuery !== 'string') {
+    throw createHttpError(400, 'O campo "search" deve ser texto.');
+  }
+  const search = searchQuery !== undefined ? searchQuery.trim().slice(0, 200) : person.name;
+  const limitRaw = Number(limit); const offsetRaw = Number(offset);
+  if (!Number.isSafeInteger(limitRaw) || limitRaw < 1 || limitRaw > 500
+    || !Number.isSafeInteger(offsetRaw) || offsetRaw < 0 || offsetRaw > 1000000) {
+    throw createHttpError(400, 'Paginação inválida (limit 1-500, offset 0-1000000).');
+  }
+  const pageSize = limitRaw;
+  const pageOffset = offsetRaw;
   const items = transactionRepo.findLinkableTransactions({ search, limit: pageSize + 1, offset: pageOffset });
   return { items: items.slice(0, pageSize), has_more: items.length > pageSize, limit: pageSize, offset: pageOffset };
 }
 
 export function linkTransactionsToPerson(personId, payload) {
+  requirePlainObject(payload);
   const person = personRepo.findById(personId);
   if (!person) {
     throw createHttpError(404, 'Perfil não encontrado.');
@@ -269,7 +284,7 @@ export function linkTransactionsToPerson(personId, payload) {
     throw createHttpError(400, 'O máximo permitido por associação em lote é de 10000 movimentos.');
   }
 
-  const uniqueIds = [...new Set(payload.transactionIds.map((id) => requirePositiveInteger(Number(id), 'transactionIds')))];
+  const uniqueIds = [...new Set(requireIdArray(payload.transactionIds, 'transactionIds'))];
   return transactionRepo.assignPersonToTransactions(person.id, uniqueIds);
 }
 
@@ -308,6 +323,7 @@ export function discoverProfiles() {
 }
 
 export function bulkCreateProfiles(payload) {
+  requirePlainObject(payload);
   if (!Array.isArray(payload.items) || payload.items.length === 0) {
     throw createHttpError(400, 'Indica uma lista não vazia de perfis em "items".');
   }
@@ -315,6 +331,9 @@ export function bulkCreateProfiles(payload) {
     throw createHttpError(400, 'O máximo permitido por lote é de 10000 perfis.');
   }
 
+  if (payload.items.some((item) => !isPlainObject(item))) {
+    throw createHttpError(400, 'Cada perfil em "items" deve ser um objeto.');
+  }
   const validItems = payload.items.map((item) => ({
     name: requireNonEmptyString(item.name, 'name'),
     type: requireEnum(item.type || 'PERSON', PROFILE_TYPES, 'type')
@@ -485,11 +504,13 @@ export function undoDeletePerson(batchId) {
         && db.prepare('SELECT id FROM transactions WHERE id = ?').get(settlement.transaction_id)
         ? settlement.transaction_id : null;
       db.prepare(`INSERT INTO debt_settlements
-        (id, person_id, debt_id, transaction_id, direction, payment_method, amount, date, notes, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`)
+        (id, person_id, debt_id, transaction_id, direction, payment_method, amount, date, notes,
+         original_transaction_type, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`)
         .run(settlement.id, person.id, debtId, txId, settlement.direction,
           settlement.payment_method, settlement.amount, settlement.date,
-          settlement.notes, settlement.created_at || null);
+          settlement.notes, settlement.original_transaction_type ?? null,
+          settlement.created_at || null);
     }
     for (const table of PERSON_LINK_TABLES) {
       const stmt = db.prepare(`UPDATE ${table} SET person_id = ? WHERE id = ? AND person_id IS NULL`);

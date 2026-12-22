@@ -5,6 +5,7 @@ import { matchPortugueseEntitySpec } from './automationService.js';
 import { createHttpError } from '../utils/validation.js';
 import { normalizeText, merchantKey, descriptionKind } from '../utils/merchant.js';
 import { nameSimilarity, nameTokens } from '../utils/nameMatch.js';
+import { restoreTransactionRefs, snapshotTransactionRefs } from '../utils/transactionRefs.js';
 
 export { normalizeText, merchantKey, descriptionKind };
 
@@ -464,7 +465,10 @@ function learnPersonAlias(db, item, aliases) {
 }
 
 export function applyOrganizationSuggestions(payload = {}) {
-  let items = Array.isArray(payload.items) ? payload.items.slice(0, 500) : [];
+  if (Array.isArray(payload.items) && payload.items.length > 500) {
+    throw createHttpError(400, 'Máximo de 500 itens por lote.');
+  }
+  let items = Array.isArray(payload.items) ? payload.items : [];
   if (payload.apply_all) {
     const excluded = new Set((payload.excluded_ids || []).map(Number));
     const minConfidence = Math.min(Math.max(Number(payload.min_confidence) || 0.8, 0), 1);
@@ -590,7 +594,10 @@ export function dismissDuplicate(payload = {}) {
 }
 
 export function resolveDuplicates(payload = {}) {
-  const items = Array.isArray(payload.items) ? payload.items.slice(0, 200) : [];
+  if (Array.isArray(payload.items) && payload.items.length > 200) {
+    throw createHttpError(400, 'Máximo de 200 itens por lote.');
+  }
+  const items = Array.isArray(payload.items) ? payload.items : [];
   if (!items.length) throw createHttpError(400, 'Seleciona pelo menos um duplicado.');
   const db = getDatabase();
   ensureReviewTables(db);
@@ -612,6 +619,8 @@ export function resolveDuplicates(payload = {}) {
         keep_id: keep.id
       });
     }
+    const refs = snapshotTransactionRefs(db, snapshot.map((item) => item.id));
+    for (const item of snapshot) item.refs = refs.filter((ref) => ref.transaction_id === item.id);
     for (const item of snapshot) db.prepare('DELETE FROM transactions WHERE id = ?').run(item.id);
     const audit = db.prepare("INSERT INTO audit_log (action, entity, details) VALUES ('DUPLICATE_DELETE', 'transaction', ?)")
       .run(JSON.stringify({ snapshot }));
@@ -638,15 +647,19 @@ export function undoDuplicateAction(batchId) {
     } else {
       for (const item of details.snapshot || []) {
         if (db.prepare('SELECT id FROM transactions WHERE id = ?').get(item.id)) continue;
+        const linkedId = item.linked_transaction_id
+          && db.prepare('SELECT id FROM transactions WHERE id = ?').get(item.linked_transaction_id)
+          ? item.linked_transaction_id : null;
         db.prepare(`INSERT INTO transactions
           (id, account_id, category_id, person_id, date, amount, description, notes, type, linked_transaction_id, external_hash, source, created_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`)
           .run(item.id, item.account_id, item.category_id, item.person_id, item.date, item.amount,
-            item.description, item.notes, item.type, item.linked_transaction_id, item.external_hash,
+            item.description, item.notes, item.type, linkedId, item.external_hash,
             item.source || 'MANUAL', item.created_at || null);
         for (const tagId of item.tag_ids || []) {
           db.prepare('INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) VALUES (?, ?)').run(item.id, tagId);
         }
+        restoreTransactionRefs(db, item.refs);
       }
     }
     db.prepare("UPDATE audit_log SET undone_at = datetime('now') WHERE id = ?").run(entry.id);
@@ -656,10 +669,16 @@ export function undoDuplicateAction(batchId) {
 
 function nextDueDate(lastDate, periodicity) {
   const date = new Date(`${lastDate}T00:00:00Z`);
-  if (periodicity === 'WEEKLY') date.setUTCDate(date.getUTCDate() + 7);
-  else if (periodicity === 'QUARTERLY') date.setUTCMonth(date.getUTCMonth() + 3);
-  else if (periodicity === 'YEARLY') date.setUTCFullYear(date.getUTCFullYear() + 1);
-  else date.setUTCMonth(date.getUTCMonth() + 1);
+  if (periodicity === 'WEEKLY') {
+    date.setUTCDate(date.getUTCDate() + 7);
+    return date.toISOString().slice(0, 10);
+  }
+  const months = periodicity === 'QUARTERLY' ? 3 : periodicity === 'YEARLY' ? 12 : 1;
+  const day = date.getUTCDate();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  date.setUTCDate(Math.min(day, lastDay));
   return date.toISOString().slice(0, 10);
 }
 

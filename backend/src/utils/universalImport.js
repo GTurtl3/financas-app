@@ -23,7 +23,8 @@ const HEADER_HINTS = {
   amount: ['montante', 'amount', 'valor', 'importe', 'betrag', 'value', 'quantia', 'movimento'],
   balance: ['saldo', 'balance', 'solde', 'kontostand'],
   debit: ['debito', 'debit', 'saida', 'withdrawal', 'cargo', 'soll'],
-  credit: ['credito', 'credit', 'entrada', 'deposit', 'abono', 'haben']
+  credit: ['credito', 'credit', 'entrada', 'deposit', 'abono', 'haben'],
+  currency: ['currency', 'moeda', 'devise', 'wahrung']
 };
 
 export function decodeText(buffer) {
@@ -65,7 +66,13 @@ export function parseDateWithFormat(raw, dateFormat = 'DMY') {
   }
   const text = normalizeText(raw);
   let m = text.match(/^(\d{4})(\d{2})(\d{2})/);
-  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  if (m) {
+    const y = Number(m[1]); const mo = Number(m[2]); const d = Number(m[3]);
+    const check = new Date(Date.UTC(y, mo - 1, d));
+    if (y < 1900 || y > 2100 || check.getUTCFullYear() !== y
+      || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) return null;
+    return `${m[1]}-${m[2]}-${m[3]}`;
+  }
   m = text.match(/^(\d{1,4})[-/. ](\d{1,2})[-/. ](\d{1,4})/);
   if (!m) return null;
   let [, a, b, c] = m;
@@ -77,6 +84,8 @@ export function parseDateWithFormat(raw, dateFormat = 'DMY') {
   }
   d = Number(d); mo = Number(mo); y = Number(y);
   if (mo < 1 || mo > 12 || d < 1 || d > 31 || y < 1900 || y > 2100) return null;
+  const check = new Date(Date.UTC(y, mo - 1, d));
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) return null;
   return `${y}-${pad2(mo)}-${pad2(d)}`;
 }
 
@@ -180,6 +189,7 @@ function resolveMapping(rows, mapping = {}) {
     headerRow,
     date: pick('date'), description: pick('description'), amount: pick('amount'),
     balance: pick('balance'), debit: pick('debit'), credit: pick('credit'),
+    currency: pick('currency'),
     invertSign: Boolean(mapping.invertSign)
   };
   resolved.dateFormat = mapping.dateFormat || inferDateFormat(rows, headerRow, resolved.date);
@@ -208,8 +218,11 @@ export function parseRowsUniversal(rows, mapping = {}) {
     }
     if (amount !== null && resolved.invertSign) amount = -amount;
     if (!date || !description || amount === null || amount === 0) { ignoredCount += 1; continue; }
+    const rawCurrency = resolved.currency !== undefined && resolved.currency >= 0
+      ? normalizeText(row[resolved.currency]).toUpperCase() : '';
     movements.push({
       date, description, amount,
+      currency: /^[A-Z]{3}$/.test(rawCurrency) ? rawCurrency : null,
       balance: resolved.balance !== undefined && resolved.balance >= 0
         ? parseAmountUniversal(row[resolved.balance], resolved.decimalSeparator) : null,
       timestamp: '',
@@ -295,8 +308,10 @@ function parseMt940(text) {
       // C crédito (+), D débito (-); RC/RD são estornos: RC anula um crédito
       // (sai, -) e RD anula um débito (entra, +).
       const sign = (m61[4] === 'D' || m61[4] === 'RC') ? -1 : 1;
+      const mtDate = parseDateWithFormat(`20${m61[1]}${m61[2]}${m61[3]}`, 'YMD');
+      if (!mtDate) continue;
       current = {
-        date: `20${m61[1]}-${m61[2]}-${m61[3]}`,
+        date: mtDate,
         description: 'Movimento MT940',
         amount: sign * Math.abs(amountAbs),
         balance: null, timestamp: '', raw: { line61: line }

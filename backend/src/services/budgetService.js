@@ -4,16 +4,19 @@ import * as categoryRepo from '../repositories/categoryRepository.js';
 import * as tagRepo from '../repositories/tagRepository.js';
 import {
   createHttpError,
+  optionalId,
+  requirePlainObject,
   requirePositiveInteger
 } from '../utils/validation.js';
+import { BASE_CURRENCY, multiCurrencyWarning } from '../utils/currency.js';
 
 // Helper Methods
 function parseOptionalId(raw, field) {
-  if (raw === null || raw === undefined || raw === '') return null;
-  return requirePositiveInteger(Number(raw), field);
+  return optionalId(raw, field);
 }
 
 function validateBudget(payload, existing = {}) {
+  requirePlainObject(payload);
   const data = {
     category_id: payload.category_id !== undefined
       ? parseOptionalId(payload.category_id, 'category_id')
@@ -96,18 +99,19 @@ export function deleteBudget(id) {
 export function budgetStatus(monthInput) {
   const today = new Date();
   const month = monthInput || today.toISOString().slice(0, 7);
-  if (!/^\d{4}-\d{2}$/.test(month)) {
+  if (typeof month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
     throw createHttpError(400, 'Mês inválido (usa YYYY-MM).');
   }
   const daysLeft = daysLeftInMonth(month, today);
   const prev = previousMonth(month);
 
   const items = budgetRepo.findAll().map((budget) => {
-    const spent = budgetRepo.spentInMonth({
+    const spentByCurrency = budgetRepo.spentByCurrencyInMonth({
       categoryId: budget.category_id,
       tagId: budget.tag_id,
       month
     });
+    const spent = spentByCurrency[BASE_CURRENCY] || 0;
     let rollover = 0;
     if (budget.rollover_enabled) {
       const spentPrev = budgetRepo.spentInMonth({
@@ -128,6 +132,9 @@ export function budgetStatus(monthInput) {
       name: budget.category_name || (budget.tag_name ? `#${budget.tag_name}` : ''),
       month,
       spent,
+      spent_by_currency: spentByCurrency,
+      currency: BASE_CURRENCY,
+      multi_currency_warning: multiCurrencyWarning(spentByCurrency),
       rollover,
       effective_limit: effectiveLimit,
       remaining,

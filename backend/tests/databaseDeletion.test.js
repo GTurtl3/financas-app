@@ -38,7 +38,7 @@ test('apagar BD exige local, confirmação, backup verificado e âmbito', () => 
     fs.mkdirSync(path.join(dir, 'backups'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'backups', 'old.sqlite.enc'), 'old');
     fs.writeFileSync(path.join(dir, 'auth-sessions.json'), '{"version":1,"sessions":[]}');
-    const local = { headers: { host: 'localhost:3001', origin: 'http://localhost:3001' } };
+    const local = { headers: { host: 'localhost:3001', origin: 'http://localhost:3001' }, socket: { remoteAddress: '127.0.0.1' } };
     assertDesktopLocalRequest(local);
     let remoteRejected = false;
     try { assertDesktopLocalRequest({ headers: { host: 'pc.ts.net', 'x-forwarded-proto': 'https' } }); }

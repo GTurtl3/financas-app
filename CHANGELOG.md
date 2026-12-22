@@ -4,6 +4,32 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+### Backend audit fixes (22 Dec)
+
+- Security: deleting the database now requires a real loopback socket;
+  step-up re-authentication also covers automation, bulk edits, bulk
+  settlements, destructive undos and cascading deletes; `/health` and
+  `/auth/status` expose only the minimum; the `/api/v1` alias shares the
+  rate limit with `/api`; Recovery Keys gain a checksum (legacy keys still
+  work); database deletion also removes preserved backup keys and
+  plaintext restore rollback/staging files.
+- Money correctness: retroactive transactions created after a statement
+  now move the balance; merging accounts with a statement no longer loses
+  or duplicates money (undo restores both statements); restore blocks
+  writes (503) instead of losing concurrent changes; undoing deletes
+  restores transaction links and references (debts, bills, goals, …).
+- Multi-currency: headline totals are EUR-only with per-currency splits
+  and warnings across stats, reports/CSV, budgets, forecast, insights,
+  investments and net-worth snapshots (components now sum to the total);
+  imports skip rows in a different currency than the account.
+- Validation: malformed input returns 400 instead of 500, realistic caps
+  on loan term/recurring interval/forecasts, debt/settlement integrity,
+  validated transaction linking, rule application only fills empty fields
+  and is undoable, recurring dates keep their anchor day, impossible
+  dates (31/02) are skipped per row instead of rejecting the file.
+- Tests: each test file runs against its own temporary database, so the
+  backend suite is deterministic and no longer touches the default DB.
+
 - Actionable lists everywhere: insights, forecast alerts/events, budgets and
   goal contributions now link to or act on the underlying records; goals,
   loans and net-worth items can be edited, not just created/deleted.

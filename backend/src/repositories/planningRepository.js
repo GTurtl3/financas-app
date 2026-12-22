@@ -3,7 +3,7 @@ import { getDatabase } from '../db/database.js';
 
 // Helper Methods
 const RECURRING_SELECT = `
-  SELECT r.*, a.name AS account_name, c.name AS category_name,
+  SELECT r.*, a.name AS account_name, a.currency AS account_currency, c.name AS category_name,
          t.name AS tag_name, p.name AS person_name
   FROM recurring_payments r
   LEFT JOIN accounts a ON a.id = r.account_id
@@ -13,7 +13,7 @@ const RECURRING_SELECT = `
 `;
 
 const BILL_SELECT = `
-  SELECT b.*, a.name AS account_name, c.name AS category_name,
+  SELECT b.*, a.name AS account_name, a.currency AS account_currency, c.name AS category_name,
          t.name AS tag_name, p.name AS person_name, r.name AS recurring_name
   FROM bills b
   LEFT JOIN accounts a ON a.id = b.account_id
@@ -120,20 +120,43 @@ export function removeBill(id) {
   getDatabase().prepare('DELETE FROM bills WHERE id = ?').run(id);
 }
 
-// Saldo atual total (inicial + movimentos) para a previsão
-export function currentTotalBalance() {
+// Saldos atuais por moeda para a previsão (extrato + posteriores, incl.
+// retroativos criados depois do registo do extrato).
+export function currentBalancesByCurrency() {
   const db = getDatabase();
-  // Mesmo saldo atual das contas: extrato + movimentos posteriores à data dele.
-  return db.prepare(`SELECT COALESCE(SUM(CASE
+  const rows = db.prepare(`SELECT a.currency, CASE
       WHEN a.statement_balance IS NULL THEN a.initial_balance + COALESCE(tx.total, 0)
-      WHEN a.statement_balance_date IS NULL THEN a.statement_balance
-      ELSE a.statement_balance + COALESCE(tx.after_total, 0) END), 0) AS total
+      WHEN a.statement_balance_date IS NULL THEN a.statement_balance + COALESCE(tx.after_record_total, 0)
+      ELSE a.statement_balance + COALESCE(tx.after_total, 0) END AS balance
     FROM accounts a
     LEFT JOIN (SELECT t.account_id, SUM(t.amount) AS total,
-        SUM(CASE WHEN t.date > a2.statement_balance_date THEN t.amount ELSE 0 END) AS after_total
+        SUM(CASE WHEN t.date > a2.statement_balance_date
+          OR (a2.statement_balance_max_tx_id IS NOT NULL AND t.id > a2.statement_balance_max_tx_id)
+          THEN t.amount ELSE 0 END) AS after_total,
+        SUM(CASE WHEN a2.statement_balance_max_tx_id IS NOT NULL
+          AND t.id > a2.statement_balance_max_tx_id THEN t.amount ELSE 0 END) AS after_record_total
       FROM transactions t JOIN accounts a2 ON a2.id = t.account_id
       GROUP BY t.account_id) tx
-      ON tx.account_id = a.id WHERE a.is_active = 1`).get().total;
+      ON tx.account_id = a.id WHERE a.is_active = 1`).all();
+  const totals = {};
+  for (const row of rows) {
+    const currency = String(row.currency || 'EUR').toUpperCase();
+    totals[currency] = (totals[currency] || 0) + row.balance;
+  }
+  return totals;
+}
+
+export function currentTotalBalance() {
+  return currentBalancesByCurrency().EUR || 0;
+}
+
+export function transactionAlreadyReconciled(transactionId) {
+  const db = getDatabase();
+  const row = db.prepare(`SELECT
+    (SELECT COUNT(*) FROM bills WHERE paid_transaction_id = ?) +
+    (SELECT COUNT(*) FROM recurring_payments WHERE last_transaction_id = ?) AS total`)
+    .get(transactionId, transactionId);
+  return row.total > 0;
 }
 
 // Movimentos candidatos a reconciliação (ainda não ligados a faturas pagas)

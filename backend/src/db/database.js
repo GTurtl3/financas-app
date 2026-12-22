@@ -12,6 +12,7 @@ let dbInstance = null;
 let memoryMode = false;
 let writeHook = null;
 let suppressWriteHook = false;
+let writeGateClosed = false;
 
 // Helper Methods
 const BACKEND_DIR = path.resolve(__dirname, '..', '..');
@@ -163,10 +164,27 @@ function ensureGenericAccounts(db) {
   if (fkErrors.length > 0) throw new Error('Falha de integridade após migração de accounts.');
 }
 
+function ensureSnapshotOwedColumn(db) {
+  const cols = db.prepare('PRAGMA table_info(net_worth_snapshots)').all().map((c) => c.name);
+  if (cols.length && !cols.includes('owed_to_me_cents')) {
+    db.exec('ALTER TABLE net_worth_snapshots ADD COLUMN owed_to_me_cents INTEGER NOT NULL DEFAULT 0');
+  }
+}
+
+function ensureSettlementOriginalTypeColumn(db) {
+  const cols = db.prepare('PRAGMA table_info(debt_settlements)').all().map((c) => c.name);
+  if (cols.length && !cols.includes('original_transaction_type')) {
+    db.exec('ALTER TABLE debt_settlements ADD COLUMN original_transaction_type TEXT');
+  }
+}
+
 function ensureStatementBalanceColumns(db) {
   const cols = db.prepare('PRAGMA table_info(accounts)').all().map((c) => c.name);
   if (!cols.includes('statement_balance')) db.exec('ALTER TABLE accounts ADD COLUMN statement_balance INTEGER');
   if (!cols.includes('statement_balance_date')) db.exec('ALTER TABLE accounts ADD COLUMN statement_balance_date TEXT');
+  // Maior id de movimento existente quando o saldo de extrato foi registado:
+  // distingue movimentos incluídos no extrato de retroativos criados depois.
+  if (!cols.includes('statement_balance_max_tx_id')) db.exec('ALTER TABLE accounts ADD COLUMN statement_balance_max_tx_id INTEGER');
 }
 
 function ensureDefaultTagsSeeded(db) {
@@ -191,6 +209,20 @@ function seedAlreadyDone(db) {
   return Boolean(db.prepare("SELECT value FROM app_settings WHERE key = 'seed_completed'").get());
 }
 
+// Gate de escrita (restauro): enquanto fechado, escritas concorrentes
+// recebem 503 em vez de serem aceites e depois perdidas na troca da BD.
+// Escritas internas de schema/migração (suppressWriteHook) passam.
+export function setDatabaseWriteGate(closed) { writeGateClosed = Boolean(closed); }
+export function isDatabaseWriteGateClosed() { return writeGateClosed; }
+function assertWriteGateOpen() {
+  if (writeGateClosed && !suppressWriteHook) {
+    const error = new Error('Restauro em curso. Aguarda um momento e tenta outra vez.');
+    error.status = 503;
+    error.code = 'RESTORE_IN_PROGRESS';
+    throw error;
+  }
+}
+
 function notifyDatabaseWrite() {
   if (!suppressWriteHook && writeHook) writeHook();
 }
@@ -204,6 +236,7 @@ function wrapDatabaseWrites(db) {
     if (!statement.__vaultWrapped) {
       const originalRun = statement.run.bind(statement);
       statement.run = (...runArgs) => {
+        assertWriteGateOpen();
         const result = originalRun(...runArgs);
         notifyDatabaseWrite();
         return result;
@@ -214,6 +247,7 @@ function wrapDatabaseWrites(db) {
   };
   const originalExec = db.exec.bind(db);
   db.exec = (...args) => {
+    assertWriteGateOpen();
     const result = originalExec(...args);
     notifyDatabaseWrite();
     return result;
@@ -222,6 +256,7 @@ function wrapDatabaseWrites(db) {
   db.transaction = (fn) => {
     const transaction = originalTransaction(fn);
     return (...args) => {
+      assertWriteGateOpen();
       const result = transaction(...args);
       notifyDatabaseWrite();
       return result;
@@ -254,6 +289,8 @@ function applySchemaAndSeed(db) {
     ensureRulePersonIdColumn(db);
     ensureGenericAccounts(db);
     ensureStatementBalanceColumns(db);
+    ensureSettlementOriginalTypeColumn(db);
+    ensureSnapshotOwedColumn(db);
     db.transaction(() => {
       if (isFreshDatabase && !alreadySeeded) {
         runSqlFile(db, 'seed.sql');

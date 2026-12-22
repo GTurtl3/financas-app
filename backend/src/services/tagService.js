@@ -3,8 +3,10 @@ import * as tagRepo from '../repositories/tagRepository.js';
 import {
   createHttpError,
   isSqliteUniqueError,
+  requireHexColor,
+  requireIdArray,
   requireNonEmptyString,
-  requirePositiveInteger
+  requirePlainObject
 } from '../utils/validation.js';
 
 // Helper Methods
@@ -26,7 +28,7 @@ export function assertTagIdsExist(rawTagIds) {
     throw createHttpError(400, 'O campo "tag_ids" deve ser uma lista de IDs.');
   }
 
-  const uniqueIds = [...new Set(rawTagIds.map((id) => requirePositiveInteger(Number(id), 'tag_ids')))];
+  const uniqueIds = [...new Set(requireIdArray(rawTagIds, 'tag_ids', { maxItems: 1000 }))];
   for (const tagId of uniqueIds) {
     if (!tagRepo.findById(tagId)) {
       throw createHttpError(400, `A tag #${tagId} não existe.`);
@@ -36,8 +38,9 @@ export function assertTagIdsExist(rawTagIds) {
 }
 
 export function createTag(payload) {
+  requirePlainObject(payload);
   const name = normalizeTagName(payload.name);
-  const color = payload.color ? requireNonEmptyString(payload.color, 'color') : '#6366F1';
+  const color = payload.color ? requireHexColor(payload.color) : '#6366F1';
 
   if (tagRepo.findByNameCaseInsensitive(name)) {
     throw createHttpError(409, 'Já existe uma tag com esse nome.');
@@ -54,13 +57,14 @@ export function createTag(payload) {
 }
 
 export function updateTag(id, payload) {
+  requirePlainObject(payload);
   const existing = tagRepo.findById(id);
   if (!existing) {
     throw createHttpError(404, 'Tag não encontrada.');
   }
 
   const name = payload.name !== undefined ? normalizeTagName(payload.name) : existing.name;
-  const color = payload.color !== undefined ? requireNonEmptyString(payload.color, 'color') : existing.color;
+  const color = payload.color !== undefined ? requireHexColor(payload.color) : existing.color;
 
   const duplicate = tagRepo.findByNameCaseInsensitive(name);
   if (duplicate && duplicate.id !== id) {

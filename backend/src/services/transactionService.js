@@ -9,11 +9,16 @@ import * as tagRepo from '../repositories/tagRepository.js';
 import * as tagService from './tagService.js';
 import { logAudit } from './auditService.js';
 import { merchantKey } from '../utils/merchant.js';
+import { restoreTransactionRefs, snapshotTransactionRefs } from '../utils/transactionRefs.js';
 import {
   createHttpError,
   requireEnum,
   requireInteger,
   requireNonEmptyString,
+  optionalId,
+  optionalString,
+  requireIdArray,
+  requirePlainObject,
   requirePositiveInteger,
   requireValidDate
 } from '../utils/validation.js';
@@ -40,17 +45,25 @@ function inferDefaultType(amount) {
   return amount < 0 ? 'EXPENSE' : 'INCOME';
 }
 
-function parseQueryFilters(query) {
+function parseQueryFilters(query = {}) {
+  requirePlainObject(query, 'filters');
+  const idFilter = (value, field) => (value === undefined || value === '' ? null : optionalId(value, field));
+  if (query.search !== undefined && typeof query.search !== 'string') {
+    throw createHttpError(400, 'O campo "search" deve ser texto.');
+  }
+  if (query.type !== undefined && query.type !== '' && typeof query.type !== 'string') {
+    throw createHttpError(400, 'O campo "type" deve ser texto.');
+  }
   return {
-    accountId: query.accountId ? Number(query.accountId) : null,
-    categoryId: query.categoryId ? Number(query.categoryId) : null,
-    personId: query.personId ? Number(query.personId) : null,
-    tagId: query.tagId ? Number(query.tagId) : null,
-    type: query.type || null,
-    startDate: query.startDate || null,
-    endDate: query.endDate || null,
+    accountId: idFilter(query.accountId, 'accountId'),
+    categoryId: idFilter(query.categoryId, 'categoryId'),
+    personId: idFilter(query.personId, 'personId'),
+    tagId: idFilter(query.tagId, 'tagId'),
+    type: query.type ? requireEnum(query.type, TRANSACTION_TYPES, 'type') : null,
+    startDate: query.startDate ? requireValidDate(query.startDate, 'startDate') : null,
+    endDate: query.endDate ? requireValidDate(query.endDate, 'endDate') : null,
     uncategorized: query.uncategorized === 'true' || query.uncategorized === true,
-    search: query.search ? query.search.trim() : null
+    search: query.search ? query.search.trim().slice(0, 200) : null
   };
 }
 
@@ -114,7 +127,28 @@ function extractCleanEntityKey(description) {
 }
 
 // Validation
+// Ligação manual tem de ser um par válido: existe, sinais opostos, mesmo
+// valor absoluto e o alvo não está ligado a outro movimento.
+function validateLinkedId(linkedId, { amount, selfId = null } = {}) {
+  if (linkedId === null || linkedId === undefined) return null;
+  const id = optionalId(linkedId, 'linked_transaction_id');
+  if (selfId !== null && id === selfId) {
+    throw createHttpError(400, 'Não é possível ligar um movimento a si próprio.');
+  }
+  const target = transactionRepo.findById(id);
+  if (!target) throw createHttpError(400, 'O movimento ligado indicado não existe.');
+  if (target.linked_transaction_id && target.linked_transaction_id !== selfId) {
+    throw createHttpError(400, 'O movimento indicado já está ligado a outro.');
+  }
+  if (amount !== undefined && (Math.sign(target.amount) === Math.sign(amount)
+    || Math.abs(target.amount) !== Math.abs(amount))) {
+    throw createHttpError(400, 'Movimentos ligados devem ter sinais opostos e o mesmo valor absoluto.');
+  }
+  return id;
+}
+
 function validateCreatePayload(payload) {
+  requirePlainObject(payload);
   const accountId = requirePositiveInteger(payload.account_id, 'account_id');
   const amount = requireInteger(payload.amount, 'amount');
   if (amount === 0) {
@@ -145,15 +179,16 @@ function validateCreatePayload(payload) {
     date,
     amount,
     description,
-    notes: payload.notes ? String(payload.notes).trim() : null,
+    notes: optionalString(payload.notes, 'notes'),
     type,
-    linked_transaction_id: payload.linked_transaction_id ?? null,
+    linked_transaction_id: validateLinkedId(payload.linked_transaction_id, { amount }),
     source: 'MANUAL',
     tag_ids: mergedTagIds
   };
 }
 
 function validateUpdatePayload(existing, payload) {
+  requirePlainObject(payload);
   const accountId = payload.account_id !== undefined
     ? requirePositiveInteger(payload.account_id, 'account_id')
     : existing.account_id;
@@ -185,19 +220,32 @@ function validateUpdatePayload(existing, payload) {
     description: payload.description !== undefined
       ? requireNonEmptyString(payload.description, 'description')
       : existing.description,
-    notes: payload.notes !== undefined ? (payload.notes ? String(payload.notes).trim() : null) : existing.notes,
+    notes: payload.notes !== undefined ? optionalString(payload.notes, 'notes') : existing.notes,
     type: payload.type !== undefined ? requireEnum(payload.type, TRANSACTION_TYPES, 'type') : existing.type,
     linked_transaction_id: payload.linked_transaction_id !== undefined
-      ? payload.linked_transaction_id
+      && payload.linked_transaction_id !== existing.linked_transaction_id
+      ? validateLinkedId(payload.linked_transaction_id, { amount, selfId: existing.id })
       : existing.linked_transaction_id
   };
 }
 
 // Main Logic
-export function listTransactions(query) {
+export function listTransactions(query = {}) {
+  requirePlainObject(query, 'query');
   const filters = parseQueryFilters(query);
-  const limit = Math.max(1, Math.min(Number(query.limit) || 50, 200));
-  const offset = Math.max(Number(query.offset) || 0, 0);
+  // limit/offset numéricos são limitados (contrato existente); tipos
+  // malformados (objeto/array/boolean/texto não numérico) são 400.
+  const parsePageValue = (value, fallback, field) => {
+    if (value === undefined) return fallback;
+    if (typeof value !== 'number' && typeof value !== 'string') {
+      throw createHttpError(400, `O campo "${field}" é inválido.`);
+    }
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) throw createHttpError(400, `O campo "${field}" é inválido.`);
+    return Math.trunc(parsed);
+  };
+  const limit = Math.min(200, Math.max(1, parsePageValue(query.limit, 50, 'limit')));
+  const offset = Math.min(1000000, Math.max(0, parsePageValue(query.offset, 0, 'offset')));
   const sortBy = query.sortBy ? requireEnum(query.sortBy, ALLOWED_SORT_BY, 'sortBy') : 'date';
   const sortDir = query.sortDir
     ? requireEnum(String(query.sortDir).toLowerCase(), ALLOWED_SORT_DIR, 'sortDir')
@@ -225,6 +273,7 @@ export function createTransaction(payload) {
 }
 
 export function createInternalTransfer(payload) {
+  requirePlainObject(payload);
   const fromAccountId = requirePositiveInteger(payload.from_account_id, 'from_account_id');
   const toAccountId = requirePositiveInteger(payload.to_account_id, 'to_account_id');
 
@@ -247,16 +296,34 @@ export function createInternalTransfer(payload) {
     amount,
     date,
     description,
-    notes: payload.notes ? String(payload.notes).trim() : null
+    notes: optionalString(payload.notes, 'notes')
   });
 }
 
 export function linkTransactions(idA, idB, mode = 'TRANSFER') {
-  const txA = getTransactionById(idA);
-  const txB = getTransactionById(idB);
+  requireEnum(mode, ['TRANSFER', 'REFUND'], 'mode');
+  const txA = getTransactionById(optionalId(idA, 'transaction_id'));
+  const txB = getTransactionById(optionalId(idB, 'linked_transaction_id'));
 
   if (txA.id === txB.id) {
     throw createHttpError(400, 'Não é possível ligar um movimento a si próprio.');
+  }
+  // Já ligados (incl. ligação assimétrica de um terceiro) nunca se sobrescreve.
+  const db = getDatabase();
+  const inbound = db.prepare(
+    'SELECT id FROM transactions WHERE linked_transaction_id IN (?, ?) AND id NOT IN (?, ?)'
+  ).all(txA.id, txB.id, txA.id, txB.id);
+  if (txA.linked_transaction_id || txB.linked_transaction_id || inbound.length) {
+    throw createHttpError(409, 'Um dos movimentos já está ligado a outro. Desliga-o primeiro.');
+  }
+  if (Math.sign(txA.amount) === Math.sign(txB.amount)) {
+    throw createHttpError(400, 'Movimentos ligados devem ter sinais opostos (saída e entrada).');
+  }
+  if (Math.abs(txA.amount) !== Math.abs(txB.amount)) {
+    throw createHttpError(400, 'Movimentos ligados devem ter o mesmo valor absoluto.');
+  }
+  if (mode === 'TRANSFER' && txA.account_id === txB.account_id) {
+    throw createHttpError(400, 'Uma transferência liga movimentos de contas diferentes.');
   }
 
   if (mode === 'REFUND') {
@@ -281,10 +348,12 @@ export function updateTransaction(id, payload) {
 }
 
 function resolveBulkIds(payload) {
+  requirePlainObject(payload);
   let uniqueIds;
   if (payload.all_filtered === true) {
     const expectedCount = requirePositiveInteger(Number(payload.expected_count), 'expected_count');
-    const excluded = new Set((payload.excluded_ids || []).map((id) => requirePositiveInteger(Number(id), 'excluded_ids')));
+    const excluded = new Set(payload.excluded_ids === undefined
+      ? [] : requireIdArray(payload.excluded_ids, 'excluded_ids'));
     uniqueIds = transactionRepo.findIdsByFilters(parseQueryFilters(payload.filters || {}))
       .filter((id) => !excluded.has(id));
     if (uniqueIds.length !== expectedCount) {
@@ -294,7 +363,7 @@ function resolveBulkIds(payload) {
     if (!Array.isArray(payload.ids) || payload.ids.length === 0) {
       throw createHttpError(400, 'Indica uma lista não vazia de IDs em "ids".');
     }
-    uniqueIds = [...new Set(payload.ids.map((id) => requirePositiveInteger(Number(id), 'ids')))];
+    uniqueIds = [...new Set(requireIdArray(payload.ids, 'ids'))];
   }
   if (uniqueIds.length === 0 || uniqueIds.length > 10000) {
     throw createHttpError(400, 'O máximo permitido por operação em massa é de 10000 movimentos.');
@@ -306,10 +375,15 @@ export function bulkDeleteTransactions(payload) {
   const uniqueIds = resolveBulkIds(payload || {});
   const db = getDatabase();
   return db.transaction(() => {
+    const refs = snapshotTransactionRefs(db, uniqueIds);
     const snapshot = uniqueIds.map((id) => {
       const tx = db.prepare('SELECT * FROM transactions WHERE id = ?').get(id);
       if (!tx) return null;
-      return { ...tx, tag_ids: db.prepare('SELECT tag_id FROM transaction_tags WHERE transaction_id = ?').all(id).map((r) => r.tag_id) };
+      return {
+        ...tx,
+        tag_ids: db.prepare('SELECT tag_id FROM transaction_tags WHERE transaction_id = ?').all(id).map((r) => r.tag_id),
+        refs: refs.filter((ref) => ref.transaction_id === id)
+      };
     }).filter(Boolean);
     for (const tx of snapshot) {
       db.prepare('UPDATE transactions SET linked_transaction_id = NULL WHERE linked_transaction_id = ?').run(tx.id);
@@ -322,6 +396,7 @@ export function bulkDeleteTransactions(payload) {
 }
 
 export function bulkUpdateTransactions(payload) {
+  requirePlainObject(payload);
   const hasCategory = Object.hasOwn(payload, 'category_id');
   const hasType = Object.hasOwn(payload, 'type');
   const hasPersonId = Object.hasOwn(payload, 'person_id');
@@ -491,12 +566,14 @@ export function getUncategorizedGroups() {
 
 export function deleteTransaction(id) {
   const existing = getTransactionById(id);
-  const tagIds = getDatabase()
+  const db = getDatabase();
+  const tagIds = db
     .prepare('SELECT tag_id FROM transaction_tags WHERE transaction_id = ?')
     .all(id).map((r) => r.tag_id);
+  const refs = snapshotTransactionRefs(db, [id]);
   transactionRepo.remove(id);
   logAudit('TRANSACTION_DELETE', 'transaction', id, {
-    snapshot: { ...existing, tag_ids: tagIds }
+    snapshot: { ...existing, tag_ids: tagIds, refs }
   });
   return { deleted: true, undoable: true };
 }

@@ -29,7 +29,7 @@ function runVaultScript(code, dir, extraEnv = {}) {
 test('vault crypto: envelope KEK/DEK, Recovery Key e corrupção', () => {
   const recoveryKeyBytes = generateRecoveryKeyBytes();
   const formatted = formatRecoveryKey(recoveryKeyBytes);
-  assert.match(formatted, /^([A-Z2-7]{4}-){12}[A-Z2-7]{4}$/);
+  assert.match(formatted, /^([A-Z2-7]{4}-){13}[A-Z2-7]{3}$/); // 32 bytes + checksum 2 bytes
   assert.deepEqual(decodeRecoveryKey(formatted.toLowerCase()), recoveryKeyBytes);
 
   const plain = Buffer.from('SQLite format 3\0dados-teste');
@@ -243,7 +243,7 @@ test('Cofre HTTP: gate 423, health bloqueado e escrita persistida', () => {
   assert.equal(r.lockStatus, 200);
   assert.equal(r.accountsLockedStatus, 423);
   assert.equal(r.healthStatus, 200);
-  assert.equal(r.healthDatabase, 'vault_locked');
+  assert.equal(r.healthDatabase, undefined); // health não expõe estado do Cofre
   assert.equal(r.authVaultLocked, true);
   assert.equal(r.wrongUnlockStatus, 401);
   assert.equal(r.unlockStatus, 200);

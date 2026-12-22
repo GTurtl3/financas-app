@@ -27,7 +27,10 @@ export function createAuthRouter(auth) {
   });
 
   router.get('/status', (req, res) => {
-    const vault = getVaultStatus();
+    // Só o mínimo para o ecrã de desbloqueio; geração/ficheiros em claro
+    // ficam para /vault/status autenticado.
+    const fullVault = getVaultStatus();
+    const vault = { enabled: fullVault.enabled, locked: fullVault.locked };
     if (auth.disabled) {
       return res.json({
         authenticated: true, locked: false, pin_set: false, auto_lock_minutes: 0,

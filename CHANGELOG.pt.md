@@ -4,6 +4,35 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+### Correções backend da auditoria (22 dez)
+
+- Segurança: apagar a base de dados exige socket loopback real; a
+  reautenticação (step-up) cobre também automação, edições em lote,
+  acertos em lote, undos destrutivos e deletes com cascata; `/health` e
+  `/auth/status` expõem só o mínimo; o alias `/api/v1` partilha o limite
+  de pedidos com `/api`; a Recovery Key ganha checksum (chaves antigas
+  continuam a funcionar); apagar a BD remove também chaves de backup
+  preservadas e ficheiros de rollback/staging de restauro em claro.
+- Correção monetária: movimentos retroativos criados depois do extrato
+  passam a mexer no saldo; fundir contas com extrato já não perde nem
+  duplica dinheiro (o undo repõe os dois extratos); o restauro bloqueia
+  escritas (503) em vez de perder alterações concorrentes; desfazer
+  deletes repõe ligações e referências (dívidas, faturas, objetivos, …).
+- Multi-moeda: totais principais só em EUR, com divisão por moeda e
+  aviso, em estatísticas, relatórios/CSV, orçamentos, previsão,
+  insights, investimentos e snapshots de património (os componentes
+  passam a somar o total); a importação ignora linhas noutra moeda que
+  a da conta.
+- Validação: input malformado devolve 400 em vez de 500, tetos
+  realistas em prazo de crédito/intervalo de recorrentes/previsões,
+  integridade de dívidas/acertos, ligação de movimentos validada,
+  aplicar regras só preenche campos vazios e é desfazível, recorrentes
+  mantêm o dia âncora, datas impossíveis (31/02) são ignoradas por
+  linha em vez de rejeitar o ficheiro.
+- Testes: cada ficheiro de teste corre com a sua base de dados
+  temporária; a suite backend é determinística e já não toca na BD
+  por omissão.
+
 - Listas acionáveis em todo o lado: insights, alertas/eventos da previsão,
   orçamentos e contribuições de objetivos ligam ou agem sobre os registos;
   objetivos, créditos e bens do património podem ser editados, não só

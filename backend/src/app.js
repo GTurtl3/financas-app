@@ -33,7 +33,7 @@ import { createAuthRouter } from './routes/authRoutes.js';
 import { createSecurityRouter } from './routes/securityRoutes.js';
 import { createVaultRouter } from './routes/vaultRoutes.js';
 import { createVaultGate, flushVault } from './services/vaultService.js';
-import { resolveDatabasePath } from './db/database.js';
+import { isDatabaseWriteGateClosed, resolveDatabasePath } from './db/database.js';
 import { modules, listModules, API_VERSION } from './modules/registry.js';
 
 // Helper Methods
@@ -67,6 +67,15 @@ function configureMiddleware(app, auth) {
   }));
   app.use(cors({ origin: origins, credentials: true }));
   app.use(express.json({ limit: '1mb' }));
+  // Corpo JSON tem de ser objeto: null/array/escalar rebentava serviços
+  // com 500. Uploads multipart não passam por aqui (content-type próprio).
+  app.use('/api', (req, res, next) => {
+    if (['GET', 'HEAD', 'OPTIONS', 'DELETE'].includes(req.method)) return next();
+    if (req.body === undefined || (typeof req.body === 'object' && req.body !== null && !Array.isArray(req.body))) {
+      return next();
+    }
+    return res.status(400).json({ error: 'O corpo do pedido deve ser um objeto JSON.' });
+  });
   // O GET /auth/status fica fora: o frontend verifica-o periodicamente
   // para mostrar o ecrã de bloqueio por inatividade.
   const authLimiter = createRateLimiter({
@@ -91,6 +100,15 @@ function configureMiddleware(app, auth) {
   app.use(`/api/${API_VERSION}/vault`, vaultRouter);
   app.use('/api', auth.requireAuth);
   app.use('/api', createVaultGate());
+  // Restauro em curso: escritas HTTP recebem 503 (o pedido de restauro já
+  // passou este middleware quando o gate fechou; um segundo também é 503).
+  app.use('/api', (req, res, next) => {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || !isDatabaseWriteGateClosed()) return next();
+    return res.status(503).json({
+      error: 'Restauro em curso. Aguarda um momento e tenta outra vez.',
+      code: 'RESTORE_IN_PROGRESS'
+    });
+  });
   // Escrita em modo Cofre só é durável depois de persistir o .vault:
   // flush antes de responder a pedidos que alteram estado.
   app.use('/api', (req, res, next) => {
@@ -121,8 +139,14 @@ function configureMiddleware(app, auth) {
   // há como reautenticar, por isso allowWhenPinNotSet — com PIN, a
   // janela de 5 min aplica-se como nas outras operações sensíveis.
   const bulkDeleteStepUp = auth.requireRecentAuth({ allowWhenPinNotSet: true });
-  const BULK_DELETE_PATHS = new Set([
+  // Critério: operações em massa, destrutivas com cascata, merges, undos
+  // que apagam/repõem em lote e aplicações automáticas sobre muitos
+  // movimentos. Token de máquina sozinho não chega para nenhuma.
+  const STEP_UP_POST_PATHS = new Set([
     '/transactions/bulk-delete',
+    '/transactions/auto-link-transfers',
+    '/automation/apply',
+    '/automation/auto-organize',
     '/automation/duplicates/exact-resolve',
     '/automation/duplicates/resolve',
     '/automation/rules/cleanup',
@@ -130,11 +154,24 @@ function configureMiddleware(app, auth) {
     '/automation/people/merge',
     '/automation/categories/merge',
     '/automation/tags/merge',
-    '/imports/quarantine/bulk-resolve'
+    '/imports/quarantine/bulk-resolve',
+    '/rules/apply',
+    '/debts/settlements/bulk',
+    '/people/bulk'
   ]);
+  const STEP_UP_PATTERNS = [
+    { method: 'PATCH', pattern: /^\/transactions\/bulk$/ },
+    { method: 'POST', pattern: /^\/people\/\d+\/link-transactions$/ },
+    // Undos destrutivos/em lote (repõem ou apagam muitos registos).
+    { method: 'POST', pattern: /^\/(audit\/\d+\/undo|automation\/undo\/\d+|automation\/duplicates\/undo\/\d+|automation\/cleanup\/undo\/\d+|transactions\/bulk-undo|transactions\/auto-link-undo|people\/bulk-undo|people\/delete-undo|imports\/quarantine\/bulk-undo)$/ },
+    // Deletes com cascata (filhos apagados ou referências anuladas em lote).
+    { method: 'DELETE', pattern: /^\/(accounts|categories|tags|people|goals|investments|loans)\/\d+$/ }
+  ];
   app.use('/api', (req, res, next) => {
     const pathOnly = req.path.replace(/^\/v1(?=\/)/, '');
-    if (req.method !== 'POST' || !BULK_DELETE_PATHS.has(pathOnly)) return next();
+    const needsStepUp = (req.method === 'POST' && STEP_UP_POST_PATHS.has(pathOnly))
+      || STEP_UP_PATTERNS.some(({ method, pattern }) => req.method === method && pattern.test(pathOnly));
+    if (!needsStepUp) return next();
     return bulkDeleteStepUp(req, res, next);
   });
   const securityRouter = createSecurityRouter(auth);
