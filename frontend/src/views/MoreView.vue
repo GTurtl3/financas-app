@@ -28,7 +28,7 @@ const groups = [
     title: 'Sistema',
     items: [
       { to: '/relatorios', label: 'Relatórios', description: 'Relatórios, exportações e simuladores.', icon: Calculator },
-      { to: '/manutencao', label: 'Sistema', description: 'Backup, segurança, sessões e recuperação.', icon: Settings }
+      { to: '/manutencao', label: 'Backup e segurança', description: 'Backup, segurança, sessões e recuperação.', icon: Settings }
     ]
   }
 ];

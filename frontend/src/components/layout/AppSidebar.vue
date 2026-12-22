@@ -4,7 +4,7 @@ import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
 import { RouterLink, useRoute } from 'vue-router';
 import { Plus } from 'lucide-vue-next';
-import { navItems } from './navItems.js';
+import { navItems, morePaths } from './navItems.js';
 import { formatCompactCount } from '../../utils/formatters.js';
 import LanguageSwitcher from './LanguageSwitcher.vue';
 
@@ -14,7 +14,6 @@ const emit = defineEmits(['quick-add']);
 
 // --- Variables ---
 const route = useRoute();
-const morePaths = ['/mais', '/pessoas', '/planeamento', '/patrimonio', '/objetivos', '/investimentos', '/creditos', '/relatorios', '/manutencao'];
 
 // --- Helper Methods ---
 function isActive(path) {

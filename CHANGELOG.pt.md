@@ -4,6 +4,16 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Backup saiu de Organizar para Mais → Sistema ("Backup e segurança");
+  a rota antiga do backup em Organizar (`/organizar?tab=BACKUP`, e
+  `/backup`) redireciona para lá. Organizar fica só com Importar,
+  Limpeza e Contas/categorias/regras.
+- Labels de navegação mais claras (sem "Estrutura & Motor"/"Regras 2.0";
+  o título da página Sistema passa a coincidir com a navegação), uma
+  única lista de rotas de "Mais" para sidebar e navegação móvel, e
+  ficheiros frontend mais pequenos (vistas Movimentos e
+  Sistema/Organizar partidas em componentes/composables), sem mudar
+  comportamento.
 - Início/Organizar mais rápidos (o badge já não bloqueia o servidor).
 - Revisão acionável de duplicados e recorrentes, com desfazer.
 - Transferências internas fora dos totais de receitas/despesas; painel de auditoria dos cálculos.

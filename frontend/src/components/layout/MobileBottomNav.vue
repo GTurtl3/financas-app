@@ -3,7 +3,7 @@
 import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
 import { RouterLink, useRoute } from 'vue-router';
-import { navItems } from './navItems.js';
+import { navItems, morePaths } from './navItems.js';
 import { formatCompactCount } from '../../utils/formatters.js';
 
 // --- Public API ---
@@ -11,7 +11,6 @@ defineProps({ organizeCount: { type: Number, default: 0 }, organizeBreakdown: { 
 
 // --- Variables ---
 const route = useRoute();
-const morePaths = ['/mais', '/pessoas', '/planeamento', '/patrimonio', '/objetivos', '/investimentos', '/creditos', '/relatorios', '/manutencao'];
 
 // --- Helper Methods ---
 function isActive(path) {

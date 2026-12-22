@@ -4,6 +4,15 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Backup moved out of Organize into More → System ("Backup and security");
+  the old Organize backup route (`/organizar?tab=BACKUP`, plus `/backup`)
+  redirects there. Organize now only has Import, Cleanup, and
+  Accounts/categories/rules.
+- Clearer navigation labels (no more "Structure & Engine"/"Rules 2.0";
+  the System page title now matches the navigation), one shared
+  "More" route list for sidebar and mobile navigation, and smaller
+  frontend files (Transactions and System/Organize views split into
+  components/composables) with no behaviour change.
 - Faster dashboard/organize (badge no longer blocks the server).
 - Actionable duplicate and recurring-payment review, with undo.
 - Internal transfers excluded from income/expense totals; calculation audit panel.
