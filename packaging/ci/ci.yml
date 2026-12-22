@@ -1,0 +1,100 @@
+# Mover para .github/workflows/ci.yml (substituir o atual) para ativar:
+# check-version chamado, gate de dados pessoais completo (script testável)
+# e job docker-build (build + smoke + imagem sem segredos/dados).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Versão sincronizada (e igual à tag, em release)
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            node scripts/check-version.mjs "$GITHUB_REF_NAME"
+          else
+            node scripts/check-version.mjs
+          fi
+      - name: Garantir que nenhum dado pessoal está rastreado
+        run: node scripts/check-tracked-personal-data.mjs
+      - name: Instalar backend e correr testes
+        working-directory: backend
+        run: |
+          npm ci
+          npm test
+      - name: Instalar frontend e compilar
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+  verify-windows:
+    # Portabilidade: a suite tem de passar também em Windows (release).
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Testes backend (Windows)
+        working-directory: backend
+        run: |
+          npm ci
+          npm test
+
+  docker-build:
+    # A imagem tem de compilar e arrancar em cada PR/push, não só na
+    # publicação GHCR: apanha Dockerfile/.dockerignore (allowlist) partidos
+    # e confirma que testes/segredos/dados não entram na imagem.
+    name: Build Docker + smoke (allowlist)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build da imagem
+        run: docker build -t financas-app:ci .
+      - name: Imagem sem testes/segredos/dados (allowlist)
+        run: |
+          docker run --rm --entrypoint /bin/sh financas-app:ci -c '
+            test -f /app/backend/server.js &&
+            test -f /app/backend/scripts/bootstrap-url.mjs &&
+            test -f /app/frontend-dist/index.html &&
+            test ! -e /app/backend/tests &&
+            test ! -e /app/backend/.env.example &&
+            test -z "$(find /app \( -name .env -o -name "*.sqlite" -o -name "*.vault" -o -name "*.csv" -o -name backup.key -o -name instance.secret \) | head -1)"
+          '
+      - name: Smoke /api/health
+        run: |
+          docker run -d --name financas-ci -p 127.0.0.1:3001:3001 financas-app:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3001/api/health; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:3001/api/health
+      - name: Logs do contentor se falhar
+        if: failure()
+        run: docker logs financas-ci || true
+      - name: Limpar contentor
+        if: always()
+        run: docker rm -f financas-ci || true
