@@ -78,7 +78,7 @@ export function createBootstrapCode(secret, now = Date.now()) {
 }
 
 // --- Public API ---
-export function createLocalAuth({ databasePath, secret, disabled = false, apiToken = '', now = () => Date.now() } = {}) {
+export function createLocalAuth({ databasePath, secret, disabled = false, apiToken = '', apiTokens = null, now = () => Date.now() } = {}) {
   let instanceSecret = secret || (databasePath ? readInstanceSecret(databasePath) : null) || crypto.randomBytes(32);
   const sessions = new Map(); // tokenHash -> sessão
   const usedBootstrap = new Map(); // hash -> expiração
@@ -297,7 +297,13 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
   // exceto health e os endpoints de entrada. Nunca isenta 127.0.0.1:
   // o Tailscale Serve encaminha para loopback.
   function requireAuth(req, res, next) {
-    if (disabled || hasValidApiToken(req)) return next();
+    if (disabled) return next();
+    // Token por âmbito (fin_…): válido entra com req.apiAccess e o
+    // middleware de âmbitos decide; inválido é marcado para 401+limite.
+    const scoped = apiTokens?.verify(req);
+    if (scoped) { req.apiAccess = scoped; return next(); }
+    if (scoped === false) { req.apiAccessInvalid = true; return next(); }
+    if (hasValidApiToken(req)) { req.apiAccess = { id: 'legacy', label: 'API_TOKEN', scope: 'admin' }; return next(); }
     const pathOnly = req.path;
     if (pathOnly === '/health' || pathOnly === '/auth/status' || pathOnly === '/auth/pair'
       || pathOnly === '/auth/unlock' || pathOnly === '/auth/logout') return next();
@@ -373,7 +379,7 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
       if (disabled) return next();
       const session = req.session || sessionFromRequest(req);
       if (!session) {
-        if (hasValidApiToken(req)) {
+        if (hasValidApiToken(req) || req.apiAccess || apiTokens?.verify(req)) {
           return res.status(403).json({
             error: 'Esta operação exige uma sessão do dispositivo reautenticada; o token de máquina não chega.',
             code: 'REAUTH_REQUIRED'
@@ -404,6 +410,7 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
 
   return {
     disabled,
+    apiTokens,
     hasValidApiToken,
     requireAuth,
     requireRecentAuth,

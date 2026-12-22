@@ -14,6 +14,7 @@ import { ShieldCheck, Download } from 'lucide-vue-next';
 import { backupService } from '../../services/backupService.js';
 import { authService } from '../../services/authService.js';
 import VaultSettingsSection from './VaultSettingsSection.vue';
+import ApiTokensPanel from './ApiTokensPanel.vue';
 
 // --- Public API ---
 const emit = defineEmits(['success', 'error']);
@@ -412,6 +413,7 @@ onUnmounted(() => clearInterval(pairingTimer));
     </section>
 
     <VaultSettingsSection @success="emit('success', $event)" @error="emit('error', $event)" />
+    <ApiTokensPanel @success="emit('success', $event)" @error="emit('error', $event)" />
 
     <section v-if="securityStatus" class="border-t border-line pt-4" aria-labelledby="seguranca-titulo">
       <h3 id="seguranca-titulo" class="text-sm font-bold text-ink">{{ t('Painel de segurança') }}</h3>
