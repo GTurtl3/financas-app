@@ -14,5 +14,8 @@ export const authService = {
   unlock: (pin) => apiClient.post('/auth/unlock', { pin }),
   reauthenticate: (pin) => apiClient.post('/auth/reauthenticate', { pin }),
   setPin: (pin, autoLockMinutes) => apiClient.post('/auth/pin', { pin, auto_lock_minutes: autoLockMinutes }),
-  removePin: () => apiClient.delete('/auth/pin')
+  removePin: () => apiClient.delete('/auth/pin'),
+  apiTokens: () => apiClient.get('/auth/api-tokens'),
+  createApiToken: (body) => apiClient.post('/auth/api-tokens', body),
+  revokeApiToken: (id) => apiClient.delete(`/auth/api-tokens/${id}`)
 };

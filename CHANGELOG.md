@@ -4,6 +4,16 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+### Scoped API access (22 Dec)
+
+- API tokens with `read`/`write`/`admin` scopes for agents and scripts:
+  `Authorization: Bearer fin_…`, hash-only storage, shown once, expiry and
+  individual revocation, per-token rate limit and usage log. `read` sees
+  only `/api/v1` aggregates; `write` cannot delete or touch
+  auth/vault/security/backup/import; sensitive/bulk operations still need a
+  re-authenticated session. Managed in More → System; contract in
+  `docs/api.md` and `GET /api/v1/openapi.json`.
+
 ### Backend audit fixes (22 Dec)
 
 - Security: deleting the database now requires a real loopback socket;

@@ -29,6 +29,7 @@ import reportRoutes from './routes/reportRoutes.js';
 import { createLocalAccessGuard, parseAllowedHosts, NATIVE_ORIGINS } from './middleware/localAccessGuard.js';
 import { createRateLimiter } from './middleware/rateLimit.js';
 import { createLocalAuth } from './auth/localAuth.js';
+import { createApiTokens } from './auth/apiTokens.js';
 import { createAuthRouter } from './routes/authRoutes.js';
 import { createSecurityRouter } from './routes/securityRoutes.js';
 import { createVaultRouter } from './routes/vaultRoutes.js';
@@ -99,6 +100,7 @@ function configureMiddleware(app, auth) {
   app.use('/api/vault', vaultRouter);
   app.use(`/api/${API_VERSION}/vault`, vaultRouter);
   app.use('/api', auth.requireAuth);
+  if (auth.apiTokens) app.use('/api', auth.apiTokens.middleware);
   app.use('/api', createVaultGate());
   // Restauro em curso: escritas HTTP recebem 503 (o pedido de restauro já
   // passou este middleware quando o gate fechou; um segundo também é 503).
@@ -191,11 +193,35 @@ function routersByName(auth) {
   };
 }
 
+// Contrato OpenAPI mínimo do agente (docs/api.md tem o detalhe).
+function openApiSpec() {
+  const bearer = [{ bearerAuth: [] }];
+  const get = (summary) => ({ get: { summary, security: bearer, responses: { 200: { description: 'OK' }, 401: { description: 'Token inválido' }, 403: { description: 'Âmbito insuficiente' }, 429: { description: 'Rate limit' } } } });
+  return {
+    openapi: '3.1.0',
+    info: { title: 'Finanças API', version: API_VERSION, description: 'Acessos por âmbito: read (agregados), write, admin. Authorization: Bearer fin_…' },
+    servers: [{ url: '/api/v1' }],
+    components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer' } } },
+    paths: {
+      '/health': get('Estado'), '/modules': get('Módulos'), '/openapi.json': get('Este contrato'),
+      '/stats/dashboard': get('Agregado dashboard (read)'), '/stats/overview': get('Agregado overview (read)'),
+      '/stats/periods': get('Agregados por período (read)'),
+      '/net-worth/summary': get('Património líquido (read)'),
+      '/insights': get('Insights agregados (read)'), '/insights/annual': get('Insights anuais (read)'),
+      '/reports/monthly': get('Relatório mensal agregado (read)'),
+      '/reports/annual': get('Relatório anual agregado (read)'),
+      '/reports/irs': get('Resumo IRS agregado (read)'),
+      '/reports/subscriptions-cost': get('Custo anual de subscrições (read)')
+    }
+  };
+}
+
 function registerRoutes(app, auth) {
   const routers = routersByName(auth);
   // Rotas atuais em /api/* e alias versionado /api/v1/* (mesmos routers),
   // para o agente e clientes futuros terem um contrato estável.
   for (const prefix of ['/api', `/api/${API_VERSION}`]) {
+    app.get(`${prefix}/openapi.json`, (req, res) => res.json(openApiSpec()));
     app.get(`${prefix}/modules`, (req, res) => {
       res.json({ apiVersion: API_VERSION, modules: listModules() });
     });
@@ -264,8 +290,10 @@ function registerErrorHandlers(app) {
 // Main Logic
 export function createApp(options = {}) {
   const app = express();
+  const databasePath = options.auth?.databasePath || resolveDatabasePath();
   const auth = createLocalAuth({
-    databasePath: resolveDatabasePath(),
+    databasePath,
+    apiTokens: createApiTokens({ databasePath }),
     disabled: process.env.AUTH_DISABLED === '1',
     apiToken: process.env.API_TOKEN || '',
     ...options.auth
