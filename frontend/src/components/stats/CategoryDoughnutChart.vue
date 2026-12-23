@@ -2,10 +2,11 @@
 // Imports
 import { useI18n } from '../../i18n/index.js';
 const { t, intlLocale, locale } = useI18n();
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Chart, registerables } from 'chart.js';
 import { applyChartTheme, onChartThemeChange, tokenColor } from '../../utils/chartTheme.js';
 import SortableTh from '../SortableTh.vue';
+import UiDataTable from '../ui/UiDataTable.vue';
 import { useSortable } from '../../composables/useSortable.js';
 
 Chart.register(...registerables);
@@ -23,6 +24,10 @@ const { sortKey, sortDir, toggleSort, sortedRows: sortedCategories } = useSortab
   columns: { category_name: {}, total_amount: { defaultDir: 'desc' } },
   defaultSort: { key: 'total_amount', dir: 'desc' }
 });
+const tableColumns = computed(() => [
+  { key: 'category_name', label: t('Categoria'), cellClass: 'py-2 pr-3' },
+  { key: 'total_amount', label: t('Valor'), align: 'right', cellClass: 'py-2 tabular-nums' }
+]);
 const canvasRef = ref(null);
 let chartInstance = null;
 
@@ -88,10 +93,15 @@ onBeforeUnmount(() => { destroyChart(); stopThemeWatch?.(); });
   </div>
   <details v-if="categories.length" class="mt-2">
     <summary class="cursor-pointer py-2 text-sm font-medium text-ink">{{ t('Ver dados em tabela') }}</summary>
-    <table class="w-full text-left text-sm">
-      <thead><tr><SortableTh class="py-2 pr-3" column="category_name" :label="t('Categoria')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-2" column="total_amount" align="right" :label="t('Valor')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /></tr></thead>
-      <tbody><tr v-for="c in sortedCategories" :key="c.category_name" class="border-t border-line"><td class="py-2 pr-3">{{ c.category_name }}</td><td class="py-2 text-right tabular-nums">{{ formatEuroTooltip(c.total_amount / 100) }}</td></tr></tbody>
-    </table>
+    <UiDataTable plain :columns="tableColumns" :rows="sortedCategories"
+      :row-key="(c) => c.category_name" :row-class="() => 'border-t border-line'">
+      <template v-for="column in tableColumns" :key="column.key" #[`head-${column.key}`]>
+        <SortableTh class="py-2 pr-3" :column="column.key" :label="column.label"
+          :align="column.align || 'left'" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+      </template>
+      <template #cell-category_name="{ row: c }">{{ c.category_name }}</template>
+      <template #cell-total_amount="{ row: c }">{{ formatEuroTooltip(c.total_amount / 100) }}</template>
+    </UiDataTable>
   </details>
   </div>
 </template>

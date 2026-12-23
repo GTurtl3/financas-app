@@ -197,6 +197,12 @@ a via browser/PWA acima não precisa de instalação extra.
 - Acessibilidade WCAG 2.2 AA: contraste ≥ 4.5:1, foco visível, skip-link,
   labels associados, `aria-current`, modais com `role="dialog"` e Escape,
   alvos de toque ≥ 40 px, `prefers-reduced-motion` respeitado.
+- Movimentos, Análise e Início construídos só com os templates Ui* do
+  design system (tabela, botões, campos, modal, cartões de métrica,
+  alternadores com teclado, estados vazio/loading/erro); com a base
+  vazia, o Início mostra um onboarding leve de 3 passos (importar
+  extrato → ligar transferências → organizar os 10 maiores grupos),
+  ignorável e sem bloquear a navegação.
 - Responsivo: sidebar em ecrãs grandes, navegação móvel com botão rápido
   **+** para registar movimento e cartões em ecrãs pequenos.
 - Valores monetários com dígitos tabulares e sinal explícito (+/−).

@@ -1,11 +1,15 @@
 <script setup>
-// Imports
+// Formulário de movimento em UiModal (Ui* do design system).
+import { computed, reactive, ref, watch } from 'vue';
 import { useI18n } from '../../i18n/index.js';
 import { localTodayISO } from '../../utils/localDate.js';
-const { t } = useI18n();
-import { useModalFocus } from '../../composables/useModalFocus.js';
-import { reactive, ref, watch } from 'vue';
 import { centsToEuroInput, getCurrentYearMonth, parseEurosToCents } from '../../utils/formatters.js';
+import UiAlert from '../ui/UiAlert.vue';
+import UiButton from '../ui/UiButton.vue';
+import UiInput from '../ui/UiInput.vue';
+import UiModal from '../ui/UiModal.vue';
+import UiSelect from '../ui/UiSelect.vue';
+const { t } = useI18n();
 
 // Props & Emits
 const props = defineProps({
@@ -18,9 +22,21 @@ const props = defineProps({
   people: { type: Array, default: () => [] },
   tags: { type: Array, default: () => [] }
 });
-
 const emit = defineEmits(['close', 'save']);
-const { dialogRef, titleId } = useModalFocus(() => props.open, () => { if (!props.busy) emit('close'); });
+function requestClose() {
+  if (!props.busy) emit('close');
+}
+const typeOptions = computed(() => [
+  { value: 'EXPENSE', label: t('Despesa') },
+  { value: 'INCOME', label: t('Entrada') },
+  { value: 'TRANSFER', label: t('Transferência') },
+  { value: 'REFUND', label: t('Reembolso') },
+  { value: 'DEBT_SETTLEMENT', label: t('Acerto Dívida') }
+]);
+const directionOptions = computed(() => [
+  { value: 'OUT', label: t('Saída (-)') },
+  { value: 'IN', label: t('Entrada (+)') }
+]);
 
 // Variables
 const errorMessage = ref('');
@@ -52,7 +68,7 @@ function resetForm() {
     form.account_id = props.transaction.account_id;
     form.category_id = props.transaction.category_id ?? '';
     form.person_id = props.transaction.person_id ?? '';
-    form.tag_ids = (props.transaction.tags || []).map((t) => t.id);
+    form.tag_ids = (props.transaction.tags || []).map((tag) => tag.id);
     form.date = props.transaction.date;
     form.amountEuros = centsToEuroInput(Math.abs(props.transaction.amount));
     form.direction = props.transaction.amount < 0 ? 'OUT' : 'IN';
@@ -119,111 +135,66 @@ watch(() => props.open, (isOpen) => {
 </script>
 
 <template>
-  <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" ref="dialogRef" tabindex="-1" role="dialog" aria-modal="true" :aria-busy="busy" :aria-labelledby="titleId">
-    <div class="w-full max-w-lg rounded-2xl bg-surface p-6 shadow-xl max-h-[90dvh] overflow-y-auto space-y-4">
-      <div class="flex items-center justify-between">
-        <h2 class="text-lg font-bold text-ink" :id="titleId">
-          {{ transaction ? t('Editar Movimento') : t('Novo Movimento') }}
-        </h2>
-        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" :disabled="busy" @click="emit('close')">✕</button>
-      </div>
+  <UiModal :open="open" :busy="busy" :title="transaction ? t('Editar Movimento') : t('Novo Movimento')"
+    @close="requestClose">
+    <UiAlert v-if="errorMessage || submitError" variant="error" class="mb-4 rounded-lg p-3 text-xs">
+      {{ errorMessage || submitError }}
+    </UiAlert>
 
-      <div v-if="errorMessage || submitError" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
-        {{ errorMessage || submitError }}
-      </div>
-
-      <form @submit.prevent="handleSubmit">
-        <fieldset :disabled="busy" class="min-w-0 space-y-3">
+    <form @submit.prevent="handleSubmit">
+      <fieldset :disabled="busy" class="min-w-0 space-y-3">
         <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label for="transactionformmodal-field-1" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Conta') }}</label>
-            <select id="transactionformmodal-field-1" v-model="form.account_id" required class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface">
-              <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
-            </select>
-          </div>
-          <div>
-            <label for="transactionformmodal-field-2" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Data') }}</label>
-            <input id="transactionformmodal-field-2" v-model="form.date" type="date" required class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
-          </div>
+          <UiSelect v-model="form.account_id" required :label="t('Conta')" label-class="text-xs">
+            <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
+          </UiSelect>
+          <UiInput v-model="form.date" type="date" required :label="t('Data')" label-class="text-xs" />
         </div>
 
         <div class="grid grid-cols-3 gap-3">
-          <div>
-            <label for="transactionformmodal-field-3" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Tipo') }}</label>
-            <select id="transactionformmodal-field-3" v-model="form.type" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface" @change="handleTypeChange">
-              <option value="EXPENSE">{{ t('Despesa') }}</option>
-              <option value="INCOME">{{ t('Entrada') }}</option>
-              <option value="TRANSFER">{{ t('Transferência') }}</option>
-              <option value="REFUND">{{ t('Reembolso') }}</option>
-              <option value="DEBT_SETTLEMENT">{{ t('Acerto Dívida') }}</option>
-            </select>
-          </div>
-          <div>
-            <label for="transactionformmodal-field-4" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Sentido') }}</label>
-            <select id="transactionformmodal-field-4" v-model="form.direction" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface">
-              <option value="OUT">{{ t('Saída (-)') }}</option>
-              <option value="IN">{{ t('Entrada (+)') }}</option>
-            </select>
-          </div>
-          <div>
-            <label for="transactionformmodal-field-5" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Valor (€)') }}</label>
-            <input id="transactionformmodal-field-5" v-model="form.amountEuros" type="text" required :placeholder="centsToEuroInput(0)" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
-          </div>
+          <UiSelect v-model="form.type" :label="t('Tipo')" label-class="text-xs"
+            :options="typeOptions" @change="handleTypeChange" />
+          <UiSelect v-model="form.direction" :label="t('Sentido')" label-class="text-xs"
+            :options="directionOptions" />
+          <UiInput v-model="form.amountEuros" required inputmode="decimal"
+            :label="t('Valor (€)')" label-class="text-xs" :placeholder="centsToEuroInput(0)" />
         </div>
 
-        <div>
-          <label for="transactionformmodal-field-6" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Descrição') }}</label>
-          <input id="transactionformmodal-field-6" v-model="form.description" type="text" required class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
-        </div>
+        <UiInput v-model="form.description" required :label="t('Descrição')" label-class="text-xs" />
 
-        <div>
-          <label for="transactionformmodal-field-7" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Categoria (opcional)') }}</label>
-          <select id="transactionformmodal-field-7" v-model="form.category_id" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface">
-            <option value="">{{ t('Sem categoria (aplicar regras automáticas ao criar)') }}</option>
-            <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
-          </select>
-        </div>
+        <UiSelect v-model="form.category_id" :label="t('Categoria (opcional)')" label-class="text-xs">
+          <option value="">{{ t('Sem categoria (aplicar regras automáticas ao criar)') }}</option>
+          <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+        </UiSelect>
 
-        <div v-if="people.length > 0">
-          <label for="tx-person" class="block text-xs font-medium text-muted mb-1">{{ t('Perfil (Pessoa / Entidade — opcional)') }}</label>
-          <select id="tx-person" v-model="form.person_id" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface">
-            <option value="">{{ t('Sem perfil associado') }}</option>
-            <option v-for="p in people" :key="p.id" :value="p.id">{{ p.name }}</option>
-          </select>
-        </div>
+        <UiSelect v-if="people.length > 0" v-model="form.person_id"
+          :label="t('Perfil (Pessoa / Entidade — opcional)')" label-class="text-xs text-muted">
+          <option value="">{{ t('Sem perfil associado') }}</option>
+          <option v-for="p in people" :key="p.id" :value="p.id">{{ p.name }}</option>
+        </UiSelect>
 
         <div v-if="tags.length > 0">
           <span class="block text-xs font-medium text-muted mb-1.5">{{ t('Tags') }}</span>
           <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('Tags do movimento')">
-            <button
-              v-for="tag in tags"
-              :key="tag.id"
-              type="button"
-              :aria-pressed="form.tag_ids.includes(tag.id)"
-              class="min-h-[44px] px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors"
+            <UiButton v-for="tag in tags" :key="tag.id"
+              class="rounded-full px-2.5 py-1 text-xs font-semibold transition-colors"
               :class="form.tag_ids.includes(tag.id)
-                ? 'bg-inkbtn text-inkbtn-ink border-inkbtn'
-                : 'bg-surface text-ink-2 border-line-strong hover:bg-surface-2'"
-              @click="toggleTagId(tag.id)"
-            >
+                ? 'border-inkbtn bg-inkbtn text-inkbtn-ink hover:bg-inkbtn'
+                : ''"
+              :aria-pressed="form.tag_ids.includes(tag.id)" @click="toggleTagId(tag.id)">
               #{{ tag.name }}
-            </button>
+            </UiButton>
           </div>
         </div>
 
-        <div>
-          <label for="transactionformmodal-field-8" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Notas') }}</label>
-          <input id="transactionformmodal-field-8" v-model="form.notes" type="text" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
-        </div>
+        <UiInput v-model="form.notes" :label="t('Notas')" label-class="text-xs" />
 
         <div class="flex justify-end gap-2 pt-2">
-          <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2 hover:bg-surface-2" :disabled="busy" @click="emit('close')">
-{{ t('Cancelar') }} </button>
-          <button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover" :disabled="busy">
-{{ busy ? t('A guardar...') : t('Guardar') }} </button>
+          <UiButton :disabled="busy" @click="requestClose">{{ t('Cancelar') }}</UiButton>
+          <UiButton type="submit" variant="primary" class="font-medium" :disabled="busy" :loading="busy">
+            {{ busy ? t('A guardar...') : t('Guardar') }}
+          </UiButton>
         </div>
-        </fieldset>
-      </form>
-    </div>
-  </div>
+      </fieldset>
+    </form>
+  </UiModal>
 </template>

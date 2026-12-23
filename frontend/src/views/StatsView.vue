@@ -3,19 +3,23 @@
 import { useI18n } from '../i18n/index.js';
 const { t } = useI18n();
 import { computed, onMounted, reactive, ref } from 'vue';
-import { RouterLink } from 'vue-router';
 import { statsService } from '../services/statsService.js';
 import { insightsService } from '../services/insightsService.js';
 import { accountService } from '../services/accountService.js';
 import { formatCents, formatLocaleNumber } from '../utils/formatters.js';
 import { createRequestSequencer } from '../utils/requestSequence.js';
-import SummaryStatCard from '../components/dashboard/SummaryStatCard.vue';
-import CategoryDoughnutChart from '../components/stats/CategoryDoughnutChart.vue';
 import MonthlyEvolutionBarChart from '../components/stats/MonthlyEvolutionBarChart.vue';
 import PeriodEvolutionChart from '../components/stats/PeriodEvolutionChart.vue';
 import PeriodComparisonTable from '../components/stats/PeriodComparisonTable.vue';
-import SortableTh from '../components/SortableTh.vue';
-import { useSortable } from '../composables/useSortable.js';
+import StatsCategoryBreakdown from '../components/stats/StatsCategoryBreakdown.vue';
+import StatsFiltersBar from '../components/stats/StatsFiltersBar.vue';
+import StatsInsights from '../components/stats/StatsInsights.vue';
+import StatsPeopleTable from '../components/stats/StatsPeopleTable.vue';
+import UiAlert from '../components/ui/UiAlert.vue';
+import UiCard from '../components/ui/UiCard.vue';
+import UiErrorState from '../components/ui/UiErrorState.vue';
+import UiLoadingState from '../components/ui/UiLoadingState.vue';
+import UiMetricCard from '../components/ui/UiMetricCard.vue';
 
 // Variables
 const accounts = ref([]);
@@ -35,20 +39,6 @@ const filters = reactive({
   startDate: '',
   endDate: '',
   accountId: ''
-});
-
-const { sortKey: peopleSortKey, sortDir: peopleSortDir, toggleSort: togglePeopleSort, sortedRows: sortedPeople } = useSortable({
-  key: 'stats-people',
-  rows: () => overviewData.value?.people_breakdown ?? [],
-  columns: {
-    name: {},
-    owed_to_me_total: { defaultDir: 'desc' },
-    paid_me_total: { defaultDir: 'desc' },
-    i_owe_total: { defaultDir: 'desc' },
-    i_paid_total: { defaultDir: 'desc' },
-    net_balance: { defaultDir: 'desc' }
-  },
-  defaultSort: { key: 'name', dir: 'asc' }
 });
 
 const anomalyLabel = (code) => ({
@@ -233,161 +223,35 @@ onMounted(async () => {
   await loadAllStats(true);
 });
 import PageHeader from '../components/layout/PageHeader.vue';
-import ErrorSummary from '../components/layout/ErrorSummary.vue';
 </script>
 
 <template>
   <div class="space-y-6">
     <PageHeader :title="t('Análise')" :description="t('Como o dinheiro entra, sai e muda ao longo do tempo.')" />
-    <details v-if="insights && (insights.price_rises.length || insights.anomalies.length || insights.person_costs.length)" class="rounded-xl border border-line bg-surface px-4 py-2">
-      <summary class="cursor-pointer py-2 font-semibold text-ink">{{ t('Insights') }}</summary>
-    <section v-if="insights && (insights.price_rises.length || insights.anomalies.length || insights.person_costs.length)" class="rounded-xl border border-line bg-surface p-4" aria-labelledby="insights-titulo">
-      <h2 id="insights-titulo" class="text-lg font-semibold text-ink">{{ t('Insights') }}</h2>
-      <p class="mt-1 text-xs text-muted">{{ t('Âmbito: subidas vs mediana dos pagamentos anteriores do recorrente; anomalias = mês atual vs mediana dos 6 meses anteriores; custo por pessoa = total desde sempre (meses mostrados: últimos 12).') }}</p>
-      <ul v-if="insights.price_rises.length" class="mt-2 space-y-1 text-sm text-ink">
-        <li v-for="rise in insights.price_rises" :key="rise.recurring_id" class="flex flex-wrap items-center justify-between gap-2">
-          <span>{{ t('Subida de preço:') }} <strong>{{ rise.name }}</strong> {{ t('passou para') }} {{ formatCents(rise.latest_amount) }}
-          (+{{ formatLocaleNumber(rise.increase_percent, 1) }}{{ t('% vs mediana anterior') }} {{ formatCents(rise.previous_median) }}).</span>
-          <RouterLink :to="{ path: '/planeamento', query: { tab: 'RECURRING' } }" class="shrink-0 text-xs font-medium text-accent underline" :aria-label="t('Rever recorrente {0} no planeamento', [rise.name])">{{ t('Rever recorrente') }}</RouterLink>
-        </li>
-      </ul>
-      <ul v-if="insights.anomalies.length" class="mt-2 space-y-1 text-sm text-ink">
-        <li v-for="item in insights.anomalies" :key="item.category" class="flex flex-wrap items-center justify-between gap-2">
-          <span>{{ t('Despesa anómala em') }} <strong>{{ item.category }}</strong>: {{ formatCents(-item.current_month_spent) }} {{ t('este mês,') }} {{ formatLocaleNumber(item.ratio, 1) }}{{ t('× a mediana dos meses anteriores (') }}{{ formatCents(-item.previous_median) }}).</span>
-          <RouterLink :to="{ path: '/movimentos', query: { search: item.category } }" class="shrink-0 text-xs font-medium text-accent underline" :aria-label="t('Ver movimentos de {0}', [item.category])">{{ t('Ver movimentos') }}</RouterLink>
-        </li>
-      </ul>
-      <div v-if="insights.person_costs.length" class="mt-3">
-        <h3 class="text-sm font-bold text-ink">{{ t('Custo por pessoa/entidade (total; meses: últimos 12)') }}</h3>
-        <ul class="mt-1 space-y-1 text-sm text-ink">
-          <li v-for="person in insights.person_costs.slice(0, 5)" :key="person.person_id" class="flex flex-wrap items-center justify-between gap-2">
-            <span>{{ person.name }}: {{ formatCents(-person.total) }} {{ t('no total') }} <span class="text-muted">({{ person.months.map((m) => `${m.month}: ${formatCents(-m.cost)}`).join(' · ') }})</span></span>
-            <RouterLink to="/pessoas" class="shrink-0 text-xs font-medium text-accent underline" :aria-label="t('Abrir perfil de {0}', [person.name])">{{ t('Abrir perfil') }}</RouterLink>
-          </li>
-        </ul>
-      </div>
-      <p class="mt-3 text-sm">
-        <a :href="insightsService.annualCsvUrl(selectedYear)" class="font-medium text-accent underline" download>
-{{ t('Exportar CSV') }} {{ selectedYear }} {{ t('(para IRS/contabilidade)') }} </a>
-        <span class="text-muted"> {{ t('— exportação local genérica, não é documento fiscal oficial.') }}</span>
-      </p>
-    </section>
-    </details>
 
-    <!-- Cabeçalho e Alternadores -->
-    <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+    <StatsInsights :insights="insights" :selected-year="selectedYear" />
 
-      <div class="flex flex-wrap items-center gap-3">
-        <!-- Vista Temporal -->
-        <div class="inline-flex rounded-xl bg-surface-3 p-1">
-          <button
-            type="button"
-            class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
-            :class="viewMode === 'MONTH' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'"
-            :aria-pressed="viewMode === 'MONTH'" @click="setViewMode('MONTH')"
-          >
-{{ t('Mensal') }} </button>
-          <button
-            type="button"
-            class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
-            :class="viewMode === 'YEAR' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'"
-            :aria-pressed="viewMode === 'YEAR'" @click="setViewMode('YEAR')"
-          >
-{{ t('Anual') }} </button>
-          <button
-            type="button"
-            class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
-            :class="viewMode === 'CUSTOM' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2 hover:text-ink'"
-            :aria-pressed="viewMode === 'CUSTOM'" @click="setViewMode('CUSTOM')"
-          >
-{{ t('Personalizado') }} </button>
-        </div>
+    <StatsFiltersBar :view-mode="viewMode" :mode="filters.mode" :filters="filters"
+      :accounts="accounts" :selected-year="selectedYear" :available-years="availableYears"
+      @view-mode="setViewMode" @mode="setMode" @reload="loadAllStats"
+      @preset="applyQuickPreset" @update:selected-year="selectedYear = $event" />
 
-        <!-- Modo Custo Real / Fluxo de Caixa -->
-        <div class="inline-flex rounded-xl bg-surface-3 p-1">
-          <button
-            type="button"
-            class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
-            :class="filters.mode === 'REAL_COST' ? 'bg-inkbtn text-inkbtn-ink shadow-sm' : 'text-ink-2 hover:text-ink'"
-            :aria-pressed="filters.mode === 'REAL_COST'" @click="setMode('REAL_COST')"
-          >
-{{ t('Custo Real') }} </button>
-          <button
-            type="button"
-            class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
-            :class="filters.mode === 'CASH_FLOW' ? 'bg-inkbtn text-inkbtn-ink shadow-sm' : 'text-ink-2 hover:text-ink'"
-            :aria-pressed="filters.mode === 'CASH_FLOW'" @click="setMode('CASH_FLOW')"
-          >
-{{ t('Fluxo de Caixa') }} </button>
-        </div>
-      </div>
-    </div>
+    <UiErrorState v-if="errorMessage" :message="errorMessage" autofocus
+      :retry-label="t('Tentar outra vez')" @retry="loadAllStats(false)" />
+    <UiAlert v-if="secondaryError" variant="warning" class="px-4 py-2.5">{{ secondaryError }}</UiAlert>
 
-    <!-- Barra de Filtros -->
-    <div class="bg-surface rounded-xl border border-line p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-3 text-sm">
-        <div v-if="viewMode === 'MONTH'" class="flex items-center gap-2">
-          <span class="text-xs font-medium text-ink-2">{{ t('Ano:') }}</span>
-          <select
-            v-model="selectedYear"
-            class="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-semibold"
-            @change="loadAllStats(true)"
-          >
-            <option v-if="availableYears.length === 0" :value="selectedYear">{{ selectedYear }}</option>
-            <option v-for="yr in availableYears" :key="yr" :value="yr">{{ yr }}</option>
-          </select>
-        </div>
-
-        <template v-if="viewMode === 'CUSTOM'">
-          <div class="flex items-center gap-1.5">
-            <span class="text-xs text-muted">{{ t('De:') }}</span>
-            <input v-model="filters.startDate" type="date" class="rounded-lg border border-line-strong px-2.5 py-1.5 text-xs" @change="loadAllStats(false)" />
-          </div>
-          <div class="flex items-center gap-1.5">
-            <span class="text-xs text-muted">{{ t('Até:') }}</span>
-            <input v-model="filters.endDate" type="date" class="rounded-lg border border-line-strong px-2.5 py-1.5 text-xs" @change="loadAllStats(false)" />
-          </div>
-        </template>
-
-        <select v-model="filters.accountId" class="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs" @change="loadAllStats(false)">
-          <option value="">{{ t('Todas as contas') }}</option>
-          <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
-        </select>
-      </div>
-
-      <div v-if="viewMode === 'CUSTOM'" class="flex items-center gap-1.5">
-        <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-xs text-ink-2 hover:bg-surface-2" @click="applyQuickPreset('THIS_MONTH')">
-{{ t('Este mês') }} </button>
-        <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-xs text-ink-2 hover:bg-surface-2" @click="applyQuickPreset('THIS_YEAR')">
-{{ t('Este ano') }} </button>
-        <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-xs text-ink-2 hover:bg-surface-2" @click="applyQuickPreset('ALL')">
-{{ t('Tudo') }} </button>
-      </div>
-    </div>
-
-    <ErrorSummary :message="errorMessage" />
-    <p v-if="secondaryError" role="alert" class="rounded-xl border border-warning-line bg-warning-soft px-4 py-2.5 text-sm text-warning-ink">{{ secondaryError }}</p>
-
-    <div v-if="loading" class="text-sm text-muted">{{ t('A calcular estatísticas...') }}</div>
+    <UiLoadingState v-if="loading" :label="t('A calcular estatísticas...')" />
 
     <template v-else-if="activeTotals && overviewData">
       <!-- KPIs -->
       <p class="text-sm text-muted">{{ t('Âmbito dos totais: {0}.', [totalsScope]) }}</p>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <SummaryStatCard :title="t('Entradas')" :value="formatCents(activeTotals.income)" tone="positive" />
-        <SummaryStatCard :title="t('Despesas')" :value="formatCents(activeTotals.expense)" tone="negative" />
-        <SummaryStatCard
-          :title="t('Balanço Líquido')"
-          :value="formatCents(activeTotals.net)"
-         
-          :tone="activeTotals.net >= 0 ? 'positive' : 'negative'"
-        />
-        <SummaryStatCard
-          :title="t('Taxa de Poupança')"
-          :value="activeTotals.savings_rate !== null ? `${formatLocaleNumber(activeTotals.savings_rate, 1)}%` : '—'"
-         
-          tone="accent"
-        />
+        <UiMetricCard :title="t('Entradas')" :value="formatCents(activeTotals.income)" tone="positive" />
+        <UiMetricCard :title="t('Despesas')" :value="formatCents(activeTotals.expense)" tone="negative" />
+        <UiMetricCard :title="t('Balanço Líquido')" :value="formatCents(activeTotals.net)"
+          :tone="activeTotals.net >= 0 ? 'positive' : 'negative'" />
+        <UiMetricCard :title="t('Taxa de Poupança')" tone="accent"
+          :value="activeTotals.savings_rate !== null ? `${formatLocaleNumber(activeTotals.savings_rate, 1)}%` : '—'" />
       </div>
 
       <p v-if="activeTotals.internal_transfers_excluded?.pairs" class="text-sm text-muted" role="status">
@@ -426,12 +290,12 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
       </details>
 
       <!-- Gráfico de Evolução por Período (Mensal ou Anual) -->
-      <div v-if="viewMode !== 'CUSTOM' && periodsData" class="bg-surface rounded-xl border border-line p-5 shadow-sm space-y-3">
+      <UiCard v-if="viewMode !== 'CUSTOM' && periodsData" class="space-y-3">
         <h2 class="text-base font-semibold text-ink">
           {{ viewMode === 'MONTH' ? t('Evolução Mensal ({0})', [selectedYear]) : t('Comparação Anual') }}
         </h2>
         <PeriodEvolutionChart :periods="periodsData.periods" :granularity="viewMode" />
-      </div>
+      </UiCard>
 
       <!-- Tabela Comparativa + Categorias (com Drill-down) -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -443,93 +307,19 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
             :selected-period="drilldownPeriod"
             @select-period="handleSelectPeriod"
           />
-          <div v-else class="bg-surface rounded-xl border border-line p-5 shadow-sm space-y-4">
+          <UiCard v-else class="space-y-4">
             <h2 class="text-base font-semibold text-ink">{{ t('Evolução Mensal (Intervalo Personalizado)') }}</h2>
             <MonthlyEvolutionBarChart :months="overviewData.monthly_evolution" />
-          </div>
+          </UiCard>
         </div>
 
-        <div class="lg:col-span-5 bg-surface rounded-xl border border-line p-5 shadow-sm space-y-4">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <h2 class="text-base font-semibold text-ink">{{ t('Despesas por Categoria') }}</h2>
-              <p class="text-xs text-muted">{{ categorySubtitle }}</p>
-            </div>
-            <button
-              v-if="drilldownPeriod"
-              type="button"
-              class="text-xs font-medium text-accent hover:underline"
-              @click="handleSelectPeriod(drilldownPeriod)"
-            >
-{{ t('Limpar filtro') }} </button>
-          </div>
-
-          <CategoryDoughnutChart :categories="overviewData.by_category" />
-
-          <div v-if="overviewData.by_category.length > 0" class="divide-y divide-line pt-2">
-            <RouterLink
-              v-for="cat in overviewData.by_category"
-              :key="cat.category_name"
-              :to="categoryMovementsLink(cat)"
-              class="flex min-h-11 items-center justify-between gap-2 py-2 text-xs hover:bg-surface-2"
-              :aria-label="t('Ver movimentos de {0} no período selecionado', [cat.category_name])"
-            >
-              <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full" :style="{ backgroundColor: cat.category_color }"></span>
-                <span class="font-medium text-ink">{{ cat.category_name }}</span>
-                <span class="text-muted">({{ cat.transaction_count }})</span>
-              </div>
-              <div class="flex items-center gap-3">
-                <span class="text-muted">{{ formatLocaleNumber(cat.percentage, 1) }}%</span>
-                <span class="font-semibold text-ink w-20 text-right">{{ formatCents(cat.total_amount) }}</span>
-              </div>
-            </RouterLink>
-          </div>
-        </div>
+        <StatsCategoryBreakdown class="lg:col-span-5" :categories="overviewData.by_category"
+          :subtitle="categorySubtitle" :drilldown-period="drilldownPeriod"
+          :link-for="categoryMovementsLink"
+          @clear-filter="handleSelectPeriod(drilldownPeriod)" />
       </div>
 
-      <!-- Resumo por Pessoa -->
-      <details class="bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
-        <summary class="min-h-11 cursor-pointer px-5 py-4 text-base font-semibold text-ink">{{ t('Resumo de Dívidas por Pessoa') }}</summary>
-        <div class="px-5 py-4 border-b border-line flex items-center justify-between">
-          <div>
-            <h2 class="text-base font-semibold text-ink">{{ t('Resumo de Dívidas por Pessoa') }}</h2>
-            <p class="text-xs text-muted">{{ t('Âmbito: desde sempre, todas as contas (não segue o filtro de período/conta acima).') }}</p>
-          </div>
-          <RouterLink to="/pessoas" class="text-xs font-medium text-positive hover:underline">{{ t('Gerir pessoas →') }}</RouterLink>
-        </div>
-
-        <div v-if="overviewData.people_breakdown.length === 0" class="p-5 text-sm text-muted text-center">
-{{ t('Sem pessoas registadas.') }} </div>
-
-        <table v-else class="w-full text-left text-sm">
-          <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted">
-            <tr>
-              <SortableTh class="px-4 py-2.5" column="name" :label="t('Pessoa')" :active-key="peopleSortKey" :direction="peopleSortDir" @sort="togglePeopleSort" />
-              <SortableTh class="px-4 py-2.5" column="owed_to_me_total" align="right" :label="t('Devem-me')" :active-key="peopleSortKey" :direction="peopleSortDir" @sort="togglePeopleSort" />
-              <SortableTh class="px-4 py-2.5" column="paid_me_total" align="right" :label="t('Já Pagou')" :active-key="peopleSortKey" :direction="peopleSortDir" @sort="togglePeopleSort" />
-              <SortableTh class="px-4 py-2.5" column="i_owe_total" align="right" :label="t('Eu Devo')" :active-key="peopleSortKey" :direction="peopleSortDir" @sort="togglePeopleSort" />
-              <SortableTh class="px-4 py-2.5" column="i_paid_total" align="right" :label="t('Já Paguei')" :active-key="peopleSortKey" :direction="peopleSortDir" @sort="togglePeopleSort" />
-              <SortableTh class="px-4 py-2.5" column="net_balance" align="right" :label="t('Saldo Líquido')" :active-key="peopleSortKey" :direction="peopleSortDir" @sort="togglePeopleSort" />
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-line">
-            <tr v-for="p in sortedPeople" :key="p.id">
-              <td class="px-4 py-2.5 font-medium text-ink">{{ p.name }}</td>
-              <td class="px-4 py-2.5 text-right text-ink-2">{{ formatCents(p.owed_to_me_total) }}</td>
-              <td class="px-4 py-2.5 text-right text-ink-2">{{ formatCents(p.paid_me_total) }}</td>
-              <td class="px-4 py-2.5 text-right text-ink-2">{{ formatCents(p.i_owe_total) }}</td>
-              <td class="px-4 py-2.5 text-right text-ink-2">{{ formatCents(p.i_paid_total) }}</td>
-              <td
-                class="px-4 py-2.5 text-right font-bold"
-                :class="p.net_balance > 0 ? 'text-positive' : p.net_balance < 0 ? 'text-negative' : 'text-muted'"
-              >
-                {{ formatCents(p.net_balance) }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </details>
+      <StatsPeopleTable :people="overviewData.people_breakdown" />
     </template>
   </div>
 </template>

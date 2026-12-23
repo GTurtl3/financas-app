@@ -2,11 +2,12 @@
 // Imports
 import { useI18n } from '../../i18n/index.js';
 const { t, intlLocale, locale } = useI18n();
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Chart, registerables } from 'chart.js';
 import { applyChartTheme, onChartThemeChange, tokenColor } from '../../utils/chartTheme.js';
 import { formatCents } from '../../utils/formatters.js';
 import SortableTh from '../SortableTh.vue';
+import UiDataTable from '../ui/UiDataTable.vue';
 import { useSortable } from '../../composables/useSortable.js';
 
 Chart.register(...registerables);
@@ -83,6 +84,12 @@ const { sortKey, sortDir, toggleSort, sortedRows: sortedMonths } = useSortable({
   defaultSort: { key: 'month', dir: 'asc' }
 });
 
+const tableColumns = computed(() => [
+  { key: 'month', label: t('Mês'), cellClass: 'py-2 pr-3 text-ink' },
+  { key: 'income', label: t('Entradas'), align: 'right', cellClass: 'py-2 pr-3 text-ink-2' },
+  { key: 'expense', label: t('Despesas'), align: 'right', cellClass: 'py-2 text-ink-2' }
+]);
+
 // Lifecycle
 let stopThemeWatch = null;
 onMounted(() => { renderChart(); stopThemeWatch = onChartThemeChange(renderChart); });
@@ -100,24 +107,16 @@ onBeforeUnmount(() => { destroyChart(); stopThemeWatch?.(); });
     <!-- Alternativa em tabela (leitor de ecrã/teclado), ordenável. -->
     <details v-if="months.length > 0" class="mt-3">
       <summary class="cursor-pointer text-sm font-medium text-accent">{{ t('Ver dados em tabela') }}</summary>
-      <div class="overflow-x-auto">
-        <table class="mt-2 w-full text-left text-sm">
-          <thead>
-            <tr>
-              <SortableTh class="py-2 pr-3" column="month" :label="t('Mês')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
-              <SortableTh class="py-2 pr-3" column="income" align="right" :label="t('Entradas')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
-              <SortableTh class="py-2" column="expense" align="right" :label="t('Despesas')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-line">
-            <tr v-for="m in sortedMonths" :key="m.month">
-              <td class="py-2 pr-3 text-ink">{{ m.month }}</td>
-              <td class="py-2 pr-3 text-right text-ink-2">{{ formatCents(m.income) }}</td>
-              <td class="py-2 text-right text-ink-2">{{ formatCents(m.expense) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <UiDataTable plain class="mt-2" :columns="tableColumns" :rows="sortedMonths"
+        :row-key="(m) => m.month">
+        <template v-for="column in tableColumns" :key="column.key" #[`head-${column.key}`]>
+          <SortableTh class="py-2 pr-3" :column="column.key" :label="column.label"
+            :align="column.align || 'left'" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+        </template>
+        <template #cell-month="{ row: m }">{{ m.month }}</template>
+        <template #cell-income="{ row: m }">{{ formatCents(m.income) }}</template>
+        <template #cell-expense="{ row: m }">{{ formatCents(m.expense) }}</template>
+      </UiDataTable>
     </details>
   </div>
 </template>

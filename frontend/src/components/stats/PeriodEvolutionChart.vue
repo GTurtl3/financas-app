@@ -2,10 +2,11 @@
 // Imports
 import { useI18n } from '../../i18n/index.js';
 const { t, intlLocale, locale } = useI18n();
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Chart, registerables } from 'chart.js';
 import { applyChartTheme, onChartThemeChange, tokenColor } from '../../utils/chartTheme.js';
 import SortableTh from '../SortableTh.vue';
+import UiDataTable from '../ui/UiDataTable.vue';
 import { useSortable } from '../../composables/useSortable.js';
 
 Chart.register(...registerables);
@@ -27,6 +28,12 @@ const { sortKey, sortDir, toggleSort, sortedRows: sortedPeriods } = useSortable(
   },
   defaultSort: { key: 'period', dir: 'asc' }
 });
+const tableColumns = computed(() => [
+  { key: 'period', label: t('Período'), cellClass: 'py-2 pr-3' },
+  { key: 'income', label: t('Entradas'), cellClass: 'py-2 pr-3 tabular-nums' },
+  { key: 'expense', label: t('Despesas'), cellClass: 'py-2 pr-3 tabular-nums' },
+  { key: 'net', label: t('Balanço Líquido'), cellClass: 'py-2 tabular-nums' }
+]);
 const canvasRef = ref(null);
 let chartInstance = null;
 
@@ -122,10 +129,17 @@ onBeforeUnmount(() => { destroyChart(); stopThemeWatch?.(); });
   </div>
   <details v-if="periods.length" class="mt-2">
     <summary class="cursor-pointer py-2 text-sm font-medium text-ink">{{ t('Ver dados em tabela') }}</summary>
-    <div class="overflow-x-auto"><table class="w-full text-left text-sm">
-      <thead><tr><SortableTh class="py-2 pr-3" column="period" :label="t('Período')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-2 pr-3" column="income" :label="t('Entradas')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-2 pr-3" column="expense" :label="t('Despesas')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-2" column="net" :label="t('Balanço Líquido')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /></tr></thead>
-      <tbody><tr v-for="p in sortedPeriods" :key="p.period" class="border-t border-line"><td class="py-2 pr-3">{{ formatPeriodLabel(p.period) }}</td><td class="py-2 pr-3 tabular-nums">{{ formatEuroTooltip(p.income / 100) }}</td><td class="py-2 pr-3 tabular-nums">{{ formatEuroTooltip(p.expense / 100) }}</td><td class="py-2 tabular-nums">{{ formatEuroTooltip(p.net / 100) }}</td></tr></tbody>
-    </table></div>
+    <UiDataTable plain :columns="tableColumns" :rows="sortedPeriods"
+      :row-key="(p) => p.period" :row-class="() => 'border-t border-line'">
+      <template v-for="column in tableColumns" :key="column.key" #[`head-${column.key}`]>
+        <SortableTh class="py-2 pr-3" :column="column.key" :label="column.label"
+          :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+      </template>
+      <template #cell-period="{ row: p }">{{ formatPeriodLabel(p.period) }}</template>
+      <template #cell-income="{ row: p }">{{ formatEuroTooltip(p.income / 100) }}</template>
+      <template #cell-expense="{ row: p }">{{ formatEuroTooltip(p.expense / 100) }}</template>
+      <template #cell-net="{ row: p }">{{ formatEuroTooltip(p.net / 100) }}</template>
+    </UiDataTable>
   </details>
   </div>
 </template>

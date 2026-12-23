@@ -4,6 +4,12 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+### Design system nas vistas principais e onboarding (23 dez)
+
+- Movimentos, Análise e Início (views + subcomponentes) migrados para os templates Ui* (`UiDataTable`, `UiButton`, `UiInput`, `UiSelect`, `UiCheckbox`, `UiModal`, `UiCard`, `UiBadge`, `UiMetricCard`, `UiSegmentedControl`, estados vazio/loading/erro): zero `<table>`/`<button>`/`<input>`/`<select>` crus nesse âmbito (antes 7/66/28/24), subcomponentes abaixo de 300 linhas (insights/filtros/categorias/pessoas da Análise e lógica do backlog por entidade extraídos), sem mudar aspeto base, temas nem o painel de acessibilidade e sem dependências novas.
+- WCAG AA nos Ui*: alternadores como `radiogroup` com setas/Home/End, modal com focus trap/Escape bloqueado durante submit e botão fechar rotulado, campos com label/erro acessíveis e foco exposto para atalhos, tabela com caption e cabeçalhos ordenáveis com `aria-sort`.
+- Início com a base vazia mostra onboarding leve de 3 passos (importar extrato → ligar transferências → organizar os 10 maiores grupos), ignorável de forma persistente e sem bloquear a navegação. Correção: o modal de transferências internas nunca abria (faltava `open`).
+
 ### API-first v1, OpenAPI modular e stats em SQL (23 dez)
 
 - A UI passa a chamar só `/api/v1/...` (porta única em `runtimeConfig.js`; teste grep prova zero pedidos frontend sem versão). O prefixo `/api/...` sem versão fica como alias retrocompatível documentado para clientes antigos; tokens `read` continuam a só ver agregados em `/api/v1`.

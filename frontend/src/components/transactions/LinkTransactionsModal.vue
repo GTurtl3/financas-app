@@ -1,12 +1,18 @@
 <script setup>
-// Imports
-import { useI18n } from '../../i18n/index.js';
-const { t } = useI18n();
-import { useModalFocus } from '../../composables/useModalFocus.js';
+// Ligar par de movimentos em UiModal (Ui* do design system).
 import { computed, ref, watch } from 'vue';
 import { Link2, Search } from 'lucide-vue-next';
+import { useI18n } from '../../i18n/index.js';
 import { transactionService } from '../../services/transactionService.js';
 import { formatCents, formatDatePt } from '../../utils/formatters.js';
+import UiAlert from '../ui/UiAlert.vue';
+import UiBadge from '../ui/UiBadge.vue';
+import UiButton from '../ui/UiButton.vue';
+import UiEmptyState from '../ui/UiEmptyState.vue';
+import UiInput from '../ui/UiInput.vue';
+import UiLoadingState from '../ui/UiLoadingState.vue';
+import UiModal from '../ui/UiModal.vue';
+const { t } = useI18n();
 
 // Props & Emits
 const props = defineProps({
@@ -16,7 +22,9 @@ const props = defineProps({
   transaction: { type: Object, default: null }
 });
 const emit = defineEmits(['close', 'save']);
-const { dialogRef, titleId } = useModalFocus(() => props.open && Boolean(props.transaction), () => { if (!props.busy) emit('close'); });
+function requestClose() {
+  if (!props.busy) emit('close');
+}
 
 // Variables
 const mode = ref('TRANSFER');
@@ -103,19 +111,13 @@ watch(() => props.open, (isOpen) => {
 </script>
 
 <template>
-  <div v-if="open && transaction" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" ref="dialogRef" tabindex="-1" role="dialog" aria-modal="true" :aria-busy="busy" :aria-labelledby="titleId">
-    <div class="w-full max-w-xl rounded-2xl bg-surface p-6 shadow-xl space-y-4 max-h-[90dvh] flex flex-col">
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-lg font-bold text-ink" :id="titleId">{{ t('Ligar Par de Movimentos') }}</h2>
-          <p class="text-xs text-muted mt-0.5">
-{{ t('Associa dois movimentos existentes como Transferência Interna ou Despesa ↔ Reembolso.') }} </p>
-        </div>
-        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" :disabled="busy" @click="emit('close')">✕</button>
-      </div>
-
+  <UiModal :open="open && Boolean(transaction)" size="lg" :busy="busy" panel-class="flex flex-col"
+    :title="t('Ligar Par de Movimentos')"
+    :description="t('Associa dois movimentos existentes como Transferência Interna ou Despesa ↔ Reembolso.')"
+    @close="requestClose">
+    <div class="space-y-4">
       <!-- Movimento Principal -->
-      <div class="rounded-xl bg-surface-2 border border-line p-3 text-sm flex items-center justify-between gap-3">
+      <div v-if="transaction" class="rounded-xl bg-surface-2 border border-line p-3 text-sm flex items-center justify-between gap-3">
         <div class="min-w-0">
           <p class="text-xs font-semibold uppercase text-muted">{{ t('Movimento Selecionado') }}</p>
           <p class="font-medium text-ink truncate">{{ transaction.description }}</p>
@@ -127,93 +129,67 @@ watch(() => props.open, (isOpen) => {
       </div>
 
       <!-- Modo de Ligação -->
-      <div class="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          class="rounded-lg border px-3 py-2 text-xs font-semibold transition-colors"
-          :class="mode === 'TRANSFER'
-            ? 'bg-inkbtn text-inkbtn-ink border-ink'
-            : 'bg-surface text-ink-2 border-line-strong'"
-          :disabled="busy" :aria-pressed="mode === 'TRANSFER'" @click="mode = 'TRANSFER'"
-        >
-{{ t('Transferência Interna (Santander ↔ Revolut)') }} </button>
-        <button
-          type="button"
-          class="rounded-lg border px-3 py-2 text-xs font-semibold transition-colors"
-          :class="mode === 'REFUND'
-            ? 'bg-info text-info-solid-ink border-info'
-            : 'bg-surface text-ink-2 border-line-strong'"
-          :disabled="busy" :aria-pressed="mode === 'REFUND'" @click="mode = 'REFUND'"
-        >
-{{ t('Despesa ↔ Reembolso') }} </button>
+      <div class="grid grid-cols-2 gap-2" role="group" :aria-label="t('Modo de ligação')">
+        <UiButton class="px-3 py-2 text-xs transition-colors"
+          :class="mode === 'TRANSFER' ? 'border-ink bg-inkbtn text-inkbtn-ink hover:bg-inkbtn' : ''"
+          :disabled="busy" :aria-pressed="mode === 'TRANSFER'" @click="mode = 'TRANSFER'">
+          {{ t('Transferência Interna (Santander ↔ Revolut)') }}
+        </UiButton>
+        <UiButton class="px-3 py-2 text-xs transition-colors"
+          :class="mode === 'REFUND' ? 'border-info bg-info text-info-solid-ink hover:bg-info' : ''"
+          :disabled="busy" :aria-pressed="mode === 'REFUND'" @click="mode = 'REFUND'">
+          {{ t('Despesa ↔ Reembolso') }}
+        </UiButton>
       </div>
 
-      <div v-if="errorMessage || submitError" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
+      <UiAlert v-if="errorMessage || submitError" variant="error" class="rounded-lg p-3 text-xs">
         {{ errorMessage || submitError }}
-      </div>
+      </UiAlert>
 
       <!-- Pesquisa do Segundo Movimento -->
       <div class="flex gap-2">
-        <input :aria-label="t('Pesquisar segundo movimento')"
-          v-model="searchTerm"
-          type="text"
+        <UiInput v-model="searchTerm" class="flex-1" type="search"
+          :aria-label="t('Pesquisar segundo movimento')"
           :placeholder="t('Pesquisar segundo movimento...')"
-          class="flex-1 rounded-lg border border-line-strong px-3 py-2 text-sm focus:border-primary"
-          :disabled="busy" @keyup.enter="fetchCandidates"
-        />
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-inkbtn px-3.5 py-2 text-xs font-medium text-inkbtn-ink hover:bg-inkbtn-hover"
-          :disabled="busy" @click="fetchCandidates"
-        >
-          <Search class="w-3.5 h-3.5" />
-{{ t('Procurar') }} </button>
+          :disabled="busy" @keyup.enter="fetchCandidates" />
+        <UiButton variant="dark" class="gap-1.5 px-3.5 py-2 text-xs font-medium"
+          :disabled="busy" @click="fetchCandidates">
+          <Search class="w-3.5 h-3.5" aria-hidden="true" />
+          {{ t('Procurar') }}
+        </UiButton>
       </div>
 
       <!-- Lista de Candidatos -->
-      <div class="flex-1 min-h-[180px] max-h-60 overflow-y-auto border border-line rounded-xl divide-y divide-line">
-        <div v-if="loading" class="p-4 text-xs text-muted text-center">{{ t('A carregar movimentos...') }}</div>
-        <div v-else-if="sortedCandidates.length === 0" class="p-4 text-xs text-muted text-center">
-{{ t('Nenhum movimento encontrado.') }} </div>
-
-        <button
-          v-for="cand in sortedCandidates"
-          :key="cand.id"
-          type="button"
-          class="w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-3 text-xs transition-colors"
-          :class="selectedTargetId === cand.id ? 'bg-positive-soft' : 'hover:bg-surface-2'"
-          :disabled="busy" @click="selectedTargetId = cand.id"
-        >
-          <div class="min-w-0">
-            <div class="flex items-center gap-2">
+      <div class="min-h-[180px] max-h-60 overflow-y-auto border border-line rounded-xl divide-y divide-line">
+        <UiLoadingState v-if="loading" :label="t('A carregar movimentos...')" />
+        <UiEmptyState v-else-if="sortedCandidates.length === 0" :title="t('Nenhum movimento encontrado.')" />
+        <UiButton v-for="cand in sortedCandidates" :key="cand.id" variant="ghost"
+          class="w-full justify-between gap-3 rounded-none px-3.5 py-2.5 text-left text-xs font-normal transition-colors"
+          :class="selectedTargetId === cand.id ? 'bg-positive-soft hover:bg-positive-soft' : ''"
+          :disabled="busy" :aria-pressed="selectedTargetId === cand.id"
+          @click="selectedTargetId = cand.id">
+          <span class="min-w-0">
+            <span class="flex items-center gap-2">
               <span class="font-medium text-ink truncate">{{ cand.description }}</span>
-              <span
-                v-if="isExactOppositeMatch(cand)"
-                class="px-1.5 py-0.5 rounded bg-positive-soft text-positive-strong text-xs font-semibold shrink-0"
-              >
-{{ t('Valor exato') }} </span>
-            </div>
-            <p class="text-muted mt-0.5">{{ formatDatePt(cand.date) }} · {{ cand.account_name }}</p>
-          </div>
-
+              <UiBadge v-if="isExactOppositeMatch(cand)" variant="positive"
+                class="shrink-0 rounded px-1.5 font-semibold">{{ t('Valor exato') }}</UiBadge>
+            </span>
+            <span class="block text-muted mt-0.5">{{ formatDatePt(cand.date) }} · {{ cand.account_name }}</span>
+          </span>
           <span class="font-bold whitespace-nowrap" :class="cand.amount >= 0 ? 'text-positive' : 'text-ink'">
             {{ formatCents(cand.amount) }}
           </span>
-        </button>
+        </UiButton>
       </div>
 
       <div class="flex justify-end gap-2 pt-1">
-        <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" :disabled="busy" @click="emit('close')">
-{{ t('Cancelar') }} </button>
-        <button
-          type="button"
-          :disabled="busy || !selectedTargetId"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover"
-          @click="handleSubmit"
-        >
-          <Link2 class="w-4 h-4" />
-{{ busy ? t('A guardar...') : t('Confirmar Ligação') }} </button>
+        <UiButton :disabled="busy" @click="requestClose">{{ t('Cancelar') }}</UiButton>
+        <UiButton variant="primary" class="gap-1.5 font-medium"
+          :disabled="busy || !selectedTargetId" :loading="busy" @click="handleSubmit">
+          <Link2 class="w-4 h-4" aria-hidden="true" />
+          {{ busy ? t('A guardar...') : t('Confirmar Ligação') }}
+        </UiButton>
       </div>
     </div>
-  </div>
+  </UiModal>
 </template>

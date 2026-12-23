@@ -1,9 +1,13 @@
 <script setup>
+// Barra de ações em lote de Movimentos (Ui* do design system).
 // Imports
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { CheckSquare, History, Trash2, X } from 'lucide-vue-next';
 import { useI18n } from '../../i18n/index.js';
 import { lastChoiceId, recentChoiceIds, rememberChoice } from '../../composables/useRecentChoices.js';
+import UiButton from '../ui/UiButton.vue';
+import UiCard from '../ui/UiCard.vue';
+import UiSelect from '../ui/UiSelect.vue';
 const { t } = useI18n();
 
 // Props & Emits
@@ -23,6 +27,14 @@ const categorySelect = ref(null);
 const typeSelect = ref(null);
 const tagSelect = ref(null);
 const memoryVersion = ref(0);
+const typeOptions = computed(() => [
+  { value: '', label: t('Alterar tipo...') },
+  { value: 'EXPENSE', label: t('Despesa') },
+  { value: 'INCOME', label: t('Entrada') },
+  { value: 'TRANSFER', label: t('Transferência') },
+  { value: 'REFUND', label: t('Reembolso') },
+  { value: 'DEBT_SETTLEMENT', label: t('Acerto Dívida') }
+]);
 
 // Computed
 const recentCategories = computed(() => {
@@ -86,23 +98,20 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut));
 </script>
 
 <template>
-  <section
-    v-if="selectedCount > 0"
-    :aria-label="t('Ações em lote')"
-    class="rounded-xl border border-line bg-surface px-4 py-3 text-ink shadow-sm"
-  >
+  <UiCard v-if="selectedCount > 0" as="section" :padded="false"
+    :aria-label="t('Ações em lote')" class="px-4 py-3 text-ink">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <p class="flex items-center gap-2 text-sm font-semibold" role="status">
         <CheckSquare class="h-5 w-5 text-primary-bright" aria-hidden="true" />
         {{ selectedCount }} {{ t('movimento(s) selecionado(s)') }}
       </p>
       <div class="flex flex-wrap gap-2">
-      <button type="button" :disabled="busy" class="inline-flex min-h-11 items-center gap-1 rounded-lg bg-negative-solid px-3 text-sm font-semibold text-white hover:opacity-90" @click="emit('delete-selected')">
-        <Trash2 class="h-4 w-4" aria-hidden="true" /> {{ t('Eliminar selecionados') }} ({{ selectedCount }})
-      </button>
-      <button type="button" class="inline-flex min-h-11 items-center gap-1 rounded-lg border border-line-strong px-3 text-sm font-medium hover:bg-surface-2" @click="emit('clear')">
-        <X class="h-4 w-4" aria-hidden="true" /> {{ t('Limpar seleção') }}
-      </button>
+        <UiButton variant="danger" class="gap-1 px-3" :disabled="busy" @click="emit('delete-selected')">
+          <Trash2 class="h-4 w-4" aria-hidden="true" /> {{ t('Eliminar selecionados') }} ({{ selectedCount }})
+        </UiButton>
+        <UiButton class="gap-1 px-3 font-medium" @click="emit('clear')">
+          <X class="h-4 w-4" aria-hidden="true" /> {{ t('Limpar seleção') }}
+        </UiButton>
       </div>
     </div>
 
@@ -112,58 +121,54 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut));
 
     <div v-if="recentCategories.length" class="mt-3 flex flex-wrap items-center gap-2">
       <span class="inline-flex items-center gap-1 text-sm font-medium"><History class="h-4 w-4" aria-hidden="true" />{{ t('Categorias frequentes') }}:</span>
-      <button
-        v-for="cat in recentCategories"
-        :key="cat.id"
-        type="button"
-        class="min-h-11 rounded-full border border-line-strong px-3 text-sm font-medium hover:bg-surface-2"
+      <UiButton v-for="cat in recentCategories" :key="cat.id" class="rounded-full px-3 font-medium"
         :aria-pressed="String(bulkCategoryId) === String(cat.id)"
-        @click="bulkCategoryId = String(cat.id)"
-      >{{ cat.name }}</button>
-      <button v-if="lastCategory" type="button" class="min-h-11 rounded-full px-2 text-sm font-semibold underline underline-offset-4" @click="useLastCategory">
+        @click="bulkCategoryId = String(cat.id)">{{ cat.name }}</UiButton>
+      <UiButton v-if="lastCategory" variant="ghost" class="rounded-full px-2 underline underline-offset-4"
+        @click="useLastCategory">
         {{ t('Usar última categoria') }}: {{ lastCategory.name }}
-      </button>
+      </UiButton>
     </div>
 
     <div class="mt-3 grid gap-3 md:grid-cols-3">
       <div>
         <label for="bulk-category" class="mb-1 flex items-center justify-between text-sm font-semibold">{{ t('Categoria') }}</label>
         <div class="flex gap-2">
-          <select id="bulk-category" ref="categorySelect" v-model="bulkCategoryId" class="min-w-0 flex-1 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink">
+          <UiSelect id="bulk-category" ref="categorySelect" v-model="bulkCategoryId" class="min-w-0 flex-1">
             <option value="">{{ t('Escolher categoria...') }}</option>
             <option value="NULL">{{ t('Sem categoria') }}</option>
             <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
-          </select>
-          <button type="button" :disabled="busy || bulkCategoryId === ''" :aria-describedby="bulkCategoryId === '' ? 'bulk-help' : undefined" class="rounded-lg bg-primary px-3 text-sm font-semibold text-primary-ink hover:bg-primary-hover" @click="submitCategory">{{ t('Aplicar Categoria') }}</button>
+          </UiSelect>
+          <UiButton variant="primary" class="px-3" :disabled="busy || bulkCategoryId === ''"
+            :aria-describedby="bulkCategoryId === '' ? 'bulk-help' : undefined"
+            @click="submitCategory">{{ t('Aplicar Categoria') }}</UiButton>
         </div>
       </div>
 
       <div>
         <label for="bulk-type" class="mb-1 flex items-center justify-between text-sm font-semibold">{{ t('Tipo') }}</label>
         <div class="flex gap-2">
-          <select id="bulk-type" ref="typeSelect" v-model="bulkType" class="min-w-0 flex-1 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink">
-            <option value="">{{ t('Alterar tipo...') }}</option>
-            <option value="EXPENSE">{{ t('Despesa') }}</option>
-            <option value="INCOME">{{ t('Entrada') }}</option>
-            <option value="TRANSFER">{{ t('Transferência') }}</option>
-            <option value="REFUND">{{ t('Reembolso') }}</option>
-            <option value="DEBT_SETTLEMENT">{{ t('Acerto Dívida') }}</option>
-          </select>
-          <button type="button" :disabled="busy || !bulkType" :aria-describedby="!bulkType ? 'bulk-help' : undefined" class="rounded-lg bg-accent px-3 text-sm font-semibold text-accent-ink hover:bg-accent-hover" @click="submitType">{{ t('Aplicar Tipo') }}</button>
+          <UiSelect id="bulk-type" ref="typeSelect" v-model="bulkType" class="min-w-0 flex-1"
+            :options="typeOptions" />
+          <UiButton class="bg-accent px-3 text-accent-ink hover:bg-accent-hover"
+            :disabled="busy || !bulkType" :aria-describedby="!bulkType ? 'bulk-help' : undefined"
+            @click="submitType">{{ t('Aplicar Tipo') }}</UiButton>
         </div>
       </div>
 
       <div v-if="tags.length > 0">
         <label for="bulk-tag" class="mb-1 flex items-center justify-between text-sm font-semibold">Tag</label>
         <div class="flex gap-2">
-          <select id="bulk-tag" ref="tagSelect" v-model="bulkTagId" class="min-w-0 flex-1 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink">
+          <UiSelect id="bulk-tag" ref="tagSelect" v-model="bulkTagId" class="min-w-0 flex-1">
             <option value="">{{ t('Adicionar tag...') }}</option>
             <option v-for="tag in tags" :key="tag.id" :value="tag.id">#{{ tag.name }}</option>
-          </select>
-          <button type="button" :disabled="busy || !bulkTagId" :aria-describedby="!bulkTagId ? 'bulk-help' : undefined" class="rounded-lg bg-info px-3 text-sm font-semibold text-info-solid-ink hover:opacity-90" @click="submitTag">{{ t('+ Tag') }}</button>
+          </UiSelect>
+          <UiButton class="bg-info px-3 text-info-solid-ink hover:opacity-90"
+            :disabled="busy || !bulkTagId" :aria-describedby="!bulkTagId ? 'bulk-help' : undefined"
+            @click="submitTag">{{ t('+ Tag') }}</UiButton>
         </div>
       </div>
     </div>
     <p id="bulk-help" class="sr-only">{{ t('Escolhe primeiro uma categoria, tipo ou tag. O botão Aplicar fica disponível a seguir.') }}</p>
-  </section>
+  </UiCard>
 </template>
