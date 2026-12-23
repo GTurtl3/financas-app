@@ -152,7 +152,7 @@ watch(() => props.open, (isOpen) => {
             <label for="transactionformmodal-field-3" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Tipo') }}</label>
             <select id="transactionformmodal-field-3" v-model="form.type" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface" @change="handleTypeChange">
               <option value="EXPENSE">{{ t('Despesa') }}</option>
-              <option value="INCOME">{{ t('Receita') }}</option>
+              <option value="INCOME">{{ t('Entrada') }}</option>
               <option value="TRANSFER">{{ t('Transferência') }}</option>
               <option value="REFUND">{{ t('Reembolso') }}</option>
               <option value="DEBT_SETTLEMENT">{{ t('Acerto Dívida') }}</option>

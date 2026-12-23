@@ -87,7 +87,7 @@ function triggerReset() {
       >
         <option value="">{{ t('Todos os tipos') }}</option>
         <option value="EXPENSE">{{ t('Despesa') }}</option>
-        <option value="INCOME">{{ t('Receita') }}</option>
+        <option value="INCOME">{{ t('Entrada') }}</option>
         <option value="TRANSFER">{{ t('Transferência') }}</option>
         <option value="REFUND">{{ t('Reembolso') }}</option>
         <option value="DEBT_SETTLEMENT">{{ t('Acerto Dívida') }}</option>

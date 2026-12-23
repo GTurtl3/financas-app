@@ -8,7 +8,7 @@ import { t } from '../i18n/index.js';
 const KNOWN = {
   // Tipos de movimento (ReportsView row.type e afins)
   EXPENSE: 'Despesa',
-  INCOME: 'Receita',
+  INCOME: 'Entrada',
   TRANSFER: 'Transferência',
   REFUND: 'Reembolso',
   DEBT_SETTLEMENT: 'Acerto Dívida',

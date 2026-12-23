@@ -44,7 +44,7 @@ async function handleAutoOrganize() {
 
 async function handleAutoLinkTransfers() {
   if (runningAutoLink.value) return;
-  if (!window.confirm(t('Procurar e ligar automaticamente pares de transferências internas (mesmo valor, sinais opostos, contas diferentes)? Os movimentos ligados deixam de contar como receita/despesa.'))) return;
+  if (!window.confirm(t('Procurar e ligar automaticamente pares de transferências internas (mesmo valor, sinais opostos, contas diferentes)? Os movimentos ligados deixam de contar como entrada/despesa.'))) return;
   runningAutoLink.value = true;
   try {
     const res = await transactionService.autoLinkTransfers();

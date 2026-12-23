@@ -4,6 +4,10 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+### UI mais calma e importar acessível (23 dez)
+
+- Importar extrato é agora botão visível em Movimentos e em Mais → Dados e sistema; secções reagrupadas. Botão Bloquear no cabeçalho bloqueia a sessão com o PIN (ou leva a Sistema para definir um). Em português diz Entradas em vez de Receitas. Análise mais calma: auditoria dos cálculos e resumo por pessoa começam fechados e o âmbito dos totais aparece uma vez.
+
 ### Correção apagar base de dados (23 dez)
 
 - Apagar a base de dados pede agora o PIN sempre, nesse pedido: uma

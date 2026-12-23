@@ -144,7 +144,7 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut));
           <select id="bulk-type" ref="typeSelect" v-model="bulkType" class="min-w-0 flex-1 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink">
             <option value="">{{ t('Alterar tipo...') }}</option>
             <option value="EXPENSE">{{ t('Despesa') }}</option>
-            <option value="INCOME">{{ t('Receita') }}</option>
+            <option value="INCOME">{{ t('Entrada') }}</option>
             <option value="TRANSFER">{{ t('Transferência') }}</option>
             <option value="REFUND">{{ t('Reembolso') }}</option>
             <option value="DEBT_SETTLEMENT">{{ t('Acerto Dívida') }}</option>

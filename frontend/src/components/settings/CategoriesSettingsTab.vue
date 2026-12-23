@@ -93,7 +93,7 @@ async function handleDelete(cat) {
         <label for="categoriessettingstab-field-2" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Tipo') }}</label>
         <select id="categoriessettingstab-field-2" v-model="form.type" class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
           <option value="EXPENSE">{{ t('Despesa') }}</option>
-          <option value="INCOME">{{ t('Receita') }}</option>
+          <option value="INCOME">{{ t('Entrada') }}</option>
           <option value="BOTH">{{ t('Ambos (Misto)') }}</option>
         </select>
       </div>
@@ -123,7 +123,7 @@ async function handleDelete(cat) {
           <div>
             <p class="text-sm font-semibold text-ink">{{ cat.name }}</p>
             <p class="text-xs text-muted">
-              {{ cat.type === 'EXPENSE' ? t('Despesa') : cat.type === 'INCOME' ? t('Receita') : t('Ambos (Misto)') }}
+              {{ cat.type === 'EXPENSE' ? t('Despesa') : cat.type === 'INCOME' ? t('Entrada') : t('Ambos (Misto)') }}
             </p>
           </div>
         </div>
