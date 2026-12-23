@@ -4,6 +4,15 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+### Auto-lock conta atividade real (23 dez)
+
+- O auto-lock já não bloqueia a página durante uso ativo: interação real (clique, tecla, toque, scroll) envia um heartbeat de atividade limitado que reseta o relógio de inatividade, mesmo sem outros pedidos à API. O polling sozinho continua a não manter a sessão viva, e um heartbeat nunca desbloqueia uma sessão já bloqueada.
+
+### Seleção de duplicados por confiança (23 dez)
+
+- Os possíveis duplicados passam a poder selecionar-se em lote e o lote também pode manter os dois movimentos (ignorar todos os pares selecionados, com desfazer), não só apagar um de cada par. O Sistema mostra uma secção visível de Bloqueio automático com opções incluindo Nunca e guardar próprio para o tempo de inatividade.
+- Os possíveis duplicados passam a poder selecionar-se em lote por limiar de confiança (≥80%, ≥85%, ≥95%, com contagens), todas ou nenhuma; todos os pares têm caixa de lote, não só os ≥95% exatos. Apagar o lote pede confirmação, com aviso extra quando inclui pares abaixo de 95% de confiança, e pode ser desfeito.
+
 ### Correção sugestões de organização (23 dez)
 
 - Aplicar todas as sugestões selecionadas já não entra em loop de "as sugestões mudaram" quando inclui itens de baixa confiança. Compras positivas (reembolsos/anulações) já não recebem sugestão de categoria de despesa, e códigos de loja BK (Burger King) são sugeridos como restauração em vez de herdarem uma categoria errada do histórico. A categorização inicial passa a obter-ou-criar categorias, por isso importar muitos ficheiros já não falha com UNIQUE categories.name em categorias com acentos.

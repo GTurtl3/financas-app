@@ -4,6 +4,15 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+### Auto-lock counts real activity (23 Dec)
+
+- Auto-lock no longer locks the page during active use: real interaction (click, key, touch, scroll) sends a throttled activity heartbeat that resets the inactivity clock, even without other API calls. Polling alone still does not keep the session alive, and a heartbeat never unlocks an already locked session.
+
+### Duplicate batch selection by confidence (23 Dec)
+
+- Possible duplicates can now be batch-selected, and the batch can also keep both transactions (dismiss all selected pairs, undoable), not only delete one of each pair. System shows a visible Automatic lock section with presets including Never and a separate save for the inactivity time.
+- Possible duplicates can now be batch-selected by confidence threshold (≥80%, ≥85%, ≥95%, with counts), all, or none; every pair has a batch checkbox, not only ≥95% exact ones. Deleting the batch confirms first, with an extra warning when it includes pairs below 95% confidence, and can be undone.
+
 ### Organization suggestions fix (23 Dec)
 
 - Applying all selected suggestions no longer loops on "suggestions changed" when low-confidence items are included. Positive purchases (refunds/reversals) no longer get expense-category suggestions, and BK store codes (Burger King) are suggested as dining instead of inheriting a wrong history category. Initial categorization now get-or-creates categories, so importing many files no longer fails with a UNIQUE categories.name error on accented category names.

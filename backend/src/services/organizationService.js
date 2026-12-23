@@ -611,14 +611,28 @@ function assertDuplicatePair(db, a, b) {
 export function dismissDuplicate(payload = {}) {
   const db = getDatabase();
   ensureReviewTables(db);
-  const [a, b] = loadPair(db, payload.transaction_ids?.[0], payload.transaction_ids?.[1]);
-  assertDuplicatePair(db, a, b);
-  const [lo, hi] = a.id < b.id ? [a.id, b.id] : [b.id, a.id];
+  const rawPairs = Array.isArray(payload.pairs) && payload.pairs.length
+    ? payload.pairs
+    : [payload.transaction_ids];
+  if (rawPairs.length > 200) throw createHttpError(400, 'Máximo de 200 itens por lote.');
+  const pairs = [];
+  const seen = new Set();
+  for (const raw of rawPairs) {
+    const [a, b] = loadPair(db, raw?.[0], raw?.[1]);
+    assertDuplicatePair(db, a, b);
+    const pair = a.id < b.id ? [a.id, b.id] : [b.id, a.id];
+    const key = pair.join(':');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    pairs.push(pair);
+  }
+  if (!pairs.length) throw createHttpError(400, 'Seleciona pelo menos um duplicado.');
   return db.transaction(() => {
-    db.prepare('INSERT OR IGNORE INTO duplicate_dismissals (transaction_a_id, transaction_b_id) VALUES (?, ?)').run(lo, hi);
+    const insert = db.prepare('INSERT OR IGNORE INTO duplicate_dismissals (transaction_a_id, transaction_b_id) VALUES (?, ?)');
+    for (const [lo, hi] of pairs) insert.run(lo, hi);
     const audit = db.prepare("INSERT INTO audit_log (action, entity, details) VALUES ('DUPLICATE_DISMISSED', 'transaction', ?)")
-      .run(JSON.stringify({ transaction_ids: [lo, hi] }));
-    return { dismissed: true, batch_id: Number(audit.lastInsertRowid) };
+      .run(JSON.stringify({ transaction_ids: pairs[0], pairs }));
+    return { dismissed: pairs.length, batch_id: Number(audit.lastInsertRowid) };
   })();
 }
 
@@ -667,8 +681,10 @@ export function undoDuplicateAction(batchId) {
   const details = JSON.parse(entry.details || '{}');
   return db.transaction(() => {
     if (entry.action === 'DUPLICATE_DISMISSED') {
-      const [lo, hi] = details.transaction_ids || [];
-      db.prepare('DELETE FROM duplicate_dismissals WHERE transaction_a_id = ? AND transaction_b_id = ?').run(lo, hi);
+      const pairs = Array.isArray(details.pairs) && details.pairs.length
+        ? details.pairs : [details.transaction_ids || []];
+      const remove = db.prepare('DELETE FROM duplicate_dismissals WHERE transaction_a_id = ? AND transaction_b_id = ?');
+      for (const [lo, hi] of pairs) if (lo && hi) remove.run(lo, hi);
     } else if (entry.action === 'RECURRING_DISMISSED') {
       db.prepare('DELETE FROM recurring_dismissals WHERE keyword = ?').run(details.keyword);
     } else if (entry.action === 'RECURRING_CREATED') {

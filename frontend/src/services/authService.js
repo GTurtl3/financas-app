@@ -10,6 +10,7 @@ export const authService = {
   sessions: () => apiClient.get('/auth/sessions'),
   revokeSession: (id) => apiClient.delete(`/auth/sessions/${id}`),
   logout: async () => { try { return await apiClient.post('/auth/logout', {}); } finally { setSessionToken(''); } },
+  activity: () => apiClient.post('/auth/activity', {}),
   lock: () => apiClient.post('/auth/lock', {}),
   unlock: (pin) => apiClient.post('/auth/unlock', { pin }),
   reauthenticate: (pin) => apiClient.post('/auth/reauthenticate', { pin }),

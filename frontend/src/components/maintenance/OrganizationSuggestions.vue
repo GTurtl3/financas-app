@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useI18n } from '../../i18n/index.js';
 import { automationService } from '../../services/automationService.js';
 import { formatLocaleNumber, formatSignedCents, formatDatePt } from '../../utils/formatters.js';
+import { DUPLICATE_THRESHOLDS, duplicateKey, selectDuplicatesByThreshold, countDuplicatesByThreshold } from '../../utils/duplicateSelection.js';
 
 const { t } = useI18n();
 const emit = defineEmits(['success', 'error', 'refresh']);
@@ -62,6 +63,7 @@ async function load(preserveStatus = false) {
     totalSuggestions.value = result.total_suggestions ?? suggestions.value.length;
     selectableSuggestions.value = result.selectable_suggestions ?? suggestions.value.filter((x) => x.confidence >= 0.8).length;
     duplicates.value = result.duplicates || [];
+    selectedDups.value = new Set();
     recurring.value = result.recurring_candidates || [];
     selected.value = new Set(suggestions.value.filter((s) => s.confidence >= 0.8).map((s) => s.transaction_id));
     selectAllMode.value = false;
@@ -167,8 +169,11 @@ async function undoLast() {
   } finally { applying.value = false; }
 }
 
-function dupKey(d) { return d.transaction_ids.join(':'); }
-function highConfidence(d) { return d.confidence >= 0.95 && d.exact_description; }
+function dupKey(d) { return duplicateKey(d); }
+function selectAllDups() { selectedDups.value = selectDuplicatesByThreshold(duplicates.value, null); }
+function selectNoDups() { selectedDups.value = new Set(); }
+function selectDupsByThreshold(threshold) { selectedDups.value = selectDuplicatesByThreshold(duplicates.value, threshold); }
+function dupThresholdCount(threshold) { return countDuplicatesByThreshold(duplicates.value, threshold); }
 function toggleDup(d, checked) {
   const next = new Set(selectedDups.value);
   if (checked) next.add(dupKey(d)); else next.delete(dupKey(d));
@@ -194,11 +199,22 @@ function deleteOne(d, deleteId) {
   if (!window.confirm(t('Apagar este movimento duplicado? Podes desfazer depois.'))) return;
   return dupAction(() => automationService.resolveDuplicates([{ keep_id: keepId, delete_id: deleteId }]), t('Duplicado apagado. Podes desfazer.'));
 }
+function keepBothSelected() {
+  const pairs = duplicates.value.filter((d) => selectedDups.value.has(dupKey(d)))
+    .map((d) => d.transaction_ids);
+  if (!pairs.length) return;
+  if (!window.confirm(t('Manter os dois em {0} pares selecionados? Não voltam a aparecer. Podes desfazer o lote.', [pairs.length]))) return;
+  return dupAction(() => automationService.dismissDuplicates(pairs), t('{0} pares mantidos. Podes desfazer.', [pairs.length]));
+}
 function deleteSelectedDups() {
-  const items = duplicates.value.filter((d) => selectedDups.value.has(dupKey(d)) && highConfidence(d))
-    .map((d) => ({ keep_id: d.transaction_ids[0], delete_id: d.transaction_ids[1] }));
+  const chosen = duplicates.value.filter((d) => selectedDups.value.has(dupKey(d)));
+  const items = chosen.map((d) => ({ keep_id: d.transaction_ids[0], delete_id: d.transaction_ids[1] }));
   if (!items.length) return;
-  if (!window.confirm(t('Apagar {0} duplicados de alta confiança (mantém o primeiro de cada par)? Podes desfazer o lote.', [items.length]))) return;
+  const below95 = chosen.filter((d) => d.confidence < 0.95).length;
+  const message = below95
+    ? t('Apagar {0} duplicados selecionados, incluindo {1} com confiança abaixo de 95% (mantém o primeiro de cada par)? Podes desfazer o lote.', [items.length, below95])
+    : t('Apagar {0} duplicados de alta confiança (mantém o primeiro de cada par)? Podes desfazer o lote.', [items.length]);
+  if (!window.confirm(message)) return;
   return dupAction(() => automationService.resolveDuplicates(items), t('{0} duplicados apagados. Podes desfazer.', [items.length]));
 }
 function undoDup() {
@@ -350,8 +366,16 @@ onMounted(() => load());
       <h4 class="text-sm font-bold text-ink">{{ t('Possíveis duplicados ({0})', [duplicates.length]) }}</h4>
       <p class="mt-1 text-sm text-muted">{{ t('Revê cada par: mantém os dois ou apaga um. Nada é apagado automaticamente.') }}</p>
       <div class="mt-2 flex flex-wrap gap-2">
-        <button type="button" class="btn-secondary" :disabled="dupBusy || selectedDups.size === 0" @click="deleteSelectedDups">
-          {{ t('Apagar selecionados de alta confiança ({0})', [selectedDups.size]) }}
+        <button type="button" class="btn-secondary" :disabled="dupBusy" @click="selectAllDups">{{ t('Selecionar todas ({0})', [duplicates.length]) }}</button>
+        <button type="button" class="btn-secondary" :disabled="dupBusy || selectedDups.size === 0" @click="selectNoDups">{{ t('Selecionar nenhuma') }}</button>
+        <button v-for="threshold in DUPLICATE_THRESHOLDS" :key="threshold" type="button" class="btn-secondary" :disabled="dupBusy || dupThresholdCount(threshold) === 0" @click="selectDupsByThreshold(threshold)">
+          {{ t('Selecionar ≥ {0}% ({1})', [Math.round(threshold * 100), dupThresholdCount(threshold)]) }}
+        </button>
+        <button type="button" class="btn-secondary" :disabled="dupBusy || selectedDups.size === 0" @click="keepBothSelected">
+          {{ t('Manter os dois selecionados ({0})', [selectedDups.size]) }}
+        </button>
+        <button type="button" class="btn-primary" :disabled="dupBusy || selectedDups.size === 0" @click="deleteSelectedDups">
+          {{ t('Apagar selecionados ({0})', [selectedDups.size]) }}
         </button>
         <button v-if="lastDupBatchId" type="button" class="btn-secondary" :disabled="dupBusy" @click="undoDup">{{ t('Desfazer') }}</button>
       </div>
@@ -374,7 +398,7 @@ onMounted(() => load());
           </ul>
           <div class="mt-2 flex flex-wrap items-center gap-3">
             <button type="button" class="btn-secondary" :disabled="dupBusy" @click="keepBoth(d)">{{ t('Manter os dois') }}</button>
-            <label v-if="highConfidence(d)" class="flex min-h-11 items-center gap-2 text-sm text-ink">
+            <label class="flex min-h-11 items-center gap-2 text-sm text-ink">
               <input type="checkbox" class="h-5 w-5" :checked="selectedDups.has(dupKey(d))" @change="toggleDup(d, $event.target.checked)" />
               {{ t('Incluir no lote (apaga o segundo)') }}
             </label>

@@ -73,6 +73,15 @@ export function createAuthRouter(auth) {
     return res.json({ logged_out: true });
   });
 
+  // Atividade real do utilizador (clique/tecla/scroll no frontend):
+  // reseta o relógio do auto-lock. O middleware acima já bloqueou se
+  // o limite de inatividade tinha passado, por isso isto nunca
+  // desbloqueia uma sessão bloqueada.
+  router.post('/activity', (req, res) => {
+    if (req.session) auth.touchSession(req.session);
+    return res.json({ locked: false });
+  });
+
   router.post('/lock', (req, res) => {
     if (req.session) auth.lockSession(req.session);
     return res.json({ locked: true });
