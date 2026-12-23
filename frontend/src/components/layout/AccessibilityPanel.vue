@@ -12,13 +12,15 @@ const open = ref(false);
 const titleId = `accessibility-title-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
 const panelRef = ref(null);
 const toggleButton = ref(null);
-const defaults = { theme: 'auto', contrast: 'normal', text: '100', density: 'comfortable', motion: 'auto', focus: 'normal' };
+const defaults = { theme: 'auto', accent: 'verde', layout: 'normal', contrast: 'normal', text: '100', density: 'comfortable', motion: 'auto', focus: 'normal' };
 const settings = reactive({ ...defaults });
 
 // Helper Methods
 function apply() {
   const root = document.documentElement;
   root.dataset.theme = settings.theme;
+  root.dataset.accent = settings.accent;
+  root.dataset.layout = settings.layout;
   root.dataset.contrast = settings.contrast;
   root.dataset.textSize = settings.text;
   root.dataset.density = settings.density;
@@ -62,6 +64,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKey));
 
 const groups = [
   { key: 'theme', label: 'Tema', options: [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']] },
+  { key: 'accent', label: 'Cor principal', options: [['verde', 'Verde'], ['azul', 'Azul'], ['roxo', 'Roxo'], ['laranja', 'Laranja'], ['rosa', 'Rosa']] },
+  { key: 'layout', label: 'Largura', options: [['estreita', 'Estreita'], ['normal', 'Normal'], ['larga', 'Larga']] },
   { key: 'contrast', label: 'Contraste', options: [['normal', 'Normal'], ['high', 'Alto']] },
   { key: 'text', label: 'Tamanho do texto', options: [['100', '100%'], ['112', '112%'], ['125', '125%']] },
   { key: 'density', label: 'Densidade', options: [['comfortable', 'Confortável'], ['compact', 'Compacta']] },
@@ -75,7 +79,7 @@ const groups = [
     <section v-if="open" id="accessibility-panel" ref="panelRef" :aria-labelledby="titleId"
       class="mb-3 max-h-[75dvh] w-[min(92vw,22rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-4 text-ink shadow-xl">
       <div class="mb-3 flex items-center justify-between gap-3">
-        <h2 :id="titleId" class="text-base font-bold">{{ t('Acessibilidade') }}</h2>
+        <h2 :id="titleId" class="text-base font-bold">{{ t('Aparência e acessibilidade') }}</h2>
         <button type="button" class="btn-icon" :aria-label="t('Fechar')" @click="closePanel()">
           <X class="h-5 w-5" aria-hidden="true" />
         </button>

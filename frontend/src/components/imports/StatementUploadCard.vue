@@ -34,7 +34,7 @@ const MAX_FILE_SIZE_BYTES = UPLOAD_QUEUE_LIMITS.maxFileBytes;
 const selectedAccountId = ref('');
 const selectedFiles = ref([]);
 const batchPreview = ref(null);
-const createDetected = ref(false);
+const createDetected = ref(true);
 const localError = ref('');
 const preview = ref(null);
 const { sortKey: previewSortKey, sortDir: previewSortDir, toggleSort: togglePreviewSort, sortedRows: sortedPreview } = useSortable({
@@ -76,7 +76,16 @@ const previewStale = computed(() => isPreviewStale(previewSnapshot.value, {
   createDetected: createDetected.value,
   mapping: mapping.value
 }));
-const canUpload = computed(() => Boolean(filesToImport.value.length && (selectedAccountId.value || createDetected.value)) && !busy.value && !previewStale.value);
+const detectedNames = computed(() => {
+  const names = [];
+  if (preview.value?.account_check?.detected?.suggested_name) names.push(preview.value.account_check.detected.suggested_name);
+  names.push(...(batchSummary.value?.detected || []));
+  return [...new Set(names)];
+});
+const selectedAccount = computed(() => importableAccounts.value.find((a) => String(a.id) === String(selectedAccountId.value)) || null);
+const cashMismatch = computed(() => Boolean(!createDetected.value && detectedNames.value.length
+  && selectedAccount.value?.type === 'CASH'));
+const canUpload = computed(() => Boolean(filesToImport.value.length && (selectedAccountId.value || createDetected.value)) && !busy.value && !previewStale.value && !cashMismatch.value);
 const selectedBytes = computed(() => selectedFiles.value.reduce((total, file) => total + file.size, 0));
 const progressPercent = computed(() => queueProgress.value?.total ? Math.round((queueProgress.value.completed / queueProgress.value.total) * 100) : 0);
 const failedResults = computed(() => fileResults.value.filter((result) => !result.ok));
@@ -104,8 +113,8 @@ function warningLabel(code) {
   return {
     NEW_ACCOUNT: t('Conta nova será criada se confirmares a conta detetada.'),
     SIMILAR_ACCOUNT: t('Já existe uma conta semelhante — confirma se não é a mesma conta outra vez.'),
-    DUPLICATES_LIKELY: t('Há movimentos provavelmente duplicados: vão para a quarentena, não entram duas vezes.'),
-    PERIOD_OVERLAP: t('Este período já tem movimentos nesta conta.'),
+    DUPLICATES_LIKELY: t('Duplicados prováveis: já existem movimentos iguais/semelhantes. Vão para a quarentena, não entram duas vezes; decides em Organizar.'),
+    PERIOD_OVERLAP: t('Sobreposição: este período já tem movimentos nesta conta. Os repetidos vão para a quarentena e não contam duas vezes; revê-os em Organizar.'),
     BALANCE_MISMATCH: t('O saldo do extrato não confere.'),
     NO_ACCOUNT_DETECTED: t('Não foi detetada conta no ficheiro: escolhe a conta de destino.')
   }[code] || backendText(code);
@@ -310,9 +319,8 @@ async function submitUpload() {
 }
 
 // Lifecycle
-watch(importableAccounts, (accounts) => {
-  if (!selectedAccountId.value && accounts.length > 0) selectedAccountId.value = accounts[0].id;
-}, { immediate: true });
+// Sem conta por defeito: Dinheiro nunca é destino silencioso de um extrato.
+// Ou se confirma a conta detetada, ou se escolhe uma conta explicitamente.
 
 const { isBusy: isProfileBusy, run: runProfileBusy } = useActionBusy();
 const profileSortOptions = [
@@ -355,6 +363,12 @@ onMounted(loadProfiles);
       {{ localError }}
     </div>
 
+    <div v-if="detectedNames.length && createDetected" class="rounded-lg bg-positive-soft border border-positive-line p-3 text-sm text-positive-strong" role="status">
+      {{ t('Os movimentos vão para a conta detetada: {0}. Não vão para Dinheiro.', [detectedNames.join(', ')]) }}
+    </div>
+    <div v-if="cashMismatch" class="rounded-lg bg-warning-soft border border-warning-line p-3 text-sm text-warning-ink" role="alert">
+      {{ t('Este extrato é de {0}, não de Dinheiro. Marca a opção da conta detetada ou escolhe outra conta.', [detectedNames.join(', ')]) }}
+    </div>
     <div v-if="previewStale" class="rounded-lg bg-warning-soft border border-warning-line p-3 text-sm text-warning-ink" role="alert">
       {{ t('Mudaste a conta, o perfil ou o mapeamento depois da pré-visualização. Reanalisa antes de importar para confirmares os movimentos certos.') }}
     </div>
@@ -362,7 +376,7 @@ onMounted(loadProfiles);
     <div class="flex flex-col sm:flex-row gap-3 sm:items-end">
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">
 {{ t('Conta') }} <select v-model="selectedAccountId" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" :disabled="busy || importableAccounts.length === 0">
-          <option v-if="importableAccounts.length === 0" value="" disabled>{{ t('A carregar contas...') }}</option>
+          <option value="">{{ t('Escolhe a conta…') }}</option>
           <option v-for="acc in importableAccounts" :key="acc.id" :value="acc.id">{{ acc.name }} ({{ acc.currency || 'EUR' }})</option>
         </select>
       </label>
@@ -378,7 +392,7 @@ onMounted(loadProfiles);
       </label>
       <label class="flex items-center gap-2 text-sm text-ink-2">
         <input v-model="createDetected" type="checkbox" class="h-4 w-4" :disabled="busy" />
-        {{ t('Criar/usar conta detetada no ficheiro') }}
+        {{ t('Criar/usar a conta detetada no ficheiro (recomendado)') }}
       </label>
       <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink-2" :disabled="!selectedFiles.length || busy" @click="runPreview(false)">
         {{ previewing ? t('A analisar…') : t('Pré-visualizar') }}

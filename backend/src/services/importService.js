@@ -6,7 +6,8 @@ import * as quarantineRepo from '../repositories/quarantineRepository.js';
 import * as statsRepo from '../repositories/statsRepository.js';
 import { matchRuleForMovement } from './ruleService.js';
 import * as tagRepo from '../repositories/tagRepository.js';
-import { autoOrganize } from './automationService.js';
+import { autoOrganize, matchPortugueseEntitySpec } from './automationService.js';
+import * as categoryRepo from '../repositories/categoryRepository.js';
 import { readRowsFromBuffer } from '../utils/fileReader.js';
 import { parseSantanderRows } from '../utils/parsers/santanderParser.js';
 import { parseRevolutRows } from '../utils/parsers/revolutParser.js';
@@ -27,12 +28,36 @@ function parseByAccountType(parserType, rawRows, accountCurrency = 'EUR') {
   throw createHttpError(400, 'Esta conta está configurada como MANUAL e não suporta importação automática.');
 }
 
+// Categorização inicial (BD nova, sem regras): comerciantes/entidades PT
+// conhecidos entram já categorizados; o resto fica sem categoria para rever.
+let categoryLookupCache = null;
+function initialCategoryId(description, amount) {
+  if (amount >= 0) return null;
+  const normalized = String(description || '').toUpperCase().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  const spec = matchPortugueseEntitySpec(normalized);
+  if (!spec) return null;
+  if (!categoryLookupCache) {
+    categoryLookupCache = new Map(categoryRepo.findAll().map((c) => [
+      String(c.name).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), c
+    ]));
+  }
+  for (const name of [spec.preferredName, ...spec.aliases]) {
+    const key = name.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const found = categoryLookupCache.get(key);
+    if (found) return found.id;
+  }
+  const created = categoryRepo.create({ name: spec.preferredName, type: spec.type, color: spec.color, icon: spec.icon });
+  categoryLookupCache.set(spec.preferredName.toUpperCase(), created);
+  return created.id;
+}
+
 function resolveSuggestions(movement, accountId) {
   const ruleMatch = matchRuleForMovement(movement.description, accountId);
   const defaultType = movement.amount < 0 ? 'EXPENSE' : 'INCOME';
 
   return {
-    category_id: ruleMatch.category_id,
+    category_id: ruleMatch.category_id || initialCategoryId(movement.description, movement.amount),
     person_id: ruleMatch.person_id,
     type: movement.suggestedTypeOverride || ruleMatch.auto_type || defaultType,
     tag_ids: ruleMatch.tag_ids
@@ -405,6 +430,12 @@ function importParsed({ accountId, parserOverride, effectiveMapping, saveProfile
   const account = accountRepo.findById(accountId);
   if (!account) {
     throw createHttpError(404, 'Conta não encontrada.');
+  }
+  // Nunca despejar um extrato bancário na conta Dinheiro por defeito:
+  // se o ficheiro identifica a conta, é essa que tem de ser criada/usada.
+  if (account.type === 'CASH' && analysis.detectedAccount?.suggested_name) {
+    throw createHttpError(400,
+      `Este extrato é da conta ${analysis.detectedAccount.suggested_name}, não de Dinheiro. Confirma "Criar/usar conta detetada no ficheiro" para importar para a conta certa.`);
   }
 
   const parserType = parserOverride || account.parser_type;

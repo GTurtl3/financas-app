@@ -17,3 +17,10 @@ test('Entradas em PT e menos bloat na Análise',()=>{
  assert.match(stats,/<details v-if="overviewData\.audit"/);
  assert.doesNotMatch(stats,/subtitle="totalsScope"/);
 });
+test('personalização: cor principal e largura persistentes',()=>{
+ const panel=read('frontend/src/components/layout/AccessibilityPanel.vue');
+ assert.match(panel,/accent/); assert.match(panel,/layout/); assert.match(panel,/financas-accessibility/);
+ const css=read('frontend/src/style.css');
+ for(const a of ['azul','roxo','laranja','rosa']) assert.match(css,new RegExp(`data-accent="${a}"`));
+ assert.match(css,/data-layout="larga"/);
+});

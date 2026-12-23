@@ -4,6 +4,14 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+### Appearance customization (23 Dec)
+
+- Appearance panel gains main colour palettes (green/blue/purple/orange/pink, AA contrast in light and dark) and content width (narrow/normal/wide), persisted on the device alongside theme/density/text size.
+
+### Family onboarding import (23 Dec)
+
+- Importing a bank statement never lands in Cash by default: no account is preselected, "create/use detected account" is on by default with a clear confirmation of the destination, and the backend refuses a detected bank statement into a cash account. Duplicate/overlap warnings explain quarantine in plain words. Known Portuguese merchants/entities are categorized automatically on first import, even with no rules yet.
+
 ### Calmer UI and import access (23 Dec)
 
 - Import statement is now a visible button in Transactions and in More → Data and system; sections regrouped. Lock button in the header locks the session with the PIN (or leads to System to set one). Portuguese labels say Entradas instead of Receitas. Analysis is calmer: calculation audit and per-person summary start collapsed and totals scope is shown once.
