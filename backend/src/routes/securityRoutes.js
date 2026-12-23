@@ -13,10 +13,13 @@ export function createSecurityRouter(auth) {
   router.get('/status', (req, res) => res.json(getSecurityStatus(auth)));
   router.get('/diagnostic', (req, res) => res.json(buildAnonymizedDiagnostic()));
   router.post('/delete-database',
+    // PIN primeiro: sem reauth recente o frontend recebe REAUTH_REQUIRED
+    // e mostra o modal do PIN; o check local só depois (senão o clique
+    // falhava em silêncio, sem pedir PIN nem mostrar erro junto ao botão).
+    auth.requireRecentAuth(),
     (req, res, next) => {
       try { assertDesktopLocalRequest(req); return next(); } catch (error) { return next(error); }
     },
-    auth.requireRecentAuth(),
     sensitiveLimiter,
     sensitiveOperations.middleware('security.delete-database', { cache: false }),
     (req, res, next) => {

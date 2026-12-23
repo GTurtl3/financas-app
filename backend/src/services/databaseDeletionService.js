@@ -20,12 +20,24 @@ function isLoopbackRemoteAddress(address) {
   return value === '::1' || value === '127.0.0.1' || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(value);
 }
 
-export function assertDesktopLocalRequest(req) {
-  // Host/Origin são cabeçalhos forjáveis por uma sessão remota (ex.: via
-  // Tailscale com Host: localhost): exigir também socket loopback real.
-  if (!isLoopbackRemoteAddress(req.socket?.remoteAddress || req.connection?.remoteAddress)) {
-    throw createHttpError(403, 'Apagar a base de dados só é permitido no browser deste computador (localhost), não por telemóvel ou acesso remoto.');
-  }
+// Gateway da bridge Docker/WSL2: dentro do contentor, um pedido vindo do
+// browser do host (porta publicada só em 127.0.0.1) chega com este IP
+// privado, nunca com loopback. Só conta em modo container-local-only.
+function isPrivateRemoteAddress(address) {
+  const value = String(address || '').trim().toLowerCase().replace(/^::ffff:/, '');
+  const match = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(value);
+  if (!match) return false;
+  const [a, b] = [Number(match[1]), Number(match[2])];
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
+function localOnlyError() {
+  const error = createHttpError(403, 'Apagar a base de dados só é permitido no browser deste computador (localhost), não por telemóvel ou acesso remoto.');
+  error.code = 'DELETE_LOCAL_ONLY';
+  return error;
+}
+
+export function assertDesktopLocalRequest(req, { containerLocalOnly = process.env.CONTAINER_LOCAL_ONLY === '1' } = {}) {
   const forwarded = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'forwarded']
     .some((header) => req.headers?.[header]);
   const origin = req.headers?.origin;
@@ -37,8 +49,19 @@ export function assertDesktopLocalRequest(req) {
       catch { originLocal = false; }
     }
   }
-  if (forwarded || !originLocal || !isLoopbackHostname(hostnameFromHostHeader(req.headers?.host))) {
-    throw createHttpError(403, 'Apagar a base de dados só é permitido no browser deste computador (localhost), não por telemóvel ou acesso remoto.');
+  // Host/Origin são cabeçalhos forjáveis por uma sessão remota (ex.: via
+  // Tailscale com Host: localhost): exigir também socket loopback real.
+  // Exceção Docker: com CONTAINER_LOCAL_ONLY=1 a porta só está publicada
+  // em loopback do host (compose), mas o socket é o gateway privado da
+  // bridge — aceitar esse caso apenas sem forwarded (Tailscale Serve
+  // injeta-os) e com Host/Origin loopback. Sessão + PIN recente continuam
+  // obrigatórios na rota, antes deste check.
+  const remoteAddress = req.socket?.remoteAddress || req.connection?.remoteAddress;
+  const socketLocal = isLoopbackRemoteAddress(remoteAddress)
+    || (containerLocalOnly && isPrivateRemoteAddress(remoteAddress));
+  if (!socketLocal || forwarded || !originLocal
+    || !isLoopbackHostname(hostnameFromHostHeader(req.headers?.host))) {
+    throw localOnlyError();
   }
 }
 

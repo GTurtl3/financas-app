@@ -4,6 +4,16 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+### Correção apagar base de dados (23 dez)
+
+- Apagar a base de dados volta a funcionar em Docker: o endereço do
+  gateway da bridge do contentor é aceite em modo container-local-only
+  (porta publicada só em loopback do host, sem cabeçalhos forwarded,
+  Host/Origin loopback; sessão + PIN recente continuam obrigatórios).
+  O pedido de PIN vem agora antes da verificação local, e o feedback de
+  sucesso/erro aparece junto ao botão de apagar, não só no banner do
+  topo da página.
+
 ### Correções backend da auditoria (22 dez)
 
 - Segurança: apagar a base de dados exige socket loopback real; a
