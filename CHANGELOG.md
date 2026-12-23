@@ -6,7 +6,7 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ### Organization suggestions fix (23 Dec)
 
-- Applying all selected suggestions no longer loops on "suggestions changed" when low-confidence items are included. Positive purchases (refunds/reversals) no longer get expense-category suggestions, and BK store codes (Burger King) are suggested as dining instead of inheriting a wrong history category.
+- Applying all selected suggestions no longer loops on "suggestions changed" when low-confidence items are included. Positive purchases (refunds/reversals) no longer get expense-category suggestions, and BK store codes (Burger King) are suggested as dining instead of inheriting a wrong history category. Initial categorization now get-or-creates categories, so importing many files no longer fails with a UNIQUE categories.name error on accented category names.
 
 ### Appearance customization (23 Dec)
 

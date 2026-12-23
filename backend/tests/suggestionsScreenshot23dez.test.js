@@ -62,3 +62,28 @@ test('screenshot 23dez: sem loop 409, COMPRA positiva sem categoria de despesa, 
   assert.equal(result.conflict, null);
   assert.equal(result.applied, result.total);
 });
+
+test('categorização inicial get-or-create: categoria com acento não rebenta UNIQUE em cada ficheiro', () => {
+  const result = runScenario(`
+    import { initDatabase } from './src/db/database.js';
+    import * as importService from './src/services/importService.js';
+    const db = initDatabase();
+    db.prepare("DELETE FROM categories WHERE name = 'Restauração'").run();
+    const file = (day, amount, balance, place) => ({
+      fileBuffer: Buffer.from('Data Operação;Descrição;Montante;Saldo\\n' + day + '/01/2026;COMPRA MCDONALDS ' + place + ';-' + amount + ';' + balance + '\\n', 'utf-8'),
+      originalName: 'santander-' + day + '.csv'
+    });
+    const first = await importService.importBatchAsync({ files: [file('02', '12,00', '88,00', 'LISBOA')], createDetectedAccount: true });
+    const second = await importService.importBatchAsync({ files: [file('10', '13,00', '75,00', 'PORTO')], createDetectedAccount: true });
+    const third = await importService.importBatchAsync({ files: [file('20', '14,00', '61,00', 'GAIA')], createDetectedAccount: true });
+    console.log(JSON.stringify({
+      ok: [first.ok_files, second.ok_files, third.ok_files],
+      errors: [first.files[0].error, second.files[0].error, third.files[0].error],
+      categories: db.prepare("SELECT COUNT(*) n FROM categories WHERE name = 'Restauração'").get().n,
+      categorized: db.prepare("SELECT COUNT(*) n FROM transactions t JOIN categories c ON c.id = t.category_id WHERE c.name = 'Restauração'").get().n
+    }));
+  `);
+  assert.deepEqual(result.ok, [1, 1, 1], JSON.stringify(result.errors));
+  assert.equal(result.categories, 1);
+  assert.equal(result.categorized, 3);
+});

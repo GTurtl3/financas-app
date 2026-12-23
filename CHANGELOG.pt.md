@@ -6,7 +6,7 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ### Correção sugestões de organização (23 dez)
 
-- Aplicar todas as sugestões selecionadas já não entra em loop de "as sugestões mudaram" quando inclui itens de baixa confiança. Compras positivas (reembolsos/anulações) já não recebem sugestão de categoria de despesa, e códigos de loja BK (Burger King) são sugeridos como restauração em vez de herdarem uma categoria errada do histórico.
+- Aplicar todas as sugestões selecionadas já não entra em loop de "as sugestões mudaram" quando inclui itens de baixa confiança. Compras positivas (reembolsos/anulações) já não recebem sugestão de categoria de despesa, e códigos de loja BK (Burger King) são sugeridos como restauração em vez de herdarem uma categoria errada do histórico. A categorização inicial passa a obter-ou-criar categorias, por isso importar muitos ficheiros já não falha com UNIQUE categories.name em categorias com acentos.
 
 ### Personalização de aparência (23 dez)
 

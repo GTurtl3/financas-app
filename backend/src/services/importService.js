@@ -31,24 +31,29 @@ function parseByAccountType(parserType, rawRows, accountCurrency = 'EUR') {
 // Categorização inicial (BD nova, sem regras): comerciantes/entidades PT
 // conhecidos entram já categorizados; o resto fica sem categoria para rever.
 let categoryLookupCache = null;
+let categoryLookupDb = null;
+function categoryCacheKey(name) {
+  return String(name || '').toUpperCase().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+}
 function initialCategoryId(description, amount) {
   if (amount >= 0) return null;
-  const normalized = String(description || '').toUpperCase().normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  const normalized = categoryCacheKey(description);
   const spec = matchPortugueseEntitySpec(normalized);
   if (!spec) return null;
-  if (!categoryLookupCache) {
-    categoryLookupCache = new Map(categoryRepo.findAll().map((c) => [
-      String(c.name).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), c
-    ]));
+  // Cache por instância da BD: após apagar/restaurar a BD, ids antigos
+  // nunca são reutilizados.
+  const db = getDatabase();
+  if (!categoryLookupCache || categoryLookupDb !== db) {
+    categoryLookupDb = db;
+    categoryLookupCache = new Map(categoryRepo.findAll().map((c) => [categoryCacheKey(c.name), c]));
   }
   for (const name of [spec.preferredName, ...spec.aliases]) {
-    const key = name.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    const found = categoryLookupCache.get(key);
+    const found = categoryLookupCache.get(categoryCacheKey(name));
     if (found) return found.id;
   }
-  const created = categoryRepo.create({ name: spec.preferredName, type: spec.type, color: spec.color, icon: spec.icon });
-  categoryLookupCache.set(spec.preferredName.toUpperCase(), created);
+  const created = categoryRepo.getOrCreate({ name: spec.preferredName, type: spec.type, color: spec.color, icon: spec.icon });
+  categoryLookupCache.set(categoryCacheKey(created.name), created);
   return created.id;
 }
 

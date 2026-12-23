@@ -110,7 +110,7 @@ function resolveOrCreateCategoryId(spec, categoryLookup) {
     if (found) return found.id;
   }
 
-  const created = categoryRepo.create({
+  const created = categoryRepo.getOrCreate({
     name: spec.preferredName,
     type: spec.type,
     color: spec.color,
