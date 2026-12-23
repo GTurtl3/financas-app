@@ -382,6 +382,26 @@
 }
 
 /* Preferências de acessibilidade (painel flutuante, persistentes). */
+
+/* Personalização: cor principal (paletas com contraste AA nos dois temas). */
+:root[data-accent="azul"] { --color-primary: 3 105 161; --color-primary-hover: 12 74 110; --color-primary-soft: 240 249 255; --color-primary-line: 186 230 253; --color-primary-bright: 56 189 248; --color-accent: 3 105 161; --color-focus: 3 105 161; }
+:root[data-accent="roxo"] { --color-primary: 109 40 217; --color-primary-hover: 91 33 182; --color-primary-soft: 245 243 255; --color-primary-line: 221 214 254; --color-primary-bright: 167 139 250; --color-accent: 109 40 217; --color-focus: 109 40 217; }
+:root[data-accent="laranja"] { --color-primary: 194 65 12; --color-primary-hover: 154 52 18; --color-primary-soft: 255 247 237; --color-primary-line: 254 215 170; --color-primary-bright: 251 146 60; --color-accent: 194 65 12; --color-focus: 194 65 12; }
+:root[data-accent="rosa"] { --color-primary: 190 24 93; --color-primary-hover: 157 23 77; --color-primary-soft: 253 242 248; --color-primary-line: 251 207 232; --color-primary-bright: 244 114 182; --color-accent: 190 24 93; --color-focus: 190 24 93; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-accent="azul"] { --color-primary: 56 189 248; --color-primary-hover: 125 211 252; --color-primary-ink: 8 47 73; --color-primary-soft: 8 47 73; --color-primary-line: 3 105 161; --color-accent: 56 189 248; --color-focus: 56 189 248; }
+  :root:not([data-theme="light"])[data-accent="roxo"] { --color-primary: 167 139 250; --color-primary-hover: 196 181 253; --color-primary-ink: 46 16 101; --color-primary-soft: 46 16 101; --color-primary-line: 109 40 217; --color-accent: 167 139 250; --color-focus: 167 139 250; }
+  :root:not([data-theme="light"])[data-accent="laranja"] { --color-primary: 251 146 60; --color-primary-hover: 253 186 116; --color-primary-ink: 67 20 7; --color-primary-soft: 67 20 7; --color-primary-line: 194 65 12; --color-accent: 251 146 60; --color-focus: 251 146 60; }
+  :root:not([data-theme="light"])[data-accent="rosa"] { --color-primary: 244 114 182; --color-primary-hover: 249 168 212; --color-primary-ink: 80 7 36; --color-primary-soft: 80 7 36; --color-primary-line: 190 24 93; --color-accent: 244 114 182; --color-focus: 244 114 182; }
+}
+:root[data-theme="dark"][data-accent="azul"] { --color-primary: 56 189 248; --color-primary-hover: 125 211 252; --color-primary-ink: 8 47 73; --color-primary-soft: 8 47 73; --color-primary-line: 3 105 161; --color-accent: 56 189 248; --color-focus: 56 189 248; }
+:root[data-theme="dark"][data-accent="roxo"] { --color-primary: 167 139 250; --color-primary-hover: 196 181 253; --color-primary-ink: 46 16 101; --color-primary-soft: 46 16 101; --color-primary-line: 109 40 217; --color-accent: 167 139 250; --color-focus: 167 139 250; }
+:root[data-theme="dark"][data-accent="laranja"] { --color-primary: 251 146 60; --color-primary-hover: 253 186 116; --color-primary-ink: 67 20 7; --color-primary-soft: 67 20 7; --color-primary-line: 194 65 12; --color-accent: 251 146 60; --color-focus: 251 146 60; }
+:root[data-theme="dark"][data-accent="rosa"] { --color-primary: 244 114 182; --color-primary-hover: 249 168 212; --color-primary-ink: 80 7 36; --color-primary-soft: 80 7 36; --color-primary-line: 190 24 93; --color-accent: 244 114 182; --color-focus: 244 114 182; }
+/* Largura do conteúdo. */
+:root[data-layout="estreita"] .app-shell-width { max-width: 56rem; }
+:root[data-layout="larga"] .app-shell-width { max-width: 90rem; }
+
 :root[data-text-size="112"] { font-size: 112.5%; }
 :root[data-text-size="125"] { font-size: 125%; }
 :root[data-contrast="high"] {

@@ -188,7 +188,7 @@ watch([() => route.meta?.title, locale], ([title]) => { document.title = `${t(ti
 
     <!-- Conteúdo principal -->
     <main id="conteudo" tabindex="-1" ref="mainEl" class="min-w-0 flex-1 overflow-y-auto p-4 pb-36 sm:p-6 lg:p-8 lg:pb-24">
-      <div class="mx-auto max-w-6xl">
+      <div class="app-shell-width mx-auto max-w-6xl">
         <div
           v-if="quickToast"
           role="status"

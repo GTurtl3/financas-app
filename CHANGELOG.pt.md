@@ -4,6 +4,14 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+### Personalização de aparência (23 dez)
+
+- Painel de aparência ganha paletas de cor principal (verde/azul/roxo/laranja/rosa, contraste AA em claro e escuro) e largura do conteúdo (estreita/normal/larga), guardadas no dispositivo com tema/densidade/tamanho de texto.
+
+### Onboarding família: importar (23 dez)
+
+- Importar um extrato bancário nunca cai em Dinheiro por defeito: nenhuma conta vem pré-selecionada, "criar/usar conta detetada" vem ligado com confirmação clara do destino, e o backend recusa extrato bancário detetado numa conta de dinheiro. Avisos de duplicados/sobreposição explicam a quarentena em linguagem simples. Comerciantes/entidades portugueses conhecidos são categorizados automaticamente na primeira importação, mesmo sem regras.
+
 ### UI mais calma e importar acessível (23 dez)
 
 - Importar extrato é agora botão visível em Movimentos e em Mais → Dados e sistema; secções reagrupadas. Botão Bloquear no cabeçalho bloqueia a sessão com o PIN (ou leva a Sistema para definir um). Em português diz Entradas em vez de Receitas. Análise mais calma: auditoria dos cálculos e resumo por pessoa começam fechados e o âmbito dos totais aparece uma vez.
