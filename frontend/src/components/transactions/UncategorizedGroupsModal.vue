@@ -10,6 +10,13 @@ import { ruleService } from '../../services/ruleService.js';
 import { personService } from '../../services/personService.js';
 import { formatCents, formatDatePt } from '../../utils/formatters.js';
 import SortableTh from '../SortableTh.vue';
+import { categoryService } from '../../services/categoryService.js';
+import { useBatchSelection } from '../../composables/useBatchSelection.js';
+import UiBatchToolbar from '../ui/UiBatchToolbar.vue';
+import UiButton from '../ui/UiButton.vue';
+import UiAlert from '../ui/UiAlert.vue';
+import UiLoadingState from '../ui/UiLoadingState.vue';
+import UiEmptyState from '../ui/UiEmptyState.vue';
 import { useSortable } from '../../composables/useSortable.js';
 
 // Props & Emits
@@ -33,6 +40,11 @@ const filteredGroups = computed(() => {
   if (!needle) return groups.value;
   return groups.value.filter((g) => `${g.entityKey} ${g.sampleDescription || ''}`.toLowerCase().includes(needle));
 });
+const bulkCategoryId = ref('');
+const newCategoryName = ref('');
+const bulkCreateEntity = ref(false);
+const bulkCreateRule = ref(true);
+const batchApplying = ref(false);
 const { sortKey, sortDir, toggleSort, sortedRows: sortedGroups } = useSortable({
   key: 'uncategorized-groups',
   rows: () => filteredGroups.value,
@@ -42,6 +54,7 @@ const { sortKey, sortDir, toggleSort, sortedRows: sortedGroups } = useSortable({
   },
   defaultSort: { key: 'count', dir: 'desc' }
 });
+const groupSelection = useBatchSelection(() => sortedGroups.value, (group) => group.entityKey);
 
 // Helper Methods
 function toEntityTitleCase(text) {
@@ -71,6 +84,7 @@ async function loadGroups() {
     const res = await transactionService.getUncategorizedGroups();
     totalUncategorized.value = res.totalUncategorized;
     groups.value = res.groups.map(decorateGroup);
+    groupSelection.clear();
   } catch (error) {
     errorMessage.value = error.message;
   } finally {
@@ -79,46 +93,87 @@ async function loadGroups() {
 }
 
 // Main Logic
+async function applyGroupCore(group, categoryId, { createRule, createEntity }) {
+  await transactionService.bulkUpdate({ ids: group.transactionIds, category_id: categoryId });
+  if (createRule) {
+    await ruleService.create({ keyword: group.entityKey, match_type: 'CONTAINS', category_id: categoryId });
+  }
+  if (createEntity) {
+    await personService.bulkCreate([{ name: toEntityTitleCase(group.entityKey), type: 'ENTITY' }]);
+  }
+}
+
 async function handleApplyGroup(group) {
-  if (group.applying || !group.selectedCategoryId) return;
+  if (group.applying || batchApplying.value || !group.selectedCategoryId) return;
   group.applying = true;
   errorMessage.value = '';
-
   try {
-    const categoryId = Number(group.selectedCategoryId);
-    await transactionService.bulkUpdate({
-      ids: group.transactionIds,
-      category_id: categoryId
-    });
-
-    if (group.createRule) {
-      await ruleService.create({
-        keyword: group.entityKey,
-        match_type: 'CONTAINS',
-        category_id: categoryId
-      });
-    }
-
-    if (group.createEntity) {
-      await personService.bulkCreate([
-        { name: toEntityTitleCase(group.entityKey), type: 'ENTITY' }
-      ]);
-    }
-
+    await applyGroupCore(group, Number(group.selectedCategoryId), group);
     groups.value = groups.value.filter((g) => g.entityKey !== group.entityKey);
     totalUncategorized.value = Math.max(0, totalUncategorized.value - group.count);
-
     const extras = [];
     if (group.createRule) extras.push(t('regra criada'));
     if (group.createEntity) extras.push(t('entidade criada'));
     const suffix = extras.length > 0 ? ` (${extras.join(', ')})` : '';
     feedbackMessage.value = t('"{0}" ({1} mov.) categorizado{2}.', [group.entityKey, group.count, suffix]);
-
     emit('applied');
   } catch (error) {
     errorMessage.value = error.message;
   } finally {
     group.applying = false;
+  }
+}
+
+// Lote: categoria do lote (ou a de cada grupo), criar entidade/regra
+// para todos os selecionados. Falhas ficam selecionadas e reportadas.
+async function applySelectedGroups(categoryOverride = null) {
+  if (batchApplying.value) return;
+  const chosen = groupSelection.selectedItems.value
+    .map((group) => ({ group, categoryId: Number(categoryOverride || bulkCategoryId.value || group.selectedCategoryId) }))
+    .filter((item) => item.categoryId);
+  if (!chosen.length) {
+    errorMessage.value = t('Seleciona grupos e uma categoria para aplicar em lote.');
+    return;
+  }
+  if (!window.confirm(t('Aplicar categoria a {0} grupos selecionados? Podes rever depois em Movimentos.', [chosen.length]))) return;
+  batchApplying.value = true;
+  errorMessage.value = '';
+  let applied = 0;
+  let movements = 0;
+  const failures = [];
+  for (const { group, categoryId } of chosen) {
+    try {
+      await applyGroupCore(group, categoryId, {
+        createRule: bulkCreateRule.value || group.createRule,
+        createEntity: bulkCreateEntity.value || group.createEntity
+      });
+      applied += 1;
+      movements += group.count;
+      groups.value = groups.value.filter((g) => g.entityKey !== group.entityKey);
+    } catch (error) {
+      failures.push(`${group.entityKey}: ${error.message}`);
+    }
+  }
+  totalUncategorized.value = Math.max(0, totalUncategorized.value - movements);
+  groupSelection.selectWhere((group) => failures.some((f) => f.startsWith(`${group.entityKey}:`)));
+  feedbackMessage.value = t('{0} grupos categorizados em lote ({1} movimentos).', [applied, movements]);
+  if (failures.length) errorMessage.value = failures.join(' · ');
+  batchApplying.value = false;
+  if (applied) emit('applied');
+}
+
+async function createCategoryAndApply() {
+  const name = newCategoryName.value.trim();
+  if (!name || batchApplying.value) return;
+  try {
+    const created = await categoryService.create({ name, type: 'BOTH', color: '#64748B' });
+    const categoryId = created?.id || created?.category?.id;
+    if (!categoryId) throw new Error(t('Categoria criada sem identificador devolvido.'));
+    newCategoryName.value = '';
+    bulkCategoryId.value = categoryId;
+    await applySelectedGroups(categoryId);
+  } catch (error) {
+    errorMessage.value = error.message;
   }
 }
 
@@ -145,27 +200,46 @@ watch(() => props.open, (isOpen) => {
         <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" :disabled="anyApplying" @click="emit('close')">✕</button>
       </div>
 
-      <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
-        {{ errorMessage }}
-      </div>
-
-      <div v-if="feedbackMessage" class="rounded-lg bg-positive-soft border border-positive-line p-3 text-xs text-positive-strong" role="status">
-        {{ feedbackMessage }}
-      </div>
+      <UiAlert v-if="errorMessage" variant="error">{{ errorMessage }}</UiAlert>
+      <UiAlert v-if="feedbackMessage" variant="success">{{ feedbackMessage }}</UiAlert>
 
       <label class="flex max-w-sm flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Pesquisar entidades') }}
         <input v-model="groupQuery" type="search" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" :placeholder="t('Pesquisar entidades')" />
       </label>
+      <UiBatchToolbar :total="sortedGroups.length" :selected-count="groupSelection.selectedCount.value" :busy="batchApplying"
+        @select-all="groupSelection.selectAll()" @select-none="groupSelection.selectNone()">
+        <label class="flex items-center gap-2 text-sm text-ink">{{ t('Categoria do lote') }}
+          <select v-model="bulkCategoryId" class="input w-auto" :aria-label="t('Categoria do lote')">
+            <option value="">{{ t('Usar a de cada grupo') }}</option>
+            <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+          </select>
+        </label>
+        <label class="flex min-h-11 items-center gap-2 text-sm text-ink">
+          <input v-model="bulkCreateEntity" type="checkbox" class="h-5 w-5" />{{ t('Criar entidade') }}
+        </label>
+        <label class="flex min-h-11 items-center gap-2 text-sm text-ink">
+          <input v-model="bulkCreateRule" type="checkbox" class="h-5 w-5" />{{ t('Criar regra') }}
+        </label>
+        <UiButton variant="primary" :disabled="batchApplying || groupSelection.selectedCount.value === 0" :loading="batchApplying" @click="applySelectedGroups()">
+          {{ t('Aplicar selecionados ({0})', [groupSelection.selectedCount.value]) }}
+        </UiButton>
+      </UiBatchToolbar>
+      <div class="flex flex-wrap items-end gap-2">
+        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Nova categoria para os selecionados') }}
+          <input v-model="newCategoryName" type="text" class="input w-56" :placeholder="t('Nome da nova categoria')" />
+        </label>
+        <UiButton :disabled="batchApplying || !newCategoryName.trim() || groupSelection.selectedCount.value === 0" @click="createCategoryAndApply">
+          {{ t('Criar categoria e aplicar') }}
+        </UiButton>
+      </div>
       <div class="flex-1 overflow-y-auto border border-line rounded-xl">
-        <div v-if="loading" class="p-8 text-sm text-muted text-center">
-{{ t('A agrupar movimentos sem categoria...') }} </div>
-
-        <div v-else-if="groups.length === 0" class="p-8 text-sm text-muted text-center">
-{{ t('Todos os movimentos elegíveis já estão categorizados!') }} </div>
+        <UiLoadingState v-if="loading" :label="t('A agrupar movimentos sem categoria...')" />
+        <UiEmptyState v-else-if="groups.length === 0" :title="t('Todos os movimentos elegíveis já estão categorizados!')" />
 
         <table v-else class="w-full text-left text-sm">
           <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted sticky top-0">
             <tr>
+              <th class="px-4 py-2.5"><span class="sr-only">{{ t('Selecionar') }}</span></th>
               <SortableTh class="px-4 py-2.5" column="entityKey" :label="t('Entidade')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
               <SortableTh class="px-4 py-2.5" column="count" align="center" :label="t('Qtd.')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
               <SortableTh class="px-4 py-2.5" column="totalAmount" align="right" :label="t('Total')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
@@ -178,6 +252,13 @@ watch(() => props.open, (isOpen) => {
           </thead>
           <tbody class="divide-y divide-line">
             <tr v-for="group in sortedGroups" :key="group.entityKey" class="hover:bg-surface-2">
+              <td class="px-4 py-3">
+                <label class="inline-flex min-h-11 min-w-11 items-center justify-center">
+                  <input type="checkbox" class="h-5 w-5" :checked="groupSelection.isSelected(group)"
+                    :aria-label="t('Selecionar grupo {0}', [group.entityKey])"
+                    @change="groupSelection.toggle(group, $event.target.checked)" />
+                </label>
+              </td>
               <td class="px-4 py-3 max-w-xs">
                 <p class="font-semibold text-ink">{{ group.entityKey }}</p>
                 <p class="text-xs text-muted truncate" :title="group.sampleDescription">

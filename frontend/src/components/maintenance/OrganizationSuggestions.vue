@@ -4,7 +4,9 @@ import { computed, onMounted, ref } from 'vue';
 import { useI18n } from '../../i18n/index.js';
 import { automationService } from '../../services/automationService.js';
 import { formatLocaleNumber, formatSignedCents, formatDatePt } from '../../utils/formatters.js';
-import { DUPLICATE_THRESHOLDS, duplicateKey, selectDuplicatesByThreshold, countDuplicatesByThreshold } from '../../utils/duplicateSelection.js';
+import { DUPLICATE_THRESHOLDS, duplicateKey, countDuplicatesByThreshold } from '../../utils/duplicateSelection.js';
+import { useBatchSelection } from '../../composables/useBatchSelection.js';
+import UiBatchToolbar from '../ui/UiBatchToolbar.vue';
 
 const { t } = useI18n();
 const emit = defineEmits(['success', 'error', 'refresh']);
@@ -32,7 +34,8 @@ const totalSuggestions = ref(0);
 const selectableSuggestions = ref(0);
 const dupBusy = ref(false);
 const lastDupBatchId = ref(null);
-const selectedDups = ref(new Set());
+const dupSelection = useBatchSelection(() => duplicates.value, (d) => dupKey(d));
+const selectedDups = dupSelection.selected;
 const openRecurring = ref(new Set());
 const cleanup = ref(null);
 const cleanupBusy = ref(false);
@@ -170,15 +173,11 @@ async function undoLast() {
 }
 
 function dupKey(d) { return duplicateKey(d); }
-function selectAllDups() { selectedDups.value = selectDuplicatesByThreshold(duplicates.value, null); }
-function selectNoDups() { selectedDups.value = new Set(); }
-function selectDupsByThreshold(threshold) { selectedDups.value = selectDuplicatesByThreshold(duplicates.value, threshold); }
+function selectAllDups() { dupSelection.selectAll(); }
+function selectNoDups() { dupSelection.selectNone(); }
+function selectDupsByThreshold(threshold) { dupSelection.selectWhere((d) => d.confidence >= threshold); }
 function dupThresholdCount(threshold) { return countDuplicatesByThreshold(duplicates.value, threshold); }
-function toggleDup(d, checked) {
-  const next = new Set(selectedDups.value);
-  if (checked) next.add(dupKey(d)); else next.delete(dupKey(d));
-  selectedDups.value = next;
-}
+function toggleDup(d, checked) { dupSelection.toggle(d, checked); }
 async function dupAction(fn, message) {
   if (dupBusy.value) return;
   dupBusy.value = true;
@@ -365,12 +364,9 @@ onMounted(() => load());
     <div v-if="duplicates.length" class="mt-5">
       <h4 class="text-sm font-bold text-ink">{{ t('Possíveis duplicados ({0})', [duplicates.length]) }}</h4>
       <p class="mt-1 text-sm text-muted">{{ t('Revê cada par: mantém os dois ou apaga um. Nada é apagado automaticamente.') }}</p>
-      <div class="mt-2 flex flex-wrap gap-2">
-        <button type="button" class="btn-secondary" :disabled="dupBusy" @click="selectAllDups">{{ t('Selecionar todas ({0})', [duplicates.length]) }}</button>
-        <button type="button" class="btn-secondary" :disabled="dupBusy || selectedDups.size === 0" @click="selectNoDups">{{ t('Selecionar nenhuma') }}</button>
-        <button v-for="threshold in DUPLICATE_THRESHOLDS" :key="threshold" type="button" class="btn-secondary" :disabled="dupBusy || dupThresholdCount(threshold) === 0" @click="selectDupsByThreshold(threshold)">
-          {{ t('Selecionar ≥ {0}% ({1})', [Math.round(threshold * 100), dupThresholdCount(threshold)]) }}
-        </button>
+      <UiBatchToolbar class="mt-2" :total="duplicates.length" :selected-count="selectedDups.size" :busy="dupBusy"
+        :thresholds="DUPLICATE_THRESHOLDS.map((threshold) => ({ value: threshold, label: t('Selecionar ≥ {0}%', [Math.round(threshold * 100)]), count: dupThresholdCount(threshold) }))"
+        @select-all="selectAllDups" @select-none="selectNoDups" @select-threshold="selectDupsByThreshold">
         <button type="button" class="btn-secondary" :disabled="dupBusy || selectedDups.size === 0" @click="keepBothSelected">
           {{ t('Manter os dois selecionados ({0})', [selectedDups.size]) }}
         </button>
@@ -378,7 +374,7 @@ onMounted(() => load());
           {{ t('Apagar selecionados ({0})', [selectedDups.size]) }}
         </button>
         <button v-if="lastDupBatchId" type="button" class="btn-secondary" :disabled="dupBusy" @click="undoDup">{{ t('Desfazer') }}</button>
-      </div>
+      </UiBatchToolbar>
       <ul class="mt-3 space-y-3">
         <li v-for="d in duplicates" :key="dupKey(d)" class="rounded-lg border border-line p-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
