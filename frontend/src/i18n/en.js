@@ -1683,4 +1683,15 @@ export default {
   "expira": "expires",
   "último uso": "last used",
   "Sem acessos API.": "No API access tokens.",
+  "Transferências internas": "Internal transfers",
+  "Pares prováveis entre contas tuas: mesmo valor, sinais opostos, ±2 dias e pista de transferência. Ligados, deixam de contar como entradas/despesas.": "Likely pairs between your accounts: same amount, opposite signs, ±2 days and a transfer hint. Once linked, they stop counting as income/expenses.",
+  "{0} movimento(s) ambíguos ficaram de fora para ligares manualmente.": "{0} ambiguous transaction(s) were left out for manual linking.",
+  "Nenhum par provável de transferência interna.": "No likely internal transfer pairs.",
+  "Ligar selecionados ({0})": "Link selected ({0})",
+  "Ligar {0} par(es) como transferências internas ({1})? Deixam de contar como entradas/despesas. Podes desfazer.": "Link {0} pair(s) as internal transfers ({1})? They stop counting as income/expenses. You can undo.",
+  "Ligação de transferências desfeita.": "Transfer linking undone.",
+  "mesmo dia": "same day",
+  "{0} dia(s) de diferença": "{0} day(s) apart",
+  "Rever e Ligar Pares": "Review and Link Pairs",
+  "≥{0}%": "≥{0}%"
 };

@@ -1683,4 +1683,15 @@ export default {
   "expira": "expira",
   "último uso": "último uso",
   "Sem acessos API.": "Sem acessos API.",
+  "Transferências internas": "Transferências internas",
+  "Pares prováveis entre contas tuas: mesmo valor, sinais opostos, ±2 dias e pista de transferência. Ligados, deixam de contar como entradas/despesas.": "Pares prováveis entre contas tuas: mesmo valor, sinais opostos, ±2 dias e pista de transferência. Ligados, deixam de contar como entradas/despesas.",
+  "{0} movimento(s) ambíguos ficaram de fora para ligares manualmente.": "{0} movimento(s) ambíguos ficaram de fora para ligares manualmente.",
+  "Nenhum par provável de transferência interna.": "Nenhum par provável de transferência interna.",
+  "Ligar selecionados ({0})": "Ligar selecionados ({0})",
+  "Ligar {0} par(es) como transferências internas ({1})? Deixam de contar como entradas/despesas. Podes desfazer.": "Ligar {0} par(es) como transferências internas ({1})? Deixam de contar como entradas/despesas. Podes desfazer.",
+  "Ligação de transferências desfeita.": "Ligação de transferências desfeita.",
+  "mesmo dia": "mesmo dia",
+  "{0} dia(s) de diferença": "{0} dia(s) de diferença",
+  "Rever e Ligar Pares": "Rever e Ligar Pares",
+  "≥{0}%": "≥{0}%"
 };

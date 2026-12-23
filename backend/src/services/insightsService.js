@@ -2,6 +2,7 @@
 import { getDatabase } from '../db/database.js';
 import { normalizeText } from '../utils/numberAndDate.js';
 import { csvTextCell } from '../utils/importSecurity.js';
+import { uncategorizedTransferLikeSql } from '../utils/transferLike.js';
 import { BASE_CURRENCY, multiCurrencyWarning } from '../utils/currency.js';
 
 // Helper Methods
@@ -113,16 +114,16 @@ export function annualReport(year) {
   `).all(y);
   const byMonth = db.prepare(`
     SELECT substr(t.date, 1, 7) AS month,
-      SUM(CASE WHEN t.amount > 0 THEN t.amount ELSE 0 END) AS income,
-      SUM(CASE WHEN t.amount < 0 THEN t.amount ELSE 0 END) AS expense
+      SUM(CASE WHEN t.amount > 0 AND t.type != 'TRANSFER' AND NOT ${uncategorizedTransferLikeSql()} THEN t.amount ELSE 0 END) AS income,
+      SUM(CASE WHEN t.amount < 0 AND t.type != 'TRANSFER' AND NOT ${uncategorizedTransferLikeSql()} THEN t.amount ELSE 0 END) AS expense
     FROM transactions t JOIN accounts a ON a.id = t.account_id
     WHERE substr(t.date, 1, 4) = ? AND COALESCE(a.currency, 'EUR') = 'EUR'
     GROUP BY month ORDER BY month
   `).all(y);
   const totalsRows = db.prepare(`
     SELECT COALESCE(a.currency, 'EUR') AS currency, COUNT(*) AS count,
-      COALESCE(SUM(CASE WHEN t.amount > 0 THEN t.amount ELSE 0 END), 0) AS income,
-      COALESCE(SUM(CASE WHEN t.amount < 0 THEN t.amount ELSE 0 END), 0) AS expense
+      COALESCE(SUM(CASE WHEN t.amount > 0 AND t.type != 'TRANSFER' AND NOT ${uncategorizedTransferLikeSql()} THEN t.amount ELSE 0 END), 0) AS income,
+      COALESCE(SUM(CASE WHEN t.amount < 0 AND t.type != 'TRANSFER' AND NOT ${uncategorizedTransferLikeSql()} THEN t.amount ELSE 0 END), 0) AS expense
     FROM transactions t JOIN accounts a ON a.id = t.account_id
     WHERE substr(t.date, 1, 4) = ? GROUP BY a.currency
   `).all(y);

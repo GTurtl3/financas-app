@@ -9,6 +9,7 @@ const router = Router();
 router.get('/', transactionController.getAll);
 // Rota estática antes de /:id, senão 'uncategorized-groups' é lido como id.
 router.get('/uncategorized-groups', transactionController.getUncategorizedGroups);
+router.get('/internal-transfer-pairs', transactionController.previewInternalTransfers);
 router.get('/:id', transactionController.getOne);
 router.post('/', transactionController.create);
 router.post('/transfer', transactionController.createTransfer);
