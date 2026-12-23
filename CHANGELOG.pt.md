@@ -4,6 +4,10 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+### Fundação de migrações versionadas (23 dez)
+
+- As migrações da base de dados passam a versionadas (`user_version`), aditivas e transacionais, com backup pré-migração verificado e rollback total em caso de falha. A migração 1 adiciona campos de classificação auditável (`payment_method`, `normalized_key`, `classification_source`, `confidence`, `is_locked`, `review_status`) com backfill só do derivável, e estende `audit_log` com `after_json`. Categorias continuam planas; reembolsos/dívidas sem alterações.
+
 ### TRF sem par volta a contar (23 dez)
 
 - Correção: `TRF` sem categoria e sem par simétrico é meio de pagamento, não natureza, e volta a contar nos totais/relatórios (excluí-lo criou balanço falso de -160 mil €). Só pares internos detetados/ligados saem; TRF sem par fica sinalizado para revisão.

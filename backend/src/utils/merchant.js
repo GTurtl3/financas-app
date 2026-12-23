@@ -44,3 +44,20 @@ export function merchantKey(description) {
   if (kind === 'TRANSFER_TEXT') return 'TRANSFERENCIA';
   return '';
 }
+
+// Meio de pagamento extraído da descrição bancária. Nunca define natureza
+// económica nem exclui dos totais (isso é tx_type/pares ligados).
+export function extractPaymentMethod(description) {
+  const text = normalizeText(description);
+  if (/\b(MB WAY|MBWAY)\b/.test(text)) return 'mbway';
+  if (/^(TRF|TRANSFERENCIA)\b/.test(text)) return 'transfer';
+  if (/^(LEVANTAMENTO|ATM|MULTIBANCO)\b/.test(text)) return 'atm';
+  if (/^(DD|DEBITO DIRETO)\b/.test(text) || text.includes('DEBITO DIRETO')) return 'direct_debit';
+  if (/^COMPRA\b/.test(text) || /\b(CARTAO|POS|TPA)\b/.test(text)) return 'card';
+  if (/^(COMISSAO|JUROS|IMPOSTO)\b/.test(text)) return 'fee';
+  return 'other';
+}
+
+export function normalizedKey(description) {
+  return merchantKey(description);
+}

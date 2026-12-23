@@ -54,6 +54,12 @@ CREATE TABLE IF NOT EXISTS transactions (
   linked_transaction_id INTEGER REFERENCES transactions(id) ON DELETE SET NULL,
   external_hash TEXT,
   source TEXT NOT NULL DEFAULT 'MANUAL' CHECK (source IN ('IMPORT', 'MANUAL')),
+  payment_method TEXT,
+  normalized_key TEXT,
+  classification_source TEXT NOT NULL DEFAULT 'unclassified',
+  confidence INTEGER NOT NULL DEFAULT 0,
+  is_locked INTEGER NOT NULL DEFAULT 0,
+  review_status TEXT NOT NULL DEFAULT 'needs_review',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -212,6 +218,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
   entity TEXT,
   entity_id INTEGER,
   details TEXT,
+  after_json TEXT,
   undone_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
