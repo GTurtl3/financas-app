@@ -79,6 +79,16 @@ function buildHistory(transactions, tagsByTx) {
 }
 
 // --- Suggestions ---
+// Categoria de despesa nunca vai para movimento positivo (reembolso/anulação
+// de COMPRA) nem categoria de entrada para movimento negativo.
+function categoryFitsAmount(category, tx) {
+  if (!category) return false;
+  if (category.type === 'BOTH') return true;
+  if (tx.amount < 0) return category.type === 'EXPENSE';
+  if (tx.amount > 0) return category.type === 'INCOME';
+  return category.type === tx.type;
+}
+
 function suggestForTransaction(tx, ctx) {
   const reasons = [];
   let categoryId = tx.category_id || null;
@@ -87,8 +97,9 @@ function suggestForTransaction(tx, ctx) {
   let confidence = 0;
 
   const rule = ctx.matchRule(tx.description, tx.account_id);
-  if (rule.category_id || rule.person_id || rule.tag_ids.length) {
-    categoryId = categoryId || rule.category_id;
+  const ruleCategoryId = categoryFitsAmount(ctx.categories.get(rule.category_id), tx) ? rule.category_id : null;
+  if (ruleCategoryId || rule.person_id || rule.tag_ids.length) {
+    categoryId = categoryId || ruleCategoryId;
     personId = personId || rule.person_id;
     rule.tag_ids.forEach((id) => tagIds.add(id));
     confidence = Math.max(confidence, 1);
@@ -98,13 +109,15 @@ function suggestForTransaction(tx, ctx) {
   const key = tx.merchant_key ?? merchantKey(tx.description);
   const hist = ctx.history.get(key);
   if (hist) {
-    const bestCat = topEntry(hist.categories);
+    const bestCat = [...hist.categories.entries()]
+      .filter(([id]) => categoryFitsAmount(ctx.categories.get(id), tx))
+      .reduce((best, [id, count]) => (!best || count > best.count ? { id, count } : best), null);
     if (!categoryId && bestCat) {
       categoryId = bestCat.id;
       const historyConfidence = confidenceFromHistory(bestCat, hist.total);
       // Categoria é o campo principal: não herda 100% de regra só-tag/pessoa.
       confidence = confidence > 0 ? Math.min(confidence, Math.max(historyConfidence, 0.5)) : historyConfidence;
-      if (reasons.includes('RULE') && !rule.category_id) confidence = historyConfidence;
+      if (reasons.includes('RULE') && !ruleCategoryId) confidence = historyConfidence;
       reasons.push('HISTORY');
     }
     const bestPerson = topEntry(hist.people);
@@ -118,12 +131,20 @@ function suggestForTransaction(tx, ctx) {
     }
   }
 
-  if (!categoryId && tx.type === 'EXPENSE') {
-    const spec = matchPortugueseEntitySpec(normalizeText(tx.description));
-    if (spec) {
+  if (tx.amount < 0 && tx.type === 'EXPENSE') {
+    const normalized = normalizeText(tx.description);
+    const spec = matchPortugueseEntitySpec(normalized);
+    // BK+loja é inequívoco: vence histórico errado (ex.: Transportes).
+    const burgerKing = /\bBK\d{3,}\b/.test(normalized);
+    if (spec && (!categoryId || burgerKing)) {
       const names = [spec.preferredName, ...spec.aliases].map(normalizeText);
-      const category = names.map((name) => ctx.categoriesByNormalizedName.get(name)).find(Boolean);
-      if (category) { categoryId = category.id; confidence = Math.max(confidence, 0.8); reasons.push('KNOWN_ENTITY'); }
+      const category = names.map((name) => ctx.categoriesByNormalizedName.get(name))
+        .find((c) => categoryFitsAmount(c, tx));
+      if (category && category.id !== categoryId) {
+        categoryId = category.id;
+        confidence = Math.max(confidence, burgerKing ? 0.9 : 0.8);
+        reasons.push('KNOWN_ENTITY');
+      }
     }
   }
 
@@ -145,7 +166,7 @@ function suggestForTransaction(tx, ctx) {
   }
 
   const kind = descriptionKind(tx.description);
-  if (kind === 'CASH_WITHDRAWAL' && !categoryId && tx.type === 'EXPENSE') {
+  if (kind === 'CASH_WITHDRAWAL' && !categoryId && tx.type === 'EXPENSE' && tx.amount < 0) {
     const category = ['LEVANTAMENTO', 'LEVANTAMENTOS', 'DINHEIRO', 'ATM', 'CASH']
       .map((name) => ctx.categoriesByNormalizedName.get(name)).find(Boolean);
     if (category) { categoryId = category.id; confidence = Math.max(confidence, 0.9); reasons.push('CASH_WITHDRAWAL'); }
@@ -471,7 +492,9 @@ export function applyOrganizationSuggestions(payload = {}) {
   let items = Array.isArray(payload.items) ? payload.items : [];
   if (payload.apply_all) {
     const excluded = new Set((payload.excluded_ids || []).map(Number));
-    const minConfidence = Math.min(Math.max(Number(payload.min_confidence) || 0.8, 0), 1);
+    const parsedMin = Number(payload.min_confidence);
+    const minConfidence = payload.min_confidence === undefined || !Number.isFinite(parsedMin)
+      ? 0.8 : Math.min(Math.max(parsedMin, 0), 1);
     items = computeAllSuggestions().allSuggestions
       .filter((s) => s.confidence >= minConfidence && !excluded.has(s.transaction_id));
     if (items.length > 5000) throw createHttpError(400, 'Demasiadas sugestões para um lote. Aplica em lotes menores.');
@@ -490,6 +513,12 @@ export function applyOrganizationSuggestions(payload = {}) {
       const tx = db.prepare('SELECT * FROM transactions WHERE id = ?').get(Number(item.transaction_id));
       if (!tx) throw createHttpError(404, 'Movimento não encontrado.');
       assertExists(db, 'categories', item.category_id, 'A categoria indicada não existe.');
+      if (item.category_id) {
+        const category = db.prepare('SELECT * FROM categories WHERE id = ?').get(Number(item.category_id));
+        if (!categoryFitsAmount(category, tx)) {
+          throw createHttpError(400, 'A categoria não combina com o sinal do movimento (positivo é entrada/reembolso). Atualiza a lista.');
+        }
+      }
       assertExists(db, 'people', item.person_id, 'O perfil (Pessoa/Entidade) indicado não existe.');
       const tagIds = [...new Set((item.tag_ids || []).map(Number).filter(Boolean))];
       tagIds.forEach((id) => assertExists(db, 'tags', id, 'A tag indicada não existe.'));

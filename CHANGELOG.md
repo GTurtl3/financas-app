@@ -4,6 +4,10 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+### Organization suggestions fix (23 Dec)
+
+- Applying all selected suggestions no longer loops on "suggestions changed" when low-confidence items are included. Positive purchases (refunds/reversals) no longer get expense-category suggestions, and BK store codes (Burger King) are suggested as dining instead of inheriting a wrong history category.
+
 ### Appearance customization (23 Dec)
 
 - Appearance panel gains main colour palettes (green/blue/purple/orange/pink, AA contrast in light and dark) and content width (narrow/normal/wide), persisted on the device alongside theme/density/text size.

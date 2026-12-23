@@ -4,6 +4,10 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+### Correção sugestões de organização (23 dez)
+
+- Aplicar todas as sugestões selecionadas já não entra em loop de "as sugestões mudaram" quando inclui itens de baixa confiança. Compras positivas (reembolsos/anulações) já não recebem sugestão de categoria de despesa, e códigos de loja BK (Burger King) são sugeridos como restauração em vez de herdarem uma categoria errada do histórico.
+
 ### Personalização de aparência (23 dez)
 
 - Painel de aparência ganha paletas de cor principal (verde/azul/roxo/laranja/rosa, contraste AA em claro e escuro) e largura do conteúdo (estreita/normal/larga), guardadas no dispositivo com tema/densidade/tamanho de texto.

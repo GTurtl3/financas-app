@@ -121,6 +121,10 @@ function resolveOrCreateCategoryId(spec, categoryLookup) {
 }
 
 export function matchPortugueseEntitySpec(normalizedDescription) {
+  // BK + número de loja nos extratos PT é Burger King (ex.: BK17333, BK3190).
+  if (/\bBK\d{3,}\b/.test(normalizedDescription)) {
+    return PT_ENTITY_SPECS.find((spec) => spec.preferredName === 'Restauração');
+  }
   for (const spec of PT_ENTITY_SPECS) {
     if (spec.keywords.some((kw) => normalizedDescription.includes(kw))) {
       return spec;
@@ -139,7 +143,7 @@ function autoCategorizeCommonEntities() {
   return db.transaction(() => {
     let updatedCount = 0;
     for (const tx of uncategorized) {
-      if (tx.type !== 'EXPENSE') continue;
+      if (tx.type !== 'EXPENSE' || tx.amount >= 0) continue; // positivo = reembolso/anulação
 
       const normalizedDesc = normalizeText(tx.description);
       const spec = matchPortugueseEntitySpec(normalizedDesc);
