@@ -3,22 +3,24 @@
 import { useI18n } from '../i18n/index.js';
 const { t } = useI18n();
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
-import { Plus, Trash2, Pencil, Check } from 'lucide-vue-next';
+import { useRoute } from 'vue-router';
 import { planningService } from '../services/planningService.js';
 import PlanningForecastPanel from '../components/planning/PlanningForecastPanel.vue';
 import PlanningReconcilePanel from '../components/planning/PlanningReconcilePanel.vue';
 import PlanningBudgetsPanel from '../components/planning/PlanningBudgetsPanel.vue';
+import PlanningRecurringPanel from '../components/planning/PlanningRecurringPanel.vue';
+import PlanningBillsPanel from '../components/planning/PlanningBillsPanel.vue';
 import { budgetService } from '../services/budgetService.js';
 import { accountService } from '../services/accountService.js';
 import { categoryService } from '../services/categoryService.js';
 import { personService } from '../services/personService.js';
 import { tagService } from '../services/tagService.js';
-import { formatCents, formatLocaleNumber, formatSignedCents, formatDatePt, parseEurosToCents, centsToEuroInput } from '../utils/formatters.js';
+import { parseEurosToCents, centsToEuroInput } from '../utils/formatters.js';
 import { createRequestSequencer } from '../utils/requestSequence.js';
 import { useActionBusy } from '../composables/useActionBusy.js';
 import { useListControls } from '../composables/useListControls.js';
-import ListControls from '../components/layout/ListControls.vue';
+import UiButton from '../components/ui/UiButton.vue';
+import UiAlert from '../components/ui/UiAlert.vue';
 
 // Variables
 const route = useRoute();
@@ -447,10 +449,10 @@ onUnmounted(() => clearTimeout(successTimer));
     </div>
 
     <div class="flex flex-wrap gap-2" role="group" :aria-label="t('Secções do planeamento')">
-      <button
+      <UiButton variant="ghost"
         v-for="tab in tabs"
         :key="tab.id"
-        type="button"
+       
         :aria-pressed="activeTab === tab.id"
         class="min-h-[44px] rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors"
         :class="activeTab === tab.id
@@ -461,15 +463,15 @@ onUnmounted(() => clearTimeout(successTimer));
         {{ t(tab.label) }}
         <span v-if="tab.id === 'BILLS' && pendingBills.length" class="ml-1">({{ pendingBills.length }})</span>
         <span v-if="tab.id === 'RECONCILE' && suggestions.length" class="ml-1">({{ suggestions.length }})</span>
-      </button>
+      </UiButton>
     </div>
 
-    <div v-if="errorMessage" role="alert" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative">
+    <UiAlert variant="error" v-if="errorMessage" class="p-3 text-sm">
       {{ errorMessage }}
-    </div>
-    <div v-if="successMessage" role="status" class="rounded-lg bg-positive-soft border border-positive-line p-3 text-sm text-positive-strong">
+    </UiAlert>
+    <UiAlert variant="success" v-if="successMessage" class="p-3 text-sm">
       {{ successMessage }}
-    </div>
+    </UiAlert>
 
     <!-- Previsão -->
     <PlanningForecastPanel
@@ -509,224 +511,34 @@ onUnmounted(() => clearTimeout(successTimer));
     />
 
     <!-- Recorrentes -->
-    <section v-else-if="activeTab === 'RECURRING'" class="space-y-4">
-      <form
-        class="bg-surface-2 rounded-xl border border-line p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end"
-        @submit.prevent="submitRecurring"
-      >
-        <div>
-          <label for="rec-name" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Nome') }}</label>
-          <input id="rec-name" v-model="recurringForm.name" type="text" required :placeholder="t('Ex.: Netflix, Renda, Salário')" class="w-full min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label for="rec-amount" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Valor (€, negativo = despesa)') }}</label>
-          <input id="rec-amount" v-model="recurringForm.amountEuros" type="text" inputmode="decimal" required placeholder="-12,99" class="w-full min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label for="rec-periodicity" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Periodicidade') }}</label>
-          <select id="rec-periodicity" v-model="recurringForm.periodicity" class="w-full min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
-            <option value="WEEKLY">{{ t('Semanal') }}</option>
-            <option value="MONTHLY">{{ t('Mensal') }}</option>
-            <option value="QUARTERLY">{{ t('Trimestral') }}</option>
-            <option value="YEARLY">{{ t('Anual') }}</option>
-          </select>
-        </div>
-        <div>
-          <label for="rec-next" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Próxima data') }}</label>
-          <input id="rec-next" v-model="recurringForm.next_due_date" type="date" required class="w-full min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label for="rec-account" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Conta') }}</label>
-          <select id="rec-account" v-model="recurringForm.account_id" class="w-full min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
-            <option value="">{{ t('(Qualquer)') }}</option>
-            <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
-          </select>
-        </div>
-        <div>
-          <label for="rec-category" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Categoria') }}</label>
-          <select id="rec-category" v-model="recurringForm.category_id" class="w-full min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
-            <option value="">{{ t('(Nenhuma)') }}</option>
-            <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
-          </select>
-        </div>
-        <div>
-          <label for="rec-tag" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Tag') }}</label>
-          <select id="rec-tag" v-model="recurringForm.tag_id" class="w-full min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
-            <option value="">{{ t('(Nenhuma)') }}</option>
-            <option v-for="tag in tags" :key="tag.id" :value="tag.id">#{{ tag.name }}</option>
-          </select>
-        </div>
-        <div>
-          <label for="rec-person" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Perfil') }}</label>
-          <select id="rec-person" v-model="recurringForm.person_id" class="w-full min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
-            <option value="">{{ t('(Nenhum)') }}</option>
-            <option v-for="p in people" :key="p.id" :value="p.id">{{ p.name }}</option>
-          </select>
-        </div>
-        <div class="sm:col-span-2">
-          <label for="rec-keywords" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Palavras-chave p/ reconciliação (separadas por vírgula)') }}</label>
-          <input id="rec-keywords" v-model="recurringForm.match_keywords" type="text" :placeholder="t('Ex.: NETFLIX, NETFLIX.COM')" class="w-full min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
-        </div>
-        <label class="inline-flex min-h-[44px] items-center gap-2 text-xs font-medium text-ink-2 cursor-pointer">
-          <input v-model="recurringForm.is_active" type="checkbox" class="rounded border-line-strong" />
-{{ t('Ativo') }} </label>
-        <div class="flex gap-2">
-          <button type="submit" :disabled="isBusy('recurring-save')" class="flex-1 min-h-[44px] rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
-            {{ isBusy('recurring-save') ? t('A guardar…') : editingRecurringId ? t('Atualizar') : t('Adicionar') }}
-          </button>
-          <button v-if="editingRecurringId" type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 text-xs text-ink-2" @click="resetRecurringForm">
-{{ t('Cancelar') }} </button>
-        </div>
-      </form>
-
-      <ListControls
-        v-if="recurring.length"
-        v-model:query="recQuery" v-model:sort-value="recSort" v-model:page="recPage"
-        :sort-dir="recSortDir" :sort-options="recurringSortOptions" :total="recTotal" :total-pages="recPages"
-        :search-label="t('Pesquisar recorrentes')" @toggle-sort-dir="toggleRecSortDir"
-      />
-      <div class="bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
-        <p v-if="recurring.length === 0" class="p-6 text-sm text-muted text-center">
-{{ t('Sem pagamentos recorrentes. Adiciona subscrições, renda, salário…') }} </p>
-        <ul v-else class="divide-y divide-line">
-          <li v-for="item in visibleRecurring" :key="item.id" class="px-4 sm:px-5 py-3 flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <p class="text-sm font-medium text-ink truncate">
-                {{ item.name }}
-                <span v-if="!item.is_active" class="ml-1 rounded-full bg-surface-2 px-2 py-0.5 text-xs font-medium text-muted">{{ t('Inativo') }}</span>
-              </p>
-              <p class="text-xs text-muted">
-                {{ periodicityLabel[item.periodicity] }} {{ t('· próxima') }} {{ formatDatePt(item.next_due_date) }}
-                <template v-if="item.account_name"> · {{ item.account_name }}</template>
-                <template v-if="item.category_name"> · {{ item.category_name }}</template>
-                <template v-if="item.tag_name"> · #{{ item.tag_name }}</template>
-              </p>
-            </div>
-            <div class="flex items-center gap-1 shrink-0">
-              <span
-                class="mr-2 text-sm font-semibold tabular-nums"
-                :class="item.amount >= 0 ? 'text-positive' : 'text-ink'"
-              >{{ formatSignedCents(item.amount) }}</span>
-              <button type="button" class="min-h-[44px] rounded-lg border border-line-strong px-2.5 text-xs text-ink-2 hover:bg-surface-2" :disabled="isBusy(`generate-bill:${item.id}`)" :aria-label="t('Gerar fatura de {0}', [item.name])" @click="generateBill(item)">
-{{ t('Gerar fatura') }} </button>
-              <button type="button" :aria-label="t('Editar {0}', [item.name])" class="min-w-[44px] min-h-[44px] flex items-center justify-center text-muted hover:text-ink" @click="startEditRecurring(item)">
-                <Pencil class="w-4 h-4" aria-hidden="true" />
-              </button>
-              <button type="button" :disabled="isBusy(`recurring-delete:${item.id}`)" :aria-label="t('Eliminar {0}', [item.name])" class="min-w-11 min-h-11 flex items-center justify-center text-muted hover:text-negative" @click="removeRecurring(item)">
-                <Trash2 class="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-          </li>
-        </ul>
-      </div>
-    </section>
+    <PlanningRecurringPanel
+      v-else-if="activeTab === 'RECURRING'"
+      :form="recurringForm" :accounts="accounts" :categories="categories"
+      :tags="tags" :people="people" :items="recurring"
+      :visible-items="visibleRecurring" :editing-id="editingRecurringId"
+      :busy-keys="busyKeys" :periodicity-label="periodicityLabel"
+      v-model:query="recQuery" v-model:sort-value="recSort" v-model:page="recPage"
+      :sort-dir="recSortDir" :sort-options="recurringSortOptions"
+      :total="recTotal" :total-pages="recPages"
+      @submit="submitRecurring" @reset="resetRecurringForm"
+      @generate-bill="generateBill" @edit="startEditRecurring"
+      @remove="removeRecurring" @toggle-sort-dir="toggleRecSortDir"
+    />
 
     <!-- Faturas -->
-    <section v-else-if="activeTab === 'BILLS'" class="space-y-4">
-      <form
-        class="bg-surface-2 rounded-xl border border-line p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end"
-        @submit.prevent="submitBill"
-      >
-        <div>
-          <label for="bill-name" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Nome') }}</label>
-          <input id="bill-name" v-model="billForm.name" type="text" required :placeholder="t('Ex.: Eletricidade, IMI')" class="w-full min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label for="bill-amount" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Valor (€, negativo = a pagar)') }}</label>
-          <input id="bill-amount" v-model="billForm.amountEuros" type="text" inputmode="decimal" required placeholder="-45,00" class="w-full min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label for="bill-due" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Prazo') }}</label>
-          <input id="bill-due" v-model="billForm.due_date" type="date" required class="w-full min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label for="bill-account" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Conta') }}</label>
-          <select id="bill-account" v-model="billForm.account_id" class="w-full min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
-            <option value="">{{ t('(Qualquer)') }}</option>
-            <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
-          </select>
-        </div>
-        <div>
-          <label for="bill-category" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Categoria') }}</label>
-          <select id="bill-category" v-model="billForm.category_id" class="w-full min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
-            <option value="">{{ t('(Nenhuma)') }}</option>
-            <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
-          </select>
-        </div>
-        <div>
-          <label for="bill-tag" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Tag') }}</label>
-          <select id="bill-tag" v-model="billForm.tag_id" class="w-full min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
-            <option value="">{{ t('(Nenhuma)') }}</option>
-            <option v-for="tag in tags" :key="tag.id" :value="tag.id">#{{ tag.name }}</option>
-          </select>
-        </div>
-        <div>
-          <label for="bill-person" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Perfil') }}</label>
-          <select id="bill-person" v-model="billForm.person_id" class="w-full min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
-            <option value="">{{ t('(Nenhum)') }}</option>
-            <option v-for="p in people" :key="p.id" :value="p.id">{{ p.name }}</option>
-          </select>
-        </div>
-        <div class="flex gap-2">
-          <button type="submit" :disabled="isBusy('bill-save')" class="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover">
-            <Plus class="w-4 h-4" aria-hidden="true" /> {{ editingBillId ? t('Atualizar') : t('Adicionar fatura') }}
-          </button>
-          <button v-if="editingBillId" type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-3 text-xs text-ink-2" @click="resetBillForm">
-{{ t('Cancelar') }} </button>
-        </div>
-      </form>
-
-      <ListControls
-        v-if="bills.length"
-        v-model:query="billQuery" v-model:sort-value="billSort" v-model:page="billPage"
-        :sort-dir="billSortDir" :sort-options="billSortOptions" :total="billTotal" :total-pages="billPages"
-        :search-label="t('Pesquisar faturas')" @toggle-sort-dir="toggleBillSortDir"
-      />
-      <div class="bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
-        <p v-if="bills.length === 0" class="p-6 text-sm text-muted text-center">{{ t('Sem faturas registadas.') }}</p>
-        <ul v-else class="divide-y divide-line">
-          <li v-for="bill in visibleBills" :key="bill.id" class="px-4 sm:px-5 py-3 flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <p class="text-sm font-medium text-ink truncate">
-                {{ bill.name }}
-                <span
-                  class="ml-1 rounded-full px-2 py-0.5 text-xs font-semibold"
-                  :class="bill.effective_status === 'OVERDUE'
-                    ? 'bg-negative-soft text-negative'
-                    : bill.effective_status === 'PAID'
-                      ? 'bg-positive-soft text-positive-strong'
-                      : 'bg-surface-2 text-ink-2'"
-                >{{ billStatusLabel[bill.effective_status] }}</span>
-              </p>
-              <p class="text-xs text-muted">
-{{ t('Prazo') }} {{ formatDatePt(bill.due_date) }}
-                <template v-if="bill.account_name"> · {{ bill.account_name }}</template>
-                <template v-if="bill.recurring_name"> {{ t('· de') }} {{ bill.recurring_name }}</template>
-              </p>
-            </div>
-            <div class="flex items-center gap-1 shrink-0">
-              <span class="mr-2 text-sm font-semibold tabular-nums" :class="bill.amount >= 0 ? 'text-positive' : 'text-ink'">
-                {{ formatSignedCents(bill.amount) }}
-              </span>
-              <button
-                v-if="bill.status === 'PENDING'"
-                type="button"
-                class="min-h-[44px] inline-flex items-center gap-1 rounded-lg bg-positive-soft px-2.5 text-xs font-semibold text-positive-strong hover:bg-positive-soft"
-                :disabled="isBusy(`bill-status:${bill.id}`)" :aria-label="t('Marcar fatura {0} como paga', [bill.name])"
-                @click="setBillStatus(bill, 'PAID')"
-              >
-                <Check class="w-4 h-4" aria-hidden="true" /> {{ t('Paga') }} </button>
-              <button type="button" :aria-label="t('Editar fatura {0}', [bill.name])" class="min-w-[44px] min-h-[44px] flex items-center justify-center text-muted hover:text-ink" @click="startEditBill(bill)">
-                <Pencil class="w-4 h-4" aria-hidden="true" />
-              </button>
-              <button type="button" :disabled="isBusy(`bill-delete:${bill.id}`)" :aria-label="t('Eliminar fatura {0}', [bill.name])" class="min-w-11 min-h-11 flex items-center justify-center text-muted hover:text-negative" @click="removeBill(bill)">
-                <Trash2 class="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
-          </li>
-        </ul>
-      </div>
-    </section>
+    <PlanningBillsPanel
+      v-else-if="activeTab === 'BILLS'"
+      :form="billForm" :accounts="accounts" :categories="categories"
+      :tags="tags" :people="people" :items="bills"
+      :visible-items="visibleBills" :editing-id="editingBillId"
+      :busy-keys="busyKeys" :status-label="billStatusLabel"
+      v-model:query="billQuery" v-model:sort-value="billSort" v-model:page="billPage"
+      :sort-dir="billSortDir" :sort-options="billSortOptions"
+      :total="billTotal" :total-pages="billPages"
+      @submit="submitBill" @reset="resetBillForm"
+      @set-status="setBillStatus" @edit="startEditBill"
+      @remove="removeBill" @toggle-sort-dir="toggleBillSortDir"
+    />
 
     <!-- Reconciliação -->
     <PlanningReconcilePanel

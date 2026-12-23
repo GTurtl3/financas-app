@@ -1,6 +1,6 @@
 <script setup>
 // Modal do design system: focus trap/Escape/scroll-lock/retorno do foco via
-// useModalFocus. size sm|md|lg|xl (wide = xl, retrocompatível). busy:
+// useModalFocus. size sm|md|lg|2xl|xl (2xl = max-w-4xl; wide = xl, retrocompatível). busy:
 // aria-busy, botão fechar desativado e Escape ignorado (submit em curso).
 // Slot #header (recebe titleId) substitui título/descrição mantendo o ✕.
 import { computed } from 'vue';
@@ -24,7 +24,7 @@ function requestClose() {
 const { dialogRef, titleId } = useModalFocus(() => props.open, requestClose);
 const sizeClass = computed(() => props.wide
   ? 'max-w-5xl'
-  : { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-xl', xl: 'max-w-5xl' }[props.size] || 'max-w-lg');
+  : { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-xl', '2xl': 'max-w-4xl', xl: 'max-w-5xl' }[props.size] || 'max-w-lg');
 </script>
 <template>
   <div v-if="open" class="modal-overlay">

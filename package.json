@@ -15,7 +15,8 @@
     "desktop:build": "npm run build --prefix apps/desktop",
     "mobile:sync": "npm run sync --prefix apps/mobile",
     "check:version": "node scripts/check-version.mjs",
-    "check:personal-data": "node scripts/check-tracked-personal-data.mjs"
+    "check:personal-data": "node scripts/check-tracked-personal-data.mjs",
+    "test:frontend": "npm test --prefix frontend"
   },
   "type": "module",
   "version": "1.1.4",

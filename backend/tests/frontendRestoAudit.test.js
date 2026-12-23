@@ -91,7 +91,7 @@ test('sem PT hardcoded conhecido em modo EN', () => {
   assert.ok(!planning.includes("CANCELLED: 'Cancelada'"));
   assert.ok(!planning.includes("showSuccess('Pagamento"));
   assert.ok(!read('frontend/src/views/NetWorthView.vue').includes("? 'bem' : 'passivo'"));
-  assert.ok(read('frontend/src/components/people/PersonDetailPanel.vue')
+  assert.ok(read('frontend/src/components/people/PersonDebtsHistory.vue')
     .includes('t(statusLabel[debt.status])'));
   assert.ok(!read('frontend/src/views/TransactionsView.vue').includes('`Auto-organização concluída:'));
 });

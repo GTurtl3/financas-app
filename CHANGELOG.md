@@ -4,6 +4,11 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+### Design system on Planning and People/Debts + frontend tests (23 Dec)
+
+- Planning and People/Debts (views + subcomponents) migrated to the Ui* templates: zero raw `<table>`/`<button>`/`<input>`/`<select>` in that scope (before 3/78/29/17, 185 Ui* uses after), subcomponents under 300 lines (recurring/bills panels and person summary/transactions/debts extracted), people modals on `UiModal`, tables on `UiDataTable` with sortable headers/captions, forecast/profile metrics on `UiMetricCard` with scope subtitles (all-time where applicable) and uniform batch selection (`useBatchSelection`) in settlement suggestions and transaction linking. Base look, themes and PT-PT/EN unchanged.
+- Frontend test suite with Vitest + Vue Test Utils + jsdom (dev-only, exact-pinned versions, no native addons): Ui* components, batch selection and PT-PT/EN formatting/metric labels, run with `npm run test:frontend`. The prepared `packaging/ci/ci.yml` runs it in CI; the active workflow only gains it when the owner moves that file over `.github/workflows/ci.yml`.
+
 ### Design system on the main views and onboarding (23 Dec)
 
 - Transactions, Analysis and Home (views + subcomponents) migrated to the Ui* templates (`UiDataTable`, `UiButton`, `UiInput`, `UiSelect`, `UiCheckbox`, `UiModal`, `UiCard`, `UiBadge`, `UiMetricCard`, `UiSegmentedControl`, empty/loading/error states): zero raw `<table>`/`<button>`/`<input>`/`<select>` in that scope (before 7/66/28/24), subcomponents under 300 lines (Analysis insights/filters/categories/people and the entity-backlog logic extracted), with no change to the base look, themes or accessibility panel and no new dependencies.

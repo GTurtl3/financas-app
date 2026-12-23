@@ -6,7 +6,12 @@ defineProps({
   title: { type: String, required: true },
   value: { type: String, required: true },
   subtitle: { type: String, default: '' },
-  tone: { type: String, default: 'neutral' }
+  tone: { type: String, default: 'neutral' },
+  // Classes opcionais p/ migrar cartões existentes sem mudar o aspeto.
+  titleClass: { type: String, default: '' },
+  valueClass: { type: String, default: '' },
+  subtitleClass: { type: String, default: '' },
+  padded: { type: Boolean, default: true }
 });
 const TONES = {
   positive: 'text-positive', negative: 'text-negative',
@@ -14,10 +19,10 @@ const TONES = {
 };
 </script>
 <template>
-  <UiCard>
-    <p class="text-xs font-medium uppercase tracking-wider text-muted">{{ title }}</p>
-    <p class="mt-2 text-2xl font-bold tabular-nums tracking-tight" :class="TONES[tone] || TONES.neutral">{{ value }}</p>
-    <p v-if="subtitle" class="mt-1 text-xs text-muted">{{ subtitle }}</p>
+  <UiCard :padded="padded">
+    <p class="text-xs font-medium uppercase tracking-wider text-muted" :class="titleClass">{{ title }}</p>
+    <p class="mt-2 text-2xl font-bold tabular-nums tracking-tight" :class="[TONES[tone] || TONES.neutral, valueClass]">{{ value }}</p>
+    <p v-if="subtitle" class="mt-1 text-xs text-muted" :class="subtitleClass">{{ subtitle }}</p>
     <slot />
   </UiCard>
 </template>

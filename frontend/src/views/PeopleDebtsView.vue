@@ -22,6 +22,13 @@ import { createRequestSequencer } from '../utils/requestSequence.js';
 import { useActionBusy } from '../composables/useActionBusy.js';
 import { useListControls } from '../composables/useListControls.js';
 import ListControls from '../components/layout/ListControls.vue';
+import UiButton from '../components/ui/UiButton.vue';
+import UiAlert from '../components/ui/UiAlert.vue';
+import UiBadge from '../components/ui/UiBadge.vue';
+import UiCard from '../components/ui/UiCard.vue';
+import UiSegmentedControl from '../components/ui/UiSegmentedControl.vue';
+import UiLoadingState from '../components/ui/UiLoadingState.vue';
+import UiEmptyState from '../components/ui/UiEmptyState.vue';
 
 // Variables
 const people = ref([]);
@@ -51,6 +58,7 @@ const { busy: debtBusy, error: debtSubmitError, run: runDebtSave, reset: resetDe
 const { busy: settlementBusy, error: settlementSubmitError, run: runSettlementSave, reset: resetSettlementSave } = useModalSubmission();
 const { busy: editTxBusy, error: editTxSubmitError, run: runEditTxSave, reset: resetEditTxSave } = useModalSubmission();
 
+const emptyFilterTitle = 'Nenhum perfil neste filtro. Usa "Detetar nos Movimentos" ou cria manualmente.';
 const filteredPeople = computed(() => {
   if (typeFilter.value === 'ALL') return people.value;
   return people.value.filter((p) => (p.type || 'PERSON') === typeFilter.value);
@@ -297,62 +305,42 @@ onUnmounted(() => clearTimeout(feedbackTimer));
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
+        <UiButton
+         
           class="inline-flex items-center gap-1.5 rounded-lg border border-accent-line bg-accent-soft px-4 py-2 text-sm font-medium text-accent hover:bg-accent-soft"
           @click="showDiscoverModal = true"
         >
           <Sparkles class="w-4 h-4" />
-{{ t('Detetar nos Movimentos') }} </button>
+{{ t('Detetar nos Movimentos') }} </UiButton>
 
-        <button
-          type="button"
+        <UiButton variant="primary"
+         
           class="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover"
           @click="openCreatePerson"
         >
           <UserPlus class="w-4 h-4" />
-{{ t('Novo Perfil') }} </button>
+{{ t('Novo Perfil') }} </UiButton>
       </div>
     </div>
 
-    <div v-if="feedbackMessage" class="rounded-lg bg-positive-soft border border-positive-line p-3 text-sm text-positive-strong" role="status">
+    <UiAlert variant="success" v-if="feedbackMessage" class="p-3 text-sm">
       {{ feedbackMessage }}
-    </div>
+    </UiAlert>
 
-    <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative" role="alert">
+    <UiAlert variant="error" v-if="errorMessage" class="p-3 text-sm">
       {{ errorMessage }}
-    </div>
+    </UiAlert>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <!-- Lista Lateral de Perfis -->
-      <div class="lg:col-span-4 bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
+      <UiCard as="div" :padded="false" class="lg:col-span-4 overflow-hidden">
         <div class="px-4 py-3 border-b border-line space-y-2">
           <div class="text-xs font-semibold uppercase text-muted">
 {{ t('Perfis (') }}{{ filteredPeople.length }})
           </div>
-          <div class="grid grid-cols-3 gap-1 bg-surface-2 p-1 rounded-lg text-xs font-medium">
-            <button
-              type="button"
-              class="py-1 rounded-md transition-colors"
-              :class="typeFilter === 'ALL' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2'"
-              :aria-pressed="typeFilter === 'ALL'" @click="typeFilter = 'ALL'"
-            >
-{{ t('Todos') }} </button>
-            <button
-              type="button"
-              class="py-1 rounded-md transition-colors"
-              :class="typeFilter === 'PERSON' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2'"
-              :aria-pressed="typeFilter === 'PERSON'" @click="typeFilter = 'PERSON'"
-            >
-{{ t('Pessoas') }} </button>
-            <button
-              type="button"
-              class="py-1 rounded-md transition-colors"
-              :class="typeFilter === 'ENTITY' ? 'bg-surface text-ink shadow-sm' : 'text-ink-2'"
-              :aria-pressed="typeFilter === 'ENTITY'" @click="typeFilter = 'ENTITY'"
-            >
-{{ t('Entidades') }} </button>
-          </div>
+          <UiSegmentedControl v-model="typeFilter" class="grid w-full grid-cols-3"
+            :options="[{ value: 'ALL', label: t('Todos') }, { value: 'PERSON', label: t('Pessoas') }, { value: 'ENTITY', label: t('Entidades') }]"
+            :aria-label="t('Perfis (') + filteredPeople.length + ')'" />
         </div>
 
         <div class="border-b border-line px-4 py-3">
@@ -363,28 +351,25 @@ onUnmounted(() => clearTimeout(feedbackTimer));
           />
           <p class="mt-2 text-xs text-muted">{{ t('Valor à direita: saldo de dívidas desde sempre (entidades sem dívidas: fluxo recebido − gasto, desde sempre).') }}</p>
         </div>
-        <div v-if="loadingList && people.length === 0" class="p-4 text-sm text-muted">{{ t('A carregar...') }}</div>
-        <div v-else-if="filteredPeople.length === 0" class="p-5 text-sm text-muted text-center">
-{{ t('Nenhum perfil neste filtro. Usa "Detetar nos Movimentos" ou cria manualmente.') }} </div>
+        <UiLoadingState v-if="loadingList && people.length === 0" :label="t('A carregar...')" />
+        <UiEmptyState v-else-if="filteredPeople.length === 0" class="m-4"
+          :title="t(emptyFilterTitle)" />
 
         <div v-else class="divide-y divide-line max-h-[65vh] overflow-y-auto">
-          <button
+          <UiButton variant="ghost"
             v-for="p in visiblePeople"
             :key="p.id"
-            type="button"
+           
             class="w-full px-4 py-3 text-left flex items-center justify-between gap-2 transition-colors"
-            :class="selectedPersonId === p.id ? 'bg-positive-soft' : 'hover:bg-surface-2'"
+            :class="selectedPersonId === p.id ? 'bg-positive-soft hover:bg-positive-soft' : 'hover:bg-surface-2'"
             @click="loadPersonDetail(p.id)"
           >
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
                 <p class="text-sm font-semibold text-ink truncate">{{ p.name }}</p>
-                <span
-                  class="px-1.5 py-0.5 rounded text-xs font-semibold shrink-0"
-                  :class="p.type === 'ENTITY' ? 'bg-warning-soft text-warning-ink' : 'bg-info-soft text-info-ink'"
-                >
+                <UiBadge variant="neutral" :class="p.type === 'ENTITY' ? 'bg-warning-soft text-warning-ink' : 'bg-info-soft text-info-ink'" class="px-1.5 font-semibold shrink-0">
                   {{ p.type === 'ENTITY' ? t('Entidade') : t('Pessoa') }}
-                </span>
+                </UiBadge>
               </div>
               <p class="text-xs text-muted truncate mt-0.5">
                 {{ p.linked_count > 0 ? t('{0} mov. associado(s)', [p.linked_count]) : (p.match_keywords || t('Sem palavras-chave')) }}
@@ -398,9 +383,9 @@ onUnmounted(() => clearTimeout(feedbackTimer));
             >
               {{ formatCents(getSidebarSummaryValue(p)) }}
             </span>
-          </button>
+          </UiButton>
         </div>
-      </div>
+      </UiCard>
 
       <!-- Painel Detalhado -->
       <div class="lg:col-span-8">
@@ -421,8 +406,7 @@ onUnmounted(() => clearTimeout(feedbackTimer));
           @delete-debt="handleDeleteDebt"
           @delete-settlement="handleDeleteSettlement"
         />
-        <div v-else class="bg-surface rounded-xl border border-line p-8 text-center text-sm text-muted">
-{{ t('Seleciona um perfil à esquerda para ver o detalhe, movimentos associados e histórico.') }} </div>
+        <UiEmptyState v-else :title="t('Seleciona um perfil à esquerda para ver o detalhe, movimentos associados e histórico.')" />
       </div>
     </div>
 

@@ -1789,5 +1789,6 @@ export default {
   "sem data": "no date",
   "Ainda sem confirmações de saldo nesta conta.": "No balance confirmations for this account yet.",
   "divergência {0}": "divergence {0}",
+  "Desde sempre": "All time",
   "Por rever": "To review"
 };

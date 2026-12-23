@@ -195,10 +195,11 @@ app, the browser/PWA route above needs no extra install.
 - WCAG 2.2 AA accessibility: contrast ≥ 4.5:1, visible focus, skip-link,
   associated labels, `aria-current`, modals with `role="dialog"` and Escape,
   touch targets ≥ 40 px, `prefers-reduced-motion` respected.
-- Transactions, Analysis and Home are built only from the Ui*
-  design-system templates (table, buttons, fields, modal, metric
-  cards, keyboard-friendly segmented controls, empty/loading/error
-  states); with an empty database, Home shows a light 3-step
+- Transactions, Analysis, Home, Planning and People/Debts are built
+  only from the Ui* design-system templates (table, buttons, fields,
+  modal, metric cards, keyboard-friendly segmented controls,
+  empty/loading/error states); with an empty database, Home shows a
+  light 3-step
   onboarding (import statement → link transfers → organise the 10
   largest groups), dismissible and never blocking navigation.
 - Responsive: sidebar on large screens, mobile navigation with a quick
@@ -363,6 +364,7 @@ Alternative in two terminals: `npm --prefix backend run dev` and
 | `npm run setup` | Installs backend and frontend dependencies (`npm ci`) |
 | `npm run dev` | Starts backend + frontend |
 | `npm test` | Backend tests (`node --test tests/`) |
+| `npm run test:frontend` | Frontend tests (Vitest: Ui* components, batch selection, PT-PT/EN formatting) |
 | `npm run build` | Frontend production build |
 
 Decrypt an encrypted backup:
@@ -494,10 +496,15 @@ financas-app/
 
 - `npm test` runs the backend suite (Node test runner, synthetic data,
   including old-DB migration, universal import per format, and PT/EN
-  translation-key parity).
+  translation-key parity). `npm run test:frontend` runs the Vitest
+  frontend suite (dev-only, exact-pinned, no native addons).
 - CI (`.github/workflows/ci.yml`, Node 24) runs on pushes to `main` and on
   pull requests: installs and tests the backend, installs and builds the
-  frontend, and fails if personal data is tracked by Git.
+  frontend, and fails if personal data is tracked by Git. The prepared
+  `packaging/ci/ci.yml` also runs the frontend tests; it only becomes
+  active when the repository owner moves it over
+  `.github/workflows/ci.yml` (the automation has no workflows
+  permission).
 
 ## Honest limits
 

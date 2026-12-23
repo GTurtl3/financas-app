@@ -104,7 +104,9 @@ test('modais emit-save: busy, guarda de duplo-submit e erro dentro do modal', ()
     assert.match(src, /submitError: \{ type: String/, modal);
     assert.match(src, /if \(props\.busy\) return;/, modal);
     assert.match(src, /errorMessage \|\| submitError/, modal);
-    assert.match(src, /if \(!props\.busy\) emit\('close'\)/, modal);
+    // Fechar bloqueado em busy: guarda local ou UiModal :busy (PR6A/PR6B).
+    assert.ok(/if \(!props\.busy\) emit\('close'\)/.test(src)
+      || /<UiModal[^>]*:busy="busy"/.test(src), modal);
   }
   for (const view of ['frontend/src/views/PeopleDebtsView.vue', 'frontend/src/views/TransactionsView.vue']) {
     const src = read(view);

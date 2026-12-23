@@ -4,6 +4,11 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+### Design system no Planeamento e Pessoas/Dívidas + testes frontend (23 dez)
+
+- Planeamento e Pessoas/Dívidas (views + subcomponentes) migrados para os templates Ui*: zero `<table>`/`<button>`/`<input>`/`<select>` crus nesse âmbito (antes 3/78/29/17; depois 185 usos Ui*), subcomponentes abaixo de 300 linhas (painéis de recorrentes/faturas e resumo/movimentos/dívidas do perfil extraídos), modais de Pessoas em `UiModal`, tabelas em `UiDataTable` com cabeçalhos ordenáveis/caption, métricas da previsão/perfil em `UiMetricCard` com subtítulo de âmbito (desde sempre onde aplicável) e seleção em lote uniforme (`useBatchSelection`) nas sugestões de acertos e na associação de movimentos. Aspeto base, temas e PT-PT/EN inalterados.
+- Suite de testes frontend com Vitest + Vue Test Utils + jsdom (só dev, versões pinadas exatas, sem addons nativos): componentes Ui*, seleção em lote e formatação PT-PT/EN + rótulos de métricas, com `npm run test:frontend`. O `packaging/ci/ci.yml` preparado corre-a no CI; o workflow ativo só a ganha quando o dono mover esse ficheiro para cima de `.github/workflows/ci.yml`.
+
 ### Design system nas vistas principais e onboarding (23 dez)
 
 - Movimentos, Análise e Início (views + subcomponentes) migrados para os templates Ui* (`UiDataTable`, `UiButton`, `UiInput`, `UiSelect`, `UiCheckbox`, `UiModal`, `UiCard`, `UiBadge`, `UiMetricCard`, `UiSegmentedControl`, estados vazio/loading/erro): zero `<table>`/`<button>`/`<input>`/`<select>` crus nesse âmbito (antes 7/66/28/24), subcomponentes abaixo de 300 linhas (insights/filtros/categorias/pessoas da Análise e lógica do backlog por entidade extraídos), sem mudar aspeto base, temas nem o painel de acessibilidade e sem dependências novas.

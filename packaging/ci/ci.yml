@@ -1,6 +1,7 @@
 # Mover para .github/workflows/ci.yml (substituir o atual) para ativar:
-# check-version chamado, gate de dados pessoais completo (script testável)
-# e job docker-build (build + smoke + imagem sem segredos/dados).
+# check-version chamado, gate de dados pessoais completo (script testável),
+# testes frontend Vitest (Ui*/lote/formatação) e job docker-build
+# (build + smoke + imagem sem segredos/dados).
 name: CI
 
 on:
@@ -38,10 +39,11 @@ jobs:
         run: |
           npm ci
           npm test
-      - name: Instalar frontend e compilar
+      - name: Instalar frontend, testar (Vitest) e compilar
         working-directory: frontend
         run: |
           npm ci
+          npm test
           npm run build
 
   verify-windows:

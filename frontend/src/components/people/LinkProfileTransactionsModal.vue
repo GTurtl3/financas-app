@@ -2,13 +2,22 @@
 // Imports
 import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
-import { useModalFocus } from '../../composables/useModalFocus.js';
 import { computed, ref, watch } from 'vue';
 import { Link2, Search } from 'lucide-vue-next';
 import { personService } from '../../services/personService.js';
 import { formatCents, formatDatePt, getTransactionTypeMeta } from '../../utils/formatters.js';
 import SortableTh from '../SortableTh.vue';
 import { useSortable } from '../../composables/useSortable.js';
+import UiButton from '../ui/UiButton.vue';
+import UiModal from '../ui/UiModal.vue';
+import UiCheckbox from '../ui/UiCheckbox.vue';
+import UiDataTable from '../ui/UiDataTable.vue';
+import UiInput from '../ui/UiInput.vue';
+import UiAlert from '../ui/UiAlert.vue';
+import UiBadge from '../ui/UiBadge.vue';
+import UiLoadingState from '../ui/UiLoadingState.vue';
+import UiEmptyState from '../ui/UiEmptyState.vue';
+import { useBatchSelection } from '../../composables/useBatchSelection.js';
 
 // Props & Emits
 const props = defineProps({
@@ -16,12 +25,10 @@ const props = defineProps({
   person: { type: Object, default: null }
 });
 const emit = defineEmits(['close', 'linked']);
-const { dialogRef, titleId } = useModalFocus(() => props.open && Boolean(props.person), () => { if (!saving.value) emit('close'); });
 
 // Variables
 const searchTerm = ref('');
 const candidates = ref([]);
-const selectedIds = ref([]);
 const loading = ref(false);
 const saving = ref(false);
 const errorMessage = ref('');
@@ -36,32 +43,33 @@ const { sortKey, sortDir, toggleSort, sortedRows: sortedCandidates } = useSortab
   defaultSort: { key: 'date', dir: 'desc' }
 });
 
+const tableColumns = [
+  { key: 'select', label: '', cellClass: 'px-3 py-2.5' },
+  { key: 'date', label: '', cellClass: 'px-3 py-2.5 whitespace-nowrap text-xs text-ink-2' },
+  { key: 'description', label: '', cellClass: 'px-3 py-2.5 text-xs font-medium text-ink' },
+  { key: 'account_name', label: '', cellClass: 'px-3 py-2.5 text-xs text-muted' },
+  { key: 'type', label: '', cellClass: 'px-3 py-2.5' },
+  { key: 'amount', label: '', align: 'right', cellClass: 'px-3 py-2.5 text-xs font-bold whitespace-nowrap' }
+];
+// Seleção em lote uniforme (design system).
+const { selected, selectedItems, selectedCount, toggle, selectAll, selectNone, clear, isSelected } =
+  useBatchSelection(candidates);
+const selectedIds = computed(() => selectedItems.value.map((tx) => tx.id));
 const allSelected = computed(() =>
-  candidates.value.length > 0 && candidates.value.every((t) => selectedIds.value.includes(t.id))
+  candidates.value.length > 0 && selectedCount.value === candidates.value.length
 );
-
-// Helper Methods
 function toggleSelectAll() {
-  if (allSelected.value) {
-    selectedIds.value = [];
-  } else {
-    selectedIds.value = candidates.value.map((t) => t.id);
-  }
+  if (allSelected.value) selectNone(); else selectAll();
 }
-
-function toggleRow(txId) {
-  if (selectedIds.value.includes(txId)) {
-    selectedIds.value = selectedIds.value.filter((id) => id !== txId);
-  } else {
-    selectedIds.value = [...selectedIds.value, txId];
-  }
+function toggleRow(tx) {
+  toggle(tx, !isSelected(tx));
 }
 
 async function fetchCandidates(append = false) {
   if (!props.person) return;
   loading.value = true;
   errorMessage.value = '';
-  if (!append) selectedIds.value = [];
+  if (!append) clear();
   try {
     const res = await personService.getLinkableTransactions(
       props.person.id,
@@ -108,113 +116,89 @@ watch(() => props.open, (isOpen) => {
 </script>
 
 <template>
-  <div v-if="open && person" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" ref="dialogRef" tabindex="-1" role="dialog" aria-modal="true" :aria-labelledby="titleId">
-    <div class="w-full max-w-4xl rounded-2xl bg-surface p-6 shadow-xl space-y-4 max-h-[90dvh] flex flex-col">
-      <div class="flex items-center justify-between gap-4">
-        <div>
-          <h2 class="text-lg font-bold text-ink" :id="titleId">{{ t('Associar Movimentos a') }} {{ person.name }}</h2>
-          <p class="text-xs text-muted mt-0.5">
-{{ t('Associa pagamentos, salários ou movimentos normais diretamente a este perfil (sem criar dívidas).') }} </p>
-        </div>
-        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" :disabled="saving" @click="emit('close')">✕</button>
-      </div>
+  <UiModal :open="open && Boolean(person)" :busy="saving" size="2xl" panel-class="flex flex-col" :title="t('Associar Movimentos a') + ' ' + (person?.name || '')" :description="t('Associa pagamentos, salários ou movimentos normais diretamente a este perfil (sem criar dívidas).')" @close="emit('close')">
+    <div class="flex min-h-0 flex-1 flex-col space-y-4">
 
       <div class="flex gap-2">
-        <input :aria-label="t('Pesquisar por descrição (ou deixa vazio para ver todos os não associados)')"
+        <UiInput :aria-label="t('Pesquisar por descrição (ou deixa vazio para ver todos os não associados)')"
           v-model="searchTerm"
           type="text"
           :placeholder="t('Pesquisar por descrição (ou deixa vazio para ver todos os não associados)...')"
-          class="flex-1 rounded-lg border border-line-strong px-3 py-2 text-sm focus:border-primary"
-          @keyup.enter="fetchCandidates()"
-        />
-        <button
-          type="button"
+         
+          @keyup.enter="fetchCandidates()" class="flex-1" />
+        <UiButton variant="dark"
+         
           class="inline-flex items-center gap-1.5 rounded-lg bg-inkbtn px-4 py-2 text-xs font-medium text-inkbtn-ink hover:bg-inkbtn-hover"
           @click="fetchCandidates"
         >
           <Search class="w-3.5 h-3.5" />
-{{ t('Procurar') }} </button>
+{{ t('Procurar') }} </UiButton>
       </div>
 
-      <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
+      <UiAlert variant="error" v-if="errorMessage" class="p-3 text-xs">
         {{ errorMessage }}
-      </div>
+      </UiAlert>
 
       <div v-if="candidates.length > 0" class="flex items-center justify-between text-xs text-ink-2">
         <span>{{ candidates.length }} {{ t('movimento(s) disponível(is) · Selecionados:') }} <strong>{{ selectedIds.length }}</strong></span>
-        <button type="button" class="font-medium text-accent hover:underline" @click="toggleSelectAll">
+        <UiButton variant="ghost" class="px-0 py-0 font-medium text-accent hover:underline" @click="toggleSelectAll">
           {{ allSelected ? t('Limpar Seleção') : t('Selecionar Todos') }}
-        </button>
+        </UiButton>
       </div>
 
       <div class="flex-1 overflow-y-auto border border-line rounded-xl">
-        <div v-if="loading" class="p-8 text-sm text-muted text-center">{{ t('A procurar movimentos...') }}</div>
-        <div v-else-if="candidates.length === 0" class="p-8 text-sm text-muted text-center">
-{{ t('Nenhum movimento livre encontrado para esta pesquisa. Experimenta limpar a pesquisa.') }} </div>
+        <UiLoadingState v-if="loading" :label="t('A procurar movimentos...')" />
+        <UiEmptyState v-else-if="candidates.length === 0" class="m-4 border-0"
+          :title="t('Nenhum movimento livre encontrado para esta pesquisa. Experimenta limpar a pesquisa.')" />
 
-        <table v-else class="w-full text-left text-sm">
-          <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted sticky top-0">
-            <tr>
-              <th class="px-3 py-2.5 w-10">
-                <label class="flex min-h-11 min-w-11 items-center justify-center"><input type="checkbox" :checked="allSelected" :indeterminate.prop="selectedIds.length > 0 && !allSelected" :aria-label="t('Selecionar todos os movimentos')" class="h-5 w-5 rounded border-line-strong" @change="toggleSelectAll" /></label>
-              </th>
-              <SortableTh class="px-3 py-2.5" column="date" :label="t('Data')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
-              <SortableTh class="px-3 py-2.5" column="description" :label="t('Descrição')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
-              <SortableTh class="px-3 py-2.5" column="account_name" :label="t('Conta')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
-              <SortableTh class="px-3 py-2.5" column="type" :label="t('Tipo')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
-              <SortableTh class="px-3 py-2.5" column="amount" align="right" :label="t('Valor')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-line">
-            <tr
-              v-for="tx in sortedCandidates"
-              :key="tx.id"
-              class="hover:bg-surface-2 cursor-pointer"
-              @click="toggleRow(tx.id)"
-            >
-              <td class="px-3 py-2.5" @click.stop>
-                <label class="flex min-h-11 min-w-11 items-center justify-center">
-                  <input
-                    type="checkbox"
-                    :checked="selectedIds.includes(tx.id)"
-                    :aria-label="t('Selecionar movimento {0}', [tx.description])"
-                    class="h-5 w-5 rounded border-line-strong text-positive"
-                    @change="toggleRow(tx.id)"
-                  />
-                </label>
-              </td>
-              <td class="px-3 py-2.5 whitespace-nowrap text-xs text-ink-2">{{ formatDatePt(tx.date) }}</td>
-              <td class="px-3 py-2.5 text-xs font-medium text-ink max-w-xs truncate" :title="tx.description">
-                {{ tx.description }}
-              </td>
-              <td class="px-3 py-2.5 text-xs text-muted">{{ tx.account_name }}</td>
-              <td class="px-3 py-2.5">
-                <span class="px-2 py-0.5 rounded-full text-xs font-medium border" :class="getTransactionTypeMeta(tx.type).badgeClass">
-                  {{ getTransactionTypeMeta(tx.type).label }}
-                </span>
-              </td>
-              <td class="px-3 py-2.5 text-right text-xs font-bold whitespace-nowrap" :class="tx.amount >= 0 ? 'text-positive' : 'text-ink'">
-                {{ formatCents(tx.amount) }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <UiDataTable v-else plain :columns="tableColumns" :rows="sortedCandidates"
+          :row-class="() => 'hover:bg-surface-2 cursor-pointer'"
+          head-class="bg-surface-2 border-b border-line text-xs uppercase text-muted sticky top-0"
+          :caption="t('Associar Movimentos a') + ' ' + person.name"
+          @row-click="toggleRow">
+          <template #head-select>
+            <th class="px-3 py-2.5 w-10">
+              <UiCheckbox :model-value="allSelected" :indeterminate="selectedIds.length > 0 && !allSelected" :aria-label="t('Selecionar todos os movimentos')" class="flex min-w-11 items-center justify-center" @change="toggleSelectAll" />
+            </th>
+          </template>
+          <template #head-date><SortableTh class="px-3 py-2.5" column="date" :label="t('Data')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /></template>
+          <template #head-description><SortableTh class="px-3 py-2.5" column="description" :label="t('Descrição')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /></template>
+          <template #head-account_name><SortableTh class="px-3 py-2.5" column="account_name" :label="t('Conta')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /></template>
+          <template #head-type><SortableTh class="px-3 py-2.5" column="type" :label="t('Tipo')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /></template>
+          <template #head-amount><SortableTh class="px-3 py-2.5" column="amount" align="right" :label="t('Valor')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /></template>
+          <template #cell-select="{ row: tx }">
+            <span @click.stop>
+              <UiCheckbox :model-value="selected.has(tx.id)" :aria-label="t('Selecionar movimento {0}', [tx.description])" class="flex min-w-11 items-center justify-center" @change="(checked) => toggle(tx, checked)" />
+            </span>
+          </template>
+          <template #cell-date="{ row: tx }">{{ formatDatePt(tx.date) }}</template>
+          <template #cell-description="{ row: tx }">
+            <span class="block max-w-xs truncate" :title="tx.description">{{ tx.description }}</span>
+          </template>
+          <template #cell-account_name="{ row: tx }">{{ tx.account_name }}</template>
+          <template #cell-type="{ row: tx }">
+            <UiBadge variant="neutral" :class="getTransactionTypeMeta(tx.type).badgeClass">{{ getTransactionTypeMeta(tx.type).label }}</UiBadge>
+          </template>
+          <template #cell-amount="{ row: tx }">
+            <span :class="tx.amount >= 0 ? 'text-positive' : 'text-ink'">{{ formatCents(tx.amount) }}</span>
+          </template>
+        </UiDataTable>
       </div>
 
-      <button v-if="hasMore" type="button" class="btn-secondary self-center" :disabled="loading" @click="fetchCandidates(true)">{{ t('Carregar mais movimentos') }}</button>
+      <UiButton v-if="hasMore" class=" self-center" :disabled="loading" @click="fetchCandidates(true)">{{ t('Carregar mais movimentos') }}</UiButton>
       <div class="flex justify-end gap-2">
-        <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" :disabled="saving" @click="emit('close')">
-{{ t('Cancelar') }} </button>
-        <button
-          type="button"
-          :disabled="saving || selectedIds.length === 0"
+        <UiButton class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" :disabled="saving" @click="emit('close')">
+{{ t('Cancelar') }} </UiButton>
+        <UiButton variant="primary"
+         
+          :disabled="saving || selectedIds.length === 0" :loading="saving"
           class="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover"
           @click="handleLinkSelected"
         >
           <Link2 class="w-4 h-4" />
           {{ saving ? t('A associar...') : t('Associar Selecionados ({0})', [selectedIds.length]) }}
-        </button>
+        </UiButton>
       </div>
     </div>
-  </div>
+  </UiModal>
 </template>
