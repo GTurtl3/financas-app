@@ -408,12 +408,51 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
     };
   }
 
+  // PIN fresco neste pedido, sem janela de 5 min: para apagar a BD o
+  // PIN é pedido sempre, mesmo que a sessão tenha acabado de
+  // reautenticar para outra operação. O PIN vem no corpo, é verificado
+  // aqui e removido do corpo antes de qualquer serviço o ver.
+  function requireFreshPin() {
+    return function requireFreshPinMiddleware(req, res, next) {
+      if (disabled) return next();
+      const session = req.session || sessionFromRequest(req);
+      if (!session) {
+        if (hasValidApiToken(req) || req.apiAccess || apiTokens?.verify(req)) {
+          return res.status(403).json({
+            error: 'Esta operação exige uma sessão do dispositivo reautenticada; o token de máquina não chega.',
+            code: 'REAUTH_REQUIRED'
+          });
+        }
+        return res.status(401).json({ error: 'Sessão necessária. Abre a app pelo launcher ou emparelha este dispositivo.' });
+      }
+      req.session = session;
+      maybeAutoLock(session);
+      if (session.locked) {
+        return res.status(423).json({ error: 'Sessão bloqueada. Introduz o PIN.', code: 'SESSION_LOCKED' });
+      }
+      if (!pinSet()) {
+        return res.status(403).json({
+          error: 'Define um PIN para confirmares operações sensíveis.',
+          code: 'PIN_NOT_SET'
+        });
+      }
+      const pin = req.body?.pin;
+      if (req.body) delete req.body.pin;
+      if (!pin || !verifyPinValue(pin)) {
+        return res.status(401).json({ error: 'PIN incorreto.', code: 'PIN_INVALID' });
+      }
+      session.lastSeenAt = now();
+      return next();
+    };
+  }
+
   return {
     disabled,
     apiTokens,
     hasValidApiToken,
     requireAuth,
     requireRecentAuth,
+    requireFreshPin,
     recentAuthState,
     markReauthenticated,
     reauthenticatedUntil(session) {

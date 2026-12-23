@@ -6,10 +6,13 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ### Delete database fix (23 Dec)
 
+- Deleting the database now asks for the PIN every time, in that
+  request: a re-authentication from the last 5 minutes no longer
+  covers it. Wrong PIN re-prompts; nothing is deleted.
 - Deleting the database works again under Docker: the container's bridge
   gateway address is accepted in container-local-only mode (port published
   only on host loopback, no forwarded headers, loopback Host/Origin;
-  session + recent PIN still required). The PIN prompt now comes before
+  session + PIN still required). The PIN prompt now comes before
   the local-only check, and success/error feedback shows next to the
   delete button instead of only in the page-top banner.
 

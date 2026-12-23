@@ -13,6 +13,7 @@ import ListControls from '../layout/ListControls.vue';
 import { ShieldCheck, Download } from 'lucide-vue-next';
 import { backupService } from '../../services/backupService.js';
 import { authService } from '../../services/authService.js';
+import { requestPin } from '../../services/reauthService.js';
 import VaultSettingsSection from './VaultSettingsSection.vue';
 import ApiTokensPanel from './ApiTokensPanel.vue';
 
@@ -240,11 +241,25 @@ async function handleDeleteDatabase() {
   dangerBusy.value = true;
   dangerFeedback.value = '';
   try {
-    const result = await backupService.deleteDatabase({
-      confirm: dangerConfirm.value,
-      passphrase: dangerPassphrase.value,
-      ...dangerScope.value
-    });
+    // PIN sempre, neste pedido: a janela de 5 min de uma reautenticação
+    // anterior não chega para apagar a BD. PIN errado volta a pedir.
+    let result;
+    let pinError = '';
+    for (;;) {
+      const pin = await requestPin(pinError);
+      try {
+        result = await backupService.deleteDatabase({
+          confirm: dangerConfirm.value,
+          passphrase: dangerPassphrase.value,
+          ...dangerScope.value,
+          pin
+        });
+        break;
+      } catch (error) {
+        if (error.code !== 'PIN_INVALID') throw error;
+        pinError = t('PIN incorreto.');
+      }
+    }
     // Feedback junto ao botão: o banner da vista fica no topo da página,
     // longe da zona de perigo — um erro só lá parecia "não acontece nada".
     dangerFeedbackError.value = false;
@@ -441,7 +456,7 @@ onUnmounted(() => clearInterval(pairingTimer));
 
     <section v-if="isLocalDesktop" class="border-t border-negative-line pt-4" aria-labelledby="zona-perigo-titulo">
       <h3 id="zona-perigo-titulo" class="text-sm font-bold text-negative">{{ t('Zona de perigo — apagar base de dados') }}</h3>
-      <p class="text-sm text-muted mt-1">{{ t('Só neste computador (localhost) e com confirmação de PIN recente. Antes de apagar, é criado e verificado um backup encriptado; podes restaurá-lo depois para desfazer. A app recomeça com seed limpo.') }}</p>
+      <p class="text-sm text-muted mt-1">{{ t('Só neste computador (localhost) e com PIN pedido sempre. Antes de apagar, é criado e verificado um backup encriptado; podes restaurá-lo depois para desfazer. A app recomeça com seed limpo.') }}</p>
       <fieldset class="mt-3 space-y-2 text-sm text-ink">
         <legend class="font-medium">{{ t('Âmbito opcional') }}</legend>
         <label class="flex min-h-[44px] items-center gap-2"><input v-model="dangerScope.delete_backups" type="checkbox" class="h-5 w-5" />{{ t('Apagar backups antigos (mantém o backup pré-eliminação)') }}</label>

@@ -98,6 +98,33 @@ async function confirmWithPin() {
 }
 
 // --- Public API ---
+// Pede o PIN no modal e devolve-o, sem reautenticar a sessão: para
+// operações em que o PIN é exigido sempre, neste pedido (apagar a BD),
+// e não vale a janela de 5 min de uma reautenticação anterior.
+async function promptPinOnce(errorMessage) {
+  reauthState.open = true;
+  reauthState.busy = false;
+  reauthState.errorMessage = errorMessage || '';
+  cancelRequested = false;
+  try {
+    const pin = await waitForPinAttempt();
+    if (pin === null) throw cancelledError();
+    return pin;
+  } finally {
+    reauthState.open = false;
+    reauthState.busy = false;
+    reauthState.errorMessage = '';
+    resolvePinAttempt = null;
+  }
+}
+
+export function requestPin(errorMessage = '') {
+  if (!pendingConfirmation) {
+    pendingConfirmation = promptPinOnce(errorMessage).finally(() => { pendingConfirmation = null; });
+  }
+  return pendingConfirmation;
+}
+
 export function ensureReauthenticated() {
   if (!pendingConfirmation) {
     pendingConfirmation = confirmWithPin().finally(() => { pendingConfirmation = null; });
