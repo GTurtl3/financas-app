@@ -8,7 +8,13 @@ const exists = (p) => fs.existsSync(new URL('../../' + p, import.meta.url));
 
 // Main Logic
 test('useBatchSelection: template de lote reutilizável', async () => {
-  const { useBatchSelection } = await import('../../frontend/src/composables/useBatchSelection.js');
+  // CI corre testes backend antes de instalar o frontend: shim de Vue.
+  const source = read('frontend/src/composables/useBatchSelection.js')
+    .replace("import { computed, ref, unref } from 'vue';",
+      'const ref = (value) => ({ value });'
+      + 'const computed = (fn) => ({ get value() { return fn(); } });'
+      + 'const unref = (value) => value?.value ?? value;');
+  const { useBatchSelection } = await import(`data:text/javascript,${encodeURIComponent(source)}`);
   const items = [{ id: 1, c: 0.8 }, { id: 2, c: 0.9 }, { id: 3, c: 0.98 }];
   const sel = useBatchSelection(() => items, (item) => item.id);
   sel.selectWhere((item) => item.c >= 0.9);
