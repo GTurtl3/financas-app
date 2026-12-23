@@ -4,6 +4,10 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+### Versioned migrations foundation (23 Dec)
+
+- Database migrations are now versioned (`user_version`), additive and transactional with a verified pre-migration backup file and full rollback on failure. Migration 1 adds auditable classification fields (`payment_method`, `normalized_key`, `classification_source`, `confidence`, `is_locked`, `review_status`) with derivable backfill only, and extends `audit_log` with `after_json`. Categories stay flat; refunds/debts unchanged.
+
 ### Unpaired TRF counts again (23 Dec)
 
 - Fix: uncategorized `TRF` without a symmetric pair is a payment method, not income/expense nature, and counts in totals/reports again (excluding it created a false -160k balance). Only detected/linked internal pairs are excluded; unpaired TRF stays flagged for review.

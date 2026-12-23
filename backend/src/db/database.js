@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import { ensurePrivateDirectory, hardenSensitivePaths } from '../utils/permissions.js';
+import { pendingMigrations, runMigrations } from './migrations.js';
 
 // Variables
 const __filename = fileURLToPath(import.meta.url);
@@ -271,7 +272,7 @@ function registerSearchFunction(db) {
     String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
 }
 
-function applySchemaAndSeed(db) {
+function applySchemaAndSeed(db, preMigrationBackup = null) {
   registerSearchFunction(db);
   suppressWriteHook = true;
   try {
@@ -291,6 +292,12 @@ function applySchemaAndSeed(db) {
     ensureStatementBalanceColumns(db);
     ensureSettlementOriginalTypeColumn(db);
     ensureSnapshotOwedColumn(db);
+    // Migrações versionadas: backup verificado antes (BD existente, modo
+    // ficheiro); a migração em si é transacional (rollback total em falha).
+    if (!isFreshDatabase && preMigrationBackup && pendingMigrations(db).length) {
+      preMigrationBackup(pendingMigrations(db));
+    }
+    runMigrations(db);
     db.transaction(() => {
       if (isFreshDatabase && !alreadySeeded) {
         runSqlFile(db, 'seed.sql');
@@ -338,7 +345,14 @@ export function initDatabase() {
   db.pragma('foreign_keys = ON');
   // WAL/SHM nascem com o journal: restringir depois de existirem.
   hardenSensitivePaths(dbPath);
-  applySchemaAndSeed(db);
+  applySchemaAndSeed(db, (versions) => {
+    const backupPath = `${dbPath}.pre-migration-v${Math.max(...versions)}.bak`;
+    const buffer = normalizeDatabaseBuffer(db.serialize());
+    validateDatabaseBuffer(buffer);
+    fs.writeFileSync(backupPath, buffer, { mode: 0o600 });
+    restrictPermissions(backupPath, 0o600);
+    console.error(`[Finanças] Backup pré-migração guardado: ${backupPath}`);
+  });
 
   memoryMode = false;
   dbInstance = db;
