@@ -129,6 +129,21 @@ async function savePin() {
   });
 }
 
+const AUTO_LOCK_PRESETS = [0, 5, 15, 30, 60];
+async function saveAutoLock() {
+  await runBusy('auto-lock-save', async () => {
+    try {
+      // PIN vazio = mudar só o tempo, mantendo o PIN atual.
+      await authService.setPin('', autoLockMinutes.value);
+      await loadAuthTab();
+      pinFeedbackError.value = false;
+      pinFeedback.value = autoLockMinutes.value > 0
+        ? t('Tempo guardado. A sessão bloqueia após {0} minutos sem atividade.', [autoLockMinutes.value])
+        : t('Tempo guardado. O bloqueio automático está desligado: nunca bloqueia sozinho.');
+    } catch (error) { pinFeedbackError.value = true; pinFeedback.value = error.message; }
+  });
+}
+
 async function removePin() {
   if (!window.confirm(t('Remover o PIN de bloqueio?'))) return;
   await runBusy('pin-remove', async () => {
@@ -421,6 +436,13 @@ onUnmounted(() => clearInterval(pairingTimer));
             : t('PIN definido. O bloqueio automático está desligado (0 minutos).'))
           : t('Ainda não há PIN definido.') }}
       </p>
+      <h4 class="mt-5 text-sm font-bold text-ink">{{ t('Bloqueio automático') }}</h4>
+      <p class="mt-1 text-sm text-muted">{{ t('Escolhe quanto tempo sem atividade na app até a sessão bloquear e pedir o PIN. Atividade real (clique, tecla, scroll) reinicia a contagem. Nunca = só bloqueia quando carregares em Bloquear.') }}</p>
+      <div class="mt-2 flex flex-wrap gap-2" role="group" :aria-label="t('Tempo de bloqueio automático')">
+        <button v-for="preset in AUTO_LOCK_PRESETS" :key="preset" type="button" class="min-h-11 rounded-lg border px-3 text-sm font-medium" :class="autoLockMinutes === preset ? 'border-line-strong bg-surface-2 text-ink' : 'border-line bg-surface text-ink-2'" :aria-pressed="autoLockMinutes === preset" @click="autoLockMinutes = preset">
+          {{ preset === 0 ? t('Nunca') : t('{0} min', [preset]) }}
+        </button>
+      </div>
       <div class="mt-2 flex flex-wrap items-end gap-3">
         <div>
           <label for="new-pin" class="mb-1 block text-xs font-medium text-ink-2">{{ t('PIN de bloqueio (4 a 8 dígitos)') }}</label>
@@ -430,6 +452,7 @@ onUnmounted(() => clearInterval(pairingTimer));
           <label for="auto-lock" class="mb-1 block text-xs font-medium text-ink-2">{{ t('Bloquear após (minutos, 0 = nunca)') }}</label>
           <input id="auto-lock" v-model.number="autoLockMinutes" type="number" min="0" max="1440" class="min-h-[44px] w-28 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </div>
+        <button type="button" :disabled="!pinSet || isBusy('auto-lock-save')" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="saveAutoLock">{{ t('Guardar tempo de bloqueio') }}</button>
         <button type="button" :disabled="(!pinSet && !newPin) || isBusy('pin-save')" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="savePin">{{ t('Guardar PIN') }}</button>
         <button type="button" :disabled="!pinSet || isBusy('pin-remove')" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="removePin">{{ t('Remover PIN') }}</button>
       </div>

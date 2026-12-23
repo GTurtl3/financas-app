@@ -473,6 +473,7 @@ export function createLocalAuth({ databasePath, secret, disabled = false, apiTok
     // sem outro pedido à API; não atualiza lastSeenAt, por isso a
     // verificação periódica do frontend não mantém a sessão viva.
     maybeAutoLock,
+    touchSession,
     setSessionCookie,
     clearSessionCookie,
     bootstrapCode: () => createBootstrapCode(instanceSecret, now()),

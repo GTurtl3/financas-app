@@ -8,6 +8,7 @@ export const automationService = {
   applySuggestions(payload) { return apiClient.post('/automation/apply', payload, { idempotencyKey: true }); },
   undoBatch(batchId) { return apiClient.post(`/automation/undo/${batchId}`, {}, { idempotencyKey: true }); },
   dismissDuplicate(transactionIds) { return apiClient.post('/automation/duplicates/dismiss', { transaction_ids: transactionIds }, { idempotencyKey: true }); },
+  dismissDuplicates(pairs) { return apiClient.post('/automation/duplicates/dismiss', { pairs }, { idempotencyKey: true }); },
   resolveDuplicates(items) { return apiClient.post('/automation/duplicates/resolve', { items }, { idempotencyKey: true }); },
   undoDuplicateAction(batchId) { return apiClient.post(`/automation/duplicates/undo/${batchId}`, {}, { idempotencyKey: true }); },
   dismissRecurring(keyword) { return apiClient.post('/automation/recurring-candidates/dismiss', { keyword }, { idempotencyKey: true }); },

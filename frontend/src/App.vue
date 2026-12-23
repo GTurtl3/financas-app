@@ -9,6 +9,7 @@ import { authService } from './services/authService.js';
 import { vaultService } from './services/vaultService.js';
 import { useI18n } from './i18n/index.js';
 import { getApiBase, isNativeShell, setApiBase } from './services/runtimeConfig.js';
+import { shouldSendActivity } from './utils/activityHeartbeat.js';
 const { t } = useI18n();
 
 // Variables
@@ -100,20 +101,39 @@ function onSessionLocked() {
 function onVisible() {
   if (!document.hidden) checkStatus();
 }
+// Atividade real (não polling): interação local sem pedidos à API —
+// ler, selecionar, scroll — também conta para o auto-lock.
+let lastActivityAt = 0;
+let lastActivitySentAt = 0;
+function onUserActivity() { lastActivityAt = Date.now(); }
+async function sendActivityIfNeeded() {
+  const now = Date.now();
+  if (!shouldSendActivity({
+    lastActivityAt, lastSentAt: lastActivitySentAt, now,
+    visible: !document.hidden, authenticated: authenticated.value, locked: locked.value
+  })) return;
+  lastActivitySentAt = lastActivityAt;
+  try { await authService.activity(); } catch { /* status a seguir decide */ }
+}
 
 // Lifecycle
 // Verificação periódica: o auto-lock por inatividade tem de mostrar o
 // ecrã do PIN mesmo sem cliques. O /auth/status não conta como
 // atividade no servidor, por isso isto não mantém a sessão viva.
 let statusTimer = null;
+const ACTIVITY_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel'];
 onMounted(() => {
   checkStatus();
-  statusTimer = setInterval(checkStatus, 30 * 1000);
+  // Heartbeat de atividade antes do status: uso ativo nunca é
+  // bloqueado pelo polling; sem interação, nada é enviado e bloqueia.
+  statusTimer = setInterval(async () => { await sendActivityIfNeeded(); checkStatus(); }, 30 * 1000);
+  for (const event of ACTIVITY_EVENTS) window.addEventListener(event, onUserActivity, { passive: true });
   window.addEventListener('financas:session-locked', onSessionLocked);
   document.addEventListener('visibilitychange', onVisible);
 });
 onUnmounted(() => {
   clearInterval(statusTimer);
+  for (const event of ACTIVITY_EVENTS) window.removeEventListener(event, onUserActivity);
   window.removeEventListener('financas:session-locked', onSessionLocked);
   document.removeEventListener('visibilitychange', onVisible);
 });
