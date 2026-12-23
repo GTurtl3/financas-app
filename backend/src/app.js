@@ -152,6 +152,7 @@ function configureMiddleware(app, auth) {
     '/transactions/bulk-delete',
     '/transactions/auto-link-transfers',
     '/automation/apply',
+    '/automation/triage/classify-group',
     '/automation/auto-organize',
     '/automation/duplicates/exact-resolve',
     '/automation/duplicates/resolve',
@@ -216,6 +217,7 @@ function openApiSpec() {
       '/reports/annual': get('Relatório anual agregado (read)'),
       '/reports/irs': get('Resumo IRS agregado (read)'),
       '/reports/subscriptions-cost': get('Custo anual de subscrições (read)'),
+      '/automation/triage': get('Triagem em 4 filas com contadores honestos (write)'),
       '/accounts/{id}/checkpoints': {
         ...get('Checkpoints de saldo da conta com divergência por intervalo (cêntimos)'),
         post: { summary: 'Criar checkpoint de saldo manual (write)', security: bearer,

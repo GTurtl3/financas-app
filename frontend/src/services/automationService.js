@@ -5,6 +5,9 @@ import { apiClient } from './apiClient.js';
 export const automationService = {
   autoOrganize() { return apiClient.post('/automation/auto-organize', {}, { idempotencyKey: true }); },
   getSuggestions() { return apiClient.get('/automation/suggestions'); },
+  getTriage() { return apiClient.get('/automation/triage'); },
+  previewClassifyGroup(payload) { return apiClient.post('/automation/triage/classify-preview', payload); },
+  classifyGroup(payload) { return apiClient.post('/automation/triage/classify-group', payload, { idempotencyKey: true }); },
   applySuggestions(payload) { return apiClient.post('/automation/apply', payload, { idempotencyKey: true }); },
   undoBatch(batchId, force = false) { return apiClient.post(`/automation/undo/${batchId}`, { force }, { idempotencyKey: true }); },
   dismissDuplicate(transactionIds) { return apiClient.post('/automation/duplicates/dismiss', { transaction_ids: transactionIds }, { idempotencyKey: true }); },

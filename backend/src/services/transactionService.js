@@ -602,6 +602,7 @@ export function getUncategorizedGroups() {
         sampleDescription: tx.description,
         count: 0,
         totalAmount: 0,
+        impactAmount: 0,
         firstDate: tx.date,
         lastDate: tx.date,
         transactionIds: []
@@ -611,6 +612,7 @@ export function getUncategorizedGroups() {
     const group = groupMap.get(entityKey);
     group.count += 1;
     group.totalAmount += tx.amount;
+    group.impactAmount += Math.abs(tx.amount);
     if (tx.date < group.firstDate) group.firstDate = tx.date;
     if (tx.date > group.lastDate) group.lastDate = tx.date;
     group.transactionIds.push(tx.id);

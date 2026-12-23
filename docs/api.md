@@ -50,6 +50,39 @@ Valores em cêntimos inteiros.
 A importação de extratos cria checkpoints `source: "statement"`
 automaticamente; `accounts.statement_*` é o espelho do mais recente.
 
+## Triagem (Organizar)
+
+`GET /api/v1/automation/triage` devolve as 4 filas de triagem com
+contadores e impacto em cêntimos: `uncategorized` (grupos sem
+categoria, sem ids de movimentos), `transfers` (pares prováveis de
+`internal-transfer-pairs` + TRF sem par), `quarantine_duplicates`
+(quarentena pendente + pares duplicados) e `enrichment` (sugestões
+só de pessoa/tag, `collapsed_by_default: true`). Listas têm teto de
+200 itens com flag `*_truncated`; as contagens são sempre totais.
+`main_action_count` conta só ação real: movimentos distintos das
+filas 1-3 mais itens em quarentena — enriquecimento (incl. só-tag)
+nunca entra.
+
+`POST /api/v1/automation/triage/classify-preview`
+`{ "entity_key": "...", "category_id": 1, "create_rule": false }`
+não altera nada: devolve `affects_count`, total/impacto,
+`incompatible_count` (sinal incompatível com a categoria) e, com
+`create_rule: true`, `rule_preview` (regra existente ou nova e
+quantos outros sem categoria apanharia hoje).
+
+`POST /api/v1/automation/triage/classify-group`
+`{ "entity_key": "...", "category_id": 1, "create_rule": false, "expected_count": 250 }`
+classifica o grupo inteiro numa só transação (o servidor recalcula
+os ids; `expected_count` divergente devolve `409`). A regra futura
+só é criada/atualizada com `create_rule: true` (opt-in). Devolve
+`batch_id` para `POST /api/v1/automation/undo/:batchId` desfazer
+categoria e regra atomicamente. Operação em massa: exige sessão
+reautenticada (step-up), como `/automation/apply`.
+
+A UI **Confirmar Saldo com o Banco** (Contas e Organizar) consome
+os checkpoints acima: cria checkpoint manual e mostra a
+divergência do intervalo devolvida pela API.
+
 ## Desfazer lotes (undo) e conflitos
 
 Ações em lote registam o estado posterior em `audit_log.after_json`.

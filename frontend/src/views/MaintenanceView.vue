@@ -165,9 +165,11 @@ watch(() => route.query.tab, (nextTab) => {
     <CleanupAutomationTab
       v-else-if="activeTab === 'CLEANUP'"
       :categories="categories"
+      :accounts="accounts"
       @success="showSuccess"
       @error="showError"
       @refresh="loadStructureData"
+      @navigate="selectMainTab"
     />
 
     <!-- Tab 3: Contas, categorias e regras -->
@@ -242,6 +244,7 @@ watch(() => route.query.tab, (nextTab) => {
         :accounts="accounts"
         @refresh="loadStructureData"
         @error="showError"
+        @success="showSuccess"
       />
     </div>
 
