@@ -27,8 +27,15 @@ export const transactionService = {
   bulkUndo(batchId) {
     return apiClient.post('/transactions/bulk-undo', { batch_id: batchId }, { idempotencyKey: true });
   },
-  autoLinkTransfers() {
-    return apiClient.post('/transactions/auto-link-transfers', {}, { idempotencyKey: true });
+  previewInternalTransfers() {
+    return apiClient.get('/transactions/internal-transfer-pairs');
+  },
+  autoLinkTransfers(pairs = null) {
+    const payload = pairs ? { pairs, expected_count: pairs.length } : {};
+    return apiClient.post('/transactions/auto-link-transfers', payload, { idempotencyKey: true });
+  },
+  autoLinkUndo(batchId) {
+    return apiClient.post('/transactions/auto-link-undo', { batch_id: batchId }, { idempotencyKey: true });
   },
   getUncategorizedGroups() {
     return apiClient.get('/transactions/uncategorized-groups');

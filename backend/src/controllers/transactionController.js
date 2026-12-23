@@ -33,9 +33,13 @@ export function autoLinkUndo(req, res, next) {
   }
 }
 
+export function previewInternalTransfers(req, res, next) {
+  try { res.json(transactionService.previewInternalTransferPairs()); } catch (error) { next(error); }
+}
+
 export function autoLinkTransfers(req, res, next) {
   try {
-    const result = transactionService.autoLinkTransferPairs();
+    const result = transactionService.autoLinkTransferPairs(req.body || {});
     res.json(result);
   } catch (error) {
     next(error);

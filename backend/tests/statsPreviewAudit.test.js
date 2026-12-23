@@ -98,8 +98,10 @@ test('auditoria: incompatibilidades, TRF bruto, reconciliação saldo/fluxo', ()
     console.log(JSON.stringify({ totals: overview.totals, audit: overview.audit }));
   `);
   // Despesa positiva excluída (antes contava 400€ de despesa via abs).
-  assert.equal(result.totals.income, 5850000);
-  assert.equal(result.totals.expense, 5750000);
+  // TRF sem categoria e sem par fora de entradas/despesas (fluxo bruto).
+  assert.equal(result.totals.income, 3000000);
+  assert.equal(result.totals.expense, 2850000);
+  assert.equal(result.totals.internal_transfers_excluded.trf_unpaired.count, 2);
   const codes = result.audit.anomalies.map((a) => a.code);
   assert.ok(codes.includes('CATEGORY_TYPE_MISMATCH'));
   assert.ok(codes.includes('SIGN_TYPE_MISMATCH'));
@@ -108,9 +110,10 @@ test('auditoria: incompatibilidades, TRF bruto, reconciliação saldo/fluxo', ()
   assert.ok(codes.includes('GROSS_CHURN_YEAR'));
   const rec = result.audit.reconciliation;
   assert.equal(rec.movements_sum, 120000);
-  assert.equal(rec.flow_net, 100000);
-  assert.equal(rec.difference, 20000);
+  assert.equal(rec.flow_net, 150000);
+  assert.equal(rec.difference, -30000);
   assert.equal(rec.components.TRANSFERS, -20000);
+  assert.equal(rec.components.INTERNAL_TRANSFERS_EXCLUDED, -50000);
   assert.equal(rec.components.SIGN_TYPE_MISMATCH, 40000);
   assert.equal(rec.balance_check, 0);
   assert.equal(rec.accounts_current_balance, 220000);

@@ -67,8 +67,11 @@ test('auto-organizar/auto-ligar só com confirmação prévia', () => {
     const src = read(file);
     const confirmAt = src.indexOf('window.confirm');
     assert.ok(confirmAt >= 0 && confirmAt < src.indexOf('autoOrganize()'), file);
-    assert.ok(src.indexOf('window.confirm', confirmAt + 1) < src.indexOf('autoLinkTransfers()'), file);
   }
+  // Auto-ligar: revisão em lote no modal, confirmação antes de ligar.
+  const modal = read('frontend/src/components/transactions/InternalTransfersModal.vue');
+  assert.ok(modal.indexOf('window.confirm') >= 0
+    && modal.indexOf('window.confirm') < modal.indexOf('autoLinkTransfers('));
 });
 
 test('números com âmbito/período e aria-labels contextuais', () => {

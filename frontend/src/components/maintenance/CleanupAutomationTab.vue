@@ -5,10 +5,10 @@ const { t } = useI18n();
 import { ref } from 'vue';
 import { Sparkles, Layers, Wand2, UserSearch } from 'lucide-vue-next';
 import { automationService } from '../../services/automationService.js';
-import { transactionService } from '../../services/transactionService.js';
 import UncategorizedGroupsModal from '../transactions/UncategorizedGroupsModal.vue';
 import DiscoverProfilesModal from '../people/DiscoverProfilesModal.vue';
 import OrganizationSuggestions from './OrganizationSuggestions.vue';
+import InternalTransfersModal from '../transactions/InternalTransfersModal.vue';
 
 // Props & Emits
 defineProps({
@@ -18,7 +18,7 @@ const emit = defineEmits(['success', 'error', 'refresh']);
 
 // Variables
 const runningOrganize = ref(false);
-const runningAutoLink = ref(false);
+const showTransfersModal = ref(false);
 const showGroupsModal = ref(false);
 const showDiscoverModal = ref(false);
 
@@ -39,26 +39,6 @@ async function handleAutoOrganize() {
     emit('error', error.message);
   } finally {
     runningOrganize.value = false;
-  }
-}
-
-async function handleAutoLinkTransfers() {
-  if (runningAutoLink.value) return;
-  if (!window.confirm(t('Procurar e ligar automaticamente pares de transferências internas (mesmo valor, sinais opostos, contas diferentes)? Os movimentos ligados deixam de contar como entrada/despesa.'))) return;
-  runningAutoLink.value = true;
-  try {
-    const res = await transactionService.autoLinkTransfers();
-    emit(
-      'success',
-      res.linkedPairsCount > 0
-        ? t('Foram emparelhados {0} par(es) de transferências internas.', [res.linkedPairsCount])
-        : t('Nenhum novo par de transferências internas encontrado.')
-    );
-    emit('refresh');
-  } catch (error) {
-    emit('error', error.message);
-  } finally {
-    runningAutoLink.value = false;
   }
 }
 
@@ -124,11 +104,11 @@ function handleProfilesCreated(count) {
       </div>
       <button
         type="button"
-        :disabled="runningAutoLink"
+        
         class="w-full min-h-[44px] rounded-lg border border-accent-line bg-accent-soft text-accent text-sm font-semibold hover:bg-accent-soft"
-        @click="handleAutoLinkTransfers"
+        @click="showTransfersModal = true"
       >
-        {{ runningAutoLink ? t('A procurar pares...') : t('Procurar e Ligar Pares') }}
+        {{ t('Rever e Ligar Pares') }}
       </button>
     </div>
 
@@ -165,4 +145,6 @@ function handleProfilesCreated(count) {
       @created="handleProfilesCreated"
     />
   </div>
+  <InternalTransfersModal v-if="showTransfersModal" @close="showTransfersModal = false"
+    @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" />
 </template>

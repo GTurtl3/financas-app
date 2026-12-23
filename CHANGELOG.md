@@ -4,6 +4,10 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+### Internal transfers batch linking (23 Dec)
+
+- Internal transfers now open a review list with confidence per pair: batch-select by threshold (≥80/85/95%), all or none, confirm and link the selected pairs (undoable); plain `TRF` counts as a transfer hint. Uncategorized `TRF`/`TRANSFERENCIA` flow without a pair no longer inflates income/expenses in totals and reports — categorize it (e.g. rent received) and it counts again.
+
 ### Design system and batch template library (23 Dec)
 
 - Reusable UI library (`components/ui`: buttons, inputs, modal, cards, badges, alerts, empty/loading/error states, data table, batch toolbar/list) with spacing/typography/radius/shadow tokens, documented in `docs/design-system.md` including future templates. Uniform batch selection (`useBatchSelection` + `UiBatchToolbar`) now powers possible duplicates and the entity backlog, which can select groups and apply a batch or newly created category, creating entities/rules in batch with partial-failure reporting.

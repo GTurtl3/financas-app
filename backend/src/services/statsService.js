@@ -5,6 +5,7 @@ import * as quarantineRepo from '../repositories/quarantineRepository.js';
 import * as personRepo from '../repositories/personRepository.js';
 import { createHttpError, requireEnum, requireValidDate } from '../utils/validation.js';
 import { BASE_CURRENCY, multiCurrencyWarning, normalizeCurrency, totalsByCurrency } from '../utils/currency.js';
+import { isUncategorizedTransferLike } from '../utils/transferLike.js';
 
 // Variables
 const STATS_MODES = ['REAL_COST', 'CASH_FLOW'];
@@ -167,11 +168,21 @@ function aggregateByCurrency(rows, aggregate) {
 
 function excludeInternalTransfers(rows) {
   const detected = detectInternalTransferIds(rows);
+  // TRF/TRANSFERENCIA sem par e sem categoria é fluxo bruto entre contas
+  // (a outra conta pode nem estar importada): fora de entradas/despesas.
+  // Se o utilizador categorizar (ex. renda recebida por TRF), volta a contar.
+  const trfUnpaired = rows.filter((t) => !detected.ids.has(t.id) && isUncategorizedTransferLike(t));
+  const excludedIds = new Set([...detected.ids, ...trfUnpaired.map((t) => t.id)]);
   return {
-    rows: rows.filter((t) => !detected.ids.has(t.id)),
+    rows: rows.filter((t) => !excludedIds.has(t.id)),
     internal_transfers_excluded: {
       pairs: detected.pairs, amount: detected.amount,
-      amount_by_currency: detected.amount_by_currency, currency: BASE_CURRENCY
+      amount_by_currency: detected.amount_by_currency, currency: BASE_CURRENCY,
+      trf_unpaired: {
+        count: trfUnpaired.length,
+        amount_in: trfUnpaired.filter((t) => t.amount > 0).reduce((n, t) => n + t.amount, 0),
+        amount_out: trfUnpaired.filter((t) => t.amount < 0).reduce((n, t) => n - t.amount, 0)
+      }
     }
   };
 }

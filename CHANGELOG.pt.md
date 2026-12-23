@@ -4,6 +4,10 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+### Ligar transferências internas em lote (23 dez)
+
+- As transferências internas abrem agora uma lista de revisão com confiança por par: selecionar em lote por limiar (≥80/85/95%), todas ou nenhuma, confirmar e ligar os pares selecionados (com desfazer); `TRF` simples conta como pista de transferência. Fluxo `TRF`/`TRANSFERENCIA` sem categoria e sem par já não inflaciona entradas/despesas nos totais e relatórios — categorizar (ex. renda recebida) volta a contar.
+
 ### Design system e biblioteca de templates de lote (23 dez)
 
 - Biblioteca UI reutilizável (`components/ui`: botões, inputs, modal, cartões, badges, alertas, estados vazio/loading/erro, tabela, barra/lista de lote) com tokens de espaçamento/tipografia/raio/sombra, documentada em `docs/design-system.pt.md` incluindo templates futuros. A seleção em lote uniforme (`useBatchSelection` + `UiBatchToolbar`) passa a servir os possíveis duplicados e o backlog por entidade, que pode selecionar grupos e aplicar categoria do lote ou nova categoria criada, criando entidades/regras em lote com relatório de falhas parciais.
