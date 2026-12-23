@@ -43,7 +43,7 @@ const filteredGroups = computed(() => {
 const bulkCategoryId = ref('');
 const newCategoryName = ref('');
 const bulkCreateEntity = ref(false);
-const bulkCreateRule = ref(true);
+const bulkCreateRule = ref(false); // regra opt-in
 const batchApplying = ref(false);
 const { sortKey, sortDir, toggleSort, sortedRows: sortedGroups } = useSortable({
   key: 'uncategorized-groups',
@@ -70,7 +70,7 @@ function decorateGroup(group) {
   return {
     ...group,
     selectedCategoryId: '',
-    createRule: true,
+    createRule: false, // regra opt-in
     createEntity: false,
     applying: false
   };

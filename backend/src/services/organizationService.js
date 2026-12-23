@@ -7,6 +7,9 @@ import { normalizeText, merchantKey, descriptionKind } from '../utils/merchant.j
 import { nameSimilarity, nameTokens } from '../utils/nameMatch.js';
 import { restoreTransactionRefs, snapshotTransactionRefs } from '../utils/transactionRefs.js';
 import { assertUndoNoConflict, captureAfterState } from './auditSnapshot.js';
+import * as transactionService from './transactionService.js';
+import * as quarantineRepo from '../repositories/quarantineRepository.js';
+import { isUncategorizedTransferLike } from '../utils/transferLike.js';
 
 export { normalizeText, merchantKey, descriptionKind };
 
@@ -485,6 +488,265 @@ function learnPersonAlias(db, item, aliases) {
   aliases.push({ person_id: person.id, previous_keywords: person.match_keywords });
   db.prepare('UPDATE people SET match_keywords = ? WHERE id = ?')
     .run([...current, keyword].join(', '), person.id);
+}
+
+// --- Triagem: 4 filas limpas (contadores honestos) ---
+// Fila 1 Por categorizar (grupos sem categoria), 2 Transferências por
+// ligar (pares prováveis + TRF sem par), 3 Quarentena & duplicados,
+// 4 Enriquecimento pessoa/tag (opcional, colapsado por defeito na UI).
+// O contador principal conta só ação real: movimentos distintos das
+// filas 1-3 mais itens de quarentena. Enriquecimento (incl. só-tag)
+// nunca inflaciona o contador principal.
+const TRIAGE_LIST_CAP = 200;
+
+function enrichmentOf(transactions, allSuggestions, tagsByTx) {
+  const txById = new Map(transactions.map((tx) => [tx.id, tx]));
+  const items = [];
+  for (const s of allSuggestions) {
+    const tx = txById.get(s.transaction_id);
+    if (!tx || s.category_id !== tx.category_id) continue; // categoria = fila 1
+    const personChange = s.person_id !== tx.person_id;
+    const currentTags = tagsByTx.get(tx.id) || [];
+    const tagChange = s.tag_ids.some((id) => !currentTags.includes(id));
+    if (personChange || tagChange) {
+      items.push({ ...s, enrichment_kind: personChange ? 'person' : 'tag_only' });
+    }
+  }
+  return items;
+}
+
+export function getTriageQueues() {
+  const { db, transactions, allSuggestions } = computeAllSuggestions();
+  const tagsByTx = loadTagsByTransaction(db);
+  const uncat = transactionService.getUncategorizedGroups();
+  const preview = transactionService.previewInternalTransferPairs();
+  const pairIds = new Set(preview.pairs.flatMap((p) => [p.out_transaction.id, p.in_transaction.id]));
+  const unpairedTrf = transactions.filter(
+    (tx) => !pairIds.has(tx.id) && !tx.linked_transaction_id && isUncategorizedTransferLike(tx));
+  const duplicates = findDuplicates(transactions, dismissedDuplicatePairs(db));
+  const quarantinePending = quarantineRepo.countPending();
+  const quarantineImpact = db.prepare(
+    "SELECT COALESCE(SUM(ABS(amount)), 0) AS impact FROM import_quarantine WHERE status = 'PENDING'"
+  ).get().impact;
+  const enrichment = enrichmentOf(transactions, allSuggestions, tagsByTx);
+
+  const actionIds = new Set();
+  for (const group of uncat.groups) group.transactionIds.forEach((id) => actionIds.add(id));
+  pairIds.forEach((id) => actionIds.add(id));
+  unpairedTrf.forEach((tx) => actionIds.add(tx.id));
+  duplicates.forEach((d) => d.transaction_ids.forEach((id) => actionIds.add(id)));
+
+  return {
+    // Definição: movimentos distintos por tratar nas filas 1-3 +
+    // itens em quarentena. Enriquecimento fora, sempre.
+    main_action_count: actionIds.size + quarantinePending,
+    queues: {
+      uncategorized: {
+        count: uncat.totalUncategorized,
+        group_count: uncat.groups.length,
+        impact_cents: uncat.groups.reduce((sum, g) => sum + g.impactAmount, 0),
+        total_cents: uncat.groups.reduce((sum, g) => sum + g.totalAmount, 0),
+        groups: uncat.groups.slice(0, TRIAGE_LIST_CAP).map((g) => ({
+          entity_key: g.entityKey, sample_description: g.sampleDescription,
+          count: g.count, total_cents: g.totalAmount, impact_cents: g.impactAmount,
+          first_date: g.firstDate, last_date: g.lastDate
+        })),
+        groups_truncated: uncat.groups.length > TRIAGE_LIST_CAP
+      },
+      transfers: {
+        count: preview.pairs.length + unpairedTrf.length,
+        pair_count: preview.pairs.length,
+        unpaired_trf_count: unpairedTrf.length,
+        skipped_ambiguous: preview.skipped_ambiguous,
+        impact_cents: preview.pairs.reduce((sum, p) => sum + p.amount, 0)
+          + unpairedTrf.reduce((sum, tx) => sum + Math.abs(tx.amount), 0),
+        pairs: preview.pairs.slice(0, TRIAGE_LIST_CAP).map((p) => ({
+          out_transaction: p.out_transaction, in_transaction: p.in_transaction,
+          amount: p.amount, days_diff: p.days_diff, confidence: p.confidence
+        })),
+        pairs_truncated: preview.pairs.length > TRIAGE_LIST_CAP,
+        unpaired_trf: unpairedTrf.slice(0, TRIAGE_LIST_CAP).map((tx) => ({
+          id: tx.id, date: tx.date, amount: tx.amount, description: tx.description,
+          account_name: tx.account_name || null
+        })),
+        unpaired_trf_truncated: unpairedTrf.length > TRIAGE_LIST_CAP
+      },
+      quarantine_duplicates: {
+        count: quarantinePending + duplicates.length,
+        quarantine_pending: quarantinePending,
+        duplicate_pairs: duplicates.length,
+        impact_cents: quarantineImpact
+          + duplicates.reduce((sum, d) => sum + Math.abs(d.amount), 0),
+        duplicates
+      },
+      enrichment: {
+        count: enrichment.length,
+        person_count: enrichment.filter((s) => s.enrichment_kind === 'person').length,
+        tag_only_count: enrichment.filter((s) => s.enrichment_kind === 'tag_only').length,
+        impact_cents: enrichment.reduce((sum, s) => sum + Math.abs(s.amount), 0),
+        collapsed_by_default: true,
+        included_in_main_count: false,
+        suggestions: enrichment.slice(0, TRIAGE_LIST_CAP),
+        suggestions_truncated: enrichment.length > TRIAGE_LIST_CAP
+      }
+    }
+  };
+}
+
+function findUncategorizedGroup(entityKey) {
+  const key = normalizeText(entityKey);
+  if (!key) throw createHttpError(400, 'Grupo inválido.');
+  const group = transactionService.getUncategorizedGroups().groups
+    .find((g) => g.entityKey === key);
+  if (!group) throw createHttpError(404, 'Este grupo já não existe. Atualiza a lista.');
+  return group;
+}
+
+// Pré-visualização antes de classificar: quantos movimentos afeta já e,
+// se a regra (opt-in) for criada, quantos outros sem categoria ela
+// apanharia hoje. Nada é alterado aqui.
+export function previewClassifyGroup(payload = {}) {
+  const db = getDatabase();
+  const group = findUncategorizedGroup(payload.entity_key);
+  const createRule = payload.create_rule === true;
+  const groupIds = new Set(group.transactionIds);
+  let incompatible = 0;
+  if (payload.category_id) {
+    const category = db.prepare('SELECT * FROM categories WHERE id = ?')
+      .get(Number(payload.category_id));
+    if (!category) throw createHttpError(400, 'A categoria indicada não existe.');
+    const rows = db.prepare(
+      'SELECT id, amount, type FROM transactions WHERE category_id IS NULL'
+    ).all().filter((tx) => groupIds.has(tx.id));
+    incompatible = rows.filter((tx) => !categoryFitsAmount(category, tx)).length;
+  }
+  let rulePreview = null;
+  if (createRule) {
+    const keyword = group.entityKey;
+    const existing = db.prepare(
+      "SELECT id FROM categorization_rules WHERE match_type = 'CONTAINS' AND account_id IS NULL AND UPPER(keyword) = ?"
+    ).get(keyword);
+    const outside = db.prepare(
+      `SELECT description FROM transactions
+       WHERE category_id IS NULL AND is_locked = 0
+         AND type NOT IN ('TRANSFER', 'REFUND', 'DEBT_SETTLEMENT')`
+    ).all().filter((row) => normalizeText(row.description).includes(keyword)).length;
+    rulePreview = {
+      keyword,
+      existing_rule: Boolean(existing),
+      // Sem categoria fora do grupo que a regra apanharia hoje
+      // (o grupo em si já entra na classificação).
+      matching_uncategorized_outside_group: Math.max(0, outside - group.count)
+    };
+  }
+  return {
+    entity_key: group.entityKey,
+    affects_count: group.count,
+    total_cents: group.totalAmount,
+    impact_cents: group.impactAmount,
+    incompatible_count: incompatible,
+    create_rule: createRule,
+    rule_preview: rulePreview
+  };
+}
+
+// Classificar um grupo inteiro num clique (200+ incluído): o servidor
+// recalcula os ids do grupo, aplica categoria + regra opcional numa só
+// transação e regista snapshot para o Desfazer atómico existente
+// (ORGANIZATION_BATCH). Regra só com create_rule: true (opt-in).
+export function classifyUncategorizedGroup(payload = {}) {
+  const categoryId = Number(payload.category_id);
+  if (!categoryId) throw createHttpError(400, 'Escolhe uma categoria.');
+  const createRule = payload.create_rule === true;
+  const db = getDatabase();
+  return db.transaction(() => {
+    const group = findUncategorizedGroup(payload.entity_key);
+    if (payload.expected_count !== undefined
+      && Number(payload.expected_count) !== group.count) {
+      throw createHttpError(409, 'O grupo mudou entretanto. Atualiza a lista e confirma outra vez.');
+    }
+    const category = db.prepare('SELECT * FROM categories WHERE id = ?').get(categoryId);
+    if (!category) throw createHttpError(400, 'A categoria indicada não existe.');
+    const snapshot = [];
+    const update = db.prepare(`UPDATE transactions SET category_id = ?,
+        is_locked = 1, classification_source = 'manual', review_status = 'ok',
+        updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?`);
+    // Pré-carga em massa: grupo de milhares sem N+1 queries.
+    const groupIds = new Set(group.transactionIds);
+    const txById = new Map(db.prepare(
+      'SELECT * FROM transactions WHERE category_id IS NULL'
+    ).all().filter((tx) => groupIds.has(tx.id)).map((tx) => [tx.id, tx]));
+    const tagsByTx = new Map();
+    for (const row of db.prepare('SELECT transaction_id, tag_id FROM transaction_tags').all()) {
+      if (!groupIds.has(row.transaction_id)) continue;
+      if (!tagsByTx.has(row.transaction_id)) tagsByTx.set(row.transaction_id, []);
+      tagsByTx.get(row.transaction_id).push(row.tag_id);
+    }
+    for (const id of group.transactionIds) {
+      const tx = txById.get(id);
+      if (!tx || tx.category_id !== null) {
+        throw createHttpError(409, 'O grupo mudou entretanto. Atualiza a lista e confirma outra vez.');
+      }
+      if (!categoryFitsAmount(category, tx)) {
+        throw createHttpError(400, 'A categoria não combina com o sinal de todos os movimentos do grupo. Escolhe uma categoria de ambos os sinais ou divide o grupo.');
+      }
+      snapshot.push({
+        transaction_id: tx.id, category_id: tx.category_id, person_id: tx.person_id,
+        is_locked: tx.is_locked ?? 0,
+        classification_source: tx.classification_source ?? 'unclassified',
+        review_status: tx.review_status ?? 'needs_review',
+        tag_ids: tagsByTx.get(tx.id) || []
+      });
+      update.run(categoryId, tx.id);
+    }
+    const learned = [];
+    let ruleCreated = false;
+    if (createRule) {
+      const keyword = group.entityKey;
+      if (keyword.length < 3 || GENERIC_LEARN_KEYWORDS.has(keyword)) {
+        throw createHttpError(400, 'Este grupo é genérico demais para virar regra.');
+      }
+      const existing = db.prepare(
+        "SELECT * FROM categorization_rules WHERE match_type = 'CONTAINS' AND account_id IS NULL AND UPPER(keyword) = ?"
+      ).get(keyword);
+      if (existing) {
+        learned.push({
+          rule_id: existing.id,
+          previous: {
+            ...existing,
+            tag_ids: db.prepare('SELECT tag_id FROM categorization_rule_tags WHERE rule_id = ?')
+              .all(existing.id).map((r) => r.tag_id)
+          }
+        });
+        db.prepare('UPDATE categorization_rules SET category_id = ?, is_active = 1 WHERE id = ?')
+          .run(categoryId, existing.id);
+      } else {
+        const result = db.prepare(`INSERT INTO categorization_rules
+          (keyword, match_type, category_id, priority, is_active) VALUES (?, 'CONTAINS', ?, 5, 1)`)
+          .run(keyword, categoryId);
+        learned.push({ rule_id: Number(result.lastInsertRowid), previous: null });
+        ruleCreated = true;
+      }
+    }
+    const audit = db.prepare(
+      "INSERT INTO audit_log (action, entity, details, after_json) VALUES ('ORGANIZATION_BATCH', 'transaction', ?, ?)"
+    ).run(
+      JSON.stringify({
+        snapshot, learned, aliases: [],
+        triage: { entity_key: group.entityKey, create_rule: createRule }
+      }),
+      JSON.stringify(captureAfterState(db, snapshot.map((x) => x.transaction_id))));
+    return {
+      applied: snapshot.length,
+      entity_key: group.entityKey,
+      category_id: categoryId,
+      total_cents: group.totalAmount,
+      impact_cents: group.impactAmount,
+      rule_created: ruleCreated,
+      rule_updated: createRule && !ruleCreated,
+      batch_id: Number(audit.lastInsertRowid)
+    };
+  })();
 }
 
 export function applyOrganizationSuggestions(payload = {}) {

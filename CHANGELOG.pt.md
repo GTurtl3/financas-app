@@ -4,6 +4,11 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+### Filas de triagem e UI de confirmação de saldo (23 dez)
+
+- O Organizar abre agora com triagem limpa em 4 filas com contadores honestos e impacto em cêntimos: Por Categorizar (grupos sem categoria), Transferências por Ligar (pares internos prováveis mais TRF sem par, que continua a contar nos totais), Quarentena & Duplicados e Enriquecimento pessoa/tag colapsado por defeito. O contador principal só conta ação real (movimentos distintos das filas 1-3 mais itens em quarentena); o enriquecimento, incluindo sugestões só-tag, nunca o inflaciona. Nova API: `GET /api/v1/automation/triage`, `POST /api/v1/automation/triage/classify-preview` (pré-visualização de quantos afeta e da regra opcional, sem alterar nada) e `POST /api/v1/automation/triage/classify-group` (classifica um grupo inteiro de 200+ num clique, ids recalculados no servidor, guarda `expected_count`, criação de regra estritamente opt-in, desfazer atómico pelo undo de lote de organização existente). O modal de backlog por grupos também deixou de criar regras por defeito.
+- Confirmar Saldo com o Banco em Contas e Organizar consome os endpoints de checkpoints existentes: introduzir saldo do banco e data, ver a divergência por intervalo e o estado reconciliado, com histórico recente de checkpoints. A UI de triagem e saldo usa só os templates Ui* do design system (lista/barra de lote, modal, badge, botão, estados vazio/erro), mobile-first, PT-PT/EN.
+
 ### Checkpoints de saldo, bloqueio manual e conflitos no desfazer (23 dez)
 
 - A migração 2 adiciona `transactions.updated_at` e `account_balance_checkpoints`, migrando o saldo/data/maior id de movimento do extrato de cada conta para o histórico de checkpoints (`accounts.statement_*` fica como espelho do checkpoint mais recente para os cálculos de saldo existentes). Nova API: `GET/POST /api/v1/accounts/:id/checkpoints` lista/cria checkpoints com divergência por intervalo em cêntimos (saldo do checkpoint menos o esperado a partir do checkpoint anterior mais os movimentos incluídos; no primeiro intervalo, a partir do saldo inicial). A importação de extratos regista checkpoints automaticamente.

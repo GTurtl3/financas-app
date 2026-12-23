@@ -8,6 +8,18 @@ export function runAutoOrganize(req, res, next) {
   try { res.json(automationService.autoOrganize()); } catch (error) { next(error); }
 }
 
+export function getTriage(req, res, next) {
+  try { res.json(organizationService.getTriageQueues()); } catch (error) { next(error); }
+}
+
+export function previewClassifyGroup(req, res, next) {
+  try { res.json(organizationService.previewClassifyGroup(req.body || {})); } catch (error) { next(error); }
+}
+
+export function classifyGroup(req, res, next) {
+  try { res.json(organizationService.classifyUncategorizedGroup(req.body || {})); } catch (error) { next(error); }
+}
+
 export function getSuggestions(req, res, next) {
   try { res.json(organizationService.getOrganizationSuggestions(Number(req.query.limit) || 200)); } catch (error) { next(error); }
 }

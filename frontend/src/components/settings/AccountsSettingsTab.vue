@@ -9,12 +9,13 @@ import { centsToEuroInput, formatCents, parseEurosToCents } from '../../utils/fo
 import { useActionBusy } from '../../composables/useActionBusy.js';
 import { useListControls } from '../../composables/useListControls.js';
 import ListControls from '../layout/ListControls.vue';
+import BalanceReconcilePanel from '../maintenance/BalanceReconcilePanel.vue';
 
 // Props & Emits
 const props = defineProps({
   accounts: { type: Array, default: () => [] }
 });
-const emit = defineEmits(['refresh', 'error']);
+const emit = defineEmits(['refresh', 'error', 'success']);
 
 // Variables
 const editingId = ref(null);
@@ -105,6 +106,7 @@ async function handleDelete(account) {
 
 <template>
   <div class="space-y-5">
+    <BalanceReconcilePanel :accounts="accounts" @refresh="emit('refresh')" @error="emit('error', $event)" @success="emit('success', $event)" />
     <form class="bg-surface-2 rounded-xl border border-line p-4 grid grid-cols-1 sm:grid-cols-6 gap-3 items-end" @submit.prevent="handleSubmit">
       <div class="sm:col-span-2">
         <label for="accountssettingstab-field-1" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Nome da Conta') }}</label>

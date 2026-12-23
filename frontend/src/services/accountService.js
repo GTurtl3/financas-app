@@ -14,5 +14,11 @@ export const accountService = {
   },
   remove(id) {
     return apiClient.delete(`/accounts/${id}`);
+  },
+  listCheckpoints(id) {
+    return apiClient.get(`/accounts/${id}/checkpoints`);
+  },
+  createCheckpoint(id, payload) {
+    return apiClient.post(`/accounts/${id}/checkpoints`, payload, { idempotencyKey: true });
   }
 };

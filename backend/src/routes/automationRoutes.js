@@ -8,6 +8,9 @@ const router = Router();
 // Routes
 router.post('/auto-organize', automationController.runAutoOrganize);
 router.get('/suggestions', automationController.getSuggestions);
+router.get('/triage', automationController.getTriage);
+router.post('/triage/classify-preview', automationController.previewClassifyGroup);
+router.post('/triage/classify-group', automationController.classifyGroup);
 router.post('/apply', automationController.applySuggestions);
 router.post('/undo/:batchId', automationController.undoBatch);
 router.post('/duplicates/dismiss', automationController.dismissDuplicate);

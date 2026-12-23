@@ -4,6 +4,11 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+### Triage queues and balance confirmation UI (23 Dec)
+
+- Organize now opens with clean triage in 4 queues with honest counters and cent impact: To Categorize (uncategorized groups), Transfers to Link (likely internal pairs plus unpaired TRF, which still counts in totals), Quarantine & Duplicates, and person/tag Enrichment collapsed by default. The main counter only counts real action (distinct transactions in queues 1-3 plus quarantined items); enrichment, including tag-only suggestions, never inflates it. New API: `GET /api/v1/automation/triage`, `POST /api/v1/automation/triage/classify-preview` (affects-count and optional-rule preview, changes nothing) and `POST /api/v1/automation/triage/classify-group` (classifies a whole 200+ group in one click, server-side ids, `expected_count` guard, rule creation strictly opt-in, atomic undo via the existing organization batch undo). The group backlog modal also stopped creating rules by default.
+- Confirm Balance with the Bank in Accounts and Organize consumes the existing checkpoint endpoints: enter the bank balance and date, see the per-interval divergence and reconciled state, with recent checkpoint history. Triage and balance UI are built only from the Ui* design-system templates (batch list/toolbar, modal, badge, button, empty/error states), mobile-first, PT-PT/EN.
+
 ### Balance checkpoints, manual lock and undo conflicts (23 Dec)
 
 - Migration 2 adds `transactions.updated_at` and `account_balance_checkpoints`, migrating each account's statement balance/date/max transaction id into checkpoint history (`accounts.statement_*` stays as the latest-checkpoint mirror for existing balance calculations). New API: `GET/POST /api/v1/accounts/:id/checkpoints` lists/creates checkpoints with per-interval divergence in cents (checkpoint balance minus expected from the previous checkpoint plus included movements; first interval from the initial balance). Statement imports record checkpoints automatically.
