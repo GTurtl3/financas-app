@@ -352,7 +352,7 @@
 @layer components {
   /* Botões — usar em markup novo; o existente mantém utilities equivalentes. */
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:cursor-not-allowed;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed;
   }
   .btn-primary {
     @apply btn bg-primary text-primary-ink hover:bg-primary-hover;
@@ -368,6 +368,9 @@
   }
   .btn-danger-outline {
     @apply btn border border-negative-line bg-surface text-negative hover:bg-negative-soft;
+  }
+  .btn-dark {
+    @apply btn bg-inkbtn text-inkbtn-ink hover:bg-inkbtn-hover;
   }
   .spinner {
     @apply h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent;

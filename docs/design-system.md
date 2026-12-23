@@ -14,9 +14,16 @@ alerts, empty/loading states, modals, batch lists and data tables.
 
 ## Components (`components/ui/index.js`)
 
-`UiButton`, `UiInput`, `UiSelect`, `UiModal`, `UiCard`, `UiBadge`,
-`UiAlert`, `UiEmptyState`, `UiLoadingState`, `UiErrorState`,
-`UiDataTable`, `UiBatchToolbar`, `UiBatchList`.
+`UiButton` (primary/secondary/danger/danger-outline/ghost/dark/icon,
+`loading`), `UiInput`/`UiSelect` (accessible label/hint/error,
+type-preserving select values), `UiCheckbox` (44px target,
+indeterminate), `UiModal` (focus trap, Escape, scroll-lock, `size`,
+`busy` blocks close), `UiCard`, `UiBadge`, `UiMetricCard` (KPI with
+scope subtitle), `UiSegmentedControl` (radiogroup, arrow/Home/End
+keys), `UiAlert`, `UiEmptyState`, `UiLoadingState`, `UiErrorState`,
+`UiDataTable` (`head-<key>` replaces the `<th>`, e.g. `SortableTh`;
+`#empty`, `row-class`, `row-click`, `plain`/`framed`),
+`UiBatchToolbar`, `UiBatchList`.
 
 ## Batch template (tables/lists, site-wide)
 
@@ -30,6 +37,16 @@ reported; success clears selection; undo where available.
 Applied examples: possible duplicates (confidence thresholds, delete
 or keep both in batch) and Categorize Backlog by Entity (select
 groups, batch or newly created category, create entity/rule in batch).
+
+## Migration status (PR6A, 23 Dec)
+
+Transactions, Analysis and Home (views + subcomponents) use only Ui*:
+zero raw `<table>`/`<button>`/`<input>`/`<select>` in that scope
+(before: 7/66/28/24), subcomponents under 300 lines, guarded by the
+`pr6aDesignSystemViews` test. The empty Home shows a light 3-step
+onboarding (import statement → link transfers → organise the 10
+largest groups), dismissible and never blocking navigation. Base
+look, themes and the accessibility panel are unchanged.
 
 ## Future templates
 

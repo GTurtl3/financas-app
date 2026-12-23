@@ -9,8 +9,12 @@ import { statsService } from '../services/statsService.js';
 import { formatCents, getCurrentYearMonth } from '../utils/formatters.js';
 import { intlLocale } from '../i18n/index.js';
 import PageHeader from '../components/layout/PageHeader.vue';
-import EmptyState from '../components/layout/EmptyState.vue';
-import ErrorSummary from '../components/layout/ErrorSummary.vue';
+import OnboardingSteps from '../components/dashboard/OnboardingSteps.vue';
+import UiCard from '../components/ui/UiCard.vue';
+import UiEmptyState from '../components/ui/UiEmptyState.vue';
+import UiErrorState from '../components/ui/UiErrorState.vue';
+import UiInput from '../components/ui/UiInput.vue';
+import UiLoadingState from '../components/ui/UiLoadingState.vue';
 import { createRequestSequencer } from '../utils/requestSequence.js';
 
 // --- Variables ---
@@ -31,6 +35,15 @@ const needsAttention = computed(() => dashboard.value
 const isEmpty = computed(() => dashboard.value
   && dashboard.value.recent_transactions.length === 0
   && dashboard.value.total_net_worth === 0);
+
+// Onboarding leve: ignorável e persistente neste navegador.
+const ONBOARDING_KEY = 'financas-onboarding-dismissed';
+const onboardingDismissed = ref(false);
+try { onboardingDismissed.value = localStorage.getItem(ONBOARDING_KEY) === '1'; } catch { /* opcional */ }
+function dismissOnboarding() {
+  onboardingDismissed.value = true;
+  try { localStorage.setItem(ONBOARDING_KEY, '1'); } catch { /* opcional */ }
+}
 
 // --- Main Logic ---
 const dashboardSeq = createRequestSequencer();
@@ -64,24 +77,20 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
       :description="t('Quanto tens, como vai o mês e o que precisa de ti.')"
     >
       <template #actions>
-        <label for="month-picker" class="text-sm font-medium text-ink-2">{{ t('Mês:') }}</label>
-        <input
-          id="month-picker"
-          v-model="selectedMonth"
-          type="month"
-          class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm shadow-sm"
-          @change="loadDashboard"
-        />
+        <span class="text-sm font-medium text-ink-2" aria-hidden="true">{{ t('Mês:') }}</span>
+        <UiInput id="month-picker" v-model="selectedMonth" type="month"
+          :aria-label="t('Mês:')" input-class="w-auto px-3 py-1.5" @change="loadDashboard" />
       </template>
     </PageHeader>
 
-    <ErrorSummary :message="errorMessage" />
-    <button v-if="errorMessage && !loading" type="button" class="btn-secondary" @click="loadDashboard">{{ t('Tentar outra vez') }}</button>
-    <p v-if="loading" class="text-sm text-muted" role="status">{{ t('A carregar resumo...') }}</p>
+    <UiErrorState v-if="errorMessage" :message="errorMessage" autofocus
+      :retry-label="t('Tentar outra vez')" @retry="loadDashboard" />
+    <UiLoadingState v-if="loading" :label="t('A carregar resumo...')" />
 
     <template v-else-if="dashboard">
-      <EmptyState
-        v-if="isEmpty"
+      <OnboardingSteps v-if="isEmpty && !onboardingDismissed" @dismiss="dismissOnboarding" />
+      <UiEmptyState
+        v-else-if="isEmpty"
         :title="t('Ainda não há movimentos')"
         :description="t('Importa um extrato ou regista o primeiro movimento para veres aqui o resumo.')"
       >
@@ -92,7 +101,7 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
           </RouterLink>
           <RouterLink to="/movimentos" class="btn-secondary">{{ t('Ver movimentos') }}</RouterLink>
         </template>
-      </EmptyState>
+      </UiEmptyState>
 
       <template v-else>
         <section aria-labelledby="precisa-de-ti" class="space-y-2">
@@ -125,7 +134,7 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
           </RouterLink>
         </section>
 
-        <section aria-labelledby="quanto-tenho" class="rounded-xl border border-line bg-surface p-5 shadow-sm">
+        <UiCard as="section" aria-labelledby="quanto-tenho">
           <h2 id="quanto-tenho" class="text-sm font-medium text-muted">{{ t('Quanto tenho') }}</h2>
           <p class="mt-1 text-4xl font-bold tabular-nums tracking-tight text-ink">
             {{ formatCents(dashboard.total_net_worth) }}
@@ -150,9 +159,9 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
               </li>
             </ul>
           </details>
-        </section>
+        </UiCard>
 
-        <section aria-labelledby="como-vai-mes" class="rounded-xl border border-line bg-surface p-5 shadow-sm">
+        <UiCard as="section" aria-labelledby="como-vai-mes">
           <div class="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="como-vai-mes" class="text-base font-semibold text-ink">{{ t('Como vai o mês') }} <span class="font-normal text-muted">· {{ selectedMonthLabel }}</span></h2>
             <RouterLink to="/estatisticas" class="text-sm font-medium text-accent underline">{{ t('Ver análise') }}</RouterLink>
@@ -178,7 +187,7 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
             <strong class="tabular-nums text-ink">{{ formatCents(dashboard.people_summary.net_balance) }}</strong>
             · {{ t('Devem-te {0} · Deves {1}', [formatCents(dashboard.people_summary.total_owed_to_me), formatCents(dashboard.people_summary.total_i_owe)]) }}
           </p>
-        </section>
+        </UiCard>
       </template>
     </template>
   </div>

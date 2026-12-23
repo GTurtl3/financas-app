@@ -46,7 +46,8 @@ test('editar objetivo/crédito/bem: serviço PUT + formulário de edição', () 
 });
 
 test('listas acionáveis: insights, forecast, orçamentos, contribuições', () => {
-  const stats = read('frontend/src/views/StatsView.vue');
+  // PR6A: insights extraídos para StatsInsights (mesmas asserções).
+  const stats = read('frontend/src/components/stats/StatsInsights.vue');
   assert.ok(stats.includes("query: { tab: 'RECURRING' }"), 'insight subida → recorrente');
   assert.ok(stats.includes('query: { search: item.category }'), 'insight anomalia → movimentos');
   assert.ok(stats.includes('to="/pessoas"'), 'insight pessoa → perfil');

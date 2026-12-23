@@ -85,7 +85,7 @@ onMounted(loadPairs);
 </script>
 
 <template>
-  <UiModal :title="t('Transferências internas')" @close="emit('close')">
+  <UiModal open size="lg" :busy="linking" :title="t('Transferências internas')" @close="emit('close')">
     <p class="text-sm text-muted">
       {{ t('Pares prováveis entre contas tuas: mesmo valor, sinais opostos, ±2 dias e pista de transferência. Ligados, deixam de contar como entradas/despesas.') }}
     </p>

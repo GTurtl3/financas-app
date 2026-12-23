@@ -191,8 +191,9 @@ test('UI triagem/reconciliação: só Ui*, enriquecimento colapsado, regra opt-i
     path.join(rootDir, 'frontend/src/services/accountService.js'), 'utf-8');
   assert.match(accountService, /\/checkpoints/);
 
+  // PR6A: lógica do backlog extraída para useUncategorizedGroups (regra opt-in).
   const modal = fs.readFileSync(
-    path.join(rootDir, 'frontend/src/components/transactions/UncategorizedGroupsModal.vue'), 'utf-8');
+    path.join(rootDir, 'frontend/src/composables/useUncategorizedGroups.js'), 'utf-8');
   assert.match(modal, /bulkCreateRule = ref\(false\)/);
   assert.doesNotMatch(`${triageUi}\n${panel}`, /\b(tela|arquivo|celular)\b/i);
 });

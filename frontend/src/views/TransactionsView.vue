@@ -24,7 +24,14 @@ import SplitTransactionModal from '../components/transactions/SplitTransactionMo
 import LinkTransactionsModal from '../components/transactions/LinkTransactionsModal.vue';
 import UncategorizedGroupsModal from '../components/transactions/UncategorizedGroupsModal.vue';
 import { useSortable } from '../composables/useSortable.js';
-import ErrorSummary from '../components/layout/ErrorSummary.vue';
+import UiAlert from '../components/ui/UiAlert.vue';
+import UiButton from '../components/ui/UiButton.vue';
+import UiCard from '../components/ui/UiCard.vue';
+import UiEmptyState from '../components/ui/UiEmptyState.vue';
+import UiErrorState from '../components/ui/UiErrorState.vue';
+import UiLoadingState from '../components/ui/UiLoadingState.vue';
+import UiSelect from '../components/ui/UiSelect.vue';
+import UiSegmentedControl from '../components/ui/UiSegmentedControl.vue';
 import { useModalSubmission } from '../composables/useModalSubmission.js';
 import { useTransactionSelection } from '../composables/useTransactionSelection.js';
 import TransactionsTable from '../components/transactions/TransactionsTable.vue';
@@ -175,6 +182,16 @@ async function loadTransactions(clear = false) {
 
 // Âmbito visível dos totais (todos os filtrados, não só a página).
 import { computed } from 'vue';
+const pageSizeOptions = [40, 100, 200].map((value) => ({ value, label: String(value) }));
+const dateSortOptions = computed(() => [
+  { value: 'desc', label: t('Mais recentes primeiro') },
+  { value: 'asc', label: t('Mais antigos primeiro') }
+]);
+const dateSortValue = computed(() => (sortBy.value === 'date' ? sortDir.value : ''));
+function onDateSortChange(dir) {
+  setSort('date', dir);
+  applyFilters();
+}
 const totalsScope = computed(() => {
   const period = filters.year
     ? t('ano {0}', [filters.year])
@@ -275,8 +292,8 @@ async function handleSaveLink(payload) {
   if (saved) showTemporaryFeedback(t('Movimentos ligados com sucesso.'));
 }
 
-async function handleQuickCategoryChange(tx, event) {
-  const newCategoryId = event.target.value ? Number(event.target.value) : null;
+async function handleQuickCategoryChange(tx, value, event) {
+  const newCategoryId = value ? Number(value) : null;
   errorMessage.value = '';
   await runBusy(`quick-category:${tx.id}`, async () => {
   try {
@@ -494,23 +511,25 @@ onUnmounted(() => { window.removeEventListener('keydown', onEscapeClear); clearT
       @reset="resetFilters"
     />
     <p class="text-sm text-muted">{{ totalsScope }}</p>
-    <section class="grid grid-cols-3 gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-center sm:text-left" :aria-label="t('Totais dos movimentos filtrados')">
+    <UiCard as="section" :padded="false" class="grid grid-cols-3 gap-2 px-4 py-3 text-center sm:text-left"
+      :aria-label="t('Totais dos movimentos filtrados')">
       <div><p class="text-xs text-muted">{{ t('Entradas') }}</p><p class="font-bold tabular-nums text-positive">{{ formatCents(filteredSummary.income) }}</p></div>
       <div><p class="text-xs text-muted">{{ t('Despesas') }}</p><p class="font-bold tabular-nums text-negative">{{ formatCents(filteredSummary.expense) }}</p></div>
       <div><p class="text-xs text-muted">{{ t('Balanço Líquido') }}</p><p class="font-bold tabular-nums" :class="filteredSummary.net >= 0 ? 'text-positive' : 'text-negative'">{{ formatCents(filteredSummary.net) }}</p></div>
-    </section>
+    </UiCard>
     <div class="flex flex-wrap items-center gap-2 text-sm">
-      <label>{{ t('Por página') }}
-        <select v-model.number="pagination.limit" class="min-h-11 rounded-lg border border-line-strong bg-surface px-2" @change="applyFilters">
-          <option :value="40">40</option><option :value="100">100</option><option :value="200">200</option>
-        </select>
-      </label>
-      <div class="inline-flex rounded-lg border border-line-strong bg-surface p-1" role="group" :aria-label="t('Ordenar por data')">
-        <button type="button" :aria-pressed="sortBy==='date' && sortDir==='desc'" :class="['min-h-11 rounded-md px-3', sortBy==='date' && sortDir==='desc' ? 'bg-primary font-semibold text-primary-ink' : 'text-ink']" @click="setSort('date', 'desc'); applyFilters()">{{ t('Mais recentes primeiro') }}</button>
-        <button type="button" :aria-pressed="sortBy==='date' && sortDir==='asc'" :class="['min-h-11 rounded-md px-3', sortBy==='date' && sortDir==='asc' ? 'bg-primary font-semibold text-primary-ink' : 'text-ink']" @click="setSort('date', 'asc'); applyFilters()">{{ t('Mais antigos primeiro') }}</button>
+      <div class="flex items-center gap-2">
+        <span aria-hidden="true">{{ t('Por página') }}</span>
+        <UiSelect v-model="pagination.limit" :aria-label="t('Por página')"
+          :options="pageSizeOptions" input-class="w-auto px-2 shadow-none" @change="applyFilters" />
       </div>
+      <UiSegmentedControl variant="primary" :model-value="dateSortValue"
+        :options="dateSortOptions" :aria-label="t('Ordenar por data')" @change="onDateSortChange" />
       <span role="status">{{ totalCount }} {{ t('movimentos no total') }}</span>
-      <button v-if="totalCount > transactions.length && !allFilteredSelected" type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 font-medium text-ink" @click="selectAllFiltered">{{ t('Selecionar todos os {0} filtrados', [totalCount]) }}</button>
+      <UiButton v-if="totalCount > transactions.length && !allFilteredSelected"
+        class="px-3 font-medium text-ink" @click="selectAllFiltered">
+        {{ t('Selecionar todos os {0} filtrados', [totalCount]) }}
+      </UiButton>
     </div>
 
     <RuleSuggestionBanner
@@ -532,18 +551,23 @@ onUnmounted(() => { window.removeEventListener('keydown', onEscapeClear); clearT
       @clear="clearSelection"
     />
 
-    <div v-if="feedbackMessage || lastBulkBatchId" class="flex flex-wrap items-center gap-3 rounded-lg bg-positive-soft border border-positive-line p-3 text-sm text-positive-strong" role="status">
+    <UiAlert v-if="feedbackMessage || lastBulkBatchId" variant="success"
+      class="flex flex-wrap items-center gap-3 rounded-lg p-3 text-sm">
       <span>{{ feedbackMessage }}</span>
-      <button v-if="lastBulkBatchId" type="button" :disabled="isBusy('bulk-undo')" class="min-h-11 rounded-lg border border-positive-line bg-surface px-3 font-medium text-ink" @click="undoBulk">{{ isBusy('bulk-undo') ? t('A desfazer…') : t('Desfazer lote') }}</button>
-    </div>
+      <UiButton v-if="lastBulkBatchId" class="border-positive-line px-3 font-medium text-ink"
+        :disabled="isBusy('bulk-undo')" :loading="isBusy('bulk-undo')" @click="undoBulk">
+        {{ isBusy('bulk-undo') ? t('A desfazer…') : t('Desfazer lote') }}
+      </UiButton>
+    </UiAlert>
 
-    <ErrorSummary :message="errorMessage" />
+    <UiErrorState v-if="errorMessage" :message="errorMessage" autofocus
+      :retry-label="t('Tentar outra vez')" @retry="loadTransactions()" />
 
     <!-- Cartões em ecrãs pequenos -->
     <div class="space-y-3 md:hidden">
-      <p v-if="loading" class="py-8 text-center text-sm text-muted">{{ t('A carregar movimentos...') }}</p>
-      <p v-else-if="transactions.length === 0" class="py-8 text-center text-sm text-muted">
-{{ t('Nenhum movimento encontrado com estes filtros.') }} </p>
+      <UiLoadingState v-if="loading" :label="t('A carregar movimentos...')" />
+      <UiEmptyState v-else-if="transactions.length === 0"
+        :title="t('Nenhum movimento encontrado com estes filtros.')" />
       <TransactionMobileCard
         v-for="tx in transactions"
         :key="tx.id"
@@ -560,20 +584,11 @@ onUnmounted(() => { window.removeEventListener('keydown', onEscapeClear); clearT
       <div class="flex items-center justify-between text-xs text-ink-2">
         <span>{{ t('{0} de {1} movimentos', [transactions.length, totalCount]) }}</span>
         <div class="flex gap-2">
-          <button
-            type="button"
-            :disabled="pagination.offset === 0"
-            class="min-h-[44px] rounded-md border border-line-strong px-3"
-            @click="prevPage"
-          >
-{{ t('Anterior') }} </button>
-          <button
-            type="button"
+          <UiButton class="rounded-md px-3" :disabled="pagination.offset === 0"
+            @click="prevPage">{{ t('Anterior') }}</UiButton>
+          <UiButton class="rounded-md px-3"
             :disabled="pagination.offset + pagination.limit >= totalCount"
-            class="min-h-[44px] rounded-md border border-line-strong px-3"
-            @click="nextPage"
-          >
-{{ t('Seguinte') }} </button>
+            @click="nextPage">{{ t('Seguinte') }}</UiButton>
         </div>
       </div>
     </div>

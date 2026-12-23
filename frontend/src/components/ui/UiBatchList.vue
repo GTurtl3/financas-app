@@ -3,6 +3,7 @@
 // checkbox. O pai fornece items, keyFn e o slot #item; seleção vive em
 // useBatchSelection no pai (ou via v-model:selected aqui).
 import UiBatchToolbar from './UiBatchToolbar.vue';
+import UiCheckbox from './UiCheckbox.vue';
 import UiEmptyState from './UiEmptyState.vue';
 import UiLoadingState from './UiLoadingState.vue';
 import UiErrorState from './UiErrorState.vue';
@@ -31,12 +32,11 @@ const emit = defineEmits(['toggle', 'select-all', 'select-none', 'select-thresho
     <UiEmptyState v-else-if="items.length === 0 && emptyTitle" class="mt-3" :title="emptyTitle" />
     <ul v-else class="mt-3 space-y-3">
       <li v-for="item in items" :key="keyFn(item)" class="batch-row">
-        <label class="flex min-h-11 items-start gap-3">
-          <input type="checkbox" class="mt-1 h-5 w-5 shrink-0" :checked="selected.has(keyFn(item))"
-            :aria-label="itemLabel ? itemLabel(item) : undefined" :disabled="busy"
-            @change="emit('toggle', item, $event.target.checked)" />
+        <UiCheckbox class="flex w-full items-start gap-3" :model-value="selected.has(keyFn(item))"
+          :aria-label="itemLabel ? itemLabel(item) : ''" :disabled="busy"
+          @change="(checked) => emit('toggle', item, checked)">
           <span class="min-w-0 flex-1"><slot name="item" :item="item" /></span>
-        </label>
+        </UiCheckbox>
         <slot name="row-actions" :item="item" />
       </li>
     </ul>

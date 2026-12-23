@@ -1,12 +1,12 @@
 <script setup>
 // Cabeçalho de Movimentos: título, ajuda e ações (menu Organizar + novo).
-// Extraído de TransactionsView sem mudar comportamento.
 // --- Imports ---
 import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
 import { Plus, ArrowLeftRight, Wand2, Layers, Sparkles, Upload } from 'lucide-vue-next';
 import { RouterLink } from 'vue-router';
 import { onMounted, onUnmounted, ref } from 'vue';
+import UiButton from '../ui/UiButton.vue';
 const menuRef = ref(null);
 function closeMenu() { if (menuRef.value) menuRef.value.open = false; }
 function onDocumentClick(event) {
@@ -46,55 +46,35 @@ const emit = defineEmits(['auto-organize', 'groups', 'auto-link', 'transfer', 'c
       <details ref="menuRef" class="relative">
         <summary class="flex min-h-11 cursor-pointer list-none items-center rounded-lg border border-line-strong bg-surface px-3.5 py-2 text-sm font-medium text-ink">{{ t('Organizar') }}</summary>
         <div class="absolute right-0 z-20 mt-2 flex w-64 flex-col gap-2 rounded-xl border border-line bg-surface p-2 shadow-lg">
-      <button
-        type="button"
-        :disabled="autoOrganizing"
-        class="inline-flex items-center gap-1.5 rounded-lg bg-inkbtn px-3.5 py-2 text-sm font-medium text-inkbtn-ink hover:bg-inkbtn-hover"
-        @click="closeMenu(); emit('auto-organize')"
-      >
-        <Sparkles class="w-4 h-4 text-primary-bright" />
-        {{ autoOrganizing ? t('A organizar...') : t('Auto-Organizar Tudo') }}
-      </button>
-
-      <button
-        type="button"
-        class="inline-flex items-center gap-1.5 rounded-lg border border-warning-line bg-warning-soft px-3.5 py-2 text-sm font-medium text-warning-ink hover:bg-warning-soft"
-        @click="closeMenu(); emit('groups')"
-      >
-        <Layers class="w-4 h-4" />
-{{ t('Categorizar por Grupos') }} </button>
-
-      <button
-        type="button"
-        :disabled="autoLinking"
-        class="inline-flex items-center gap-1.5 rounded-lg border border-accent-line bg-accent-soft px-3.5 py-2 text-sm font-medium text-accent hover:bg-accent-soft"
-        @click="closeMenu(); emit('auto-link')"
-      >
-        <Wand2 class="w-4 h-4" />
-        {{ autoLinking ? t('A procurar pares...') : t('Auto-ligar Transferências') }}
-      </button>
-
-      <button
-        type="button"
-        class="inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3.5 py-2 text-sm font-medium text-ink-2 hover:bg-surface-2"
-        @click="closeMenu(); emit('transfer')"
-      >
-        <ArrowLeftRight class="w-4 h-4" />
-{{ t('Transferência Interna') }} </button>
-
+          <UiButton variant="dark" class="justify-start font-medium" :disabled="autoOrganizing"
+            :loading="autoOrganizing" @click="closeMenu(); emit('auto-organize')">
+            <Sparkles class="w-4 h-4 text-primary-bright" aria-hidden="true" />
+            {{ autoOrganizing ? t('A organizar...') : t('Auto-Organizar Tudo') }}
+          </UiButton>
+          <UiButton class="justify-start border-warning-line bg-warning-soft font-medium text-warning-ink hover:bg-warning-soft"
+            @click="closeMenu(); emit('groups')">
+            <Layers class="w-4 h-4" aria-hidden="true" />
+            {{ t('Categorizar por Grupos') }}
+          </UiButton>
+          <UiButton class="justify-start border-accent-line bg-accent-soft font-medium text-accent hover:bg-accent-soft"
+            :disabled="autoLinking" :loading="autoLinking" @click="closeMenu(); emit('auto-link')">
+            <Wand2 class="w-4 h-4" aria-hidden="true" />
+            {{ autoLinking ? t('A procurar pares...') : t('Auto-ligar Transferências') }}
+          </UiButton>
+          <UiButton class="justify-start font-medium" @click="closeMenu(); emit('transfer')">
+            <ArrowLeftRight class="w-4 h-4" aria-hidden="true" />
+            {{ t('Transferência Interna') }}
+          </UiButton>
         </div>
       </details>
       <RouterLink to="/importar" class="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-primary bg-primary-soft px-3.5 py-2 text-sm font-semibold text-primary hover:bg-surface-2">
         <Upload class="w-4 h-4" aria-hidden="true" />
         {{ t('Importar extrato') }}
       </RouterLink>
-      <button
-        type="button"
-        class="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover"
-        @click="emit('create')"
-      >
-        <Plus class="w-4 h-4" />
-{{ t('Novo Movimento') }} </button>
+      <UiButton variant="primary" class="font-medium" @click="emit('create')">
+        <Plus class="w-4 h-4" aria-hidden="true" />
+        {{ t('Novo Movimento') }}
+      </UiButton>
     </div>
   </div>
 </template>

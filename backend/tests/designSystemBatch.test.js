@@ -56,7 +56,9 @@ test('template aplicado: duplicados e backlog por entidade em lote', () => {
   assert.match(dup, /useBatchSelection/);
   const backlog = read('frontend/src/components/transactions/UncategorizedGroupsModal.vue');
   assert.match(backlog, /UiBatchToolbar/);
-  assert.match(backlog, /useBatchSelection/);
+  // PR6A: lógica do backlog extraída para useUncategorizedGroups.
+  const backlogLogic = read('frontend/src/composables/useUncategorizedGroups.js');
+  assert.match(backlogLogic, /useBatchSelection/);
   assert.match(backlog, /applySelectedGroups/);
   assert.match(backlog, /createCategoryAndApply/);
 });

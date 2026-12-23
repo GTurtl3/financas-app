@@ -195,6 +195,12 @@ app, the browser/PWA route above needs no extra install.
 - WCAG 2.2 AA accessibility: contrast ≥ 4.5:1, visible focus, skip-link,
   associated labels, `aria-current`, modals with `role="dialog"` and Escape,
   touch targets ≥ 40 px, `prefers-reduced-motion` respected.
+- Transactions, Analysis and Home are built only from the Ui*
+  design-system templates (table, buttons, fields, modal, metric
+  cards, keyboard-friendly segmented controls, empty/loading/error
+  states); with an empty database, Home shows a light 3-step
+  onboarding (import statement → link transfers → organise the 10
+  largest groups), dismissible and never blocking navigation.
 - Responsive: sidebar on large screens, mobile navigation with a quick
   **+** button to record a transaction, cards on small screens.
 - Money amounts with tabular digits and an explicit sign (+/−).

@@ -1,11 +1,15 @@
 <script setup>
-// Imports
+// Nova transferência interna em UiModal (Ui* do design system).
+import { reactive, ref, watch } from 'vue';
 import { useI18n } from '../../i18n/index.js';
 import { localTodayISO } from '../../utils/localDate.js';
-const { t } = useI18n();
-import { useModalFocus } from '../../composables/useModalFocus.js';
-import { reactive, ref, watch } from 'vue';
 import { centsToEuroInput, parseEurosToCents } from '../../utils/formatters.js';
+import UiAlert from '../ui/UiAlert.vue';
+import UiButton from '../ui/UiButton.vue';
+import UiInput from '../ui/UiInput.vue';
+import UiModal from '../ui/UiModal.vue';
+import UiSelect from '../ui/UiSelect.vue';
+const { t } = useI18n();
 
 // Props & Emits
 const props = defineProps({
@@ -15,7 +19,9 @@ const props = defineProps({
   accounts: { type: Array, default: () => [] }
 });
 const emit = defineEmits(['close', 'save']);
-const { dialogRef, titleId } = useModalFocus(() => props.open, () => { if (!props.busy) emit('close'); });
+function requestClose() {
+  if (!props.busy) emit('close');
+}
 
 // Variables
 const errorMessage = ref('');
@@ -68,58 +74,37 @@ watch(() => props.open, (isOpen) => {
 </script>
 
 <template>
-  <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" ref="dialogRef" tabindex="-1" role="dialog" aria-modal="true" :aria-busy="busy" :aria-labelledby="titleId">
-    <div class="w-full max-w-md rounded-2xl bg-surface p-6 shadow-xl max-h-[90dvh] overflow-y-auto space-y-4">
-      <div class="flex items-center justify-between">
-        <h2 class="text-lg font-bold text-ink" :id="titleId">{{ t('Nova Transferência Interna') }}</h2>
-        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" :disabled="busy" @click="emit('close')">✕</button>
-      </div>
+  <UiModal :open="open" size="sm" :busy="busy" :title="t('Nova Transferência Interna')" @close="requestClose">
+    <UiAlert v-if="errorMessage || submitError" variant="error" class="mb-4 rounded-lg p-3 text-xs">
+      {{ errorMessage || submitError }}
+    </UiAlert>
 
-      <div v-if="errorMessage || submitError" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
-        {{ errorMessage || submitError }}
-      </div>
-
-      <form @submit.prevent="handleSubmit">
-        <fieldset :disabled="busy" class="min-w-0 space-y-3">
+    <form @submit.prevent="handleSubmit">
+      <fieldset :disabled="busy" class="min-w-0 space-y-3">
         <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label for="internaltransfermodal-field-1" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Conta Origem (-)') }}</label>
-            <select id="internaltransfermodal-field-1" v-model="form.from_account_id" required class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface">
-              <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
-            </select>
-          </div>
-          <div>
-            <label for="internaltransfermodal-field-2" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Conta Destino (+)') }}</label>
-            <select id="internaltransfermodal-field-2" v-model="form.to_account_id" required class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-surface">
-              <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
-            </select>
-          </div>
+          <UiSelect v-model="form.from_account_id" required :label="t('Conta Origem (-)')" label-class="text-xs">
+            <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
+          </UiSelect>
+          <UiSelect v-model="form.to_account_id" required :label="t('Conta Destino (+)')" label-class="text-xs">
+            <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
+          </UiSelect>
         </div>
 
         <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label for="internaltransfermodal-field-3" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Valor (€)') }}</label>
-            <input id="internaltransfermodal-field-3" v-model="form.amountEuros" type="text" required :placeholder="centsToEuroInput(0)" class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label for="internaltransfermodal-field-4" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Data') }}</label>
-            <input id="internaltransfermodal-field-4" v-model="form.date" type="date" required class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
-          </div>
+          <UiInput v-model="form.amountEuros" required inputmode="decimal"
+            :label="t('Valor (€)')" label-class="text-xs" :placeholder="centsToEuroInput(0)" />
+          <UiInput v-model="form.date" type="date" required :label="t('Data')" label-class="text-xs" />
         </div>
 
-        <div>
-          <label for="internaltransfermodal-field-5" class="block text-xs font-medium text-ink-2 mb-1">{{ t('Descrição') }}</label>
-          <input id="internaltransfermodal-field-5" v-model="form.description" type="text" required class="w-full rounded-lg border border-line-strong px-3 py-2 text-sm" />
-        </div>
+        <UiInput v-model="form.description" required :label="t('Descrição')" label-class="text-xs" />
 
         <div class="flex justify-end gap-2 pt-2">
-          <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" :disabled="busy" @click="emit('close')">
-{{ t('Cancelar') }} </button>
-          <button type="submit" class="rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink hover:bg-inkbtn-hover" :disabled="busy">
-{{ busy ? t('A guardar...') : t('Criar Transferência') }} </button>
+          <UiButton :disabled="busy" @click="requestClose">{{ t('Cancelar') }}</UiButton>
+          <UiButton type="submit" variant="dark" class="font-medium" :disabled="busy" :loading="busy">
+            {{ busy ? t('A guardar...') : t('Criar Transferência') }}
+          </UiButton>
         </div>
-        </fieldset>
-      </form>
-    </div>
-  </div>
+      </fieldset>
+    </form>
+  </UiModal>
 </template>

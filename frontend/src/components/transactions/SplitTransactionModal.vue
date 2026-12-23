@@ -1,10 +1,14 @@
 <script setup>
-// Imports
+// Dividir movimento com pessoas em UiModal (Ui* do design system).
+import { computed, ref, watch } from 'vue';
 import { useI18n } from '../../i18n/index.js';
-const { t } = useI18n();
-import { useModalFocus } from '../../composables/useModalFocus.js';
-import { ref, watch } from 'vue';
 import { centsToEuroInput, formatCents, parseEurosToCents } from '../../utils/formatters.js';
+import UiAlert from '../ui/UiAlert.vue';
+import UiButton from '../ui/UiButton.vue';
+import UiInput from '../ui/UiInput.vue';
+import UiModal from '../ui/UiModal.vue';
+import UiSelect from '../ui/UiSelect.vue';
+const { t } = useI18n();
 
 // Props & Emits
 const props = defineProps({
@@ -15,7 +19,12 @@ const props = defineProps({
   people: { type: Array, default: () => [] }
 });
 const emit = defineEmits(['close', 'save']);
-const { dialogRef, titleId } = useModalFocus(() => props.open && Boolean(props.transaction), () => { if (!props.busy) emit('close'); });
+function requestClose() {
+  if (!props.busy) emit('close');
+}
+const description = computed(() => props.transaction
+  ? `${props.transaction.description} ${t('· Total:')} ${formatCents(Math.abs(props.transaction.amount))}`
+  : '');
 
 // Variables
 const errorMessage = ref('');
@@ -91,76 +100,50 @@ watch(() => props.open, (isOpen) => {
 </script>
 
 <template>
-  <div v-if="open && transaction" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" ref="dialogRef" tabindex="-1" role="dialog" aria-modal="true" :aria-busy="busy" :aria-labelledby="titleId">
-    <div class="w-full max-w-lg rounded-2xl bg-surface p-6 shadow-xl max-h-[90dvh] overflow-y-auto space-y-4">
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-lg font-bold text-ink" :id="titleId">{{ t('Dividir Movimento com Pessoas') }}</h2>
-          <p class="text-xs text-muted mt-0.5">
-            {{ transaction.description }} {{ t('· Total:') }} <strong>{{ formatCents(Math.abs(transaction.amount)) }}</strong>
-          </p>
-        </div>
-        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" :disabled="busy" @click="emit('close')">✕</button>
-      </div>
+  <UiModal :open="open && Boolean(transaction)" :busy="busy"
+    :title="t('Dividir Movimento com Pessoas')" :description="description" @close="requestClose">
+    <UiAlert v-if="people.length === 0" variant="warning" class="rounded-lg p-3 text-xs">
+      {{ t('Ainda não tens pessoas registadas. Cria primeiro uma pessoa na página "Pessoas & Dívidas".') }}
+    </UiAlert>
 
-      <div v-if="people.length === 0" class="rounded-lg bg-warning-soft border border-warning-line p-3 text-xs text-warning-ink">
-{{ t('Ainda não tens pessoas registadas. Cria primeiro uma pessoa na página "Pessoas & Dívidas".') }} </div>
+    <UiAlert v-if="errorMessage || submitError" variant="error" class="mb-4 rounded-lg p-3 text-xs">
+      {{ errorMessage || submitError }}
+    </UiAlert>
 
-      <div v-if="errorMessage || submitError" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
-        {{ errorMessage || submitError }}
-      </div>
-
-      <form v-if="people.length > 0" @submit.prevent="handleSubmit">
-        <fieldset :disabled="busy" class="min-w-0 space-y-3">
-        <div class="flex items-center justify-between">
-          <button
-            type="button"
-            class="text-xs font-medium text-accent hover:underline"
-            @click="divideEquallyIncludingMe"
-          >
-{{ t('Dividir em partes iguais (incluindo a minha parte)') }} </button>
-          <button type="button" class="text-xs font-medium text-positive hover:underline" @click="addSplitRow">
-{{ t('+ Adicionar pessoa') }} </button>
+    <form v-if="people.length > 0" @submit.prevent="handleSubmit">
+      <fieldset :disabled="busy" class="min-w-0 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <UiButton variant="ghost" class="px-2 py-1 text-xs font-medium text-accent hover:bg-transparent hover:underline"
+            @click="divideEquallyIncludingMe">
+            {{ t('Dividir em partes iguais (incluindo a minha parte)') }}
+          </UiButton>
+          <UiButton variant="ghost" class="px-2 py-1 text-xs font-medium text-positive hover:bg-transparent hover:underline"
+            @click="addSplitRow">
+            {{ t('+ Adicionar pessoa') }}
+          </UiButton>
         </div>
 
         <div v-for="(row, idx) in splits" :key="idx" class="grid grid-cols-12 gap-2 items-center">
-          <select v-model="row.person_id" required class="col-span-5 rounded-lg border border-line-strong px-2.5 py-2 text-sm bg-surface">
+          <UiSelect v-model="row.person_id" required class="col-span-5" :aria-label="t('Pessoa')"
+            input-class="px-2.5">
             <option v-for="p in people" :key="p.id" :value="p.id">{{ p.name }}</option>
-          </select>
-
-          <input
-            v-model="row.amountEuros"
-            type="text"
-            required
-            :placeholder="t('Valor (€)')"
-            class="col-span-3 rounded-lg border border-line-strong px-2.5 py-2 text-sm"
-          />
-
-          <input
-            v-model="row.description"
-            type="text"
-            :placeholder="t('Nota (opcional)')"
-            class="col-span-3 rounded-lg border border-line-strong px-2.5 py-2 text-sm"
-          />
-
-          <button
-            v-if="splits.length > 1"
-            type="button"
-            class="col-span-1 text-negative hover:text-negative text-sm"
-            @click="removeSplitRow(idx)"
-          >
-            ✕
-          </button>
+          </UiSelect>
+          <UiInput v-model="row.amountEuros" required inputmode="decimal" class="col-span-3"
+            :aria-label="t('Valor (€)')" :placeholder="t('Valor (€)')" input-class="px-2.5" />
+          <UiInput v-model="row.description" class="col-span-3"
+            :aria-label="t('Nota (opcional)')" :placeholder="t('Nota (opcional)')" input-class="px-2.5" />
+          <UiButton v-if="splits.length > 1" variant="icon" class="col-span-1 text-negative hover:bg-negative-soft"
+            :aria-label="t('Remover linha {0}', [idx + 1])" @click="removeSplitRow(idx)">✕</UiButton>
         </div>
 
         <div class="flex justify-end gap-2 pt-2">
-          <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" :disabled="busy" @click="emit('close')">
-{{ t('Cancelar') }} </button>
-          <button type="submit" class="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-hover" :disabled="busy">
-{{ busy ? t('A guardar...') : t('Guardar Divisão') }} </button>
+          <UiButton :disabled="busy" @click="requestClose">{{ t('Cancelar') }}</UiButton>
+          <UiButton type="submit" class="bg-accent font-medium text-accent-ink hover:bg-accent-hover"
+            :disabled="busy" :loading="busy">
+            {{ busy ? t('A guardar...') : t('Guardar Divisão') }}
+          </UiButton>
         </div>
-        </fieldset>
-      </form>
-    </div>
-  </div>
+      </fieldset>
+    </form>
+  </UiModal>
 </template>

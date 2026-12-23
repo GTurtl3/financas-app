@@ -4,6 +4,12 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+### Design system on the main views and onboarding (23 Dec)
+
+- Transactions, Analysis and Home (views + subcomponents) migrated to the Ui* templates (`UiDataTable`, `UiButton`, `UiInput`, `UiSelect`, `UiCheckbox`, `UiModal`, `UiCard`, `UiBadge`, `UiMetricCard`, `UiSegmentedControl`, empty/loading/error states): zero raw `<table>`/`<button>`/`<input>`/`<select>` in that scope (before 7/66/28/24), subcomponents under 300 lines (Analysis insights/filters/categories/people and the entity-backlog logic extracted), with no change to the base look, themes or accessibility panel and no new dependencies.
+- WCAG AA in the Ui* set: segmented controls as a `radiogroup` with arrow/Home/End keys, modal focus trap with Escape blocked while submitting and a labelled close button, fields with accessible labels/errors and exposed focus for shortcuts, table caption and sortable headers with `aria-sort`.
+- Home with an empty database shows a light 3-step onboarding (import statement → link transfers → organise the 10 largest groups), persistently dismissible and never blocking navigation. Fix: the internal-transfers modal never opened (missing `open`).
+
 ### API-first v1, modular OpenAPI and stats SQL (23 Dec)
 
 - The UI now calls only `/api/v1/...` (single door in `runtimeConfig.js`; a grep test proves zero unversioned frontend requests). The unversioned `/api/...` prefix stays as a documented backward-compatible alias for old clients; `read` tokens still only get aggregates under `/api/v1`.

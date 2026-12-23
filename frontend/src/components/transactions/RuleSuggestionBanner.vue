@@ -1,9 +1,12 @@
 <script setup>
-// Imports
-import { useI18n } from '../../i18n/index.js';
-const { t } = useI18n();
+// Sugestão de regra automática após categorizar manualmente (Ui*).
 import { ref, watch } from 'vue';
 import { Sparkles, X } from 'lucide-vue-next';
+import { useI18n } from '../../i18n/index.js';
+import UiAlert from '../ui/UiAlert.vue';
+import UiButton from '../ui/UiButton.vue';
+import UiInput from '../ui/UiInput.vue';
+const { t } = useI18n();
 
 // Props & Emits
 const props = defineProps({
@@ -33,38 +36,24 @@ watch(() => props.suggestion, (nextVal) => {
 </script>
 
 <template>
-  <div
-    v-if="suggestion"
-    class="rounded-xl border border-positive-line bg-positive-soft px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-  >
+  <UiAlert v-if="suggestion" variant="success"
+    class="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
     <div class="flex flex-wrap items-center gap-2 text-xs text-positive-strong">
-      <Sparkles class="w-4 h-4 text-positive shrink-0" />
+      <Sparkles class="w-4 h-4 text-positive shrink-0" aria-hidden="true" />
       <span>{{ t('Criar regra automática:') }}</span>
-      <input
-        v-model="editableKeyword"
-        type="text"
-        class="rounded-md border border-positive-line bg-surface px-2 py-1 text-xs font-semibold text-ink w-44 focus:border-primary"
-      />
+      <UiInput v-model="editableKeyword" class="w-44" :aria-label="t('Criar regra automática:')"
+        input-class="rounded-md border-positive-line px-2 py-1 text-xs font-semibold" />
       <span>→ <strong>{{ suggestion.categoryName }}</strong></span>
     </div>
-
     <div class="flex items-center gap-2 shrink-0">
-      <button
-        type="button"
-        :disabled="saving || !editableKeyword.trim()"
-        class="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-ink hover:bg-primary-hover"
-        @click="handleSave"
-      >
+      <UiButton variant="primary" class="px-3 py-1.5 text-xs" :disabled="saving || !editableKeyword.trim()"
+        :loading="saving" @click="handleSave">
         {{ saving ? t('A aplicar...') : t('Guardar regra e aplicar aos semelhantes') }}
-      </button>
-      <button :aria-label="t('Dispensar')"
-        type="button"
-        class="p-1 text-positive hover:text-positive-strong"
-        :title="t('Dispensar')"
-        @click="emit('dismiss')"
-      >
-        <X class="w-4 h-4" />
-      </button>
+      </UiButton>
+      <UiButton variant="icon" class="text-positive hover:text-positive-strong"
+        :aria-label="t('Dispensar')" :title="t('Dispensar')" @click="emit('dismiss')">
+        <X class="w-4 h-4" aria-hidden="true" />
+      </UiButton>
     </div>
-  </div>
+  </UiAlert>
 </template>
