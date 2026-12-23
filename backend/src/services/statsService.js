@@ -168,11 +168,12 @@ function aggregateByCurrency(rows, aggregate) {
 
 function excludeInternalTransfers(rows) {
   const detected = detectInternalTransferIds(rows);
-  // TRF/TRANSFERENCIA sem par e sem categoria é fluxo bruto entre contas
-  // (a outra conta pode nem estar importada): fora de entradas/despesas.
-  // Se o utilizador categorizar (ex. renda recebida por TRF), volta a contar.
+  // TRF sem par NUNCA sai dos totais: é meio de pagamento, não natureza.
+  // Excluir só entradas (salários/terceiros) criou balanço falso de -160k.
+  // Só pares simétricos detetados/ligados saem; sem par fica sinalizado
+  // para revisão (trf_unpaired) mas conta como entrada/despesa.
   const trfUnpaired = rows.filter((t) => !detected.ids.has(t.id) && isUncategorizedTransferLike(t));
-  const excludedIds = new Set([...detected.ids, ...trfUnpaired.map((t) => t.id)]);
+  const excludedIds = detected.ids;
   return {
     rows: rows.filter((t) => !excludedIds.has(t.id)),
     internal_transfers_excluded: {

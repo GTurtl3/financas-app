@@ -4,9 +4,13 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+### TRF sem par volta a contar (23 dez)
+
+- Correção: `TRF` sem categoria e sem par simétrico é meio de pagamento, não natureza, e volta a contar nos totais/relatórios (excluí-lo criou balanço falso de -160 mil €). Só pares internos detetados/ligados saem; TRF sem par fica sinalizado para revisão.
+
 ### Ligar transferências internas em lote (23 dez)
 
-- As transferências internas abrem agora uma lista de revisão com confiança por par: selecionar em lote por limiar (≥80/85/95%), todas ou nenhuma, confirmar e ligar os pares selecionados (com desfazer); `TRF` simples conta como pista de transferência. Fluxo `TRF`/`TRANSFERENCIA` sem categoria e sem par já não inflaciona entradas/despesas nos totais e relatórios — categorizar (ex. renda recebida) volta a contar.
+- As transferências internas abrem agora uma lista de revisão com confiança por par: selecionar em lote por limiar (≥80/85/95%), todas ou nenhuma, confirmar e ligar os pares selecionados (com desfazer); `TRF` simples conta como pista de transferência.
 
 ### Design system e biblioteca de templates de lote (23 dez)
 
