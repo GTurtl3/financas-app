@@ -374,31 +374,32 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
       <!-- KPIs -->
       <p class="text-sm text-muted">{{ t('Âmbito dos totais: {0}.', [totalsScope]) }}</p>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <SummaryStatCard :title="t('Receitas')" :value="formatCents(activeTotals.income)" :subtitle="totalsScope" tone="positive" />
-        <SummaryStatCard :title="t('Despesas')" :value="formatCents(activeTotals.expense)" :subtitle="totalsScope" tone="negative" />
+        <SummaryStatCard :title="t('Entradas')" :value="formatCents(activeTotals.income)" tone="positive" />
+        <SummaryStatCard :title="t('Despesas')" :value="formatCents(activeTotals.expense)" tone="negative" />
         <SummaryStatCard
           :title="t('Balanço Líquido')"
           :value="formatCents(activeTotals.net)"
-          :subtitle="totalsScope"
+         
           :tone="activeTotals.net >= 0 ? 'positive' : 'negative'"
         />
         <SummaryStatCard
           :title="t('Taxa de Poupança')"
           :value="activeTotals.savings_rate !== null ? `${formatLocaleNumber(activeTotals.savings_rate, 1)}%` : '—'"
-          :subtitle="totalsScope"
+         
           tone="accent"
         />
       </div>
 
       <p v-if="activeTotals.internal_transfers_excluded?.pairs" class="text-sm text-muted" role="status">
-        {{ t('{0} transferências internas prováveis excluídas de receitas/despesas ({1}). Liga os pares em Movimentos para confirmar.', [activeTotals.internal_transfers_excluded.pairs, formatCents(activeTotals.internal_transfers_excluded.amount)]) }}
+        {{ t('{0} transferências internas prováveis excluídas de entradas/despesas ({1}). Liga os pares em Movimentos para confirmar.', [activeTotals.internal_transfers_excluded.pairs, formatCents(activeTotals.internal_transfers_excluded.amount)]) }}
       </p>
 
-      <div v-if="overviewData.audit" class="bg-surface rounded-xl border border-line p-5 shadow-sm space-y-2">
-        <h2 class="text-base font-semibold text-ink">{{ t('Auditoria dos cálculos') }}</h2>
+      <details v-if="overviewData.audit" class="bg-surface rounded-xl border border-line p-5 shadow-sm">
+        <summary class="min-h-11 cursor-pointer py-2 text-base font-semibold text-ink">{{ t('Auditoria dos cálculos') }}</summary>
+        <div class="space-y-2">
         <p class="text-sm text-muted">
           {{ filters.mode === 'REAL_COST'
-            ? t('Custo Real: receitas/despesas pelo tipo do movimento; transferências e acertos de dívida excluídos; reembolsos reduzem despesas.')
+            ? t('Custo Real: entradas/despesas pelo tipo do movimento; transferências e acertos de dívida excluídos; reembolsos reduzem despesas.')
             : t('Fluxo de Caixa: entradas/saídas pelo sinal; transferências excluídas.') }}
           {{ t('Incluídos: {0} movimentos. Excluídos: {1} pares de transferências internas, {2} transferências, {3} acertos de dívida.',
             [overviewData.audit.included.transactions, overviewData.audit.excluded.internal_transfer_pairs,
@@ -421,7 +422,8 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
             </template>
           </li>
         </ul>
-      </div>
+        </div>
+      </details>
 
       <!-- Gráfico de Evolução por Período (Mensal ou Anual) -->
       <div v-if="viewMode !== 'CUSTOM' && periodsData" class="bg-surface rounded-xl border border-line p-5 shadow-sm space-y-3">
@@ -487,7 +489,8 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
       </div>
 
       <!-- Resumo por Pessoa -->
-      <div class="bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
+      <details class="bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
+        <summary class="min-h-11 cursor-pointer px-5 py-4 text-base font-semibold text-ink">{{ t('Resumo de Dívidas por Pessoa') }}</summary>
         <div class="px-5 py-4 border-b border-line flex items-center justify-between">
           <div>
             <h2 class="text-base font-semibold text-ink">{{ t('Resumo de Dívidas por Pessoa') }}</h2>
@@ -526,7 +529,7 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
             </tr>
           </tbody>
         </table>
-      </div>
+      </details>
     </template>
   </div>
 </template>

@@ -4,7 +4,7 @@ import { localYearMonth } from './localDate.js';
 // Variables
 const TYPE_LABELS = {
   EXPENSE: { label: 'Despesa', badgeClass: 'bg-negative-soft text-negative border-negative-line' },
-  INCOME: { label: 'Receita', badgeClass: 'bg-positive-soft text-positive border-positive-line' },
+  INCOME: { label: 'Entrada', badgeClass: 'bg-positive-soft text-positive border-positive-line' },
   TRANSFER: { label: 'Transferência', badgeClass: 'bg-surface-2 text-ink-2 border-line' },
   REFUND: { label: 'Reembolso', badgeClass: 'bg-info-soft text-info-ink border-info-line' },
   DEBT_SETTLEMENT: { label: 'Acerto Dívida', badgeClass: 'bg-accent-soft text-accent border-accent-line' }

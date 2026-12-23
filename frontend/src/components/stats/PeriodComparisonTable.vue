@@ -62,7 +62,7 @@ function handleRowClick(item) {
         <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted">
           <tr>
             <SortableTh class="px-4 py-2.5" column="period" :label="t('Período')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
-            <SortableTh class="px-4 py-2.5" column="income" align="right" :label="t('Receitas')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+            <SortableTh class="px-4 py-2.5" column="income" align="right" :label="t('Entradas')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
             <SortableTh class="px-4 py-2.5" column="expense" align="right" :label="t('Despesas')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
             <SortableTh class="px-4 py-2.5" column="net" align="right" :label="t('Saldo Líquido')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
             <SortableTh class="px-4 py-2.5" column="savings_rate" align="right" :label="t('Poupança')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />

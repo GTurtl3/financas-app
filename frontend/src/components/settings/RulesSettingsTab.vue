@@ -194,7 +194,7 @@ async function handleApplyRetroactively() {
           <select id="rule-auto-type" v-model="form.auto_type" class="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm min-h-[44px]">
             <option value="">{{ t('Automático') }}</option>
             <option value="EXPENSE">{{ t('Despesa') }}</option>
-            <option value="INCOME">{{ t('Receita') }}</option>
+            <option value="INCOME">{{ t('Entrada') }}</option>
             <option value="TRANSFER">{{ t('Transferência') }}</option>
             <option value="REFUND">{{ t('Reembolso') }}</option>
           </select>

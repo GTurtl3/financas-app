@@ -4,7 +4,8 @@
 // --- Imports ---
 import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
-import { Plus, ArrowLeftRight, Wand2, Layers, Sparkles } from 'lucide-vue-next';
+import { Plus, ArrowLeftRight, Wand2, Layers, Sparkles, Upload } from 'lucide-vue-next';
+import { RouterLink } from 'vue-router';
 import { onMounted, onUnmounted, ref } from 'vue';
 const menuRef = ref(null);
 function closeMenu() { if (menuRef.value) menuRef.value.open = false; }
@@ -39,14 +40,6 @@ const emit = defineEmits(['auto-organize', 'groups', 'auto-link', 'transfer', 'c
     <div>
       <h1 class="text-2xl font-bold text-ink">{{ t('Movimentos') }}</h1>
       <p class="text-sm text-muted">{{ t('Consulta, categoriza e divide despesas ou transferências') }}</p>
-      <details class="mt-2 max-w-2xl rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink-2">
-        <summary class="min-h-11 cursor-pointer py-2 font-semibold text-ink">{{ t('Como organizar estes movimentos?') }}</summary>
-        <ol class="list-decimal space-y-1 pb-2 pl-5">
-          <li>{{ t('Filtra, por exemplo, só sem categoria.') }}</li>
-          <li>{{ t('Seleciona a página ou todos os filtrados.') }}</li>
-          <li>{{ t('Na barra de lote, escolhe categoria, tipo ou tag e aplica.') }}</li>
-        </ol>
-      </details>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -91,9 +84,13 @@ const emit = defineEmits(['auto-organize', 'groups', 'auto-link', 'transfer', 'c
 
         </div>
       </details>
+      <RouterLink to="/importar" class="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-primary bg-primary-soft px-3.5 py-2 text-sm font-semibold text-primary hover:bg-surface-2">
+        <Upload class="w-4 h-4" aria-hidden="true" />
+        {{ t('Importar extrato') }}
+      </RouterLink>
       <button
         type="button"
-        class="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover"
+        class="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover"
         @click="emit('create')"
       >
         <Plus class="w-4 h-4" />

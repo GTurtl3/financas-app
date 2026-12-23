@@ -88,7 +88,7 @@ export function reportCsv(year, month = null) {
   const eur = (cents) => (cents / 100).toFixed(2).replace('.', ',');
   const lines = [
     `Relatório;${report.period}`,
-    `Receitas;${eur(report.income_cents)}`,
+    `Entradas;${eur(report.income_cents)}`,
     `Despesas;${eur(report.expenses_cents)}`,
     `Reembolsos;${eur(report.refunds_cents)}`,
     `Saldo do período;${eur(report.net_cents)}`,

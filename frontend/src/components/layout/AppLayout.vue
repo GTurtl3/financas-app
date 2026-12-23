@@ -4,7 +4,8 @@ import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
-import { Plus } from 'lucide-vue-next';
+import { Plus, Lock } from 'lucide-vue-next';
+import { authService } from '../../services/authService.js';
 import AppSidebar from './AppSidebar.vue';
 import LanguageSwitcher from './LanguageSwitcher.vue';
 import MobileBottomNav from './MobileBottomNav.vue';
@@ -34,6 +35,8 @@ const quickPeople = ref([]);
 const quickTags = ref([]);
 const quickToast = ref('');
 const quickError = ref('');
+const pinSet = ref(false);
+const locking = ref(false);
 const { busy: quickBusy, error: quickSubmitError, run: runQuickSubmit, reset: resetQuickSubmit } = useModalSubmission();
 let quickToastTimer = null;
 let organizeRefreshInFlight = null;
@@ -119,8 +122,21 @@ function onGlobalShortcut(event) {
   if (navItems[index]) { event.preventDefault(); router.push(navItems[index].to); }
 }
 
+async function lockNow() {
+  if (!pinSet.value) { router.push('/manutencao'); return; }
+  if (locking.value) return;
+  locking.value = true;
+  try {
+    await authService.lock();
+    window.dispatchEvent(new Event('financas:session-locked'));
+  } catch (error) {
+    quickError.value = error?.message || t('Não foi possível bloquear.');
+  } finally { locking.value = false; }
+}
+
 // Lifecycle
 onMounted(() => {
+  authService.status().then((s) => { pinSet.value = Boolean(s.pin_set); }).catch(() => {});
   refreshOrganizeCount();
   window.addEventListener('quarantine-updated', refreshOrganizeCount);
   window.addEventListener('organize-updated', refreshOrganizeCount);
@@ -153,6 +169,9 @@ watch([() => route.meta?.title, locale], ([title]) => { document.title = `${t(ti
       <div class="flex items-center">
       <LanguageSwitcher />
       <ShortcutHelp />
+      <button type="button" class="flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-medium text-ink hover:bg-surface-2" :disabled="locking" :title="pinSet ? t('Bloquear agora') : t('Define um PIN em Sistema para bloquear')" @click="lockNow">
+        <Lock class="h-5 w-5" aria-hidden="true" /><span class="hidden sm:inline">{{ t('Bloquear') }}</span>
+      </button>
       <button
         type="button"
         :aria-label="t('Novo movimento rápido')"
@@ -185,7 +204,12 @@ watch([() => route.meta?.title, locale], ([title]) => { document.title = `${t(ti
           {{ quickError }}
         </div>
         <p class="sr-only" role="status" aria-live="polite">{{ t(pageTitle) }}</p>
-        <div class="mb-2 hidden justify-end lg:flex"><ShortcutHelp /></div>
+        <div class="mb-2 hidden items-center justify-end gap-2 lg:flex">
+          <button type="button" class="flex min-h-11 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink hover:bg-surface-2" :disabled="locking" :title="pinSet ? t('Bloquear agora') : t('Define um PIN em Sistema para bloquear')" @click="lockNow">
+            <Lock class="h-4 w-4" aria-hidden="true" />{{ t('Bloquear') }}
+          </button>
+          <ShortcutHelp />
+        </div>
         <slot />
       </div>
     </main>

@@ -73,7 +73,7 @@ async function renderChart() {
           order: 0
         },
         {
-          label: t('Receitas'),
+          label: t('Entradas'),
           data: props.periods.map((p) => Number((p.income / 100).toFixed(2))),
           backgroundColor: '#059669',
           borderRadius: 5,
@@ -123,7 +123,7 @@ onBeforeUnmount(() => { destroyChart(); stopThemeWatch?.(); });
   <details v-if="periods.length" class="mt-2">
     <summary class="cursor-pointer py-2 text-sm font-medium text-ink">{{ t('Ver dados em tabela') }}</summary>
     <div class="overflow-x-auto"><table class="w-full text-left text-sm">
-      <thead><tr><SortableTh class="py-2 pr-3" column="period" :label="t('Período')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-2 pr-3" column="income" :label="t('Receitas')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-2 pr-3" column="expense" :label="t('Despesas')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-2" column="net" :label="t('Balanço Líquido')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /></tr></thead>
+      <thead><tr><SortableTh class="py-2 pr-3" column="period" :label="t('Período')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-2 pr-3" column="income" :label="t('Entradas')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-2 pr-3" column="expense" :label="t('Despesas')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-2" column="net" :label="t('Balanço Líquido')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /></tr></thead>
       <tbody><tr v-for="p in sortedPeriods" :key="p.period" class="border-t border-line"><td class="py-2 pr-3">{{ formatPeriodLabel(p.period) }}</td><td class="py-2 pr-3 tabular-nums">{{ formatEuroTooltip(p.income / 100) }}</td><td class="py-2 pr-3 tabular-nums">{{ formatEuroTooltip(p.expense / 100) }}</td><td class="py-2 tabular-nums">{{ formatEuroTooltip(p.net / 100) }}</td></tr></tbody>
     </table></div>
   </details>

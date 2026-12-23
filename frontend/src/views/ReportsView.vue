@@ -113,7 +113,7 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
       </div>
       <div v-if="report" class="space-y-3">
         <p class="text-sm text-ink">
-          <strong>{{ report.period }}</strong> {{ t('· receitas') }} {{ formatCents(report.income_cents) }} {{ t('· despesas') }} {{ formatCents(report.expenses_cents) }} {{ t('· saldo') }} {{ formatSignedCents(report.net_cents) }} {{ t('· taxa de poupança') }} {{ formatLocaleNumber(report.savings_rate_percent, 1) }}% · {{ t('{0} movimentos', [report.transactions_count]) }}
+          <strong>{{ report.period }}</strong> {{ t('· entradas') }} {{ formatCents(report.income_cents) }} {{ t('· despesas') }} {{ formatCents(report.expenses_cents) }} {{ t('· saldo') }} {{ formatSignedCents(report.net_cents) }} {{ t('· taxa de poupança') }} {{ formatLocaleNumber(report.savings_rate_percent, 1) }}% · {{ t('{0} movimentos', [report.transactions_count]) }}
         </p>
         <label class="flex max-w-sm flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Pesquisar categorias') }}
           <input v-model="categoryQuery" type="search" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" :placeholder="t('Pesquisar categorias')" />
@@ -136,7 +136,7 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
         </p>
       </div>
       <div v-if="irs" class="rounded-lg bg-surface-2 border border-line p-3 text-sm text-ink-2" role="status">
-{{ t('Resumo IRS') }} {{ irs.year }}{{ t(': receitas') }} {{ formatCents(irs.income_cents) }} {{ t('· despesas') }} {{ formatCents(irs.expenses_cents) }} {{ t('· dividendos') }} {{ formatCents(irs.dividends_cents) }}.
+{{ t('Resumo IRS') }} {{ irs.year }}{{ t(': entradas') }} {{ formatCents(irs.income_cents) }} {{ t('· despesas') }} {{ formatCents(irs.expenses_cents) }} {{ t('· dividendos') }} {{ formatCents(irs.dividends_cents) }}.
         <span class="text-muted">{{ backendText(irs.disclaimer) }}</span>
       </div>
     </section>

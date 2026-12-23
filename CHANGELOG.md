@@ -4,6 +4,10 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+### Calmer UI and import access (23 Dec)
+
+- Import statement is now a visible button in Transactions and in More → Data and system; sections regrouped. Lock button in the header locks the session with the PIN (or leads to System to set one). Portuguese labels say Entradas instead of Receitas. Analysis is calmer: calculation audit and per-person summary start collapsed and totals scope is shown once.
+
 ### Delete database fix (23 Dec)
 
 - Deleting the database works again under Docker: the container's bridge

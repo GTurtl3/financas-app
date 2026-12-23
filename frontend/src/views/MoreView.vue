@@ -3,7 +3,7 @@
 import { useI18n } from '../i18n/index.js';
 const { t } = useI18n();
 import { RouterLink } from 'vue-router';
-import { Users, CalendarClock, Landmark, Target, TrendingUp, CreditCard, Calculator, Settings, ChevronRight } from 'lucide-vue-next';
+import { Users, CalendarClock, Landmark, Target, TrendingUp, CreditCard, Calculator, Settings, ChevronRight, Upload } from 'lucide-vue-next';
 import PageHeader from '../components/layout/PageHeader.vue';
 
 // --- Variables ---
@@ -25,10 +25,11 @@ const groups = [
     ]
   },
   {
-    title: 'Sistema',
+    title: 'Dados e sistema',
     items: [
-      { to: '/relatorios', label: 'Relatórios', description: 'Relatórios, exportações e simuladores.', icon: Calculator },
-      { to: '/manutencao', label: 'Backup e segurança', description: 'Backup, segurança, sessões e recuperação.', icon: Settings }
+      { to: '/importar', label: 'Importar extrato', description: 'Extratos bancários e quarentena.', icon: Upload },
+      { to: '/relatorios', label: 'Relatórios', description: 'Exportações e simuladores.', icon: Calculator },
+      { to: '/manutencao', label: 'Backup e segurança', description: 'Backup, PIN, sessões e recuperação.', icon: Settings }
     ]
   }
 ];

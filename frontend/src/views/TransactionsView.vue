@@ -404,7 +404,7 @@ async function handleBulkDelete() {
 
 async function handleAutoLinkTransfers() {
   if (autoLinking.value) return;
-  if (!window.confirm(t('Procurar e ligar automaticamente pares de transferências internas (mesmo valor, sinais opostos, contas diferentes)? Os movimentos ligados deixam de contar como receita/despesa.'))) return;
+  if (!window.confirm(t('Procurar e ligar automaticamente pares de transferências internas (mesmo valor, sinais opostos, contas diferentes)? Os movimentos ligados deixam de contar como entrada/despesa.'))) return;
   autoLinking.value = true;
   errorMessage.value = '';
   try {
@@ -494,7 +494,7 @@ onUnmounted(() => { window.removeEventListener('keydown', onEscapeClear); clearT
     />
     <p class="text-sm text-muted">{{ totalsScope }}</p>
     <section class="grid grid-cols-3 gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-center sm:text-left" :aria-label="t('Totais dos movimentos filtrados')">
-      <div><p class="text-xs text-muted">{{ t('Receitas') }}</p><p class="font-bold tabular-nums text-positive">{{ formatCents(filteredSummary.income) }}</p></div>
+      <div><p class="text-xs text-muted">{{ t('Entradas') }}</p><p class="font-bold tabular-nums text-positive">{{ formatCents(filteredSummary.income) }}</p></div>
       <div><p class="text-xs text-muted">{{ t('Despesas') }}</p><p class="font-bold tabular-nums text-negative">{{ formatCents(filteredSummary.expense) }}</p></div>
       <div><p class="text-xs text-muted">{{ t('Balanço Líquido') }}</p><p class="font-bold tabular-nums" :class="filteredSummary.net >= 0 ? 'text-positive' : 'text-negative'">{{ formatCents(filteredSummary.net) }}</p></div>
     </section>

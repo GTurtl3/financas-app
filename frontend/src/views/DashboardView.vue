@@ -86,7 +86,7 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
         :description="t('Importa um extrato ou regista o primeiro movimento para veres aqui o resumo.')"
       >
         <template #actions>
-          <RouterLink to="/organizar" class="btn-primary">
+          <RouterLink to="/importar" class="btn-primary">
             <UploadCloud class="h-5 w-5" aria-hidden="true" />
             {{ t('Importar extrato') }}
           </RouterLink>
@@ -159,7 +159,7 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
           </div>
           <dl class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
-              <dt class="text-sm text-muted">{{ t('Receitas de {0}', [selectedMonthLabel]) }}</dt>
+              <dt class="text-sm text-muted">{{ t('Entradas de {0}', [selectedMonthLabel]) }}</dt>
               <dd class="mt-1 text-xl font-bold tabular-nums text-positive">{{ formatCents(dashboard.current_month.income) }}</dd>
             </div>
             <div>

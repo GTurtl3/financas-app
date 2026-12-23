@@ -45,7 +45,7 @@ async function renderChart() {
       labels: props.months.map((m) => m.month),
       datasets: [
         {
-          label: t('Receitas'),
+          label: t('Entradas'),
           data: props.months.map((m) => Number((m.income / 100).toFixed(2))),
           backgroundColor: '#059669',
           borderRadius: 6
@@ -95,7 +95,7 @@ onBeforeUnmount(() => { destroyChart(); stopThemeWatch?.(); });
     <div class="h-72 relative">
       <p v-if="months.length === 0" class="text-sm text-muted text-center pt-24">
   {{ t('Sem dados mensais para este período.') }} </p>
-      <canvas role="img" :aria-label="t('Gráfico de barras de receitas e despesas por mês')" v-show="months.length > 0" ref="canvasRef" />
+      <canvas role="img" :aria-label="t('Gráfico de barras de entradas e despesas por mês')" v-show="months.length > 0" ref="canvasRef" />
     </div>
     <!-- Alternativa em tabela (leitor de ecrã/teclado), ordenável. -->
     <details v-if="months.length > 0" class="mt-3">
@@ -105,7 +105,7 @@ onBeforeUnmount(() => { destroyChart(); stopThemeWatch?.(); });
           <thead>
             <tr>
               <SortableTh class="py-2 pr-3" column="month" :label="t('Mês')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
-              <SortableTh class="py-2 pr-3" column="income" align="right" :label="t('Receitas')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
+              <SortableTh class="py-2 pr-3" column="income" align="right" :label="t('Entradas')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
               <SortableTh class="py-2" column="expense" align="right" :label="t('Despesas')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
             </tr>
           </thead>
