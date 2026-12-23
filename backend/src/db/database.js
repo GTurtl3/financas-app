@@ -143,6 +143,9 @@ function ensureGenericAccounts(db) {
         type TEXT NOT NULL CHECK (type IN ('BANK', 'REVOLUT', 'CASH', 'CARD', 'OTHER')),
         parser_type TEXT NOT NULL DEFAULT 'MANUAL' CHECK (parser_type IN ('SANTANDER', 'REVOLUT', 'MANUAL', 'GENERIC')),
         initial_balance INTEGER NOT NULL DEFAULT 0,
+        statement_balance INTEGER,
+        statement_balance_date TEXT,
+        statement_balance_max_tx_id INTEGER,
         currency TEXT NOT NULL DEFAULT 'EUR',
         is_active INTEGER NOT NULL DEFAULT 1,
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -153,9 +156,14 @@ function ensureGenericAccounts(db) {
         ? "CASE WHEN type IN ('BANK','REVOLUT','CASH','CARD','OTHER') THEN type ELSE 'BANK' END" : "'BANK'";
       const parserExpr = cols.includes('parser_type')
         ? "CASE WHEN parser_type IN ('SANTANDER','REVOLUT','MANUAL','GENERIC') THEN parser_type ELSE 'MANUAL' END" : "'MANUAL'";
-      db.exec(`INSERT INTO accounts_generic (id, name, type, parser_type, initial_balance, currency, is_active, created_at)
+      db.exec(`INSERT INTO accounts_generic (id, name, type, parser_type, initial_balance,
+          statement_balance, statement_balance_date, statement_balance_max_tx_id,
+          currency, is_active, created_at)
         SELECT id, name, ${typeExpr}, ${parserExpr},
-          ${col('initial_balance', '0')}, ${col('currency', "'EUR'")},
+          ${col('initial_balance', '0')},
+          ${col('statement_balance', 'NULL')}, ${col('statement_balance_date', 'NULL')},
+          ${col('statement_balance_max_tx_id', 'NULL')},
+          ${col('currency', "'EUR'")},
           ${col('is_active', '1')}, ${col('created_at', "datetime('now')")} FROM accounts`);
       db.exec('DROP TABLE accounts');
       db.exec('ALTER TABLE accounts_generic RENAME TO accounts');

@@ -7,6 +7,7 @@ import { undoBulkCreateProfiles, undoDeletePerson } from './personService.js';
 import { undoCleanupAction } from './cleanupService.js';
 import { undoAutoLinkTransfers } from './transactionService.js';
 import { restoreTransactionRefs } from '../utils/transactionRefs.js';
+import { assertUndoNoConflict } from './auditSnapshot.js';
 
 // Main Logic
 // Registo de auditoria local. Nunca guardar segredos/passphrases em details.
@@ -30,23 +31,28 @@ export function listAudit(limit = 50) {
   }));
 }
 
-export function undoAuditEntry(id) {
+export function undoAuditEntry(id, { force = false } = {}) {
   const db = getDatabase();
   const entry = db.prepare('SELECT * FROM audit_log WHERE id = ?').get(id);
   if (!entry) throw createHttpError(404, 'Registo de auditoria não encontrado.');
-  if (entry.action === 'ORGANIZATION_BATCH' && !entry.undone_at) return undoOrganizationBatch(id);
+  if (entry.action === 'ORGANIZATION_BATCH' && !entry.undone_at) return undoOrganizationBatch(id, { force });
   if (['DUPLICATE_DELETE', 'DUPLICATE_DISMISSED', 'RECURRING_DISMISSED', 'RECURRING_CREATED'].includes(entry.action) && !entry.undone_at) return undoDuplicateAction(id);
   if (['ACCOUNT_MERGE', 'PEOPLE_MERGE', 'RULE_CLEANUP', 'CATEGORY_MERGE', 'TAG_MERGE'].includes(entry.action) && !entry.undone_at) return undoCleanupAction(id);
   if (entry.action === 'QUARANTINE_BULK' && !entry.undone_at) return undoQuarantineBulk(id);
   if (entry.action === 'PEOPLE_BULK' && !entry.undone_at) return undoBulkCreateProfiles(id);
   if (entry.action === 'PERSON_DELETE' && !entry.undone_at) return undoDeletePerson(id);
-  if (entry.action === 'TRANSFER_AUTO_LINK' && !entry.undone_at) return undoAutoLinkTransfers(id);
+  if (entry.action === 'TRANSFER_AUTO_LINK' && !entry.undone_at) return undoAutoLinkTransfers(id, { force });
   if ((entry.action === 'TRANSACTION_BULK' || entry.action === 'RULES_APPLY') && !entry.undone_at) {
+    assertUndoNoConflict(db, entry, { force });
     const { snapshot = [] } = JSON.parse(entry.details || '{}');
     return db.transaction(() => {
       for (const item of snapshot) {
-        db.prepare('UPDATE transactions SET category_id = ?, person_id = ?, type = ? WHERE id = ?')
-          .run(item.category_id, item.person_id, item.type, item.transaction_id);
+        db.prepare(`UPDATE transactions SET category_id = ?, person_id = ?, type = ?,
+            is_locked = ?, classification_source = ?, review_status = ?,
+            updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?`)
+          .run(item.category_id, item.person_id, item.type,
+            item.is_locked ?? 0, item.classification_source ?? 'unclassified',
+            item.review_status ?? 'needs_review', item.transaction_id);
         db.prepare('DELETE FROM transaction_tags WHERE transaction_id = ?').run(item.transaction_id);
         for (const tagId of item.tag_ids || []) {
           db.prepare('INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) VALUES (?, ?)').run(item.transaction_id, tagId);
@@ -77,10 +83,10 @@ export function undoAuditEntry(id) {
               ? s.linked_transaction_id : null))
           : null;
         if (linkedId) {
-          db.prepare('UPDATE transactions SET linked_transaction_id = ? WHERE id = ? AND linked_transaction_id IS NULL')
+          db.prepare(`UPDATE transactions SET linked_transaction_id = ?, updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ? AND linked_transaction_id IS NULL`)
             .run(linkedId, idMap.get(s.id));
           // Simetria: o par sobrevivente também volta a apontar para cá.
-          db.prepare('UPDATE transactions SET linked_transaction_id = ? WHERE id = ? AND linked_transaction_id IS NULL')
+          db.prepare(`UPDATE transactions SET linked_transaction_id = ?, updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ? AND linked_transaction_id IS NULL`)
             .run(idMap.get(s.id), linkedId);
         }
         restoreTransactionRefs(db, s.refs, idMap);
@@ -111,7 +117,7 @@ export function undoAuditEntry(id) {
     );
     const newId = Number(result.lastInsertRowid);
     if (linkedId) {
-      db.prepare('UPDATE transactions SET linked_transaction_id = ? WHERE id = ? AND linked_transaction_id IS NULL')
+      db.prepare(`UPDATE transactions SET linked_transaction_id = ?, updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ? AND linked_transaction_id IS NULL`)
         .run(newId, linkedId);
     }
     for (const tagId of snapshot.tag_ids || []) {

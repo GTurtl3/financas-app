@@ -8,6 +8,7 @@ import { matchRuleForMovement } from './ruleService.js';
 import * as tagRepo from '../repositories/tagRepository.js';
 import * as tagService from './tagService.js';
 import { logAudit } from './auditService.js';
+import { assertUndoNoConflict, captureAfterState } from './auditSnapshot.js';
 import { merchantKey } from '../utils/merchant.js';
 import { restoreTransactionRefs, snapshotTransactionRefs } from '../utils/transactionRefs.js';
 import {
@@ -164,6 +165,7 @@ function validateCreatePayload(payload) {
   let type = payload.type ? requireEnum(payload.type, TRANSACTION_TYPES, 'type') : null;
   const explicitTagIds = payload.tag_ids !== undefined ? tagService.assertTagIdsExist(payload.tag_ids) : [];
 
+  const explicitCategory = categoryId !== null;
   const ruleMatch = matchRuleForMovement(description, accountId);
   if (categoryId === null) categoryId = ruleMatch.category_id;
   if (resolvedPersonId === null) resolvedPersonId = ruleMatch.person_id;
@@ -183,6 +185,9 @@ function validateCreatePayload(payload) {
     type,
     linked_transaction_id: validateLinkedId(payload.linked_transaction_id, { amount }),
     source: 'MANUAL',
+    classification_source: explicitCategory ? 'manual'
+      : (categoryId ? 'rule' : 'unclassified'),
+    is_locked: explicitCategory ? 1 : 0,
     tag_ids: mergedTagIds
   };
 }
@@ -328,10 +333,10 @@ export function linkTransactions(idA, idB, mode = 'TRANSFER') {
 
   if (mode === 'REFUND') {
     const [expenseTx, refundTx] = txA.amount < 0 ? [txA, txB] : [txB, txA];
-    return transactionRepo.linkPair(expenseTx.id, refundTx.id, 'EXPENSE', 'REFUND');
+    return transactionRepo.linkPair(expenseTx.id, refundTx.id, 'EXPENSE', 'REFUND', { manual: true });
   }
 
-  return transactionRepo.linkPair(txA.id, txB.id, 'TRANSFER', 'TRANSFER');
+  return transactionRepo.linkPair(txA.id, txB.id, 'TRANSFER', 'TRANSFER', { manual: true });
 }
 
 export function updateTransaction(id, payload) {
@@ -340,7 +345,11 @@ export function updateTransaction(id, payload) {
   const hasTagIds = Object.hasOwn(payload, 'tag_ids');
   const validTagIds = hasTagIds ? tagService.assertTagIdsExist(payload.tag_ids) : null;
 
-  transactionRepo.update(id, validData);
+  transactionRepo.update(id, {
+    ...validData,
+    lock_classification: Object.hasOwn(payload, 'category_id')
+      || Object.hasOwn(payload, 'type')
+  });
   if (hasTagIds) {
     tagRepo.setTagsForTransaction(id, validTagIds);
   }
@@ -386,7 +395,7 @@ export function bulkDeleteTransactions(payload) {
       };
     }).filter(Boolean);
     for (const tx of snapshot) {
-      db.prepare('UPDATE transactions SET linked_transaction_id = NULL WHERE linked_transaction_id = ?').run(tx.id);
+      db.prepare(`UPDATE transactions SET linked_transaction_id = NULL, updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE linked_transaction_id = ?`).run(tx.id);
       db.prepare('DELETE FROM transactions WHERE id = ?').run(tx.id);
     }
     const audit = db.prepare("INSERT INTO audit_log (action, entity, details) VALUES ('TRANSACTION_BULK_DELETE', 'transaction', ?)")
@@ -426,7 +435,8 @@ export function bulkUpdateTransactions(payload) {
   const db = getDatabase();
   return db.transaction(() => {
     const snapshot = uniqueIds.map((id) => {
-      const tx = db.prepare('SELECT category_id, person_id, type FROM transactions WHERE id = ?').get(id);
+      const tx = db.prepare(`SELECT category_id, person_id, type, is_locked,
+        classification_source, review_status FROM transactions WHERE id = ?`).get(id);
       return tx ? { transaction_id: id, ...tx, tag_ids: db.prepare('SELECT tag_id FROM transaction_tags WHERE transaction_id = ?').all(id).map((r) => r.tag_id) } : null;
     }).filter(Boolean);
     let updatedCount = 0;
@@ -434,8 +444,9 @@ export function bulkUpdateTransactions(payload) {
     const ids = snapshot.map((x) => x.transaction_id);
     const tagsAdded = addTagIds.length ? tagRepo.addTagsToTransactionsBulk(ids, addTagIds) : 0;
     const tagsRemoved = removeTagIds.length ? tagRepo.removeTagsFromTransactionsBulk(ids, removeTagIds) : 0;
-    const audit = db.prepare("INSERT INTO audit_log (action, entity, details) VALUES ('TRANSACTION_BULK', 'transaction', ?)")
-      .run(JSON.stringify({ snapshot }));
+    const audit = db.prepare("INSERT INTO audit_log (action, entity, details, after_json) VALUES ('TRANSACTION_BULK', 'transaction', ?, ?)")
+      .run(JSON.stringify({ snapshot }),
+        JSON.stringify(captureAfterState(db, ids)));
     return {
       updatedCount: updatedCount || (tagsAdded > 0 || tagsRemoved > 0 ? ids.length : 0),
       tagsAdded, tagsRemoved, batch_id: Number(audit.lastInsertRowid)
@@ -523,7 +534,10 @@ export function autoLinkTransferPairs(payload = {}) {
     const snapshot = matchedPairs.flatMap(({ outTx, inTx }) => [outTx, inTx].map((tx) => ({
       transaction_id: tx.id,
       type: tx.type,
-      linked_transaction_id: tx.linked_transaction_id ?? null
+      linked_transaction_id: tx.linked_transaction_id ?? null,
+      is_locked: tx.is_locked ?? 0,
+      classification_source: tx.classification_source ?? 'unclassified',
+      review_status: tx.review_status ?? 'needs_review'
     })));
     const linked = matchedPairs.map(({ outTx, inTx }) => {
       const [updatedOut, updatedIn] = transactionRepo.linkPair(
@@ -537,8 +551,9 @@ export function autoLinkTransferPairs(payload = {}) {
     let auditId = null;
     if (linked.length) {
       const audit = db.prepare(
-        "INSERT INTO audit_log (action, entity, details) VALUES ('TRANSFER_AUTO_LINK', 'transaction', ?)"
-      ).run(JSON.stringify({ snapshot }));
+        "INSERT INTO audit_log (action, entity, details, after_json) VALUES ('TRANSFER_AUTO_LINK', 'transaction', ?, ?)"
+      ).run(JSON.stringify({ snapshot }),
+        JSON.stringify(captureAfterState(db, snapshot.map((x) => x.transaction_id))));
       auditId = Number(audit.lastInsertRowid);
     }
     return { linkedPairs: linked, batchId: auditId };
@@ -553,17 +568,22 @@ export function autoLinkTransferPairs(payload = {}) {
   };
 }
 
-export function undoAutoLinkTransfers(batchId) {
+export function undoAutoLinkTransfers(batchId, { force = false } = {}) {
   const db = getDatabase();
   const entry = db.prepare('SELECT * FROM audit_log WHERE id = ?').get(Number(batchId));
   if (!entry || entry.action !== 'TRANSFER_AUTO_LINK' || entry.undone_at) {
     throw createHttpError(400, 'Esta ação não pode ser desfeita.');
   }
+  assertUndoNoConflict(db, entry, { force });
   const { snapshot = [] } = JSON.parse(entry.details || '{}');
   return db.transaction(() => {
     for (const item of snapshot) {
-      db.prepare('UPDATE transactions SET type = ?, linked_transaction_id = ? WHERE id = ?')
-        .run(item.type, item.linked_transaction_id ?? null, item.transaction_id);
+      db.prepare(`UPDATE transactions SET type = ?, linked_transaction_id = ?,
+          is_locked = ?, classification_source = ?, review_status = ?,
+          updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?`)
+        .run(item.type, item.linked_transaction_id ?? null,
+          item.is_locked ?? 0, item.classification_source ?? 'unclassified',
+          item.review_status ?? 'needs_review', item.transaction_id);
     }
     db.prepare("UPDATE audit_log SET undone_at = datetime('now') WHERE id = ?").run(entry.id);
     return { undone: snapshot.length / 2, batch_id: entry.id };

@@ -215,7 +215,12 @@ function openApiSpec() {
       '/reports/monthly': get('Relatório mensal agregado (read)'),
       '/reports/annual': get('Relatório anual agregado (read)'),
       '/reports/irs': get('Resumo IRS agregado (read)'),
-      '/reports/subscriptions-cost': get('Custo anual de subscrições (read)')
+      '/reports/subscriptions-cost': get('Custo anual de subscrições (read)'),
+      '/accounts/{id}/checkpoints': {
+        ...get('Checkpoints de saldo da conta com divergência por intervalo (cêntimos)'),
+        post: { summary: 'Criar checkpoint de saldo manual (write)', security: bearer,
+          responses: { 201: { description: 'Checkpoint criado' }, 400: { description: 'Payload inválido' }, 404: { description: 'Conta não encontrada' } } }
+      }
     }
   };
 }

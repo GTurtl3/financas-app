@@ -112,6 +112,8 @@ export default {
   "Automático": "Automático",
   "Ação": "Ação",
   "Ação desfeita.": "Ação desfeita.",
+  "Este lote já foi editado depois de aplicado. Desfazer apaga essa edição. Forçar mesmo assim?": "Este lote já foi editado depois de aplicado. Desfazer apaga essa edição. Forçar mesmo assim?",
+  "Este lote já foi editado depois de aplicado. Desfazer apagaria essa edição; confirma explicitamente para forçar.": "Este lote já foi editado depois de aplicado. Desfazer apagaria essa edição; confirma explicitamente para forçar.",
   "Ações": "Ações",
   "BACKUP": "BACKUP",
   "BANK": "BANK",

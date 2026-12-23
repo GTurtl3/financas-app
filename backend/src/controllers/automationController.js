@@ -17,7 +17,7 @@ export function applySuggestions(req, res, next) {
 }
 
 export function undoBatch(req, res, next) {
-  try { res.json(organizationService.undoOrganizationBatch(Number(req.params.batchId))); } catch (error) { next(error); }
+  try { res.json(organizationService.undoOrganizationBatch(Number(req.params.batchId), { force: req.body?.force === true })); } catch (error) { next(error); }
 }
 
 export function dismissDuplicate(req, res, next) {

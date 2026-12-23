@@ -1,6 +1,11 @@
 // Imports
 import { getDatabase } from '../db/database.js';
 import * as tagRepo from './tagRepository.js';
+import { extractPaymentMethod, normalizedKey } from '../utils/merchant.js';
+
+// updated_at com milissegundos: segundos empatavam edições no mesmo
+// instante e o undo não detetava a edição posterior.
+export const NOW_MS = "strftime('%Y-%m-%d %H:%M:%f', 'now')";
 
 // Variables
 // Whitelist de ordenação: a chave vem do cliente, a expressão SQL nunca.
@@ -217,7 +222,7 @@ export function findLinkableTransactions({ search = '', limit = 100, offset = 0 
 
 export function assignPersonToTransactions(personId, transactionIds) {
   const db = getDatabase();
-  const stmt = db.prepare('UPDATE transactions SET person_id = ? WHERE id = ?');
+  const stmt = db.prepare(`UPDATE transactions SET person_id = ?, updated_at = ${NOW_MS} WHERE id = ?`);
 
   const runAssign = db.transaction(() => {
     let linkedCount = 0;
@@ -235,7 +240,7 @@ export function findUncategorized() {
   const db = getDatabase();
   return db.prepare(`
     SELECT * FROM transactions
-    WHERE category_id IS NULL AND type IN ('EXPENSE', 'INCOME')
+    WHERE category_id IS NULL AND is_locked = 0 AND type IN ('EXPENSE', 'INCOME')
   `).all();
 }
 
@@ -335,8 +340,10 @@ export function create(data) {
   const result = db.prepare(`
     INSERT INTO transactions (
       account_id, category_id, person_id, date, amount, description,
-      notes, type, linked_transaction_id, external_hash, source
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      notes, type, linked_transaction_id, external_hash, source,
+      payment_method, normalized_key, classification_source, is_locked,
+      review_status, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${NOW_MS})
   `).run(
     data.account_id,
     data.category_id ?? null,
@@ -348,7 +355,13 @@ export function create(data) {
     data.type,
     data.linked_transaction_id ?? null,
     data.external_hash ?? null,
-    data.source ?? 'MANUAL'
+    data.source ?? 'MANUAL',
+    extractPaymentMethod(data.description),
+    normalizedKey(data.description),
+    data.classification_source
+      ?? (data.category_id ? 'manual' : 'unclassified'),
+    data.is_locked ? 1 : 0,
+    data.review_status ?? (data.category_id ? 'ok' : 'needs_review')
   );
 
   return findById(result.lastInsertRowid);
@@ -356,12 +369,12 @@ export function create(data) {
 
 export function update(id, data) {
   const db = getDatabase();
-  db.prepare(`
-    UPDATE transactions
-    SET account_id = ?, category_id = ?, person_id = ?, date = ?, amount = ?,
-        description = ?, notes = ?, type = ?, linked_transaction_id = ?
-    WHERE id = ?
-  `).run(
+  // Edição manual de classificação bloqueia contra regras/auto-organize.
+  const lockClause = data.lock_classification
+    ? `, is_locked = 1, classification_source = 'manual',
+        review_status = CASE WHEN ? IS NULL THEN 'needs_review' ELSE 'ok' END`
+    : '';
+  const params = [
     data.account_id,
     data.category_id,
     data.person_id ?? null,
@@ -370,9 +383,19 @@ export function update(id, data) {
     data.description,
     data.notes,
     data.type,
-    data.linked_transaction_id,
-    id
-  );
+    data.linked_transaction_id
+  ];
+  if (data.lock_classification) params.push(data.category_id ?? null);
+  params.push(id);
+  db.prepare(`
+    UPDATE transactions
+    SET account_id = ?, category_id = ?, person_id = ?, date = ?, amount = ?,
+        description = ?, notes = ?, type = ?, linked_transaction_id = ?,
+        payment_method = ?, normalized_key = ?, updated_at = ${NOW_MS}${lockClause}
+    WHERE id = ?
+  `).run(...params.slice(0, 9),
+    extractPaymentMethod(data.description), normalizedKey(data.description),
+    ...params.slice(9));
 
   return findById(id);
 }
@@ -380,15 +403,20 @@ export function update(id, data) {
 export function updateCategoryAndType(id, categoryId, type) {
   const db = getDatabase();
   db.prepare(`
-    UPDATE transactions SET category_id = ?, type = ? WHERE id = ?
+    UPDATE transactions SET category_id = ?, type = ?,
+      classification_source = 'suggestion', review_status = 'ok',
+      updated_at = ${NOW_MS}
+    WHERE id = ? AND category_id IS NULL AND is_locked = 0
   `).run(categoryId, type, id);
 }
 
 export function findAllForRulesApplication() {
   const db = getDatabase();
   return db.prepare(`
-    SELECT id, account_id, category_id, person_id, description, type
+    SELECT id, account_id, category_id, person_id, description, type,
+      is_locked, classification_source, review_status
     FROM transactions
+    WHERE category_id IS NULL AND is_locked = 0
   `).all();
 }
 
@@ -396,14 +424,18 @@ export function updateRuleTargets(id, { category_id, person_id, type }) {
   const db = getDatabase();
   db.prepare(`
     UPDATE transactions
-    SET category_id = ?, person_id = ?, type = ?
-    WHERE id = ?
-  `).run(category_id, person_id, type, id);
+    SET category_id = ?, person_id = ?, type = ?,
+        classification_source = CASE WHEN ? IS NULL
+          THEN classification_source ELSE 'rule' END,
+        review_status = CASE WHEN ? IS NULL THEN review_status ELSE 'ok' END,
+        updated_at = ${NOW_MS}
+    WHERE id = ? AND category_id IS NULL AND is_locked = 0
+  `).run(category_id, person_id, type, category_id, category_id, id);
 }
 
 export function updateType(id, type) {
   const db = getDatabase();
-  db.prepare('UPDATE transactions SET type = ? WHERE id = ?').run(type, id);
+  db.prepare(`UPDATE transactions SET type = ?, updated_at = ${NOW_MS} WHERE id = ?`).run(type, id);
   return findById(id);
 }
 
@@ -425,6 +457,15 @@ export function bulkUpdate(ids, fields) {
     baseValues.push(fields.person_id);
   }
 
+  // Lote manual de categoria/tipo é classificação manual: bloqueia.
+  if (Object.hasOwn(fields, 'category_id') || Object.hasOwn(fields, 'type')) {
+    setClauses.push("is_locked = 1", "classification_source = 'manual'");
+    if (Object.hasOwn(fields, 'category_id')) {
+      setClauses.push(fields.category_id === null
+        ? "review_status = 'needs_review'" : "review_status = 'ok'");
+    }
+  }
+  setClauses.push(`updated_at = ${NOW_MS}`);
   const stmt = db.prepare(`UPDATE transactions SET ${setClauses.join(', ')} WHERE id = ?`);
 
   const runBulk = db.transaction(() => {
@@ -464,19 +505,21 @@ export function createTransferPair({ fromAccountId, toAccountId, amount, date, d
       source: 'MANUAL'
     });
 
-    db.prepare('UPDATE transactions SET linked_transaction_id = ? WHERE id = ?').run(inTx.id, outTx.id);
+    db.prepare(`UPDATE transactions SET linked_transaction_id = ?, updated_at = ${NOW_MS} WHERE id = ?`).run(inTx.id, outTx.id);
     return [findById(outTx.id), findById(inTx.id)];
   });
 
   return runPair();
 }
 
-export function linkPair(idA, idB, typeA, typeB) {
+export function linkPair(idA, idB, typeA, typeB, { manual = false } = {}) {
   const db = getDatabase();
+  const lock = manual
+    ? ", is_locked = 1, classification_source = 'manual'" : '';
 
   const runLink = db.transaction(() => {
-    db.prepare('UPDATE transactions SET linked_transaction_id = ?, type = ? WHERE id = ?').run(idB, typeA, idA);
-    db.prepare('UPDATE transactions SET linked_transaction_id = ?, type = ? WHERE id = ?').run(idA, typeB, idB);
+    db.prepare(`UPDATE transactions SET linked_transaction_id = ?, type = ?, updated_at = ${NOW_MS}${lock} WHERE id = ?`).run(idB, typeA, idA);
+    db.prepare(`UPDATE transactions SET linked_transaction_id = ?, type = ?, updated_at = ${NOW_MS}${lock} WHERE id = ?`).run(idA, typeB, idB);
     return [findById(idA), findById(idB)];
   });
 

@@ -60,7 +60,8 @@ CREATE TABLE IF NOT EXISTS transactions (
   confidence INTEGER NOT NULL DEFAULT 0,
   is_locked INTEGER NOT NULL DEFAULT 0,
   review_status TEXT NOT NULL DEFAULT 'needs_review',
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT
 );
 
 -- 5. Quarentena de Importação (evita duplicados entre extratos e na própria quarentena)
@@ -351,3 +352,20 @@ CREATE TABLE IF NOT EXISTS recurring_dismissals (
   keyword TEXT PRIMARY KEY,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- 21. Checkpoints de saldo de extrato por conta (histórico; accounts.statement_*
+-- é o espelho do mais recente para os cálculos de saldo existentes)
+CREATE TABLE IF NOT EXISTS account_balance_checkpoints (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  balance_cents INTEGER NOT NULL,
+  checkpoint_date TEXT,
+  max_tx_id INTEGER,
+  source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('migration', 'statement', 'manual')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_checkpoints_unique
+  ON account_balance_checkpoints(account_id, balance_cents,
+    COALESCE(checkpoint_date, ''), COALESCE(max_tx_id, -1));
+CREATE INDEX IF NOT EXISTS idx_checkpoints_account_date
+  ON account_balance_checkpoints(account_id, checkpoint_date, id);

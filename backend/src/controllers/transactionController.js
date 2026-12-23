@@ -27,7 +27,7 @@ export function bulkDelete(req, res, next) {
 
 export function autoLinkUndo(req, res, next) {
   try {
-    res.json(transactionService.undoAutoLinkTransfers(req.body?.batch_id));
+    res.json(transactionService.undoAutoLinkTransfers(req.body?.batch_id, { force: req.body?.force === true }));
   } catch (error) {
     next(error);
   }
@@ -116,6 +116,6 @@ export function remove(req, res, next) {
 }
 export function bulkUndo(req, res, next) {
   try {
-    res.json(undoAuditEntry(Number(req.body.batch_id)));
+    res.json(undoAuditEntry(Number(req.body.batch_id), { force: req.body?.force === true }));
   } catch (error) { next(error); }
 }

@@ -12,6 +12,7 @@ import { useListControls } from '../../composables/useListControls.js';
 import ListControls from '../layout/ListControls.vue';
 import { ShieldCheck, Download } from 'lucide-vue-next';
 import { backupService } from '../../services/backupService.js';
+import { undoWithForce } from '../../services/undoWithForce.js';
 import { authService } from '../../services/authService.js';
 import { requestPin } from '../../services/reauthService.js';
 import VaultSettingsSection from './VaultSettingsSection.vue';
@@ -209,7 +210,7 @@ async function handleRestore() {
 async function undoEntry(entry) {
   await runBusy(`audit-undo:${entry.id}`, async () => {
   try {
-    await backupService.undoAudit(entry.id);
+    await undoWithForce((force) => backupService.undoAudit(entry.id, force));
     emit('success', t('Ação desfeita.'));
     await loadBackupTab();
   } catch (error) { emit('error', error.message); }

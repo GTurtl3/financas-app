@@ -3,6 +3,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from '../../i18n/index.js';
 import { transactionService } from '../../services/transactionService.js';
+import { undoWithForce } from '../../services/undoWithForce.js';
 import { useBatchSelection } from '../../composables/useBatchSelection.js';
 import { formatDatePt, formatLocaleNumber, formatSignedCents } from '../../utils/formatters.js';
 import UiModal from '../ui/UiModal.vue';
@@ -70,7 +71,7 @@ async function linkSelected() {
 async function undoLast() {
   if (!lastBatchId.value) return;
   try {
-    await transactionService.autoLinkUndo(lastBatchId.value);
+    await undoWithForce((force) => transactionService.autoLinkUndo(lastBatchId.value, force));
     lastBatchId.value = null;
     emit('success', t('Ligação de transferências desfeita.'));
     emit('refresh');

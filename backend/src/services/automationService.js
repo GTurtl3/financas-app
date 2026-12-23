@@ -103,21 +103,14 @@ function buildCategoryLookup(categories) {
   return map;
 }
 
-function resolveOrCreateCategoryId(spec, categoryLookup) {
-  const candidates = [spec.preferredName, ...spec.aliases];
-  for (const name of candidates) {
+// Nunca criar categorias automaticamente: só usar uma existente
+// (nome preferido ou alias); sem correspondência fica NULL para rever.
+function resolveExistingCategoryId(spec, categoryLookup) {
+  for (const name of [spec.preferredName, ...spec.aliases]) {
     const found = categoryLookup.get(normalizeText(name));
     if (found) return found.id;
   }
-
-  const created = categoryRepo.getOrCreate({
-    name: spec.preferredName,
-    type: spec.type,
-    color: spec.color,
-    icon: spec.icon
-  });
-  categoryLookup.set(normalizeText(created.name), created);
-  return created.id;
+  return null;
 }
 
 export function matchPortugueseEntitySpec(normalizedDescription) {
@@ -149,7 +142,8 @@ function autoCategorizeCommonEntities() {
       const spec = matchPortugueseEntitySpec(normalizedDesc);
       if (!spec) continue;
 
-      const categoryId = resolveOrCreateCategoryId(spec, categoryLookup);
+      const categoryId = resolveExistingCategoryId(spec, categoryLookup);
+      if (!categoryId) continue;
       transactionRepo.updateCategoryAndType(tx.id, categoryId, tx.type);
       updatedCount += 1;
     }
@@ -204,7 +198,7 @@ function autoLinkTransactionsToProfiles() {
   if (matchers.length === 0) return 0;
 
   const db = getDatabase();
-  const updateStmt = db.prepare('UPDATE transactions SET person_id = ? WHERE id = ?');
+  const updateStmt = db.prepare(`UPDATE transactions SET person_id = ?, updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ? AND is_locked = 0`);
 
   return db.transaction(() => {
     let linkedCount = 0;

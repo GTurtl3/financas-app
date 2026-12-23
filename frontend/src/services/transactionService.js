@@ -24,8 +24,8 @@ export const transactionService = {
   bulkDelete(payload) {
     return apiClient.post('/transactions/bulk-delete', payload, { idempotencyKey: true });
   },
-  bulkUndo(batchId) {
-    return apiClient.post('/transactions/bulk-undo', { batch_id: batchId }, { idempotencyKey: true });
+  bulkUndo(batchId, force = false) {
+    return apiClient.post('/transactions/bulk-undo', { batch_id: batchId, force }, { idempotencyKey: true });
   },
   previewInternalTransfers() {
     return apiClient.get('/transactions/internal-transfer-pairs');
@@ -34,8 +34,8 @@ export const transactionService = {
     const payload = pairs ? { pairs, expected_count: pairs.length } : {};
     return apiClient.post('/transactions/auto-link-transfers', payload, { idempotencyKey: true });
   },
-  autoLinkUndo(batchId) {
-    return apiClient.post('/transactions/auto-link-undo', { batch_id: batchId }, { idempotencyKey: true });
+  autoLinkUndo(batchId, force = false) {
+    return apiClient.post('/transactions/auto-link-undo', { batch_id: batchId, force }, { idempotencyKey: true });
   },
   getUncategorizedGroups() {
     return apiClient.get('/transactions/uncategorized-groups');

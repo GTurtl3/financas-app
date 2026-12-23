@@ -4,6 +4,12 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+### Checkpoints de saldo, bloqueio manual e conflitos no desfazer (23 dez)
+
+- A migração 2 adiciona `transactions.updated_at` e `account_balance_checkpoints`, migrando o saldo/data/maior id de movimento do extrato de cada conta para o histórico de checkpoints (`accounts.statement_*` fica como espelho do checkpoint mais recente para os cálculos de saldo existentes). Nova API: `GET/POST /api/v1/accounts/:id/checkpoints` lista/cria checkpoints com divergência por intervalo em cêntimos (saldo do checkpoint menos o esperado a partir do checkpoint anterior mais os movimentos incluídos; no primeiro intervalo, a partir do saldo inicial). A importação de extratos regista checkpoints automaticamente.
+- A importação e a automação nunca criam categorias automaticamente: um comerciante conhecido só categoriza se a categoria já existir, senão o movimento fica sem categoria (`category_id` NULL) para rever. Regras/auto-organizar só tocam em movimentos com `category_id IS NULL AND is_locked = 0`.
+- Edições manuais de classificação (individual, lote, sugestões confirmadas, ligações manuais) gravam `is_locked = 1` e `classification_source = 'manual'` (valores existentes em minúsculas mantidos). As ações em lote registam `after_json`; desfazer um lote editado depois devolve `409 UNDO_CONFLICT` e só avança com `force: true` explícito (a UI pede confirmação primeiro).
+
 ### Fundação de migrações versionadas (23 dez)
 
 - As migrações da base de dados passam a versionadas (`user_version`), aditivas e transacionais, com backup pré-migração verificado e rollback total em caso de falha. A migração 1 adiciona campos de classificação auditável (`payment_method`, `normalized_key`, `classification_source`, `confidence`, `is_locked`, `review_status`) com backfill só do derivável, e estende `audit_log` com `after_json`. Categorias continuam planas; reembolsos/dívidas sem alterações.
