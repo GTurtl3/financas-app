@@ -6,10 +6,13 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ### Correção apagar base de dados (23 dez)
 
+- Apagar a base de dados pede agora o PIN sempre, nesse pedido: uma
+  reautenticação dos últimos 5 minutos já não chega. PIN errado volta
+  a pedir; nada é apagado.
 - Apagar a base de dados volta a funcionar em Docker: o endereço do
   gateway da bridge do contentor é aceite em modo container-local-only
   (porta publicada só em loopback do host, sem cabeçalhos forwarded,
-  Host/Origin loopback; sessão + PIN recente continuam obrigatórios).
+  Host/Origin loopback; sessão + PIN continuam obrigatórios).
   O pedido de PIN vem agora antes da verificação local, e o feedback de
   sucesso/erro aparece junto ao botão de apagar, não só no banner do
   topo da página.

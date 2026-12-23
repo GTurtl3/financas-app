@@ -118,7 +118,7 @@ test('apagar BD em Docker: bridge privada só em container-local-only, sem forwa
   ), (error) => error.code === 'DELETE_LOCAL_ONLY');
 });
 
-test('apagar BD via HTTP: PIN expirado pede reauth, depois apaga', async (t) => {
+test('apagar BD via HTTP: PIN sempre neste pedido, sem janela de 5 min', async (t) => {
   const { createApp } = await import('../src/app.js');
   const { ensureInstanceSecret, createBootstrapCode } = await import('../src/auth/localAuth.js');
   const { initDatabase, closeDatabase } = await import('../src/db/database.js');
@@ -150,16 +150,20 @@ test('apagar BD via HTTP: PIN expirado pede reauth, depois apaga', async (t) => 
   });
   assert.equal((await post('/api/auth/pin', { pin: '123456', auto_lock_minutes: 0 })).status, 200);
 
-  // Janela de reauth expirada: o clique tem de pedir PIN (REAUTH_REQUIRED),
-  // não falhar em silêncio.
-  clock += 6 * 60 * 1000;
-  const stale = await post('/api/security/delete-database', { confirm: 'APAGAR' });
-  assert.equal(stale.status, 403);
-  assert.equal((await stale.json()).code, 'REAUTH_REQUIRED');
-
-  // PIN confirmado: apaga e devolve o backup verificado.
+  // Reautenticar agora NÃO dispensa o PIN ao apagar: sem PIN neste
+  // pedido é recusado mesmo dentro da janela de 5 min.
   assert.equal((await post('/api/auth/reauthenticate', { pin: '123456' })).status, 200);
-  const deleted = await post('/api/security/delete-database', { confirm: 'APAGAR' });
+  const noPin = await post('/api/security/delete-database', { confirm: 'APAGAR' });
+  assert.equal(noPin.status, 401);
+  assert.equal((await noPin.json()).code, 'PIN_INVALID');
+
+  // PIN errado também não apaga.
+  const wrongPin = await post('/api/security/delete-database', { confirm: 'APAGAR', pin: '999999' });
+  assert.equal(wrongPin.status, 401);
+  assert.equal((await wrongPin.json()).code, 'PIN_INVALID');
+
+  // PIN certo neste pedido: apaga e devolve o backup verificado.
+  const deleted = await post('/api/security/delete-database', { confirm: 'APAGAR', pin: '123456' });
   assert.equal(deleted.status, 200);
   const result = await deleted.json();
   assert.equal(result.backup_verified, true);

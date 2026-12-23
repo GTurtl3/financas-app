@@ -13,14 +13,14 @@ export function createSecurityRouter(auth) {
   router.get('/status', (req, res) => res.json(getSecurityStatus(auth)));
   router.get('/diagnostic', (req, res) => res.json(buildAnonymizedDiagnostic()));
   router.post('/delete-database',
-    // PIN primeiro: sem reauth recente o frontend recebe REAUTH_REQUIRED
-    // e mostra o modal do PIN; o check local só depois (senão o clique
-    // falhava em silêncio, sem pedir PIN nem mostrar erro junto ao botão).
-    auth.requireRecentAuth(),
+    // Limite primeiro (o PIN vem neste pedido: limitar tentativas),
+    // depois PIN fresco sempre — sem janela de 5 min — e só então o
+    // check local (senão o clique falhava em silêncio em Docker).
+    sensitiveLimiter,
+    auth.requireFreshPin(),
     (req, res, next) => {
       try { assertDesktopLocalRequest(req); return next(); } catch (error) { return next(error); }
     },
-    sensitiveLimiter,
     sensitiveOperations.middleware('security.delete-database', { cache: false }),
     (req, res, next) => {
       try {

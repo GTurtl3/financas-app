@@ -1283,7 +1283,7 @@ export default {
   "Pré-visualização do diagnóstico anonimizado": "Anonymized diagnostic preview",
   "APAGAR": "DELETE",
   "Zona de perigo — apagar base de dados": "Danger zone — delete database",
-  "Só neste computador (localhost) e com confirmação de PIN recente. Antes de apagar, é criado e verificado um backup encriptado; podes restaurá-lo depois para desfazer. A app recomeça com seed limpo.": "Only on this computer (localhost) with recent PIN confirmation. Before deletion, an encrypted backup is created and verified; restore it later to undo. The app restarts with a clean seed.",
+  "Só neste computador (localhost) e com PIN pedido sempre. Antes de apagar, é criado e verificado um backup encriptado; podes restaurá-lo depois para desfazer. A app recomeça com seed limpo.": "Only on this computer (localhost), with the PIN asked every time. Before deletion, an encrypted backup is created and verified; restore it later to undo. The app restarts with a clean seed.",
   "Âmbito opcional": "Optional scope",
   "Apagar backups antigos (mantém o backup pré-eliminação)": "Delete old backups (keeps the pre-deletion backup)",
   "Apagar chaves e PIN (exige passphrase de backup)": "Delete keys and PIN (requires a backup passphrase)",

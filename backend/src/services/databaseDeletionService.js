@@ -54,7 +54,7 @@ export function assertDesktopLocalRequest(req, { containerLocalOnly = process.en
   // Exceção Docker: com CONTAINER_LOCAL_ONLY=1 a porta só está publicada
   // em loopback do host (compose), mas o socket é o gateway privado da
   // bridge — aceitar esse caso apenas sem forwarded (Tailscale Serve
-  // injeta-os) e com Host/Origin loopback. Sessão + PIN recente continuam
+  // injeta-os) e com Host/Origin loopback. Sessão + PIN fresco continuam
   // obrigatórios na rota, antes deste check.
   const remoteAddress = req.socket?.remoteAddress || req.connection?.remoteAddress;
   const socketLocal = isLoopbackRemoteAddress(remoteAddress)

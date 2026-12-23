@@ -1283,7 +1283,7 @@ export default {
   "Pré-visualização do diagnóstico anonimizado": "Pré-visualização do diagnóstico anonimizado",
   "APAGAR": "APAGAR",
   "Zona de perigo — apagar base de dados": "Zona de perigo — apagar base de dados",
-  "Só neste computador (localhost) e com confirmação de PIN recente. Antes de apagar, é criado e verificado um backup encriptado; podes restaurá-lo depois para desfazer. A app recomeça com seed limpo.": "Só neste computador (localhost) e com confirmação de PIN recente. Antes de apagar, é criado e verificado um backup encriptado; podes restaurá-lo depois para desfazer. A app recomeça com seed limpo.",
+  "Só neste computador (localhost) e com PIN pedido sempre. Antes de apagar, é criado e verificado um backup encriptado; podes restaurá-lo depois para desfazer. A app recomeça com seed limpo.": "Só neste computador (localhost) e com PIN pedido sempre. Antes de apagar, é criado e verificado um backup encriptado; podes restaurá-lo depois para desfazer. A app recomeça com seed limpo.",
   "Âmbito opcional": "Âmbito opcional",
   "Apagar backups antigos (mantém o backup pré-eliminação)": "Apagar backups antigos (mantém o backup pré-eliminação)",
   "Apagar chaves e PIN (exige passphrase de backup)": "Apagar chaves e PIN (exige passphrase de backup)",
