@@ -21,7 +21,7 @@ function runScenario(code) {
 }
 
 // Main Logic
-test('transferências internas: preview com confiança, ligar selecionados em lote, TRF bruto fora dos totais', () => {
+test('transferências internas: preview com confiança, ligar selecionados em lote, TRF sem par conta nos totais', () => {
   const result = runScenario(`
     import { initDatabase } from './src/db/database.js';
     import * as tx from './src/services/transactionService.js';
@@ -35,7 +35,7 @@ test('transferências internas: preview com confiança, ligar selecionados em lo
     const in1 = Number(insert.run(b, '2026-01-10', 50000, 'TRF EXEMPLO', 'INCOME').lastInsertRowid);
     const out2 = Number(insert.run(a, '2026-02-10', -30000, 'TRF OUTRO', 'EXPENSE').lastInsertRowid);
     const in2 = Number(insert.run(b, '2026-02-12', 30000, 'TRF OUTRO', 'INCOME').lastInsertRowid);
-    // TRF sem par e sem categoria: bruto não entra em entradas/despesas.
+    // TRF sem par e sem categoria: conta (meio de pagamento), só sinalizado.
     insert.run(a, '2026-03-01', 200000, 'TRF SEM PAR', 'INCOME');
     // TRF categorizada pelo utilizador: continua a contar.
     const cat = db.prepare("INSERT INTO categories (name, type) VALUES ('Renda recebida', 'INCOME')").run().lastInsertRowid;
@@ -54,14 +54,14 @@ test('transferências internas: preview com confiança, ligar selecionados em lo
   `);
   assert.equal(result.preview.pairs.length, 2);
   assert.ok(result.preview.pairs.every((pair) => pair.confidence >= 0.8 && pair.confidence <= 0.99));
-  // Antes de ligar: pares prováveis + TRF sem par excluídos; só a renda categorizada conta.
-  assert.equal(result.before.income, 70000);
+  // Antes de ligar: pares prováveis excluídos; TRF sem par + renda contam.
+  assert.equal(result.before.income, 270000);
   assert.equal(result.before.expense, 0);
   assert.equal(result.before.internal_transfers_excluded.trf_unpaired.count, 1);
   assert.equal(result.linked, 1);
   assert.equal(result.afterOne, 1);
   assert.equal(result.staleError, 409);
-  assert.equal(result.after.income, 70000);
+  assert.equal(result.after.income, 270000);
   assert.equal(result.afterUndo, 1);
 });
 

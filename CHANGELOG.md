@@ -4,9 +4,13 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+### Unpaired TRF counts again (23 Dec)
+
+- Fix: uncategorized `TRF` without a symmetric pair is a payment method, not income/expense nature, and counts in totals/reports again (excluding it created a false -160k balance). Only detected/linked internal pairs are excluded; unpaired TRF stays flagged for review.
+
 ### Internal transfers batch linking (23 Dec)
 
-- Internal transfers now open a review list with confidence per pair: batch-select by threshold (≥80/85/95%), all or none, confirm and link the selected pairs (undoable); plain `TRF` counts as a transfer hint. Uncategorized `TRF`/`TRANSFERENCIA` flow without a pair no longer inflates income/expenses in totals and reports — categorize it (e.g. rent received) and it counts again.
+- Internal transfers now open a review list with confidence per pair: batch-select by threshold (≥80/85/95%), all or none, confirm and link the selected pairs (undoable); plain `TRF` counts as a transfer hint.
 
 ### Design system and batch template library (23 Dec)
 

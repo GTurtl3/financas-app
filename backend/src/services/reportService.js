@@ -3,7 +3,6 @@
 import { getDatabase } from '../db/database.js';
 import { createHttpError, requirePlainObject } from '../utils/validation.js';
 import { csvTextCell } from '../utils/importSecurity.js';
-import { uncategorizedTransferLikeSql } from '../utils/transferLike.js';
 import { BASE_CURRENCY, multiCurrencyWarning } from '../utils/currency.js';
 
 function periodFilter(year, month = null) {
@@ -28,8 +27,8 @@ export function periodReport(year, month = null) {
   // Totais principais só EUR; outras moedas separadas em totals_by_currency.
   const totalsByCurrencyRows = db.prepare(`
     SELECT COALESCE(a.currency, 'EUR') AS currency,
-      COALESCE(SUM(CASE WHEN t.type='INCOME' AND NOT ${uncategorizedTransferLikeSql()} THEN t.amount ELSE 0 END),0) AS income_cents,
-      COALESCE(SUM(CASE WHEN t.type='EXPENSE' AND NOT ${uncategorizedTransferLikeSql()} THEN -t.amount ELSE 0 END),0) AS expenses_cents,
+      COALESCE(SUM(CASE WHEN t.type='INCOME' THEN t.amount ELSE 0 END),0) AS income_cents,
+      COALESCE(SUM(CASE WHEN t.type='EXPENSE' THEN -t.amount ELSE 0 END),0) AS expenses_cents,
       COALESCE(SUM(CASE WHEN t.type='REFUND' THEN t.amount ELSE 0 END),0) AS refunds_cents,
       COALESCE(SUM(CASE WHEN t.type='TRANSFER' THEN t.amount ELSE 0 END),0) AS transfers_cents,
       COUNT(*) AS transactions_count
@@ -66,8 +65,8 @@ export function periodReport(year, month = null) {
     GROUP BY t.description ORDER BY total_cents DESC LIMIT 10`).all(from, to);
   const monthly = month ? [] : db.prepare(`
     SELECT substr(t.date,1,7) AS month,
-      COALESCE(SUM(CASE WHEN t.type='INCOME' AND NOT ${uncategorizedTransferLikeSql()} THEN t.amount ELSE 0 END),0) AS income_cents,
-      COALESCE(SUM(CASE WHEN t.type='EXPENSE' AND NOT ${uncategorizedTransferLikeSql()} THEN -t.amount ELSE 0 END),0) AS expenses_cents
+      COALESCE(SUM(CASE WHEN t.type='INCOME' THEN t.amount ELSE 0 END),0) AS income_cents,
+      COALESCE(SUM(CASE WHEN t.type='EXPENSE' THEN -t.amount ELSE 0 END),0) AS expenses_cents
     FROM transactions t JOIN accounts a ON a.id = t.account_id
     WHERE t.date BETWEEN ? AND ? AND COALESCE(a.currency, 'EUR') = 'EUR'
     GROUP BY month ORDER BY month`).all(from, to);
