@@ -4,6 +4,10 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+### Design system and batch template library (23 Dec)
+
+- Reusable UI library (`components/ui`: buttons, inputs, modal, cards, badges, alerts, empty/loading/error states, data table, batch toolbar/list) with spacing/typography/radius/shadow tokens, documented in `docs/design-system.md` including future templates. Uniform batch selection (`useBatchSelection` + `UiBatchToolbar`) now powers possible duplicates and the entity backlog, which can select groups and apply a batch or newly created category, creating entities/rules in batch with partial-failure reporting.
+
 ### Auto-lock counts real activity (23 Dec)
 
 - Auto-lock no longer locks the page during active use: real interaction (click, key, touch, scroll) sends a throttled activity heartbeat that resets the inactivity clock, even without other API calls. Polling alone still does not keep the session alive, and a heartbeat never unlocks an already locked session.

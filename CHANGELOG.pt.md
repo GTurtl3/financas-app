@@ -4,6 +4,10 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+### Design system e biblioteca de templates de lote (23 dez)
+
+- Biblioteca UI reutilizável (`components/ui`: botões, inputs, modal, cartões, badges, alertas, estados vazio/loading/erro, tabela, barra/lista de lote) com tokens de espaçamento/tipografia/raio/sombra, documentada em `docs/design-system.pt.md` incluindo templates futuros. A seleção em lote uniforme (`useBatchSelection` + `UiBatchToolbar`) passa a servir os possíveis duplicados e o backlog por entidade, que pode selecionar grupos e aplicar categoria do lote ou nova categoria criada, criando entidades/regras em lote com relatório de falhas parciais.
+
 ### Auto-lock conta atividade real (23 dez)
 
 - O auto-lock já não bloqueia a página durante uso ativo: interação real (clique, tecla, toque, scroll) envia um heartbeat de atividade limitado que reseta o relógio de inatividade, mesmo sem outros pedidos à API. O polling sozinho continua a não manter a sessão viva, e um heartbeat nunca desbloqueia uma sessão já bloqueada.

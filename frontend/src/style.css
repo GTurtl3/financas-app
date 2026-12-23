@@ -73,6 +73,16 @@
   --color-disabled-bg: 226 232 240;
   --color-disabled-ink: 51 65 85;
   --color-disabled-line: 100 116 139;
+
+  /* Escalas do design system: espaçamento, tipografia, raio, sombra. */
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem;
+  --space-4: 1rem; --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem;
+  --font-size-xs: 0.75rem; --font-size-sm: 0.875rem; --font-size-base: 1rem;
+  --font-size-lg: 1.125rem; --font-size-xl: 1.25rem; --font-size-2xl: 1.5rem;
+  --radius-sm: 0.5rem; --radius-md: 0.75rem; --radius-lg: 1rem; --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.06);
+  --shadow-md: 0 4px 16px rgb(15 23 42 / 0.12);
+  --shadow-lg: 0 12px 32px rgb(15 23 42 / 0.18);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -353,6 +363,15 @@
   .btn-danger {
     @apply btn bg-negative-solid text-white hover:opacity-90;
   }
+  .btn-ghost {
+    @apply btn text-ink-2 hover:bg-surface-2;
+  }
+  .btn-danger-outline {
+    @apply btn border border-negative-line bg-surface text-negative hover:bg-negative-soft;
+  }
+  .spinner {
+    @apply h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent;
+  }
   .btn-icon {
     @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink;
   }
@@ -371,6 +390,41 @@
   .badge {
     @apply inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium;
   }
+  .badge-neutral { @apply border-line bg-surface-2 text-ink-2; }
+  .badge-positive { @apply border-positive-line bg-positive-soft text-positive-strong; }
+  .badge-negative { @apply border-negative-line bg-negative-soft text-negative; }
+  .badge-warning { @apply border-warning-line bg-warning-soft text-warning-ink; }
+  .badge-info { @apply border-info-line bg-info-soft text-info-ink; }
+  .badge-accent { @apply border-accent-line bg-accent-soft text-accent; }
+
+  .input-error { @apply border-negative; }
+  .alert { @apply rounded-xl border px-4 py-3 text-sm font-medium; }
+  .alert-error { @apply border-negative-line bg-negative-soft text-negative; }
+  .alert-success { @apply border-positive-line bg-positive-soft text-positive-strong; }
+  .alert-warning { @apply border-warning-line bg-warning-soft text-warning-ink; }
+  .alert-info { @apply border-info-line bg-info-soft text-info-ink; }
+
+  .empty-state {
+    @apply rounded-xl border border-dashed border-line-strong bg-surface px-5 py-8 text-center;
+  }
+  .skeleton { @apply animate-pulse rounded bg-surface-3; }
+
+  .modal-overlay {
+    @apply fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4;
+  }
+  .modal-panel {
+    @apply max-h-[90dvh] w-full overflow-y-auto rounded-2xl bg-surface p-6 shadow-xl;
+  }
+
+  .batch-toolbar { @apply flex flex-wrap items-center gap-2; }
+  .batch-row { @apply rounded-lg border border-line p-3; }
+
+  .data-table { @apply w-full text-left text-sm; }
+  .data-table thead { @apply border-b border-line bg-surface-2 text-xs uppercase text-muted; }
+  .data-table th { @apply px-4 py-2.5 font-semibold; }
+  .data-table tbody { @apply divide-y divide-line; }
+  .data-table td { @apply px-4 py-3; }
+  .data-table tbody tr:hover { @apply bg-surface-2; }
 
   /* Link "saltar para o conteúdo" visível apenas com foco. */
   .skip-link {
