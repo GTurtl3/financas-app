@@ -1,6 +1,22 @@
 # API v1 — acessos por âmbito
 
-Contrato para o agente local e scripts. A UI usa a mesma API.
+Contrato para o agente local e scripts. A UI usa a mesma API (API-first):
+todos os pedidos da UI vão para `/api/v1/...` (porta única em
+`frontend/src/services/runtimeConfig.js`). O prefixo `/api/...` sem versão
+continua montado como **alias retrocompatível (deprecated)** para clientes
+antigos — mesmos routers, mesmas regras; tokens `read` só têm agregados em
+`/api/v1`. Clientes novos usam sempre `/api/v1`.
+
+O contrato completo é OpenAPI 3.1 modular em `backend/src/docs/openapi.js`
+(tabela de rotas + construtor), servido em `GET /api/v1/openapi.json`, com
+cobertura de todas as rotas montadas (181 operações), erros
+(`400/401/403/404/409/423/429/503`, schema `Error` com `code` estável),
+autenticação por cookie de sessão (`financas_session`), header
+`X-Session-Token` (shells nativas) ou token `Bearer fin_…` por âmbito
+(`x-min-scope`: `read`/`write`/`admin`/`session` por operação; operações em
+massa/destrutivas são `session` — step-up com sessão reautenticada, token
+sozinho não chega, mesmo `admin`). Valores monetários em cêntimos inteiros.
+Escritas aceitam `Idempotency-Key`.
 
 ## Autenticação
 
@@ -94,3 +110,25 @@ Aplica-se a `POST /api/v1/audit/:id/undo`,
 `POST /api/v1/transactions/auto-link-undo` e
 `POST /api/v1/automation/undo/:batchId`. Registos antigos sem
 `after_json` desfazem diretamente, como antes.
+
+## English summary
+
+Local API-first contract: the UI, the local agent and scripts all consume
+`/api/v1/...`. The unversioned `/api/...` prefix stays mounted as a
+**backward-compatible alias (deprecated)** for old clients — same routers,
+same rules; `read` tokens only get aggregates under `/api/v1`. New clients
+always use `/api/v1`.
+
+Full contract: modular OpenAPI 3.1 in `backend/src/docs/openapi.js`, served
+at `GET /api/v1/openapi.json`, covering every mounted route (181
+operations), errors (`400/401/403/404/409/423/429/503`, `Error` schema with
+stable `code`), device-session cookie (`financas_session`), `X-Session-Token`
+header (native shells) or scoped `Bearer fin_…` tokens (`x-min-scope`:
+`read` aggregates only / `write` without delete or sensitive areas /
+`admin` everything else — **never for agents** / `session` reauthenticated
+device session for bulk and destructive operations, where a token alone is
+never enough). Money values are integer cents. Writes accept
+`Idempotency-Key`. Scope limits: `read` 120/min, `write`/`admin` 60/min per
+token. See the Portuguese sections above for checkpoints, triage and undo
+conflicts (`409 UNDO_CONFLICT`, retry with `force: true` only after explicit
+confirmation).

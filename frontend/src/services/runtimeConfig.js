@@ -41,7 +41,10 @@ export function setApiBase(value) {
 
 export function apiUrl(path) {
   const clean = String(path || '').startsWith('/') ? path : `/${path}`;
-  return `${getApiBase()}/api${clean}`;
+  // API-first: a UI consome o contrato versionado; /api sem versão é só
+  // alias retrocompatível no servidor para clientes antigos.
+  const versioned = clean === '/v1' || clean.startsWith('/v1/') ? clean : `/v1${clean}`;
+  return `${getApiBase()}/api${versioned}`;
 }
 
 export function getSessionToken() {

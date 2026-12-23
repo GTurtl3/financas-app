@@ -4,6 +4,12 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+### API-first v1, modular OpenAPI and stats SQL (23 Dec)
+
+- The UI now calls only `/api/v1/...` (single door in `runtimeConfig.js`; a grep test proves zero unversioned frontend requests). The unversioned `/api/...` prefix stays as a documented backward-compatible alias for old clients; `read` tokens still only get aggregates under `/api/v1`.
+- OpenAPI 3.1 moved out of `app.js` into modular `backend/src/docs/openapi.js` and expanded to every mounted route (181 operations) with errors, cookie/session-token/bearer auth and per-operation `x-min-scope` (`read`/`write`/`admin`/`session`; admin never for agents, bulk/destructive operations require a reauthenticated session). A test compares the contract against the real routers and the token-scope authorization.
+- `statsService` (~740 lines) split into small modules (`services/stats/`: effects, transfers, aggregates, audit); overview heavy aggregations now run as parametrized SQL (mode/dates/accounts/excluded internal pairs are always parameters, currency normalized once per account). Metrics unchanged: identical reconciliation hash before/after on a rich dataset, hand-checked totals in tests, and 60k-transaction overview stays green (~0.5s locally, slightly faster than before).
+
 ### Triage queues and balance confirmation UI (23 Dec)
 
 - Organize now opens with clean triage in 4 queues with honest counters and cent impact: To Categorize (uncategorized groups), Transfers to Link (likely internal pairs plus unpaired TRF, which still counts in totals), Quarantine & Duplicates, and person/tag Enrichment collapsed by default. The main counter only counts real action (distinct transactions in queues 1-3 plus quarantined items); enrichment, including tag-only suggestions, never inflates it. New API: `GET /api/v1/automation/triage`, `POST /api/v1/automation/triage/classify-preview` (affects-count and optional-rule preview, changes nothing) and `POST /api/v1/automation/triage/classify-group` (classifies a whole 200+ group in one click, server-side ids, `expected_count` guard, rule creation strictly opt-in, atomic undo via the existing organization batch undo). The group backlog modal also stopped creating rules by default.
