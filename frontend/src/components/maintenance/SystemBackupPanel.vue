@@ -35,6 +35,8 @@ const dangerConfirm = ref('');
 const dangerPassphrase = ref('');
 const dangerScope = ref({ delete_backups: false, delete_keys: false, delete_sessions: false });
 const dangerBusy = ref(false);
+const dangerFeedback = ref('');
+const dangerFeedbackError = ref(false);
 const isLocalDesktop = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 const pairingCode = ref('');
 const newPin = ref('');
@@ -236,17 +238,26 @@ function downloadDiagnostic() {
 async function handleDeleteDatabase() {
   if (dangerBusy.value) return;
   dangerBusy.value = true;
+  dangerFeedback.value = '';
   try {
     const result = await backupService.deleteDatabase({
       confirm: dangerConfirm.value,
       passphrase: dangerPassphrase.value,
       ...dangerScope.value
     });
-    emit('success', t('Base de dados apagada e seed limpo criado. Backup verificado: {0}. Podes restaurá-lo em Restauro para desfazer.', [result.pre_delete_backup]));
+    // Feedback junto ao botão: o banner da vista fica no topo da página,
+    // longe da zona de perigo — um erro só lá parecia "não acontece nada".
+    dangerFeedbackError.value = false;
+    dangerFeedback.value = t('Base de dados apagada e seed limpo criado. Backup verificado: {0}. Podes restaurá-lo em Restauro para desfazer.', [result.pre_delete_backup]);
+    emit('success', dangerFeedback.value);
     dangerConfirm.value = '';
     dangerPassphrase.value = '';
     setTimeout(() => window.location.reload(), 1500);
-  } catch (error) { emit('error', error.message); }
+  } catch (error) {
+    dangerFeedbackError.value = true;
+    dangerFeedback.value = error.message;
+    emit('error', error.message);
+  }
   finally { dangerBusy.value = false; }
 }
 
@@ -448,6 +459,7 @@ onUnmounted(() => clearInterval(pairingTimer));
         </div>
       </div>
       <button type="button" :disabled="dangerBusy || dangerConfirm.trim().toUpperCase() !== t('APAGAR') || (dangerScope.delete_keys && dangerPassphrase.length < 8)" class="mt-3 min-h-[44px] rounded-lg bg-negative-solid px-5 py-2.5 text-sm font-semibold text-white" @click="handleDeleteDatabase">{{ dangerBusy ? t('A apagar...') : t('Apagar base de dados') }}</button>
+      <p v-if="dangerFeedback" class="mt-2 text-sm font-medium" :class="dangerFeedbackError ? 'text-negative' : 'text-positive-strong'" :role="dangerFeedbackError ? 'alert' : 'status'">{{ dangerFeedback }}</p>
     </section>
 
     <section class="border-t border-line pt-4" aria-labelledby="auditoria-titulo">

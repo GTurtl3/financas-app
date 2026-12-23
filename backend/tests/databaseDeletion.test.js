@@ -89,3 +89,79 @@ test('apagar BD exige local, confirmação, backup verificado e âmbito', () => 
   });
   assert.equal(result.restored, 1);
 });
+
+test('apagar BD em Docker: bridge privada só em container-local-only, sem forwarded', async () => {
+  const { assertDesktopLocalRequest } = await import('../src/services/databaseDeletionService.js');
+  const docker = {
+    headers: { host: 'localhost:3001', origin: 'http://localhost:3001' },
+    socket: { remoteAddress: '172.17.0.1' }
+  };
+  // Sem a flag do contentor, socket não-loopback continua recusado.
+  assert.throws(() => assertDesktopLocalRequest(docker, { containerLocalOnly: false }),
+    (error) => error.status === 403 && error.code === 'DELETE_LOCAL_ONLY');
+  // Com a flag (compose publica só 127.0.0.1 no host), bridge é aceite.
+  assertDesktopLocalRequest(docker, { containerLocalOnly: true });
+  // Tailscale/proxy injeta forwarded: recusado mesmo com a flag.
+  assert.throws(() => assertDesktopLocalRequest(
+    { ...docker, headers: { ...docker.headers, 'x-forwarded-proto': 'https' } },
+    { containerLocalOnly: true }
+  ), (error) => error.code === 'DELETE_LOCAL_ONLY');
+  // IP público nunca é "local", mesmo com a flag.
+  assert.throws(() => assertDesktopLocalRequest(
+    { ...docker, socket: { remoteAddress: '203.0.113.9' } },
+    { containerLocalOnly: true }
+  ), (error) => error.code === 'DELETE_LOCAL_ONLY');
+  // Origem nativa (telemóvel) recusada mesmo com a flag.
+  assert.throws(() => assertDesktopLocalRequest(
+    { headers: { host: 'localhost:3001', origin: 'capacitor://localhost' }, socket: { remoteAddress: '172.17.0.1' } },
+    { containerLocalOnly: true }
+  ), (error) => error.code === 'DELETE_LOCAL_ONLY');
+});
+
+test('apagar BD via HTTP: PIN expirado pede reauth, depois apaga', async (t) => {
+  const { createApp } = await import('../src/app.js');
+  const { ensureInstanceSecret, createBootstrapCode } = await import('../src/auth/localAuth.js');
+  const { initDatabase, closeDatabase } = await import('../src/db/database.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'financas-delete-http-'));
+  const databasePath = path.join(dir, 'financas.sqlite');
+  const secret = ensureInstanceSecret(databasePath);
+  const previousDbPath = process.env.DB_PATH;
+  process.env.DB_PATH = databasePath;
+  initDatabase();
+  let clock = Date.now();
+  const app = createApp({ auth: { databasePath, secret, now: () => clock } });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  t.after(() => {
+    server.close();
+    closeDatabase();
+    if (previousDbPath === undefined) delete process.env.DB_PATH;
+    else process.env.DB_PATH = previousDbPath;
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const boot = await fetch(`${base}/auth/bootstrap?code=${encodeURIComponent(createBootstrapCode(secret))}`, { redirect: 'manual' });
+  assert.equal(boot.status, 302);
+  const cookie = (boot.headers.get('set-cookie') || '').split(';')[0];
+  const post = (route, body = {}) => fetch(`${base}${route}`, {
+    method: 'POST',
+    headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  assert.equal((await post('/api/auth/pin', { pin: '123456', auto_lock_minutes: 0 })).status, 200);
+
+  // Janela de reauth expirada: o clique tem de pedir PIN (REAUTH_REQUIRED),
+  // não falhar em silêncio.
+  clock += 6 * 60 * 1000;
+  const stale = await post('/api/security/delete-database', { confirm: 'APAGAR' });
+  assert.equal(stale.status, 403);
+  assert.equal((await stale.json()).code, 'REAUTH_REQUIRED');
+
+  // PIN confirmado: apaga e devolve o backup verificado.
+  assert.equal((await post('/api/auth/reauthenticate', { pin: '123456' })).status, 200);
+  const deleted = await post('/api/security/delete-database', { confirm: 'APAGAR' });
+  assert.equal(deleted.status, 200);
+  const result = await deleted.json();
+  assert.equal(result.backup_verified, true);
+  assert.ok(fs.existsSync(path.join(dir, 'backups', result.pre_delete_backup)));
+});
