@@ -15,7 +15,7 @@ test('performance: badge e dashboard rápidos com 60k movimentos', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'financas-perf-'));
   const code = `
     import { initDatabase } from './src/db/database.js';
-    import { getDashboardSummary } from './src/services/statsService.js';
+    import { getDashboardSummary, getStatsOverview } from './src/services/statsService.js';
     import { getQuarantineCount } from './src/services/importService.js';
     import { getOrganizationSuggestions } from './src/services/organizationService.js';
     const db = initDatabase();
@@ -35,11 +35,12 @@ test('performance: badge e dashboard rápidos com 60k movimentos', () => {
     })();
     const timed = (fn) => { const start = Date.now(); const value = fn(); return { ms: Date.now() - start, value }; };
     const dashboard = timed(() => getDashboardSummary({ month: '2026-12' }));
+    const overview = timed(() => getStatsOverview({}));
     const badge = timed(() => getQuarantineCount());
     const suggestions = timed(() => getOrganizationSuggestions(5));
     const indexes = db.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all().map((r) => r.name);
     console.log(JSON.stringify({
-      dashboardMs: dashboard.ms, badgeMs: badge.ms, suggestionsMs: suggestions.ms,
+      dashboardMs: dashboard.ms, overviewMs: overview.ms, overviewExpense: overview.value.totals.expense, badgeMs: badge.ms, suggestionsMs: suggestions.ms,
       uncategorized: dashboard.value.uncategorized_count,
       badge: badge.value, totalSuggestions: suggestions.value.total_suggestions, indexes
     }));
@@ -54,6 +55,9 @@ test('performance: badge e dashboard rápidos com 60k movimentos', () => {
   assert.equal(result.uncategorized, 3400);
   assert.deepEqual(result.badge, { pending: 0, uncategorized: 3400, suggestions: null, organize_pending: 3400 });
   assert.ok(result.dashboardMs < 3000, `dashboard ${result.dashboardMs}ms`);
+  // Overview com agregações SQL a 60k: verde e reconciliado (despesa total).
+  assert.ok(result.overviewMs < 3000, `overview ${result.overviewMs}ms`);
+  assert.equal(result.overviewExpense, 209970000);
   assert.ok(result.badgeMs < 1000, `badge ${result.badgeMs}ms`);
   assert.ok(result.suggestionsMs < 10000, `suggestions ${result.suggestionsMs}ms`);
   for (const index of ['idx_transactions_date_id', 'idx_transactions_uncategorized', 'idx_debts_transaction_direction']) {

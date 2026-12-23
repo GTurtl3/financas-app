@@ -37,6 +37,7 @@ import { createVaultRouter } from './routes/vaultRoutes.js';
 import { createVaultGate, flushVault } from './services/vaultService.js';
 import { isDatabaseWriteGateClosed, resolveDatabasePath } from './db/database.js';
 import { modules, listModules, API_VERSION } from './modules/registry.js';
+import { buildOpenApiSpec } from './docs/openapi.js';
 
 // Helper Methods
 function resolveStrictCorsOrigin() {
@@ -198,41 +199,13 @@ function routersByName(auth) {
   };
 }
 
-// Contrato OpenAPI mínimo do agente (docs/api.md tem o detalhe).
-function openApiSpec() {
-  const bearer = [{ bearerAuth: [] }];
-  const get = (summary) => ({ get: { summary, security: bearer, responses: { 200: { description: 'OK' }, 401: { description: 'Token inválido' }, 403: { description: 'Âmbito insuficiente' }, 429: { description: 'Rate limit' } } } });
-  return {
-    openapi: '3.1.0',
-    info: { title: 'Finanças API', version: API_VERSION, description: 'Acessos por âmbito: read (agregados), write, admin. Authorization: Bearer fin_…' },
-    servers: [{ url: '/api/v1' }],
-    components: { securitySchemes: { bearerAuth: { type: 'http', scheme: 'bearer' } } },
-    paths: {
-      '/health': get('Estado'), '/modules': get('Módulos'), '/openapi.json': get('Este contrato'),
-      '/stats/dashboard': get('Agregado dashboard (read)'), '/stats/overview': get('Agregado overview (read)'),
-      '/stats/periods': get('Agregados por período (read)'),
-      '/net-worth/summary': get('Património líquido (read)'),
-      '/insights': get('Insights agregados (read)'), '/insights/annual': get('Insights anuais (read)'),
-      '/reports/monthly': get('Relatório mensal agregado (read)'),
-      '/reports/annual': get('Relatório anual agregado (read)'),
-      '/reports/irs': get('Resumo IRS agregado (read)'),
-      '/reports/subscriptions-cost': get('Custo anual de subscrições (read)'),
-      '/automation/triage': get('Triagem em 4 filas com contadores honestos (write)'),
-      '/accounts/{id}/checkpoints': {
-        ...get('Checkpoints de saldo da conta com divergência por intervalo (cêntimos)'),
-        post: { summary: 'Criar checkpoint de saldo manual (write)', security: bearer,
-          responses: { 201: { description: 'Checkpoint criado' }, 400: { description: 'Payload inválido' }, 404: { description: 'Conta não encontrada' } } }
-      }
-    }
-  };
-}
-
 function registerRoutes(app, auth) {
   const routers = routersByName(auth);
-  // Rotas atuais em /api/* e alias versionado /api/v1/* (mesmos routers),
-  // para o agente e clientes futuros terem um contrato estável.
+  // Contrato versionado /api/v1/* (UI, agente e clientes novos) e alias
+  // retrocompatível /api/* sem versão (mesmos routers, deprecated): clientes
+  // antigos continuam a funcionar; tokens read só têm agregados em /api/v1.
   for (const prefix of ['/api', `/api/${API_VERSION}`]) {
-    app.get(`${prefix}/openapi.json`, (req, res) => res.json(openApiSpec()));
+    app.get(`${prefix}/openapi.json`, (req, res) => res.json(buildOpenApiSpec()));
     app.get(`${prefix}/modules`, (req, res) => {
       res.json({ apiVersion: API_VERSION, modules: listModules() });
     });

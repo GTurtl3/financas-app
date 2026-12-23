@@ -4,6 +4,12 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+### API-first v1, OpenAPI modular e stats em SQL (23 dez)
+
+- A UI passa a chamar só `/api/v1/...` (porta única em `runtimeConfig.js`; teste grep prova zero pedidos frontend sem versão). O prefixo `/api/...` sem versão fica como alias retrocompatível documentado para clientes antigos; tokens `read` continuam a só ver agregados em `/api/v1`.
+- O OpenAPI 3.1 saiu do `app.js` para `backend/src/docs/openapi.js` modular e expandiu para todas as rotas montadas (181 operações), com erros, auth por cookie/token de sessão/bearer e `x-min-scope` por operação (`read`/`write`/`admin`/`session`; admin nunca para agentes, operações em massa/destrutivas exigem sessão reautenticada). Um teste compara o contrato com os routers reais e com a autorização por âmbitos.
+- O `statsService` (~740 linhas) foi dividido em módulos pequenos (`services/stats/`: efeitos, transferências, agregações, auditoria); as agregações pesadas do overview passam a SQL parametrizado (modo/datas/contas/pares internos excluídos sempre parâmetros, moeda normalizada uma vez por conta). Métricas inalteradas: hash de reconciliação idêntico antes/depois em dataset rico, totais conferidos à mão nos testes e overview a 60k movimentos verde (~0,5s local, ligeiramente mais rápido que antes).
+
 ### Filas de triagem e UI de confirmação de saldo (23 dez)
 
 - O Organizar abre agora com triagem limpa em 4 filas com contadores honestos e impacto em cêntimos: Por Categorizar (grupos sem categoria), Transferências por Ligar (pares internos prováveis mais TRF sem par, que continua a contar nos totais), Quarentena & Duplicados e Enriquecimento pessoa/tag colapsado por defeito. O contador principal só conta ação real (movimentos distintos das filas 1-3 mais itens em quarentena); o enriquecimento, incluindo sugestões só-tag, nunca o inflaciona. Nova API: `GET /api/v1/automation/triage`, `POST /api/v1/automation/triage/classify-preview` (pré-visualização de quantos afeta e da regra opcional, sem alterar nada) e `POST /api/v1/automation/triage/classify-group` (classifica um grupo inteiro de 200+ num clique, ids recalculados no servidor, guarda `expected_count`, criação de regra estritamente opt-in, desfazer atómico pelo undo de lote de organização existente). O modal de backlog por grupos também deixou de criar regras por defeito.
