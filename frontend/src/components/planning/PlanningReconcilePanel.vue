@@ -3,6 +3,10 @@
 // apresentação; confirmar o match é emitido para a vista tratar.
 import { useI18n } from '../../i18n/index.js';
 import { formatLocaleNumber, formatSignedCents, formatDatePt } from '../../utils/formatters.js';
+import UiButton from '../ui/UiButton.vue';
+import UiBadge from '../ui/UiBadge.vue';
+import UiCard from '../ui/UiCard.vue';
+import UiEmptyState from '../ui/UiEmptyState.vue';
 
 const { t } = useI18n();
 defineProps({
@@ -16,21 +20,17 @@ const emit = defineEmits(['confirm-match']);
   <section class="space-y-4">
     <p class="text-sm text-muted">
 {{ t('Matches prováveis entre faturas/recorrentes e movimentos importados (valor ±1%, ±5 dias, descrição). Nada é aplicado sem confirmares.') }} </p>
-    <p v-if="suggestions.length === 0" class="bg-surface rounded-xl border border-line p-6 text-sm text-muted text-center">
-{{ t('Sem sugestões de reconciliação de momento.') }} </p>
-    <div
-      v-for="(suggestion, i) in suggestions"
-      :key="i"
-      class="bg-surface rounded-xl border border-line p-4 shadow-sm space-y-3"
-    >
+    <UiEmptyState v-if="suggestions.length === 0" :title="t('Sem sugestões de reconciliação de momento.')" />
+    <UiCard as="div" :padded="false" v-for="(suggestion, i) in suggestions"
+      :key="i" class="p-4 space-y-3">
       <p class="text-sm font-semibold text-ink">
         {{ suggestion.expected.name }}
         <span class="font-normal text-muted">
           — {{ formatSignedCents(suggestion.expected.amount) }} · {{ formatDatePt(suggestion.expected.due_date) }}
           · {{ suggestion.expected.kind === 'bill' ? t('Fatura') : t('Recorrente') }}
         </span>
-        <span v-if="suggestion.ambiguous" class="ml-1 rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning-ink">
-{{ t('Ambíguo — confirma o certo') }} </span>
+        <UiBadge variant="warning" v-if="suggestion.ambiguous" class="ml-1 font-semibold">
+{{ t('Ambíguo — confirma o certo') }} </UiBadge>
       </p>
       <ul class="space-y-2">
         <li
@@ -45,15 +45,15 @@ const emit = defineEmits(['confirm-match']);
 {{ t('· confiança') }} {{ formatLocaleNumber(match.score, 2) }}
             </span>
           </span>
-          <button
-            type="button"
+          <UiButton variant="primary"
+           
             class="min-h-[44px] rounded-lg bg-primary px-3 text-xs font-semibold text-primary-ink hover:bg-primary-hover"
             :disabled="busyKeys.has(`confirm-match:${suggestion.expected.kind}:${suggestion.expected.id}:${match.transaction.id}`)" :aria-label="t('Confirmar match de {0} com {1}', [suggestion.expected.name, match.transaction.description])"
             @click="emit('confirm-match', suggestion, match)"
           >
-{{ t('Confirmar match') }} </button>
+{{ t('Confirmar match') }} </UiButton>
         </li>
       </ul>
-    </div>
+    </UiCard>
   </section>
 </template>

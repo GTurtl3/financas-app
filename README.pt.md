@@ -197,10 +197,11 @@ a via browser/PWA acima não precisa de instalação extra.
 - Acessibilidade WCAG 2.2 AA: contraste ≥ 4.5:1, foco visível, skip-link,
   labels associados, `aria-current`, modais com `role="dialog"` e Escape,
   alvos de toque ≥ 40 px, `prefers-reduced-motion` respeitado.
-- Movimentos, Análise e Início construídos só com os templates Ui* do
-  design system (tabela, botões, campos, modal, cartões de métrica,
-  alternadores com teclado, estados vazio/loading/erro); com a base
-  vazia, o Início mostra um onboarding leve de 3 passos (importar
+- Movimentos, Análise, Início, Planeamento e Pessoas/Dívidas
+  construídos só com os templates Ui* do design system (tabela,
+  botões, campos, modal, cartões de métrica, alternadores com
+  teclado, estados vazio/loading/erro); com a base vazia, o Início
+  mostra um onboarding leve de 3 passos (importar
   extrato → ligar transferências → organizar os 10 maiores grupos),
   ignorável e sem bloquear a navegação.
 - Responsivo: sidebar em ecrãs grandes, navegação móvel com botão rápido
@@ -362,6 +363,7 @@ Alternativa em dois terminais: `npm --prefix backend run dev` e
 | `npm run setup` | Instala dependências do backend e do frontend (`npm ci`) |
 | `npm run dev` | Arranca backend + frontend |
 | `npm test` | Testes do backend (`node --test tests/`) |
+| `npm run test:frontend` | Testes do frontend (Vitest: componentes Ui*, seleção em lote, formatação PT-PT/EN) |
 | `npm run build` | Build de produção do frontend |
 
 Desencriptar um backup encriptado:
@@ -491,9 +493,15 @@ financas-app/
 
 - `npm test` corre a suite do backend (Node test runner, dados sintéticos,
   incluindo migração de BD antiga e importação universal por formato).
+  `npm run test:frontend` corre a suite Vitest do frontend (só dev,
+  versões pinadas exatas, sem addons nativos).
 - O CI (`.github/workflows/ci.yml`, Node 24) corre em push para `main` e em
   pull requests: instala e testa o backend, instala e compila o frontend e
-  falha se houver dados pessoais rastreados pelo Git.
+  falha se houver dados pessoais rastreados pelo Git. O
+  `packaging/ci/ci.yml` preparado também corre os testes frontend; só
+  fica ativo quando o dono do repositório o mover para cima de
+  `.github/workflows/ci.yml` (a automação não tem permissão de
+  workflows).
 
 ## Limites honestos
 

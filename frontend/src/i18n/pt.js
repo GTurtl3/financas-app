@@ -1789,5 +1789,6 @@ export default {
   "sem data": "sem data",
   "Ainda sem confirmações de saldo nesta conta.": "Ainda sem confirmações de saldo nesta conta.",
   "divergência {0}": "divergência {0}",
+  "Desde sempre": "Desde sempre",
   "Por rever": "Por rever"
 };

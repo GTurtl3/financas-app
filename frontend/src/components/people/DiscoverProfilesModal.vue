@@ -2,20 +2,27 @@
 // Imports
 import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
-import { useModalFocus } from '../../composables/useModalFocus.js';
 import { computed, ref, watch } from 'vue';
 import { Sparkles, UserCheck } from 'lucide-vue-next';
 import { personService } from '../../services/personService.js';
 import { formatCents } from '../../utils/formatters.js';
 import SortableTh from '../SortableTh.vue';
 import { useSortable } from '../../composables/useSortable.js';
+import UiButton from '../ui/UiButton.vue';
+import UiModal from '../ui/UiModal.vue';
+import UiCheckbox from '../ui/UiCheckbox.vue';
+import UiDataTable from '../ui/UiDataTable.vue';
+import UiInput from '../ui/UiInput.vue';
+import UiSelect from '../ui/UiSelect.vue';
+import UiAlert from '../ui/UiAlert.vue';
+import UiLoadingState from '../ui/UiLoadingState.vue';
+import UiEmptyState from '../ui/UiEmptyState.vue';
 
 // Props & Emits
 const props = defineProps({
   open: { type: Boolean, default: false }
 });
 const emit = defineEmits(['close', 'created']);
-const { dialogRef, titleId } = useModalFocus(() => props.open, () => { if (!saving.value) emit('close'); });
 
 // Variables
 const loading = ref(false);
@@ -45,6 +52,15 @@ const { sortKey, sortDir, toggleSort, sortedRows: sortedCandidates } = useSortab
 const pagedCandidates = computed(() =>
   sortedCandidates.value.slice((page.value - 1) * pageSize, page.value * pageSize)
 );
+const tableColumns = [
+  { key: 'select', label: '', cellClass: 'px-3 py-2.5' },
+  { key: 'name', label: '', cellClass: 'px-3 py-2.5' },
+  { key: 'type', label: '', cellClass: 'px-3 py-2.5' },
+  { key: 'count', label: '', align: 'center', cellClass: 'px-3 py-2.5 text-xs font-semibold text-ink-2' },
+  { key: 'totalAmount', label: '', align: 'right', cellClass: 'px-3 py-2.5 text-xs font-semibold whitespace-nowrap' },
+  { key: 'sampleDescription', label: '', cellClass: 'px-3 py-2.5 text-xs text-muted' }
+];
+const candidateKey = (cand) => candidates.value.indexOf(cand);
 const selectedItems = computed(() =>
   candidates.value
     .filter((c) => c.selected && c.name.trim())
@@ -135,115 +151,102 @@ watch(() => props.open, (isOpen) => {
 </script>
 
 <template>
-  <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center bg-overlay/60 p-4" ref="dialogRef" tabindex="-1" role="dialog" aria-modal="true" :aria-labelledby="titleId">
-    <div class="w-full max-w-4xl rounded-2xl bg-surface p-6 shadow-xl space-y-4 max-h-[90dvh] flex flex-col">
-      <div class="flex items-center justify-between gap-4">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-lg bg-accent-soft text-accent flex items-center justify-center">
-            <Sparkles class="w-5 h-5" />
-          </div>
-          <div>
-            <h2 class="text-lg font-bold text-ink" :id="titleId">{{ t('Detetar Pessoas & Entidades nos Movimentos') }}</h2>
-            <p class="text-xs text-muted">
-{{ t('Perfis extraídos automaticamente dos extratos (nomes já existentes são ignorados).') }} </p>
-          </div>
+  <UiModal :open="open" :busy="saving" size="2xl" panel-class="flex flex-col"
+    :title="t('Detetar Pessoas & Entidades nos Movimentos')" @close="emit('close')">
+    <template #header="{ titleId }">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-lg bg-accent-soft text-accent flex items-center justify-center">
+          <Sparkles class="w-5 h-5" />
         </div>
-        <button type="button" class="btn-icon -mr-2 -mt-2 text-lg leading-none" :aria-label="t('Fechar')" :disabled="saving" @click="emit('close')">✕</button>
+        <div>
+          <h2 class="text-lg font-bold text-ink" :id="titleId">{{ t('Detetar Pessoas & Entidades nos Movimentos') }}</h2>
+          <p class="text-xs text-muted">{{ t('Perfis extraídos automaticamente dos extratos (nomes já existentes são ignorados).') }}</p>
+        </div>
       </div>
+    </template>
+    <div class="flex min-h-0 flex-1 flex-col space-y-4">
 
-      <div v-if="errorMessage" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-xs text-negative" role="alert">
+      <UiAlert variant="error" v-if="errorMessage" class="p-3 text-xs">
         {{ errorMessage }}
-      </div>
+      </UiAlert>
 
       <div v-if="!loading && candidates.length > 0" class="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span class="text-ink-2">
 {{ t('Encontrados') }} <strong>{{ candidates.length }}</strong> {{ t('candidatos · Selecionados:') }} <strong>{{ selectedItems.length }}</strong>
         </span>
-        <input v-model="searchTerm" type="search" :placeholder="t('Pesquisar candidatos...')" :aria-label="t('Pesquisar candidatos...')" class="rounded-md border border-line-strong px-2.5 py-1 text-ink" />
+        <UiInput v-model="searchTerm" type="search" :placeholder="t('Pesquisar candidatos...')" :aria-label="t('Pesquisar candidatos...')" />
         <div class="flex gap-2">
-          <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-ink-2 hover:bg-surface-2" @click="selectOnlyPeople">
-{{ t('Só Pessoas') }} </button>
-          <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-ink-2 hover:bg-surface-2" @click="selectAll">
-{{ t('Selecionar Todos') }} </button>
-          <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-ink-2 hover:bg-surface-2" @click="selectFiltered">
-{{ t('Selecionar Filtrados') }} </button>
-          <button type="button" class="rounded-md border border-line-strong px-2.5 py-1 text-ink-2 hover:bg-surface-2" @click="clearAll">
-{{ t('Limpar') }} </button>
+          <UiButton class="rounded-md border border-line-strong px-2.5 py-1 text-ink-2 hover:bg-surface-2" @click="selectOnlyPeople">
+{{ t('Só Pessoas') }} </UiButton>
+          <UiButton class="rounded-md border border-line-strong px-2.5 py-1 text-ink-2 hover:bg-surface-2" @click="selectAll">
+{{ t('Selecionar Todos') }} </UiButton>
+          <UiButton class="rounded-md border border-line-strong px-2.5 py-1 text-ink-2 hover:bg-surface-2" @click="selectFiltered">
+{{ t('Selecionar Filtrados') }} </UiButton>
+          <UiButton class="rounded-md border border-line-strong px-2.5 py-1 text-ink-2 hover:bg-surface-2" @click="clearAll">
+{{ t('Limpar') }} </UiButton>
         </div>
       </div>
 
       <div class="flex-1 overflow-y-auto border border-line rounded-xl">
-        <div v-if="loading" class="p-8 text-sm text-muted text-center">
-{{ t('A analisar descrições dos movimentos...') }} </div>
+        <UiLoadingState v-if="loading" :label="t('A analisar descrições dos movimentos...')" />
 
-        <div v-else-if="candidates.length === 0" class="p-8 text-sm text-muted text-center">
-{{ t('Nenhum novo perfil detetado (todos os candidatos já existem ou não há repetições suficientes).') }} </div>
+        <UiEmptyState v-else-if="candidates.length === 0" class="m-4 border-0"
+          :title="t('Nenhum novo perfil detetado (todos os candidatos já existem ou não há repetições suficientes).')" />
 
-        <table v-else class="w-full text-left text-sm">
-          <thead class="bg-surface-2 border-b border-line text-xs uppercase text-muted sticky top-0">
-            <tr>
-              <th class="px-3 py-2.5 w-10"></th>
-              <SortableTh class="px-3 py-2.5" column="name" :label="t('Nome do Perfil')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
-              <SortableTh class="px-3 py-2.5" column="type" :label="t('Tipo')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
-              <SortableTh class="px-3 py-2.5" column="count" align="center" :label="t('Mov.')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
-              <SortableTh class="px-3 py-2.5" column="totalAmount" align="right" :label="t('Total')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
-              <SortableTh class="px-3 py-2.5" column="sampleDescription" :label="t('Exemplo no Extrato')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-line">
-            <tr v-for="(cand, idx) in pagedCandidates" :key="idx" class="hover:bg-surface-2">
-              <td class="px-3 py-2.5">
-                <label class="flex min-h-11 min-w-11 items-center justify-center"><input v-model="cand.selected" type="checkbox" class="h-5 w-5 rounded border-line-strong text-positive" :aria-label="t('Selecionar candidato {0}', [cand.name])" /></label>
-              </td>
-              <td class="px-3 py-2.5">
-                <input
-                  v-model="cand.name"
-                  type="text"
-                  class="min-h-11 w-full min-w-[170px] rounded-md border border-line-strong px-2.5 py-1 text-xs font-medium" :aria-label="t('Nome do candidato')"
-                />
-              </td>
-              <td class="px-3 py-2.5">
-                <select v-model="cand.type" class="min-h-11 rounded-md border border-line-strong bg-surface px-2 py-1 text-xs" :aria-label="t('Tipo de {0}', [cand.name])">
-                  <option value="PERSON">{{ t('Pessoa') }}</option>
-                  <option value="ENTITY">{{ t('Entidade') }}</option>
-                </select>
-              </td>
-              <td class="px-3 py-2.5 text-center text-xs font-semibold text-ink-2">
-                {{ cand.count }}
-              </td>
-              <td class="px-3 py-2.5 text-right text-xs font-semibold whitespace-nowrap" :class="cand.totalAmount >= 0 ? 'text-positive' : 'text-ink'">
-                {{ formatCents(cand.totalAmount) }}
-              </td>
-              <td class="px-3 py-2.5 text-xs text-muted max-w-[220px] truncate" :title="cand.sampleDescription">
-                {{ cand.sampleDescription }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <UiDataTable v-else plain :columns="tableColumns" :rows="pagedCandidates"
+          :row-key="candidateKey" :row-class="() => 'hover:bg-surface-2'"
+          head-class="bg-surface-2 border-b border-line text-xs uppercase text-muted sticky top-0"
+          :caption="t('Detetar Pessoas & Entidades nos Movimentos')">
+          <template #head-select><th class="px-3 py-2.5 w-10"></th></template>
+          <template #head-name><SortableTh class="px-3 py-2.5" column="name" :label="t('Nome do Perfil')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /></template>
+          <template #head-type><SortableTh class="px-3 py-2.5" column="type" :label="t('Tipo')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /></template>
+          <template #head-count><SortableTh class="px-3 py-2.5" column="count" align="center" :label="t('Mov.')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /></template>
+          <template #head-totalAmount><SortableTh class="px-3 py-2.5" column="totalAmount" align="right" :label="t('Total')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /></template>
+          <template #head-sampleDescription><SortableTh class="px-3 py-2.5" column="sampleDescription" :label="t('Exemplo no Extrato')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /></template>
+          <template #cell-select="{ row: cand }">
+            <UiCheckbox v-model="cand.selected" :aria-label="t('Selecionar candidato {0}', [cand.name])" class="flex min-w-11 items-center justify-center" />
+          </template>
+          <template #cell-name="{ row: cand }">
+            <UiInput v-model="cand.name" type="text" :aria-label="t('Nome do candidato')" class="w-full min-w-[170px]" input-class="text-xs" />
+          </template>
+          <template #cell-type="{ row: cand }">
+            <UiSelect v-model="cand.type" :aria-label="t('Tipo de {0}', [cand.name])" input-class="text-xs">
+              <option value="PERSON">{{ t('Pessoa') }}</option>
+              <option value="ENTITY">{{ t('Entidade') }}</option>
+            </UiSelect>
+          </template>
+          <template #cell-count="{ row: cand }">{{ cand.count }}</template>
+          <template #cell-totalAmount="{ row: cand }">
+            <span :class="cand.totalAmount >= 0 ? 'text-positive' : 'text-ink'">{{ formatCents(cand.totalAmount) }}</span>
+          </template>
+          <template #cell-sampleDescription="{ row: cand }">
+            <span class="block max-w-[220px] truncate" :title="cand.sampleDescription">{{ cand.sampleDescription }}</span>
+          </template>
+        </UiDataTable>
       </div>
 
-      <div v-if="lastBatch" class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-positive-soft border border-positive-line p-3 text-xs text-positive" role="status">
+      <UiAlert variant="success" v-if="lastBatch" class="flex flex-wrap items-center justify-between gap-2 p-3 text-xs">
         <span>{{ t('{0} perfil(is) criado(s). Podes desfazer o lote.', [lastBatch.createdCount]) }}</span>
-        <button type="button" class="btn-secondary" :disabled="saving" @click="undoLastBatch">{{ t('Desfazer lote') }}</button>
-      </div>
+        <UiButton class="" :disabled="saving" @click="undoLastBatch">{{ t('Desfazer lote') }}</UiButton>
+      </UiAlert>
       <div v-if="pageCount > 1" class="flex items-center justify-between text-xs text-ink-2">
-        <button type="button" class="btn-secondary" :disabled="page <= 1" @click="page -= 1">{{ t('Anterior') }}</button>
+        <UiButton class="" :disabled="page <= 1" @click="page -= 1">{{ t('Anterior') }}</UiButton>
         <span>{{ t('Página {0} de {1} · a mostrar {2} de {3}', [page, pageCount, pagedCandidates.length, filteredCandidates.length]) }}</span>
-        <button type="button" class="btn-secondary" :disabled="page >= pageCount" @click="page += 1">{{ t('Seguinte') }}</button>
+        <UiButton class="" :disabled="page >= pageCount" @click="page += 1">{{ t('Seguinte') }}</UiButton>
       </div>
       <div class="flex justify-end gap-2">
-        <button type="button" class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" :disabled="saving" @click="finish">
-{{ t('Fechar') }} </button>
-        <button
-          type="button"
-          :disabled="saving || selectedItems.length === 0"
+        <UiButton class="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2" :disabled="saving" @click="finish">
+{{ t('Fechar') }} </UiButton>
+        <UiButton variant="primary"
+         
+          :disabled="saving || selectedItems.length === 0" :loading="saving"
           class="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover"
           @click="handleCreateSelected"
         >
           <UserCheck class="w-4 h-4" />
           {{ saving ? t('A criar...') : t('Criar Perfis Selecionados ({0})', [selectedItems.length]) }}
-        </button>
+        </UiButton>
       </div>
     </div>
-  </div>
+  </UiModal>
 </template>

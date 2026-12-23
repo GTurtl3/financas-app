@@ -22,9 +22,9 @@ templates ainda sem uso atual: usar daqui em vez de recriar markup.
 | `UiButton` | variant primary/secondary/danger/danger-outline/ghost/dark/icon, `loading` (spinner + `aria-busy`), `focus()` exposto |
 | `UiInput` / `UiSelect` | label ou `aria-label`, hint, erro acessível (`aria-describedby`/`aria-invalid`), `v-model`, emite `change(valor, evento)`; o select preserva o tipo da opção (número continua número) |
 | `UiCheckbox` | alvo ≥44px pelo label, estado `indeterminate`, texto no slot ou `aria-label` |
-| `UiModal` | focus trap, Escape, scroll-lock, retorno do foco; `size` sm/md/lg/xl, `busy` (fechar/Escape bloqueados, `aria-busy`), slots `#header`/`#footer` |
+| `UiModal` | focus trap, Escape, scroll-lock, retorno do foco; `size` sm/md/lg/2xl/xl, `busy` (fechar/Escape bloqueados, `aria-busy`), slots `#header`/`#footer` |
 | `UiCard`, `UiBadge` | contentor e etiquetas de estado |
-| `UiMetricCard` | KPI: título, valor tabular, subtítulo com âmbito/período, tone |
+| `UiMetricCard` | KPI: título, valor tabular, subtítulo com âmbito/período, tone, `padded`/`title-class`/`value-class` opcionais p/ migrar cartões sem mudar o aspeto |
 | `UiSegmentedControl` | alternador vista/modo: `radiogroup` com roving tabindex, ←/→/Home/End selecionam |
 | `UiAlert` | erro/sucesso/aviso/info com role certo, slot ou `message`, `autofocus` opcional |
 | `UiEmptyState` / `UiLoadingState` / `UiErrorState` | estados vazio/loading/erro (+retry, `autofocus` no erro) |
@@ -60,6 +60,33 @@ zero `<table>`/`<button>`/`<input>`/`<select>` crus nesse âmbito
 onboarding leve de 3 passos (importar extrato → ligar transferências →
 organizar os 10 maiores grupos), ignorável e sem bloquear a navegação.
 Aspeto base, temas e painel de acessibilidade inalterados.
+
+## Estado da migração (PR6B, 23 dez)
+
+Planeamento e Pessoas/Dívidas (views + subcomponentes) também usam só
+Ui*: zero `<table>`/`<button>`/`<input>`/`<select>` crus nesse âmbito
+(antes: 3/78/29/17; depois: 185 usos Ui*), subcomponentes abaixo de
+300 linhas (painéis de recorrentes/faturas e resumo/movimentos/
+dívidas do perfil extraídos) e teste `pr6bDesignSystemViews` a
+guardar as contagens. Modais de Pessoas em `UiModal`, as três tabelas
+em `UiDataTable` com cabeçalhos ordenáveis e caption, métricas da
+previsão/perfil em `UiMetricCard` com subtítulo de âmbito e seleção
+em lote (`useBatchSelection`) nas sugestões de acertos e na
+associação de movimentos. Aspeto base, temas e PT-PT/EN inalterados.
+
+## Testes frontend (Vitest)
+
+`npm run test:frontend` (raiz) ou `npm test --prefix frontend` corre
+Vitest + Vue Test Utils + jsdom (só dev, versões pinadas exatas, sem
+addons nativos) sobre `frontend/tests/`: componentes Ui* (variantes,
+label/erro acessíveis, teclado do segmentado, modal busy/Escape,
+tabela), seleção em lote (`useBatchSelection`,
+`UiBatchToolbar`/`UiBatchList`, sugestões de acertos) e
+formatação PT-PT/EN + rótulos/âmbitos de métricas. O CI preparado em
+`packaging/ci/ci.yml` corre-os (`npm ci && npm test && npm run build`
+em `frontend/`); o `.github/workflows/ci.yml` ativo só os ganha
+quando o dono mover o ficheiro preparado para cima dele (a
+integração não tem permissão de workflows).
 
 ## Templates futuros (documentados, usar quando surgirem)
 
