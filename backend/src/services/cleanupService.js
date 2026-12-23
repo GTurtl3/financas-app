@@ -12,7 +12,8 @@ import { restoreTransactionRefs, snapshotTransactionRefs } from '../utils/transa
 // Tabelas que apontam para uma conta / pessoa e têm de acompanhar a fusão.
 const ACCOUNT_TABLES = [
   'transactions', 'import_quarantine', 'categorization_rules',
-  'recurring_payments', 'bills', 'savings_goals', 'investment_positions', 'loans'
+  'recurring_payments', 'bills', 'savings_goals', 'investment_positions', 'loans',
+  'account_balance_checkpoints'
 ];
 const PERSON_TABLES = [
   'transactions', 'categorization_rules', 'recurring_payments', 'bills',
@@ -30,7 +31,9 @@ function idsIn(db, table, column, value) {
 
 function moveIds(db, table, column, ids, value) {
   if (!ids.length || !tableExists(db, table)) return;
-  const stmt = db.prepare(`UPDATE ${table} SET ${column} = ? WHERE id = ?`);
+  const bump = table === 'transactions'
+    ? ", updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')" : '';
+  const stmt = db.prepare(`UPDATE ${table} SET ${column} = ?${bump} WHERE id = ?`);
   for (const id of ids) stmt.run(value, id);
 }
 

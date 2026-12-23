@@ -5,6 +5,7 @@ const { t } = useI18n();
 import { onMounted, onUnmounted, reactive, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { transactionService } from '../services/transactionService.js';
+import { undoWithForce } from '../services/undoWithForce.js';
 import { accountService } from '../services/accountService.js';
 import { categoryService } from '../services/categoryService.js';
 import { personService } from '../services/personService.js';
@@ -332,7 +333,7 @@ async function undoBulk() {
   errorMessage.value = '';
   await runBusy('bulk-undo', async () => {
     try {
-      await transactionService.bulkUndo(lastBulkBatchId.value);
+      await undoWithForce((force) => transactionService.bulkUndo(lastBulkBatchId.value, force));
       lastBulkBatchId.value = null;
       clearSelection();
       await loadTransactions();

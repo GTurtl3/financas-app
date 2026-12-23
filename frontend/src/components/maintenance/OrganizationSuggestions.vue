@@ -3,6 +3,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from '../../i18n/index.js';
 import { automationService } from '../../services/automationService.js';
+import { undoWithForce } from '../../services/undoWithForce.js';
 import { formatLocaleNumber, formatSignedCents, formatDatePt } from '../../utils/formatters.js';
 import { DUPLICATE_THRESHOLDS, duplicateKey, countDuplicatesByThreshold } from '../../utils/duplicateSelection.js';
 import { useBatchSelection } from '../../composables/useBatchSelection.js';
@@ -161,7 +162,7 @@ async function undoLast() {
   if (!lastBatchId.value || applying.value) return;
   applying.value = true;
   try {
-    await automationService.undoBatch(lastBatchId.value);
+    await undoWithForce((force) => automationService.undoBatch(lastBatchId.value, force));
     lastBatchId.value = null;
     status.value = t('Ação desfeita.');
     await load(true);

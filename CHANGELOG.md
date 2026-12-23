@@ -4,6 +4,12 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+### Balance checkpoints, manual lock and undo conflicts (23 Dec)
+
+- Migration 2 adds `transactions.updated_at` and `account_balance_checkpoints`, migrating each account's statement balance/date/max transaction id into checkpoint history (`accounts.statement_*` stays as the latest-checkpoint mirror for existing balance calculations). New API: `GET/POST /api/v1/accounts/:id/checkpoints` lists/creates checkpoints with per-interval divergence in cents (checkpoint balance minus expected from the previous checkpoint plus included movements; first interval from the initial balance). Statement imports record checkpoints automatically.
+- Imports and automation never create categories automatically: a known merchant only categorizes when the category already exists, otherwise the transaction stays uncategorized (`category_id` NULL) for review. Rules/auto-organize only touch transactions with `category_id IS NULL AND is_locked = 0`.
+- Manual classification edits (single, bulk, confirmed suggestions, manual links) set `is_locked = 1` and `classification_source = 'manual'` (existing lowercase values kept). Batch actions record `after_json`; undoing a batch that was edited afterwards returns `409 UNDO_CONFLICT` and only proceeds with explicit `force: true` (the UI asks for confirmation first).
+
 ### Versioned migrations foundation (23 Dec)
 
 - Database migrations are now versioned (`user_version`), additive and transactional with a verified pre-migration backup file and full rollback on failure. Migration 1 adds auditable classification fields (`payment_method`, `normalized_key`, `classification_source`, `confidence`, `is_locked`, `review_status`) with derivable backfill only, and extends `audit_log` with `after_json`. Categories stay flat; refunds/debts unchanged.

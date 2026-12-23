@@ -5,7 +5,7 @@
 import { extractPaymentMethod, normalizedKey } from '../utils/merchant.js';
 import { isUncategorizedTransferLike } from '../utils/transferLike.js';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 function columns(db, table) {
   return db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
@@ -45,7 +45,46 @@ function migration1(db) {
   }
 }
 
-export const MIGRATIONS = [{ version: 1, up: migration1 }];
+// Migração 2: updated_at em transactions + checkpoints de saldo por conta.
+// As colunas accounts.statement_* ficam como espelho do checkpoint mais
+// recente (compatibilidade dos cálculos de saldo existentes); o histórico
+// completo vive em account_balance_checkpoints.
+function migration2(db) {
+  // ALTER ADD COLUMN não aceita DEFAULT não constante: coluna anulável,
+  // backfill de created_at; a app grava sempre updated_at (ms) ao editar.
+  addColumn(db, 'transactions', 'updated_at', 'TEXT');
+  db.exec("UPDATE transactions SET updated_at = created_at WHERE updated_at IS NULL");
+  db.exec(`CREATE TABLE IF NOT EXISTS account_balance_checkpoints (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    balance_cents INTEGER NOT NULL,
+    checkpoint_date TEXT,
+    max_tx_id INTEGER,
+    source TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('migration', 'statement', 'manual')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_checkpoints_unique
+    ON account_balance_checkpoints(account_id, balance_cents,
+      COALESCE(checkpoint_date, ''), COALESCE(max_tx_id, -1))`);
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_checkpoints_account_date
+    ON account_balance_checkpoints(account_id, checkpoint_date, id)`);
+  const accountCols = columns(db, 'accounts');
+  if (accountCols.includes('statement_balance')) {
+    const dateCol = accountCols.includes('statement_balance_date')
+      ? 'statement_balance_date' : 'NULL';
+    const maxCol = accountCols.includes('statement_balance_max_tx_id')
+      ? 'statement_balance_max_tx_id' : 'NULL';
+    db.exec(`INSERT OR IGNORE INTO account_balance_checkpoints
+        (account_id, balance_cents, checkpoint_date, max_tx_id, source)
+      SELECT id, statement_balance, ${dateCol}, ${maxCol}, 'migration'
+      FROM accounts WHERE statement_balance IS NOT NULL`);
+  }
+}
+
+export const MIGRATIONS = [
+  { version: 1, up: migration1 },
+  { version: 2, up: migration2 }
+];
 
 // Corre migrações pendentes numa transação única. Devolve versões aplicadas.
 export function runMigrations(db, migrations = MIGRATIONS) {

@@ -64,5 +64,5 @@ export const backupService = {
   },
   importRecoveryKit(kit) { return apiClient.post('/backup/recovery-kit/import', { kit, confirm: 'IMPORTAR' }, { idempotencyKey: true }); },
   getAudit() { return apiClient.get('/audit', { limit: 30 }); },
-  undoAudit(id) { return apiClient.post(`/audit/${id}/undo`, {}, { idempotencyKey: true }); }
+  undoAudit(id, force = false) { return apiClient.post(`/audit/${id}/undo`, { force }, { idempotencyKey: true }); }
 };

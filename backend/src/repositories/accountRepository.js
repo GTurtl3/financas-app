@@ -98,10 +98,79 @@ export function findActiveCashAccount() {
   `).get();
 }
 export function recordStatementBalance(id, balance, date) {
+  // Histórico completo em checkpoints; o espelho em accounts só avança
+  // (extrato antigo reimportado não substitui o saldo mais recente).
+  return createCheckpoint(id, {
+    balance_cents: balance, checkpoint_date: date, source: 'statement'
+  });
+}
+
+// --- Checkpoints de saldo (histórico de saldos de extrato) ---
+// Um movimento está incluído num checkpoint quando a data não passa a do
+// checkpoint e o id não passa o maior id registado (retroativos criados
+// depois ficam fora, como no cálculo de saldo atual).
+function includedInCheckpoint(tx, checkpoint) {
+  if (checkpoint.checkpoint_date && tx.date > checkpoint.checkpoint_date) return false;
+  if (checkpoint.max_tx_id !== null && checkpoint.max_tx_id !== undefined
+    && tx.id > checkpoint.max_tx_id) return false;
+  return true;
+}
+
+export function listCheckpoints(accountId) {
   const db = getDatabase();
-  // Só avança: extrato antigo reimportado não substitui saldo mais recente.
-  return db.prepare(`UPDATE accounts SET statement_balance = ?, statement_balance_date = ?,
-      statement_balance_max_tx_id = (SELECT COALESCE(MAX(id), 0) FROM transactions WHERE account_id = ?)
-    WHERE id = ? AND (statement_balance_date IS NULL OR statement_balance_date <= ?)`)
-    .run(balance, date, id, id, date);
+  const account = findById(accountId);
+  if (!account) return null;
+  const checkpoints = db.prepare(`SELECT * FROM account_balance_checkpoints
+    WHERE account_id = ?
+    ORDER BY COALESCE(checkpoint_date, '9999-12-31') ASC, id ASC`).all(accountId);
+  const txs = db.prepare(
+    'SELECT id, date, amount FROM transactions WHERE account_id = ?').all(accountId);
+  // Divergência do intervalo: saldo do checkpoint menos o esperado
+  // (checkpoint anterior + movimentos incluídos entre os dois; no
+  // primeiro, saldo inicial + movimentos incluídos até ele). Em cêntimos.
+  let previous = null;
+  let previousIncluded = 0;
+  return checkpoints.map((checkpoint) => {
+    const included = txs.reduce(
+      (sum, tx) => sum + (includedInCheckpoint(tx, checkpoint) ? tx.amount : 0), 0);
+    const expected = previous === null
+      ? account.initial_balance + included
+      : previous.balance_cents + (included - previousIncluded);
+    const row = {
+      ...checkpoint,
+      interval_from_checkpoint_id: previous?.id ?? null,
+      interval_from_date: previous?.checkpoint_date ?? null,
+      expected_balance_cents: expected,
+      divergence_cents: checkpoint.balance_cents - expected,
+      is_reconciled: checkpoint.balance_cents === expected ? 1 : 0
+    };
+    previous = checkpoint;
+    previousIncluded = included;
+    return row;
+  });
+}
+
+export function createCheckpoint(accountId, { balance_cents, checkpoint_date = null, max_tx_id = null, source = 'manual' }) {
+  const db = getDatabase();
+  return db.transaction(() => {
+    const resolvedMaxTxId = max_tx_id ?? db.prepare(
+      'SELECT COALESCE(MAX(id), 0) AS max_id FROM transactions WHERE account_id = ?'
+    ).get(accountId).max_id;
+    db.prepare(`INSERT OR IGNORE INTO account_balance_checkpoints
+        (account_id, balance_cents, checkpoint_date, max_tx_id, source)
+      VALUES (?, ?, ?, ?, ?)`)
+      .run(accountId, balance_cents, checkpoint_date, resolvedMaxTxId, source);
+    const checkpoint = db.prepare(`SELECT * FROM account_balance_checkpoints
+      WHERE account_id = ? AND balance_cents = ?
+        AND COALESCE(checkpoint_date, '') = COALESCE(?, '')
+        AND COALESCE(max_tx_id, -1) = COALESCE(?, -1)`)
+      .get(accountId, balance_cents, checkpoint_date, resolvedMaxTxId);
+    // Espelho accounts.statement_* só avança (checkpoint antigo não regride).
+    db.prepare(`UPDATE accounts SET statement_balance = ?, statement_balance_date = ?,
+        statement_balance_max_tx_id = ?
+      WHERE id = ? AND (statement_balance_date IS NULL
+        OR COALESCE(?, '9999-12-31') >= statement_balance_date)`)
+      .run(balance_cents, checkpoint_date, resolvedMaxTxId, accountId, checkpoint_date);
+    return listCheckpoints(accountId).find((row) => row.id === checkpoint.id);
+  })();
 }

@@ -6,7 +6,7 @@ export const automationService = {
   autoOrganize() { return apiClient.post('/automation/auto-organize', {}, { idempotencyKey: true }); },
   getSuggestions() { return apiClient.get('/automation/suggestions'); },
   applySuggestions(payload) { return apiClient.post('/automation/apply', payload, { idempotencyKey: true }); },
-  undoBatch(batchId) { return apiClient.post(`/automation/undo/${batchId}`, {}, { idempotencyKey: true }); },
+  undoBatch(batchId, force = false) { return apiClient.post(`/automation/undo/${batchId}`, { force }, { idempotencyKey: true }); },
   dismissDuplicate(transactionIds) { return apiClient.post('/automation/duplicates/dismiss', { transaction_ids: transactionIds }, { idempotencyKey: true }); },
   dismissDuplicates(pairs) { return apiClient.post('/automation/duplicates/dismiss', { pairs }, { idempotencyKey: true }); },
   resolveDuplicates(items) { return apiClient.post('/automation/duplicates/resolve', { items }, { idempotencyKey: true }); },

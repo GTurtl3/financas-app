@@ -46,3 +46,15 @@ export function remove(req, res, next) {
     next(error);
   }
 }
+export function listCheckpoints(req, res, next) {
+  try {
+    res.json(accountService.listAccountCheckpoints(Number(req.params.id)));
+  } catch (error) { next(error); }
+}
+
+export function createCheckpoint(req, res, next) {
+  try {
+    res.status(201).json(
+      accountService.createAccountCheckpoint(Number(req.params.id), req.body));
+  } catch (error) { next(error); }
+}

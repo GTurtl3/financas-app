@@ -6,6 +6,7 @@ import { createHttpError } from '../utils/validation.js';
 import { normalizeText, merchantKey, descriptionKind } from '../utils/merchant.js';
 import { nameSimilarity, nameTokens } from '../utils/nameMatch.js';
 import { restoreTransactionRefs, snapshotTransactionRefs } from '../utils/transactionRefs.js';
+import { assertUndoNoConflict, captureAfterState } from './auditSnapshot.js';
 
 export { normalizeText, merchantKey, descriptionKind };
 
@@ -32,7 +33,7 @@ function confidenceFromHistory(best, total) {
 // --- Data loading ---
 function loadTransactions(db) {
   return db.prepare(`SELECT t.id, t.account_id, t.category_id, t.person_id, t.date, t.amount,
-      t.description, t.notes, t.type, t.source, t.external_hash,
+      t.description, t.notes, t.type, t.source, t.external_hash, t.is_locked,
       a.name AS account_name, c.name AS category_name, p.name AS person_name
     FROM transactions t
     LEFT JOIN accounts a ON a.id = t.account_id
@@ -178,6 +179,7 @@ function suggestForTransaction(tx, ctx) {
     if (mbway && !tagIds.has(mbway.id)) { tagIds.add(mbway.id); confidence = Math.max(confidence, 0.9); reasons.push('MBWAY'); }
   }
 
+  if (tx.is_locked) categoryId = tx.category_id || null;
   const changed = categoryId !== tx.category_id || personId !== tx.person_id ||
     [...tagIds].some((id) => !(ctx.tagsByTx.get(tx.id) || []).includes(id));
   if (!changed) return null;
@@ -524,33 +526,56 @@ export function applyOrganizationSuggestions(payload = {}) {
       tagIds.forEach((id) => assertExists(db, 'tags', id, 'A tag indicada não existe.'));
       snapshot.push({
         transaction_id: tx.id, category_id: tx.category_id, person_id: tx.person_id,
+        is_locked: tx.is_locked ?? 0,
+        classification_source: tx.classification_source ?? 'unclassified',
+        review_status: tx.review_status ?? 'needs_review',
         tag_ids: db.prepare('SELECT tag_id FROM transaction_tags WHERE transaction_id = ?').all(tx.id).map((r) => r.tag_id)
       });
-      db.prepare('UPDATE transactions SET category_id = COALESCE(?, category_id), person_id = COALESCE(?, person_id) WHERE id = ?')
-        .run(item.category_id || null, item.person_id || null, tx.id);
+      // Sugestão confirmada pelo utilizador bloqueia a classificação;
+      // movimento já bloqueado nunca muda de categoria por sugestão.
+      db.prepare(`UPDATE transactions SET
+          category_id = CASE WHEN is_locked = 1 THEN category_id
+            ELSE COALESCE(?, category_id) END,
+          person_id = COALESCE(?, person_id),
+          is_locked = CASE WHEN ? IS NOT NULL AND is_locked = 0 THEN 1 ELSE is_locked END,
+          classification_source = CASE WHEN ? IS NOT NULL AND is_locked = 0
+            THEN 'suggestion' ELSE classification_source END,
+          review_status = CASE WHEN ? IS NOT NULL AND is_locked = 0
+            THEN 'ok' ELSE review_status END,
+          updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
+        WHERE id = ?`)
+        .run(item.category_id || null, item.person_id || null,
+          item.category_id || null, item.category_id || null,
+          item.category_id || null, tx.id);
       for (const tagId of tagIds) {
         db.prepare('INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) VALUES (?, ?)').run(tx.id, tagId);
       }
       learnPersonAlias(db, item, aliases);
       if (payload.learn) learnRule(db, { ...item, tag_ids: tagIds }, learned, learnCtx);
     }
-    const audit = db.prepare("INSERT INTO audit_log (action, entity, details) VALUES ('ORGANIZATION_BATCH', 'transaction', ?)")
-      .run(JSON.stringify({ snapshot, learned, aliases }));
+    const audit = db.prepare("INSERT INTO audit_log (action, entity, details, after_json) VALUES ('ORGANIZATION_BATCH', 'transaction', ?, ?)")
+      .run(JSON.stringify({ snapshot, learned, aliases }),
+        JSON.stringify(captureAfterState(db, snapshot.map((x) => x.transaction_id))));
     return { applied: items.length, batch_id: Number(audit.lastInsertRowid), learned_rules: learned.length, learned_aliases: aliases.length, learned_skipped: learnCtx?.skipped || 0 };
   })();
 }
 
-export function undoOrganizationBatch(batchId) {
+export function undoOrganizationBatch(batchId, { force = false } = {}) {
   const db = getDatabase();
   const entry = db.prepare('SELECT * FROM audit_log WHERE id = ?').get(Number(batchId));
   if (!entry || entry.action !== 'ORGANIZATION_BATCH' || entry.undone_at) {
     throw createHttpError(400, 'Esta ação não pode ser desfeita.');
   }
+  assertUndoNoConflict(db, entry, { force });
   const { snapshot = [], learned = [], aliases = [] } = JSON.parse(entry.details || '{}');
   return db.transaction(() => {
     for (const item of snapshot) {
-      db.prepare('UPDATE transactions SET category_id = ?, person_id = ? WHERE id = ?')
-        .run(item.category_id, item.person_id, item.transaction_id);
+      db.prepare(`UPDATE transactions SET category_id = ?, person_id = ?,
+          is_locked = ?, classification_source = ?, review_status = ?,
+          updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?`)
+        .run(item.category_id, item.person_id, item.is_locked ?? 0,
+          item.classification_source ?? 'unclassified',
+          item.review_status ?? 'needs_review', item.transaction_id);
       db.prepare('DELETE FROM transaction_tags WHERE transaction_id = ?').run(item.transaction_id);
       for (const tagId of item.tag_ids || []) {
         db.prepare('INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) VALUES (?, ?)').run(item.transaction_id, tagId);

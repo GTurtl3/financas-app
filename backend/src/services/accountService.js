@@ -6,7 +6,8 @@ import {
   requireEnum,
   requireInteger,
   requireNonEmptyString,
-  requirePlainObject
+  requirePlainObject,
+  requireValidDate
 } from '../utils/validation.js';
 
 // Variables
@@ -103,4 +104,28 @@ export function deleteAccount(id) {
   }
 
   accountRepo.remove(id);
+}
+// Checkpoints de saldo: listar (com divergência por intervalo, em
+// cêntimos) e criar manualmente. A importação grava os de extrato.
+export function listAccountCheckpoints(id) {
+  if (!accountRepo.findById(id)) throw createHttpError(404, 'Conta não encontrada.');
+  return accountRepo.listCheckpoints(id);
+}
+
+export function createAccountCheckpoint(id, payload) {
+  if (!accountRepo.findById(id)) throw createHttpError(404, 'Conta não encontrada.');
+  requirePlainObject(payload);
+  const balanceCents = requireInteger(
+    payload.balance_cents ?? payload.statement_balance, 'balance_cents');
+  const checkpointDate = payload.checkpoint_date ?? payload.date ?? null;
+  if (checkpointDate !== null) requireValidDate(checkpointDate, 'checkpoint_date');
+  let maxTxId = payload.max_tx_id ?? null;
+  if (maxTxId !== null) {
+    maxTxId = requireInteger(maxTxId, 'max_tx_id');
+    if (maxTxId < 0) throw createHttpError(400, 'O campo "max_tx_id" deve ser >= 0.');
+  }
+  return accountRepo.createCheckpoint(id, {
+    balance_cents: balanceCents, checkpoint_date: checkpointDate,
+    max_tx_id: maxTxId, source: 'manual'
+  });
 }

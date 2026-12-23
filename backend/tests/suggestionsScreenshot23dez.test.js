@@ -63,7 +63,7 @@ test('screenshot 23dez: sem loop 409, COMPRA positiva sem categoria de despesa, 
   assert.equal(result.applied, result.total);
 });
 
-test('categorização inicial get-or-create: categoria com acento não rebenta UNIQUE em cada ficheiro', () => {
+test('categorização inicial sem criar categorias: apagada fica NULL, vários ficheiros sem erro', () => {
   const result = runScenario(`
     import { initDatabase } from './src/db/database.js';
     import * as importService from './src/services/importService.js';
@@ -84,6 +84,6 @@ test('categorização inicial get-or-create: categoria com acento não rebenta U
     }));
   `);
   assert.deepEqual(result.ok, [1, 1, 1], JSON.stringify(result.errors));
-  assert.equal(result.categories, 1);
-  assert.equal(result.categorized, 3);
+  assert.equal(result.categories, 0, 'importação nunca recria a categoria apagada');
+  assert.equal(result.categorized, 0);
 });

@@ -112,6 +112,8 @@ export default {
   "Automático": "Automatic",
   "Ação": "Action",
   "Ação desfeita.": "Action undone.",
+  "Este lote já foi editado depois de aplicado. Desfazer apaga essa edição. Forçar mesmo assim?": "This batch was edited after it was applied. Undoing deletes that edit. Force anyway?",
+  "Este lote já foi editado depois de aplicado. Desfazer apagaria essa edição; confirma explicitamente para forçar.": "This batch was edited after it was applied. Undoing would delete that edit; explicitly confirm to force it.",
   "Ações": "Actions",
   "BACKUP": "BACKUP",
   "BANK": "BANK",

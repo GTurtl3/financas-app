@@ -28,8 +28,9 @@ function parseByAccountType(parserType, rawRows, accountCurrency = 'EUR') {
   throw createHttpError(400, 'Esta conta está configurada como MANUAL e não suporta importação automática.');
 }
 
-// Categorização inicial (BD nova, sem regras): comerciantes/entidades PT
-// conhecidos entram já categorizados; o resto fica sem categoria para rever.
+// Categorização inicial: comerciantes/entidades PT conhecidos entram
+// categorizados SÓ se a categoria já existir; nunca criar categorias na
+// importação — sem correspondência fica NULL para rever.
 let categoryLookupCache = null;
 let categoryLookupDb = null;
 function categoryCacheKey(name) {
@@ -44,7 +45,9 @@ function initialCategoryId(description, amount) {
   // Cache por instância da BD: após apagar/restaurar a BD, ids antigos
   // nunca são reutilizados.
   const db = getDatabase();
-  if (!categoryLookupCache || categoryLookupDb !== db) {
+  const categoryCount = db.prepare('SELECT COUNT(*) AS n FROM categories').get().n;
+  if (!categoryLookupCache || categoryLookupDb !== db
+    || categoryLookupCache.size !== categoryCount) {
     categoryLookupDb = db;
     categoryLookupCache = new Map(categoryRepo.findAll().map((c) => [categoryCacheKey(c.name), c]));
   }
@@ -52,17 +55,19 @@ function initialCategoryId(description, amount) {
     const found = categoryLookupCache.get(categoryCacheKey(name));
     if (found) return found.id;
   }
-  const created = categoryRepo.getOrCreate({ name: spec.preferredName, type: spec.type, color: spec.color, icon: spec.icon });
-  categoryLookupCache.set(categoryCacheKey(created.name), created);
-  return created.id;
+  return null;
 }
 
 function resolveSuggestions(movement, accountId) {
   const ruleMatch = matchRuleForMovement(movement.description, accountId);
   const defaultType = movement.amount < 0 ? 'EXPENSE' : 'INCOME';
 
+  const heuristicCategoryId = ruleMatch.category_id
+    ? null : initialCategoryId(movement.description, movement.amount);
   return {
-    category_id: ruleMatch.category_id || initialCategoryId(movement.description, movement.amount),
+    category_id: ruleMatch.category_id || heuristicCategoryId,
+    classification_source: ruleMatch.category_id ? 'rule'
+      : (heuristicCategoryId ? 'import_heuristic' : 'unclassified'),
     person_id: ruleMatch.person_id,
     type: movement.suggestedTypeOverride || ruleMatch.auto_type || defaultType,
     tag_ids: ruleMatch.tag_ids
@@ -257,7 +262,8 @@ function processSingleMovement(movement, accountId, counters, { maxExistingId, o
     description: movement.description,
     type: suggestions.type,
     external_hash: externalHash,
-    source: 'IMPORT'
+    source: 'IMPORT',
+    classification_source: suggestions.classification_source
   });
 
   if (suggestions.tag_ids.length > 0) {
@@ -640,7 +646,10 @@ export function resolveQuarantineItem(id, action, overrides = {}) {
       description: item.description,
       type: overrideType || item.suggested_type,
       external_hash: item.external_hash,
-      source: 'IMPORT'
+      source: 'IMPORT',
+      classification_source: overrideCategoryId !== undefined
+        ? 'manual' : (item.suggested_category_id ? 'import_heuristic' : 'unclassified'),
+      is_locked: overrideCategoryId !== undefined ? 1 : 0
     });
 
     const updatedQuarantine = quarantineRepo.markResolved(id, 'IMPORTED');

@@ -7,6 +7,7 @@ import * as personRepo from '../repositories/personRepository.js';
 import * as transactionRepo from '../repositories/transactionRepository.js';
 import * as tagRepo from '../repositories/tagRepository.js';
 import * as tagService from './tagService.js';
+import { captureAfterState } from './auditSnapshot.js';
 import {
   createHttpError,
   optionalId,
@@ -193,7 +194,9 @@ export function applyRulesToUncategorized() {
       if (!fieldsChanged && !newTagIds.length) continue;
       snapshot.push({
         transaction_id: tx.id, category_id: tx.category_id,
-        person_id: tx.person_id, type: tx.type, tag_ids: existingTagIds
+        person_id: tx.person_id, type: tx.type, tag_ids: existingTagIds,
+        is_locked: tx.is_locked, classification_source: tx.classification_source,
+        review_status: tx.review_status
       });
 
       if (fieldsChanged) {
@@ -210,8 +213,9 @@ export function applyRulesToUncategorized() {
     let batchId = null;
     if (snapshot.length) {
       const audit = db.prepare(
-        "INSERT INTO audit_log (action, entity, details) VALUES ('RULES_APPLY', 'transaction', ?)"
-      ).run(JSON.stringify({ snapshot }));
+        "INSERT INTO audit_log (action, entity, details, after_json) VALUES ('RULES_APPLY', 'transaction', ?, ?)"
+      ).run(JSON.stringify({ snapshot }),
+        JSON.stringify(captureAfterState(db, snapshot.map((x) => x.transaction_id))));
       batchId = Number(audit.lastInsertRowid);
     }
     return { checked: transactions.length, updated: updatedCount, tagsAdded, batch_id: batchId };
