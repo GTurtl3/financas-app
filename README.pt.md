@@ -25,18 +25,19 @@ chamadas externas.
 
 [![Descarregar](https://img.shields.io/badge/⬇_Descarregar-última_release-green)](https://github.com/GTurtl3/financas-app/releases/latest)
 
-- **Windows, sem Docker/terminal:** descarrega
-  `FinancasApp-windows-portable.zip` da release, extrai e faz duplo clique
-  em `Financas.bat` — servidor e web abrem juntos, dados em
-  `%APPDATA%\FinancasApp`.
+- **Windows/Linux/macOS, sem Docker/terminal:** descarrega o portátil do
+  teu sistema (`financas-app-v<versão>-windows-x64-portable.zip`,
+  `-linux-x64-portable.tar.gz` ou `-macos-arm64-portable.tar.gz`), extrai e
+  faz duplo clique no launcher — servidor e web abrem juntos, dados fora
+  da pasta do programa. Guia: [`docs/instalar-portatil.pt.md`](docs/instalar-portatil.pt.md).
 - **App desktop:** instalador Tauri da mesma release (cliente emparelhado;
   o servidor acima/Docker tem de estar a correr).
-- **Android:** `app-debug.apk` da release (sideload, emparelhado via
-  Tailscale) ou instala a PWA — ver [`docs/telemovel.md`](docs/telemovel.md).
+- **Telemóvel:** instala a PWA ligada por Tailscale HTTPS ao computador de
+  casa — ver [`docs/telemovel.md`](docs/telemovel.md). Sem APK oficial.
 
 Limites honestos: os builds **não são assinados** (ainda sem certificado),
 por isso SmartScreen/Smart App Control no Windows e Gatekeeper no macOS
-podem avisar ou bloquear; o APK é de debug, não é release da Play Store.
+podem avisar ou bloquear.
 Verifica os downloads com o `SHA256SUMS.txt` da release. Se ainda não
 houver release publicada ou o sistema bloquear o bundle portátil, usa o
 instalador Docker 1 clique abaixo — é a via garantida.

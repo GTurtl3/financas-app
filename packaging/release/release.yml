@@ -44,6 +44,56 @@ jobs:
           name: windows-portable
           path: financas-app-v*-windows-x64-portable.zip
 
+  linux-portable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Versão sincronizada (e igual à tag, em release)
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            node scripts/check-version.mjs "$GITHUB_REF_NAME"
+          else
+            node scripts/check-version.mjs
+          fi
+      - run: npm run setup
+      - run: npm test
+      - run: npm run build
+      - run: node scripts/package-linux.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-portable
+          path: dist-artifacts/financas-app-v*-linux-x64-portable.tar.gz
+
+  macos-portable:
+    runs-on: macos-14 # arm64 nativo
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Versão sincronizada (e igual à tag, em release)
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            node scripts/check-version.mjs "$GITHUB_REF_NAME"
+          else
+            node scripts/check-version.mjs
+          fi
+      - run: npm run setup
+      - run: npm test
+      - run: npm run build
+      - run: node scripts/package-macos.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-portable
+          path: dist-artifacts/financas-app-v*-macos-arm64-portable.tar.gz
+
   desktop:
     # Shell Tauri (cliente emparelhado; o servidor continua no PC).
     strategy:
@@ -92,7 +142,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [windows-portable, desktop] # APK debug fora dos oficiais; PWA+Tailscale no telemóvel
+    needs: [windows-portable, linux-portable, macos-portable, desktop] # APK debug fora dos oficiais; PWA+Tailscale no telemóvel
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:

@@ -4,6 +4,10 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+### Release v1.2.0 PR2: bundles portáteis Linux/macOS (25 dez)
+
+- Portáteis zero-Docker Linux x64 (`Abrir-Financas.sh`/`.desktop`) e macOS arm64 (`Abrir-Financas.command`) em paridade com Windows: Node 24 pinado com SHA-256 verificado, dados fora da pasta do programa (XDG/Application Support/`%APPDATA%`), permissões 0700/0600 e `+x` no `.tar.gz`, 3 barreiras `better_sqlite3.node` (runner nativo, cabeçalho ELF/Mach-O/PE, smoke com Node embutido) e prebuilds de outros SOs fora do bundle. Guias familiares PT-PT/EN (`docs/instalar-portatil.pt.md`, `docs/install-portable.md`) e jobs nativos no rascunho `packaging/release/`. Sem bump, deps, APK ou sync.
+
 ### Release v1.2.0 PR1: nomes de artefactos e guardas (25 dez)
 
 - Artefactos oficiais com padrão `financas-app-v<ver>-<os>-<arch>[-portable|-desktop].*`; nomes legados renomeados pelo `flatten-release`, que aceita `.tar.gz` (preserva `+x`), recusa o APK de debug nos oficiais e regenera `SHA256SUMS.txt` determinístico. Rerun do `publish-release` apaga assets obsoletos antes do upload `--clobber`. Workflow rascunho: runners nativos (Windows/Linux x64, macOS arm64), sem job Android (telemóvel via PWA + Tailscale).

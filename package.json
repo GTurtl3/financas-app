@@ -16,7 +16,9 @@
     "mobile:sync": "npm run sync --prefix apps/mobile",
     "check:version": "node scripts/check-version.mjs",
     "check:personal-data": "node scripts/check-tracked-personal-data.mjs",
-    "test:frontend": "npm test --prefix frontend"
+    "test:frontend": "npm test --prefix frontend",
+    "package:linux": "node scripts/package-linux.mjs",
+    "package:macos": "node scripts/package-macos.mjs"
   },
   "type": "module",
   "version": "1.1.4",

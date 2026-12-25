@@ -24,17 +24,20 @@ The app makes no external calls.
 
 [![Download](https://img.shields.io/badge/⬇_Download-latest_release-green)](https://github.com/GTurtl3/financas-app/releases/latest)
 
-- **Windows, no Docker/terminal:** download `FinancasApp-windows-portable.zip`
-  from the release, extract it and double-click `Financas.bat` — server and
-  web app open together, data in `%APPDATA%\FinancasApp`.
+- **Windows/Linux/macOS, no Docker/terminal:** download your system's
+  portable bundle (`financas-app-v<version>-windows-x64-portable.zip`,
+  `-linux-x64-portable.tar.gz` or `-macos-arm64-portable.tar.gz`), extract
+  it and double-click the launcher — server and web app open together,
+  data outside the program folder. Guide:
+  [`docs/install-portable.md`](docs/install-portable.md).
 - **Desktop app:** Tauri installer from the same release (paired client;
   the server above/Docker must be running).
-- **Android:** `app-debug.apk` from the release (sideload, paired via
-  Tailscale) or install the PWA — see [`docs/phone.md`](docs/phone.md).
+- **Phone:** install the PWA over Tailscale HTTPS to your home computer —
+  see [`docs/phone.md`](docs/phone.md). No official APK.
 
 Honest limits: builds are **unsigned** (no signing certificate yet), so
 Windows SmartScreen/Smart App Control and macOS Gatekeeper may warn or
-block; the APK is a debug build, not a Play Store release. Verify downloads
+block. Verify downloads
 against `SHA256SUMS.txt` in the release. If no release is published yet or
 your system blocks the portable bundle, use the one-click Docker installer
 below — it is the guaranteed route.

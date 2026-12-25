@@ -4,6 +4,10 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+### Release v1.2.0 PR2: Linux/macOS portable bundles (25 Dec)
+
+- Zero-Docker portable bundles for Linux x64 (`Abrir-Financas.sh`/`.desktop`) and macOS arm64 (`Abrir-Financas.command`) at parity with Windows: pinned Node 24 with verified SHA-256, data outside the program folder (XDG/Application Support/`%APPDATA%`), 0700/0600 permissions and `+x` preserved in `.tar.gz`, 3 `better_sqlite3.node` barriers (native runner, ELF/Mach-O/PE header, embedded-Node smoke) and foreign-OS prebuilds excluded. Family guides PT-PT/EN and native jobs in the `packaging/release/` draft. No bump, deps, APK or sync.
+
 ### Release v1.2.0 PR1: artefact names and guards (25 Dec)
 
 - Official artefacts use `financas-app-v<ver>-<os>-<arch>[-portable|-desktop].*`; legacy builder names are renamed by `flatten-release`, which now accepts `.tar.gz` (preserving `+x`), rejects the debug APK from official releases and regenerates a deterministic `SHA256SUMS.txt`. Rerunning `publish-release` deletes obsolete assets before `--clobber` upload. Draft release workflow: native runners (Windows/Linux x64, macOS arm64), no Android job (phone via PWA + Tailscale).
