@@ -61,3 +61,49 @@ export function extractPaymentMethod(description) {
 export function normalizedKey(description) {
   return merchantKey(description);
 }
+
+// --- Extensões PR1: aliases, confiança 0-100 e descrição canónica ---
+
+// Padrões que nunca identificam uma entidade sozinhos: rejeitados como alias.
+const GENERIC_ALIAS_WORDS = new Set([
+  ...NOISE_WORDS, 'COMPRA', 'PAGAMENTO', 'TRANSFERENCIA', 'LEVANTAMENTO',
+  'DEPOSITO', 'COMISSAO', 'IMPOSTO', 'SALARIO', 'REEMBOLSO', 'ANULACAO',
+  'CARTAO', 'CONTA', 'BANCO', 'ONLINE', 'LOJA', 'SERVICOS', 'GERAL'
+]);
+
+export function isGenericAliasPattern(pattern) {
+  const text = normalizeText(pattern);
+  if (text.length < 3) return true;
+  const words = text.split(' ').filter(Boolean);
+  if (!words.length) return true;
+  if (words.every((w) => GENERIC_ALIAS_WORDS.has(w) || /\d/.test(w))) return true;
+  return false;
+}
+
+// Fronteira de confiança: sugestões internas são float 0..1, o persistido
+// é sempre inteiro 0-100. Valores já em percentagem passam com clamp.
+export function confidenceToPercent(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  if (n <= 1) return Math.round(n * 100);
+  return Math.min(100, Math.round(n));
+}
+
+const WALLET_TOPUP_WORDS = ['REVOLUT', 'MOEY', 'CURVE', 'WISE', 'N26', 'BUNQ', 'PAYPAL'];
+
+// Descrição canónica determinística para o motor de correspondências.
+// payment_method mantém o domínio existente (minúsculas, sem CHECK).
+export function canonicalDescription(description) {
+  const text = normalizeText(description);
+  const ibanMatch = String(description || '').toUpperCase().replace(/[\s-]/g, '')
+    .match(/PT\d{23}/);
+  const isTopup = WALLET_TOPUP_WORDS.some((w) => text.split(' ').includes(w))
+    && /^(COMPRA|TRF|TRANSFERENCIA|TOPUP|CARREGAMENTO)\b/.test(text);
+  return {
+    normalized_key: merchantKey(description),
+    payment_method: isTopup ? 'topup' : extractPaymentMethod(description),
+    kind: descriptionKind(description),
+    is_wallet_topup: isTopup,
+    iban: ibanMatch ? ibanMatch[0] : null
+  };
+}

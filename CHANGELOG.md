@@ -4,6 +4,10 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+### Matching engine foundation: migration v3, normalizer and entity aliases (25 Dec)
+
+- Migration v3 (additive, transactional, verified `.pre-v3.bak` snapshot, full rollback, per-account COUNT/SUM invariants and integrity check) adds `detected_kind`/`classification_reason`/`auto_run_id`, people `default_category_id`/`entity_role`, rule origin/pause/counters and the `automation_runs`, `entity_aliases`, `transaction_links` and `classification_feedback` tables — without duplicating v1 `normalized_key`/`payment_method`/`confidence`. Persisted confidence is always integer 0-100 (legacy 0..1 normalized at the boundary). Linked pairs backfill into `transaction_links` deduplicated, orphans/asymmetric pairs and generic/ambiguous aliases are reported in `audit_log`, never guessed or deleted. Database invariant: `SUM(allocated_cents) <= ABS(amount)` per source (single-effect contract for PR2, no double deduction with REFUND/debts). Canonical PT description normalizer (incl. wallet top-ups and IBAN) and `entityAliasService` with ambiguous/generic rejection. Docs: `docs/correspondencias[.pt].md`.
+
 ### Safe automation: review only exceptions (25 Dec)
 
 - Organize gains **Automate now**: only category suggestions at >=95% confidence, unambiguous, sign-compatible, uncategorized, unlocked and below €1,000 are applied in one atomic batch with Undo; large, locked, ambiguous and uncertain transactions stay as exceptions with counted reasons. Known merchants reach the threshold only when consistent history agrees; no categories are created and lower-evidence person/tag changes are not bundled in. Learning future rules is opt-in and capped at 25 new rules per batch. The same safe pass runs once after a statement import/batch (learning off). New `POST /api/v1/automation/run-safe` (reauthenticated session, OpenAPI documented), Ui* button/checkbox, PT-PT/EN.
