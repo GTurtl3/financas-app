@@ -1790,5 +1790,10 @@ export default {
   "Ainda sem confirmações de saldo nesta conta.": "No balance confirmations for this account yet.",
   "divergência {0}": "divergence {0}",
   "Desde sempre": "All time",
-  "Por rever": "To review"
+  "Por rever": "To review",
+  "Automatizar agora": "Automate now",
+  "Aprender regras futuras (máx. 25, opcional)": "Learn future rules (max. 25, optional)",
+  "Só confiança ≥95%, sem ambiguidade, sinal compatível e abaixo de 1 000 €. Valores grandes, bloqueados e incertos ficam para ti.": "Only ≥95% confidence, no ambiguity, compatible sign and below €1,000. Large, locked and uncertain transactions stay for you.",
+  "Automatizar só movimentos com confiança ≥95%, sem ambiguidade e abaixo de 1 000 €? O resto fica para reveres. Podes desfazer o lote.": "Automate only transactions with ≥95% confidence, no ambiguity and below €1,000? The rest stays for you to review. You can undo the batch.",
+  "Automatizei {0}. Faltam {1} exceções por rever. Podes desfazer.": "Automated {0}. {1} exceptions left to review. You can undo."
 };

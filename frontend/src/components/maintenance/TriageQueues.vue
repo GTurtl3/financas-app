@@ -14,6 +14,7 @@ import UiBadge from '../ui/UiBadge.vue';
 import UiBatchList from '../ui/UiBatchList.vue';
 import UiButton from '../ui/UiButton.vue';
 import UiCard from '../ui/UiCard.vue';
+import UiCheckbox from '../ui/UiCheckbox.vue';
 import UiEmptyState from '../ui/UiEmptyState.vue';
 import UiErrorState from '../ui/UiErrorState.vue';
 import UiModal from '../ui/UiModal.vue';
@@ -39,6 +40,7 @@ const previewGroup = ref(null);
 const preview = ref(null);
 const previewRule = ref(false);
 const previewLoading = ref(false);
+const learnRules = ref(false);
 
 const queues = computed(() => triage.value?.queues || null);
 const categoryOptions = computed(() => [
@@ -90,6 +92,14 @@ async function run(action, message) {
   } finally {
     busy.value = false;
   }
+}
+
+async function runSafeAutomation() {
+  if (!window.confirm(t('Automatizar só movimentos com confiança ≥95%, sem ambiguidade e abaixo de 1 000 €? O resto fica para reveres. Podes desfazer o lote.'))) return;
+  await run(async () => {
+    const result = await automationService.runSafeAutomation({ learn: learnRules.value });
+    return { ...result, undo: result.batch_id ? { kind: 'organization', batchId: result.batch_id } : null };
+  }, (r) => t('Automatizei {0}. Faltam {1} exceções por rever. Podes desfazer.', [r.applied, r.remaining_uncategorized]));
 }
 
 async function undoLast() {
@@ -239,6 +249,13 @@ async function applyEnrichment() {
           <UiButton v-if="lastUndo" :disabled="busy" @click="undoLast">{{ t('Desfazer') }}</UiButton>
         </div>
       </div>
+      <div class="mt-4 flex flex-wrap items-center gap-3">
+        <UiButton variant="primary" :loading="busy" @click="runSafeAutomation">{{ t('Automatizar agora') }}</UiButton>
+        <UiCheckbox v-model="learnRules">
+          <span class="text-sm text-muted">{{ t('Aprender regras futuras (máx. 25, opcional)') }}</span>
+        </UiCheckbox>
+      </div>
+      <p class="mt-2 text-sm text-muted">{{ t('Só confiança ≥95%, sem ambiguidade, sinal compatível e abaixo de 1 000 €. Valores grandes, bloqueados e incertos ficam para ti.') }}</p>
       <p v-if="status" class="mt-3 text-sm font-medium text-ink" role="status" aria-live="polite">{{ status }}</p>
       <UiErrorState v-if="errorMessage" class="mt-3" :message="errorMessage" :retry-label="t('Tentar outra vez')" @retry="load()" />
       <ul v-if="queues" class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4" :aria-label="t('Filas de triagem')">

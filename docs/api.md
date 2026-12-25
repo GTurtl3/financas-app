@@ -95,6 +95,19 @@ só é criada/atualizada com `create_rule: true` (opt-in). Devolve
 categoria e regra atomicamente. Operação em massa: exige sessão
 reautenticada (step-up), como `/automation/apply`.
 
+`POST /api/v1/automation/run-safe` `{ "learn": false }` automatiza
+só categorias com confiança >= 95%, sem ambiguidade, sinal compatível,
+`category_id IS NULL`, `is_locked = 0` e valor absoluto abaixo de
+1000 EUR; nunca cria categorias e não aplica pessoa/tag de menor
+evidência. Comerciante conhecido só chega ao limiar quando o histórico
+consistente concorda; regra explícita e histórico muito consistente
+também contam. `learn: true` é opt-in e aprende no máximo 25 regras
+novas por lote (comerciantes repetidos, sem keywords genéricas).
+Devolve `applied`, `remaining_uncategorized`, `exceptions`
+(`below_threshold`, `ambiguous`, `large_amount`, `locked`, `deferred`)
+e `batch_id` para Desfazer atómico. Corre também após importação
+(uma vez no fim do lote, `learn: false`). Sessão reautenticada.
+
 A UI **Confirmar Saldo com o Banco** (Contas e Organizar) consome
 os checkpoints acima: cria checkpoint manual e mostra a
 divergência do intervalo devolvida pela API.

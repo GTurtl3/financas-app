@@ -8,6 +8,10 @@ export function runAutoOrganize(req, res, next) {
   try { res.json(automationService.autoOrganize()); } catch (error) { next(error); }
 }
 
+export function runSafeAutomation(req, res, next) {
+  try { res.json(organizationService.runSafeAutomation(req.body || {})); } catch (error) { next(error); }
+}
+
 export function getTriage(req, res, next) {
   try { res.json(organizationService.getTriageQueues()); } catch (error) { next(error); }
 }

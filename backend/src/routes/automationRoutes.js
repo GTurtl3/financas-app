@@ -7,6 +7,7 @@ const router = Router();
 
 // Routes
 router.post('/auto-organize', automationController.runAutoOrganize);
+router.post('/run-safe', automationController.runSafeAutomation);
 router.get('/suggestions', automationController.getSuggestions);
 router.get('/triage', automationController.getTriage);
 router.post('/triage/classify-preview', automationController.previewClassifyGroup);
