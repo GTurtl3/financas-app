@@ -70,6 +70,10 @@ logs/
 .DS_Store
 frontend/public/icons/*.png
 dist-windows/
+dist-linux/
+dist-macos/
+dist-artifacts/
+.tmp-bundle-*/
 
 # Shells nativas: projetos gerados e artefactos locais
 apps/desktop/src-tauri/target/
