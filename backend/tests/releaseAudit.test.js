@@ -63,7 +63,7 @@ test('versionCode APK: estável, crescente, derivado da versão', () => {
   // Idempotente: aplicar outra vez não muda nada.
   assert.equal(patchBuildGradle(patched, '1.1.4'), patched);
   assert.throws(() => patchBuildGradle('android {}', '1.1.4'), /versionCode/);
-  assert.match(releaseWorkflow(), /node scripts\/set-android-version\.mjs/);
+  assert.doesNotMatch(releaseWorkflow(), /set-android-version/); // APK fora dos oficiais v1.2.0
 });
 
 test('gate dados pessoais: apanha o que o grep antigo deixava passar', () => {
@@ -140,14 +140,15 @@ test('flatten idempotente: segunda corrida igual, .rpm incluído, sums regenerad
     };
     write('rpm/FinancasApp-1.1.4-1.x86_64.rpm', 'rpm');
     write('deb/FinancasApp_1.1.4_amd64.deb', 'deb');
-    write('app-debug.apk', 'apk');
+    write('linux/financas-app-v1.1.4-linux-x64-portable.tar.gz', 'tar');
     write('velho/SHA256SUMS.txt', 'lixo de corrida anterior');
     const first = flattenRelease(dist);
     const sumsFirst = fs.readFileSync(path.join(dist, 'SHA256SUMS.txt'), 'utf-8');
     const second = flattenRelease(dist);
     assert.deepEqual(second, first);
     assert.equal(fs.readFileSync(path.join(dist, 'SHA256SUMS.txt'), 'utf-8'), sumsFirst);
-    assert.ok(first.includes('FinancasApp-1.1.4-1.x86_64.rpm'));
+    assert.ok(first.includes('financas-app-v1.1.4-linux-x64-desktop.rpm'));
+    assert.ok(first.includes('financas-app-v1.1.4-linux-x64-portable.tar.gz'));
     assert.ok(fs.readdirSync(dist, { withFileTypes: true }).every((e) => e.isFile()));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -165,7 +166,7 @@ test('publish-release idempotente: cria uma vez, rerun faz upload --clobber', ()
       calls.push([command, ...args]);
       if (args[1] === 'view') {
         return exists
-          ? { status: 0, stdout: '{"assets":[]}', stderr: '' }
+          ? { status: 0, stdout: '{"assets":[{"name":"app.apk"},{"name":"obsoleto.apk"}]}', stderr: '' }
           : { status: 1, stdout: '', stderr: 'release not found' };
       }
       if (args[1] === 'create') exists = true;
@@ -177,6 +178,7 @@ test('publish-release idempotente: cria uma vez, rerun faz upload --clobber', ()
     assert.equal(second.action, 'uploaded');
     const upload = calls.find((c) => c[2] === 'upload');
     assert.ok(upload.includes('--clobber'));
+    assert.ok(calls.some((c) => c[2] === 'delete-asset' && c.includes('obsoleto.apk')));
     // Erro de auth no view não tenta criar às cegas.
     assert.throws(
       () => publishRelease({ tag: 'v1.1.4', dir, repo: 'o/r', run: () => ({ status: 1, stdout: '', stderr: 'HTTP 401' }) }),
@@ -201,7 +203,7 @@ test('packaging workflows: latest só tag, .rpm, npm ci, docker-build no CI', ()
   assert.match(release, /bundle\/\*\*\/\*\.rpm/);
   assert.match(release, /patchelf rpm/);
   assert.match(release, /npm ci --prefix apps\/desktop/);
-  assert.match(release, /npm ci --prefix apps\/mobile/);
+  assert.doesNotMatch(release, /assembleDebug/);
   assert.doesNotMatch(release, /npm install --prefix apps\//);
   assert.match(release, /node scripts\/flatten-release\.mjs dist/);
   assert.match(release, /node scripts\/publish-release\.mjs "\$GITHUB_REF_NAME" dist/);

@@ -4,6 +4,10 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+### Release v1.2.0 PR1: nomes de artefactos e guardas (25 dez)
+
+- Artefactos oficiais com padrão `financas-app-v<ver>-<os>-<arch>[-portable|-desktop].*`; nomes legados renomeados pelo `flatten-release`, que aceita `.tar.gz` (preserva `+x`), recusa o APK de debug nos oficiais e regenera `SHA256SUMS.txt` determinístico. Rerun do `publish-release` apaga assets obsoletos antes do upload `--clobber`. Workflow rascunho: runners nativos (Windows/Linux x64, macOS arm64), sem job Android (telemóvel via PWA + Tailscale).
+
 ### Design system no Planeamento e Pessoas/Dívidas + testes frontend (23 dez)
 
 - Planeamento e Pessoas/Dívidas (views + subcomponentes) migrados para os templates Ui*: zero `<table>`/`<button>`/`<input>`/`<select>` crus nesse âmbito (antes 3/78/29/17; depois 185 usos Ui*), subcomponentes abaixo de 300 linhas (painéis de recorrentes/faturas e resumo/movimentos/dívidas do perfil extraídos), modais de Pessoas em `UiModal`, tabelas em `UiDataTable` com cabeçalhos ordenáveis/caption, métricas da previsão/perfil em `UiMetricCard` com subtítulo de âmbito (desde sempre onde aplicável) e seleção em lote uniforme (`useBatchSelection`) nas sugestões de acertos e na associação de movimentos. Aspeto base, temas e PT-PT/EN inalterados.

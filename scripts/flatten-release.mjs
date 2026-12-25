@@ -36,7 +36,24 @@ function removeEmptyDirs(dir) {
 const BUNDLER_TOOLING = [/^linuxdeploy/i, /^appimagetool/i];
 // Allowlist: só artefactos conhecidos vão para a release; qualquer outra
 // coisa falha alto em vez de ser publicada por engano.
-const ALLOWED_EXTENSIONS = ['.zip', '.msi', '.exe', '.dmg', '.appimage', '.deb', '.rpm', '.apk'];
+// v1.2.0: oficiais portáteis + Tauri secundário; APK debug FORA da release.
+const ALLOWED_EXTENSIONS = ['.tar.gz', '.zip', '.msi', '.exe', '.dmg', '.appimage', '.deb', '.rpm'];
+const STANDARD_NAME = /^financas-app-v\d+\.\d+\.\d+-(windows|linux|macos)-(x64|arm64)(-portable|-desktop)?\.(zip|tar\.gz|msi|exe|dmg|appimage|deb|rpm)$/;
+// Renomeia artefactos legados (builders antigos) para o padrão oficial.
+function standardName(name, version) {
+  if (STANDARD_NAME.test(name)) return name;
+  const lower = name.toLowerCase();
+  if (lower === 'financasapp-windows-portable.zip') return `financas-app-v${version}-windows-x64-portable.zip`;
+  const desktop = { '.msi': 'windows-x64', '.exe': 'windows-x64', '.dmg': 'macos-arm64', '.appimage': 'linux-x64', '.deb': 'linux-x64', '.rpm': 'linux-x64' };
+  for (const [ext, target] of Object.entries(desktop)) {
+    if (lower.endsWith(ext)) return `financas-app-v${version}-${target}-desktop${ext === '.appimage' ? '.AppImage' : ext}`;
+  }
+  return null;
+}
+function packageVersion() {
+  try { return JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf-8')).version; }
+  catch { return '0.0.0'; }
+}
 
 function removeBundlerTooling(dir) {
   for (const file of collectFiles(dir)) {
@@ -53,38 +70,31 @@ function removeStaleChecksums(dir) {
 }
 
 // --- Public API ---
-export function flattenRelease(dir) {
+export function flattenRelease(dir, { version = packageVersion() } = {}) {
   const root = path.resolve(dir);
   if (!fs.existsSync(root)) throw new Error(`Pasta de artefactos não existe: ${root}`);
   removeBundlerTooling(root);
   removeStaleChecksums(root);
+  const plan = new Map(); // destino -> origem (nomes padronizados)
   for (const file of collectFiles(root)) {
     const name = path.basename(file);
     if (!ALLOWED_EXTENSIONS.some((ext) => name.toLowerCase().endsWith(ext))) {
       throw new Error(`Artefacto inesperado na release: ${name}`);
     }
+    const target = standardName(name, version);
+    if (!target) throw new Error(`Nome fora do padrão financas-app-v<ver>-<os>-<arch>: ${name}`);
+    if (plan.has(target)) throw new Error(`Colisão de nome na release: ${target} (${plan.get(target)} e ${file})`);
+    plan.set(target, file);
   }
-  const nested = collectFiles(root).filter((file) => path.dirname(file) !== root);
-  const seen = new Map(
-    fs.readdirSync(root, { withFileTypes: true })
-      .filter((entry) => entry.isFile())
-      .map((entry) => [entry.name, path.join(root, entry.name)])
-  );
-  for (const file of nested) {
-    const name = path.basename(file);
-    if (seen.has(name)) {
-      throw new Error(`Colisão de nome na release: ${name} (${seen.get(name)} e ${file})`);
-    }
-    seen.set(name, file);
-  }
-  for (const file of nested) {
-    fs.renameSync(file, path.join(root, path.basename(file)));
+  for (const [target, file] of plan) {
+    const dest = path.join(root, target);
+    if (file !== dest) fs.renameSync(file, dest); // rename preserva +x do .tar.gz
   }
   removeEmptyDirs(root);
   const names = fs.readdirSync(root, { withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name !== 'SHA256SUMS.txt')
     .map((entry) => entry.name)
-    .sort();
+    .sort((a, b) => (a < b ? -1 : 1));
   if (names.length === 0) throw new Error(`Sem artefactos para publicar em ${root}`);
   const lines = names.map((name) => {
     const hash = crypto.createHash('sha256').update(fs.readFileSync(path.join(root, name))).digest('hex');
