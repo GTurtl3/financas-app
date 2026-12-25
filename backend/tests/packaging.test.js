@@ -216,7 +216,7 @@ test('release: artefactos aninhados achatados, só ficheiros, checksums certos',
     fs.writeFileSync(full, content);
   };
   write('FinancasApp-windows-portable.zip', 'zip');
-  write('app-debug.apk', 'apk');
+  write('linux/financas-app-v1.1.4-linux-x64-portable.tar.gz', 'tar');
   write('appimage/FinancasApp_1.0.0_amd64.AppImage', 'appimage');
   write('deb/FinancasApp_1.0.0_amd64.deb', 'deb');
   write('msi/FinancasApp_1.0.0_x64_en-US.msi', 'msi');
@@ -232,13 +232,13 @@ test('release: artefactos aninhados achatados, só ficheiros, checksums certos',
   assert.deepEqual(
     entries.map((entry) => entry.name).sort(),
     [
-      'FinancasApp-windows-portable.zip',
-      'FinancasApp_1.0.0_aarch64.dmg',
-      'FinancasApp_1.0.0_amd64.AppImage',
-      'FinancasApp_1.0.0_amd64.deb',
-      'FinancasApp_1.0.0_x64_en-US.msi',
       'SHA256SUMS.txt',
-      'app-debug.apk'
+      'financas-app-v1.1.4-linux-x64-desktop.AppImage',
+      'financas-app-v1.1.4-linux-x64-desktop.deb',
+      'financas-app-v1.1.4-linux-x64-portable.tar.gz',
+      'financas-app-v1.1.4-macos-arm64-desktop.dmg',
+      'financas-app-v1.1.4-windows-x64-desktop.msi',
+      'financas-app-v1.1.4-windows-x64-portable.zip'
     ]
   );
   const sums = fs.readFileSync(path.join(dist, 'SHA256SUMS.txt'), 'utf-8').trim().split('\n');
@@ -250,8 +250,8 @@ test('release: artefactos aninhados achatados, só ficheiros, checksums certos',
     assert.match(hash, /^[0-9a-f]{64}$/);
   }
   // Colisão de basename entre pastas é recusada, nunca sobrescreve em silêncio.
-  write('a/mesmo.zip', '1');
-  write('b/mesmo.zip', '2');
+  write('a/financas-app-v1.1.4-windows-x64-portable.zip', '1');
+  write('b/financas-app-v1.1.4-windows-x64-portable.zip', '2');
   const clash = spawnSync(process.execPath, [script, dist], { encoding: 'utf-8' });
   assert.notEqual(clash.status, 0);
   assert.match(clash.stderr, /Colisão/);

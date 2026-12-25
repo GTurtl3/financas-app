@@ -47,6 +47,15 @@ export function publishRelease({ tag, dir = 'dist', repo = process.env.GITHUB_RE
 
   const view = run('gh', ['release', 'view', tag, '--json', 'assets', ...repoArgs]);
   if (view.status === 0) {
+    // Rerun: apagar assets obsoletos (fora do conjunto atual) antes do upload.
+    let existing = [];
+    try { existing = JSON.parse(view.stdout || '{}').assets || []; } catch { existing = []; }
+    const wanted = new Set(assets.map((a) => path.basename(a)));
+    for (const asset of existing) {
+      if (!asset?.name || wanted.has(asset.name)) continue;
+      const del = run('gh', ['release', 'delete-asset', tag, asset.name, '--yes', ...repoArgs]);
+      if (del.status !== 0) throw new Error(`gh release delete-asset ${asset.name} falhou: ${del.stderr.trim()}`);
+    }
     const upload = run('gh', ['release', 'upload', tag, ...assets, '--clobber', ...repoArgs]);
     if (upload.status !== 0) {
       throw new Error(`gh release upload falhou: ${upload.stderr.trim() || upload.stdout.trim()}`);
@@ -59,7 +68,7 @@ export function publishRelease({ tag, dir = 'dist', repo = process.env.GITHUB_RE
   const create = run('gh', [
     'release', 'create', tag, ...assets,
     '--title', `FinançasApp ${tag}`,
-    '--notes', 'Descarregar e abrir: Windows portátil (extrair + Financas.bat, sem Docker), desktop Tauri e APK Android (clientes emparelhados ao servidor). Sem assinatura: Windows/macOS podem avisar; APK é de debug para sideload. Ver SHA256SUMS.txt.',
+    '--notes', 'Descarregar e abrir: portáteis Windows/Linux/macOS sem Docker nem terminal; telemóvel via PWA + Tailscale. Sem assinatura paga: SmartScreen/Smart App Control/Gatekeeper podem avisar. Ver SHA256SUMS.txt.',
     ...repoArgs
   ]);
   if (create.status !== 0) {
