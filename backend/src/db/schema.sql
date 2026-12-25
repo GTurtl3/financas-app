@@ -37,6 +37,12 @@ CREATE TABLE IF NOT EXISTS categorization_rules (
   account_id INTEGER REFERENCES accounts(id) ON DELETE CASCADE,
   priority INTEGER NOT NULL DEFAULT 10,
   is_active INTEGER NOT NULL DEFAULT 1,
+  origin TEXT NOT NULL DEFAULT 'MANUAL' CHECK (origin IN ('MANUAL', 'LEARNED')),
+  auto_apply_enabled INTEGER NOT NULL DEFAULT 1,
+  allow_large_amount INTEGER NOT NULL DEFAULT 0,
+  applied_count INTEGER NOT NULL DEFAULT 0,
+  corrected_count INTEGER NOT NULL DEFAULT 0,
+  paused_reason TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -60,6 +66,9 @@ CREATE TABLE IF NOT EXISTS transactions (
   confidence INTEGER NOT NULL DEFAULT 0,
   is_locked INTEGER NOT NULL DEFAULT 0,
   review_status TEXT NOT NULL DEFAULT 'needs_review',
+  detected_kind TEXT CHECK (detected_kind IS NULL OR detected_kind IN ('OWN_INTERNAL_TRANSFER','REIMBURSEMENT','THIRD_PARTY_PASSTHROUGH','SALARY_INCOME','MERCHANT_EXPENSE','DUPLICATE','RECURRING','BANK_FEE_INTEREST','ATM_WITHDRAWAL')),
+  classification_reason TEXT,
+  auto_run_id INTEGER REFERENCES automation_runs(id) ON DELETE SET NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT
 );
@@ -89,6 +98,8 @@ CREATE TABLE IF NOT EXISTS people (
   type TEXT NOT NULL DEFAULT 'PERSON' CHECK (type IN ('PERSON', 'ENTITY')),
   match_keywords TEXT,
   notes TEXT,
+  default_category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+  entity_role TEXT NOT NULL DEFAULT 'STANDARD' CHECK (entity_role IN ('STANDARD','EMPLOYER','WALLET_TOPUP','BANK_INSTITUTION','FAMILY_SHARED')),
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -369,3 +380,60 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_checkpoints_unique
     COALESCE(checkpoint_date, ''), COALESCE(max_tx_id, -1));
 CREATE INDEX IF NOT EXISTS idx_checkpoints_account_date
   ON account_balance_checkpoints(account_id, checkpoint_date, id);
+
+-- 22. Motor de correspondências (PR1, migração v3). Uma só fonte de efeito
+-- por movimento: links registam correspondência; a dedução nos totais é de
+-- uma única camada, com SUM(allocated_cents) <= ABS(amount) da origem.
+CREATE TABLE IF NOT EXISTS automation_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  trigger_source TEXT NOT NULL CHECK (trigger_source IN ('IMPORT', 'MANUAL_RUN', 'GROUP_DECISION')),
+  mode TEXT NOT NULL DEFAULT 'BALANCED' CHECK (mode IN ('CONSERVATIVE', 'BALANCED', 'AGGRESSIVE')),
+  status TEXT NOT NULL DEFAULT 'APPLIED' CHECK (status IN ('APPLIED', 'UNDONE')),
+  summary_json TEXT NOT NULL DEFAULT '{}',
+  total_affected INTEGER NOT NULL DEFAULT 0,
+  exceptions_count INTEGER NOT NULL DEFAULT 0,
+  audit_log_id INTEGER REFERENCES audit_log(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  undone_at TEXT
+);
+CREATE TABLE IF NOT EXISTS entity_aliases (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  person_id INTEGER NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+  normalized_pattern TEXT NOT NULL UNIQUE,
+  match_type TEXT NOT NULL DEFAULT 'EXACT' CHECK (match_type IN ('EXACT', 'STARTS_WITH', 'IBAN')),
+  hits_count INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS transaction_links (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  link_type TEXT NOT NULL CHECK (link_type IN ('INTERNAL_TRANSFER', 'REIMBURSEMENT', 'PASSTHROUGH', 'SPLIT_TRANSFER', 'FEE_OF')),
+  source_tx_id INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+  target_tx_id INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+  allocated_cents INTEGER NOT NULL CHECK (allocated_cents > 0),
+  confidence INTEGER NOT NULL DEFAULT 0 CHECK (confidence BETWEEN 0 AND 100),
+  status TEXT NOT NULL DEFAULT 'CONFIRMED' CHECK (status IN ('AUTO', 'CONFIRMED', 'REJECTED')),
+  reason_json TEXT,
+  auto_run_id INTEGER REFERENCES automation_runs(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE(link_type, source_tx_id, target_tx_id),
+  CHECK (source_tx_id <> target_tx_id)
+);
+CREATE TABLE IF NOT EXISTS classification_feedback (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  transaction_id INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+  normalized_key TEXT NOT NULL,
+  detected_kind TEXT,
+  previous_category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+  new_category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+  previous_source TEXT,
+  previous_confidence INTEGER CHECK (previous_confidence IS NULL OR previous_confidence BETWEEN 0 AND 100),
+  rule_id INTEGER REFERENCES categorization_rules(id) ON DELETE SET NULL,
+  person_id INTEGER REFERENCES people(id) ON DELETE SET NULL,
+  feedback_type TEXT NOT NULL CHECK (feedback_type IN ('CONFIRMED', 'CORRECTED', 'REJECTED')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_tx_links_source ON transaction_links(source_tx_id, status);
+CREATE INDEX IF NOT EXISTS idx_tx_links_target ON transaction_links(target_tx_id, status);
+CREATE INDEX IF NOT EXISTS idx_tx_links_type_status ON transaction_links(link_type, status);
+CREATE INDEX IF NOT EXISTS idx_feedback_rule_created ON classification_feedback(rule_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_feedback_key ON classification_feedback(normalized_key);

@@ -68,7 +68,7 @@ test('migração v2: 5400 movimentos, checkpoint migrado, updated_at, idempotent
     .trim().split('\n').at(-1));
 
   const result = runInit();
-  assert.equal(result.version, 2);
+  assert.equal(result.version, 3);
   assert.equal(result.tx.n, 5400);
   assert.equal(result.tx.s, before.s);
   assert.equal(result.tx.u, 5400, 'updated_at preenchido em todos');
@@ -76,9 +76,9 @@ test('migração v2: 5400 movimentos, checkpoint migrado, updated_at, idempotent
     account_id: 1, balance_cents: 424242, checkpoint_date: '2026-01-31',
     max_tx_id: 5400, source: 'migration'
   }]);
-  assert.ok(fs.existsSync(`${dbPath}.pre-migration-v2.bak`));
+  assert.ok(fs.existsSync(`${dbPath}.pre-v3.bak`));
   const again = runInit();
-  assert.equal(again.version, 2);
+  assert.equal(again.version, 3);
   assert.equal(again.checkpoints.length, 1, 'segundo arranque não duplica checkpoint');
 });
 

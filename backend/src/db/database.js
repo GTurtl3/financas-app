@@ -354,7 +354,7 @@ export function initDatabase() {
   // WAL/SHM nascem com o journal: restringir depois de existirem.
   hardenSensitivePaths(dbPath);
   applySchemaAndSeed(db, (versions) => {
-    const backupPath = `${dbPath}.pre-migration-v${Math.max(...versions)}.bak`;
+    const backupPath = `${dbPath}.pre-v${Math.max(...versions)}.bak`;
     const buffer = normalizeDatabaseBuffer(db.serialize());
     validateDatabaseBuffer(buffer);
     fs.writeFileSync(backupPath, buffer, { mode: 0o600 });
@@ -451,9 +451,13 @@ export function validateDatabaseBuffer(buffer) {
         throw new Error('A base de dados não tem a estrutura esperada da app.');
       }
     }
+    const allowedTriggers = new Set([
+      'trg_tx_confidence_range_insert', 'trg_tx_confidence_range_update',
+      'trg_tx_links_allocated_cap_insert', 'trg_tx_links_allocated_cap_update'
+    ]);
     const unexpected = db.prepare(
       "SELECT name FROM sqlite_master WHERE type IN ('trigger', 'view') AND name NOT LIKE 'sqlite_%'"
-    ).all();
+    ).all().filter((r) => !allowedTriggers.has(r.name));
     if (unexpected.length) throw new Error('A base de dados contém triggers/views inesperados.');
     const requiredColumns = {
       accounts: ['id', 'name', 'type'],
@@ -465,7 +469,15 @@ export function validateDatabaseBuffer(buffer) {
         throw new Error('A base de dados não tem as colunas esperadas da app.');
       }
     }
-    if (db.pragma('foreign_key_check').length) {
+    // Órfãos legados em linked_transaction_id são tolerados aqui: a
+    // migração v3 reporta-os no backfill sem criar link nem apagar dados.
+    const brokenRefs = db.pragma('foreign_key_check').filter((row) => {
+      if (row.table !== 'transactions') return true;
+      const fk = db.prepare('PRAGMA foreign_key_list(transactions)').all()
+        .find((entry) => entry.id === row.fkid);
+      return fk?.from !== 'linked_transaction_id';
+    });
+    if (brokenRefs.length) {
       throw new Error('A base de dados tem referências quebradas.');
     }
     return {

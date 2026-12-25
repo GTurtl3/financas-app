@@ -61,7 +61,7 @@ test('migrações v1+v2: invariantes COUNT/SUM por conta, backfill, backup, idem
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'financas-mig-'));
   const dbPath = legacyDb(dir);
   const result = initInSubprocess(dbPath);
-  assert.equal(result.version, 2);
+  assert.equal(result.version, 3);
   assert.deepEqual(result.rows, [
     { account_id: 1, n: 3, s: 19138354 },
     { account_id: 2, n: 1, s: -2000 }
@@ -75,11 +75,11 @@ test('migrações v1+v2: invariantes COUNT/SUM por conta, backfill, backup, idem
   assert.equal(result.txs[3].payment_method, 'atm');
   assert.ok(result.txs.every((t) => t.is_locked === 0 && t.normalized_key));
   assert.ok(result.auditCols.includes('after_json'));
-  const backup = `${dbPath}.pre-migration-v2.bak`;
+  const backup = `${dbPath}.pre-v3.bak`;
   assert.ok(fs.existsSync(backup), 'backup pré-migração existe');
   const mtime = fs.statSync(backup).mtimeMs;
   const again = initInSubprocess(dbPath);
-  assert.equal(again.version, 2);
+  assert.equal(again.version, 3);
   assert.equal(fs.statSync(backup).mtimeMs, mtime, 'segundo arranque não remigra nem reescreve backup');
 });
 
