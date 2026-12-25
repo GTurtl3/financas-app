@@ -1790,5 +1790,10 @@ export default {
   "Ainda sem confirmações de saldo nesta conta.": "Ainda sem confirmações de saldo nesta conta.",
   "divergência {0}": "divergência {0}",
   "Desde sempre": "Desde sempre",
-  "Por rever": "Por rever"
+  "Por rever": "Por rever",
+  "Automatizar agora": "Automatizar agora",
+  "Aprender regras futuras (máx. 25, opcional)": "Aprender regras futuras (máx. 25, opcional)",
+  "Só confiança ≥95%, sem ambiguidade, sinal compatível e abaixo de 1 000 €. Valores grandes, bloqueados e incertos ficam para ti.": "Só confiança ≥95%, sem ambiguidade, sinal compatível e abaixo de 1 000 €. Valores grandes, bloqueados e incertos ficam para ti.",
+  "Automatizar só movimentos com confiança ≥95%, sem ambiguidade e abaixo de 1 000 €? O resto fica para reveres. Podes desfazer o lote.": "Automatizar só movimentos com confiança ≥95%, sem ambiguidade e abaixo de 1 000 €? O resto fica para reveres. Podes desfazer o lote.",
+  "Automatizei {0}. Faltam {1} exceções por rever. Podes desfazer.": "Automatizei {0}. Faltam {1} exceções por rever. Podes desfazer."
 };

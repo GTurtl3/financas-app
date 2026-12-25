@@ -155,6 +155,7 @@ function configureMiddleware(app, auth) {
     '/automation/apply',
     '/automation/triage/classify-group',
     '/automation/auto-organize',
+    '/automation/run-safe',
     '/automation/duplicates/exact-resolve',
     '/automation/duplicates/resolve',
     '/automation/rules/cleanup',

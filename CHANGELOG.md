@@ -4,6 +4,10 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+### Safe automation: review only exceptions (25 Dec)
+
+- Organize gains **Automate now**: only category suggestions at >=95% confidence, unambiguous, sign-compatible, uncategorized, unlocked and below €1,000 are applied in one atomic batch with Undo; large, locked, ambiguous and uncertain transactions stay as exceptions with counted reasons. Known merchants reach the threshold only when consistent history agrees; no categories are created and lower-evidence person/tag changes are not bundled in. Learning future rules is opt-in and capped at 25 new rules per batch. The same safe pass runs once after a statement import/batch (learning off). New `POST /api/v1/automation/run-safe` (reauthenticated session, OpenAPI documented), Ui* button/checkbox, PT-PT/EN.
+
 ### Design system on Planning and People/Debts + frontend tests (23 Dec)
 
 - Planning and People/Debts (views + subcomponents) migrated to the Ui* templates: zero raw `<table>`/`<button>`/`<input>`/`<select>` in that scope (before 3/78/29/17, 185 Ui* uses after), subcomponents under 300 lines (recurring/bills panels and person summary/transactions/debts extracted), people modals on `UiModal`, tables on `UiDataTable` with sortable headers/captions, forecast/profile metrics on `UiMetricCard` with scope subtitles (all-time where applicable) and uniform batch selection (`useBatchSelection`) in settlement suggestions and transaction linking. Base look, themes and PT-PT/EN unchanged.

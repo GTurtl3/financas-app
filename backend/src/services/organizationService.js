@@ -112,10 +112,16 @@ function suggestForTransaction(tx, ctx) {
 
   const key = tx.merchant_key ?? merchantKey(tx.description);
   const hist = ctx.history.get(key);
+  let historyBest = null;
+  let historyAmbiguous = false;
   if (hist) {
-    const bestCat = [...hist.categories.entries()]
+    const rankedCats = [...hist.categories.entries()]
       .filter(([id]) => categoryFitsAmount(ctx.categories.get(id), tx))
-      .reduce((best, [id, count]) => (!best || count > best.count ? { id, count } : best), null);
+      .map(([id, count]) => ({ id, count })).sort((a, b) => b.count - a.count);
+    const bestCat = rankedCats[0] || null;
+    historyBest = bestCat;
+    historyAmbiguous = Boolean(rankedCats[1]
+      && (bestCat.count - rankedCats[1].count) / Math.max(hist.total, 1) < 0.2);
     if (!categoryId && bestCat) {
       categoryId = bestCat.id;
       const historyConfidence = confidenceFromHistory(bestCat, hist.total);
@@ -140,13 +146,19 @@ function suggestForTransaction(tx, ctx) {
     const spec = matchPortugueseEntitySpec(normalized);
     // BK+loja é inequívoco: vence histórico errado (ex.: Transportes).
     const burgerKing = /\bBK\d{3,}\b/.test(normalized);
-    if (spec && (!categoryId || burgerKing)) {
+    if (spec) {
       const names = [spec.preferredName, ...spec.aliases].map(normalizeText);
       const category = names.map((name) => ctx.categoriesByNormalizedName.get(name))
         .find((c) => categoryFitsAmount(c, tx));
-      if (category && category.id !== categoryId) {
+      if (category && category.id !== categoryId && (!categoryId || burgerKing)) {
         categoryId = category.id;
         confidence = Math.max(confidence, burgerKing ? 0.9 : 0.8);
+        reasons.push('KNOWN_ENTITY');
+      } else if (category && category.id === categoryId && historyBest?.count >= 2
+        && !historyAmbiguous && historyBest.count / Math.max(hist?.total || 1, 1) >= 0.8) {
+        // Comerciante conhecido + histórico consistente a concordar:
+        // evidência combinada chega ao limiar de automação segura.
+        confidence = Math.max(confidence, 0.96);
         reasons.push('KNOWN_ENTITY');
       }
     }
@@ -191,7 +203,10 @@ function suggestForTransaction(tx, ctx) {
     keyword: key, category_id: categoryId, category_name: ctx.categories.get(categoryId)?.name || null,
     person_id: personId, person_name: ctx.peopleById.get(personId)?.name || null,
     tag_ids: [...tagIds], tag_names: [...tagIds].map((id) => ctx.tagsById.get(id)?.name).filter(Boolean),
-    confidence, reasons: [...new Set(reasons)]
+    confidence, reasons: [...new Set(reasons)],
+    history_count: historyBest?.count || 0,
+    history_share: hist?.total ? Math.round((historyBest?.count || 0) / hist.total * 100) / 100 : 0,
+    ambiguous: historyAmbiguous
   };
 }
 
@@ -749,9 +764,10 @@ export function classifyUncategorizedGroup(payload = {}) {
   })();
 }
 
-export function applyOrganizationSuggestions(payload = {}) {
-  if (Array.isArray(payload.items) && payload.items.length > 500) {
-    throw createHttpError(400, 'Máximo de 500 itens por lote.');
+export function applyOrganizationSuggestions(payload = {}, internal = {}) {
+  const maxItems = internal.auto ? 10000 : 500;
+  if (Array.isArray(payload.items) && payload.items.length > maxItems) {
+    throw createHttpError(400, `Máximo de ${maxItems} itens por lote.`);
   }
   let items = Array.isArray(payload.items) ? payload.items : [];
   if (payload.apply_all) {
@@ -799,15 +815,16 @@ export function applyOrganizationSuggestions(payload = {}) {
           category_id = CASE WHEN is_locked = 1 THEN category_id
             ELSE COALESCE(?, category_id) END,
           person_id = COALESCE(?, person_id),
-          is_locked = CASE WHEN ? IS NOT NULL AND is_locked = 0 THEN 1 ELSE is_locked END,
+          is_locked = CASE WHEN ? IS NOT NULL AND is_locked = 0 AND ? = 0 THEN 1 ELSE is_locked END,
           classification_source = CASE WHEN ? IS NOT NULL AND is_locked = 0
-            THEN 'suggestion' ELSE classification_source END,
+            THEN ? ELSE classification_source END,
           review_status = CASE WHEN ? IS NOT NULL AND is_locked = 0
             THEN 'ok' ELSE review_status END,
           updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
         WHERE id = ?`)
         .run(item.category_id || null, item.person_id || null,
-          item.category_id || null, item.category_id || null,
+          item.category_id || null, internal.auto ? 1 : 0,
+          item.category_id || null, internal.auto ? 'auto' : 'suggestion',
           item.category_id || null, tx.id);
       for (const tagId of tagIds) {
         db.prepare('INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) VALUES (?, ?)').run(tx.id, tagId);
@@ -816,10 +833,55 @@ export function applyOrganizationSuggestions(payload = {}) {
       if (payload.learn) learnRule(db, { ...item, tag_ids: tagIds }, learned, learnCtx);
     }
     const audit = db.prepare("INSERT INTO audit_log (action, entity, details, after_json) VALUES ('ORGANIZATION_BATCH', 'transaction', ?, ?)")
-      .run(JSON.stringify({ snapshot, learned, aliases }),
+      .run(JSON.stringify({ snapshot, learned, aliases, automation: internal.auto ? { safe: true, threshold: 0.95 } : undefined }),
         JSON.stringify(captureAfterState(db, snapshot.map((x) => x.transaction_id))));
     return { applied: items.length, batch_id: Number(audit.lastInsertRowid), learned_rules: learned.length, learned_aliases: aliases.length, learned_skipped: learnCtx?.skipped || 0 };
   })();
+}
+
+// --- Automatização segura: só exceções ficam para o utilizador ---
+const SAFE_AUTOMATION_THRESHOLD = 0.95;
+const SAFE_AUTOMATION_LARGE_CENTS = 100000; // >= 1000 EUR fica manual
+const SAFE_AUTOMATION_MAX_BATCH = 10000;
+
+export function runSafeAutomation(payload = {}) {
+  const { db, transactions, allSuggestions } = computeAllSuggestions();
+  const suggestionById = new Map(allSuggestions.map((s) => [s.transaction_id, s]));
+  const uncategorized = transactions.filter((tx) => !tx.category_id
+    && !['TRANSFER', 'REFUND', 'DEBT_SETTLEMENT'].includes(tx.type));
+  const eligible = [];
+  const exceptions = { below_threshold: 0, ambiguous: 0, large_amount: 0, locked: 0, deferred: 0 };
+  for (const tx of uncategorized) {
+    const s = suggestionById.get(tx.id);
+    const safe = !tx.is_locked && Math.abs(tx.amount) < SAFE_AUTOMATION_LARGE_CENTS
+      && s?.category_id && s.confidence >= SAFE_AUTOMATION_THRESHOLD && !s.ambiguous
+      && s.reasons.some((r) => ['RULE', 'HISTORY', 'KNOWN_ENTITY'].includes(r));
+    if (safe && eligible.length < SAFE_AUTOMATION_MAX_BATCH) {
+      // Só categoria: pessoa/tag de menor evidência não entra no lote.
+      eligible.push({
+        transaction_id: tx.id, category_id: s.category_id, person_id: null,
+        tag_ids: [], keyword: s.keyword, reasons: s.reasons
+      });
+    } else if (tx.is_locked) exceptions.locked += 1;
+    else if (Math.abs(tx.amount) >= SAFE_AUTOMATION_LARGE_CENTS) exceptions.large_amount += 1;
+    else if (safe) exceptions.deferred += 1;
+    else if (s?.ambiguous) exceptions.ambiguous += 1;
+    else exceptions.below_threshold += 1;
+  }
+  const applied = eligible.length
+    ? applyOrganizationSuggestions(
+      { items: eligible, learn: payload.learn === true }, { auto: true })
+    : { applied: 0, batch_id: null, learned_rules: 0, learned_aliases: 0, learned_skipped: 0 };
+  const remaining = db.prepare(`SELECT COUNT(*) AS n FROM transactions
+    WHERE category_id IS NULL AND type NOT IN ('TRANSFER', 'REFUND', 'DEBT_SETTLEMENT')`).get().n;
+  return {
+    ...applied,
+    threshold: SAFE_AUTOMATION_THRESHOLD,
+    large_amount_cents: SAFE_AUTOMATION_LARGE_CENTS,
+    eligible: eligible.length,
+    remaining_uncategorized: remaining,
+    exceptions
+  };
 }
 
 export function undoOrganizationBatch(batchId, { force = false } = {}) {

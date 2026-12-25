@@ -4,6 +4,7 @@ import { apiClient } from './apiClient.js';
 // Main Logic
 export const automationService = {
   autoOrganize() { return apiClient.post('/automation/auto-organize', {}, { idempotencyKey: true }); },
+  runSafeAutomation(payload) { return apiClient.post('/automation/run-safe', payload, { idempotencyKey: true }); },
   getSuggestions() { return apiClient.get('/automation/suggestions'); },
   getTriage() { return apiClient.get('/automation/triage'); },
   previewClassifyGroup(payload) { return apiClient.post('/automation/triage/classify-preview', payload); },

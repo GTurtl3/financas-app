@@ -7,6 +7,7 @@ import * as statsRepo from '../repositories/statsRepository.js';
 import { matchRuleForMovement } from './ruleService.js';
 import * as tagRepo from '../repositories/tagRepository.js';
 import { autoOrganize, matchPortugueseEntitySpec } from './automationService.js';
+import { runSafeAutomation } from './organizationService.js';
 import * as categoryRepo from '../repositories/categoryRepository.js';
 import { readRowsFromBuffer } from '../utils/fileReader.js';
 import { parseSantanderRows } from '../utils/parsers/santanderParser.js';
@@ -437,7 +438,7 @@ export async function previewStatementFileAsync({ fileBuffer, originalName, mapp
   return { ...previewFromAnalysis(analysis), ...summarizePreview(analysis, accountId) };
 }
 
-function importParsed({ accountId, parserOverride, effectiveMapping, saveProfileName, analysis, rawRows }) {
+function importParsed({ accountId, parserOverride, effectiveMapping, saveProfileName, analysis, rawRows, deferAutomation = false }) {
   const account = accountRepo.findById(accountId);
   if (!account) {
     throw createHttpError(404, 'Conta não encontrada.');
@@ -539,10 +540,12 @@ function importParsed({ accountId, parserOverride, effectiveMapping, saveProfile
   })();
 
   let automation = null;
-  try {
-    automation = autoOrganize();
-  } catch (error) {
-    warnings.push(`Organização automática não concluída: ${error.message}`);
+  if (!deferAutomation) {
+    try {
+      automation = { ...autoOrganize(), safe: runSafeAutomation({ learn: false }) };
+    } catch (error) {
+      warnings.push(`Organização automática não concluída: ${error.message}`);
+    }
   }
   return { ...counters, committed: true, warnings, automation, balance_check: balanceCheck, detection };
 }
@@ -562,13 +565,13 @@ export function importStatementFile({
 // Via HTTP: parsers correm em worker isolado (timeout/limites/fila).
 export async function importStatementFileAsync({
   accountId, fileBuffer, originalName, parserOverride = null,
-  mapping = null, profileId = null, saveProfileName = null
+  mapping = null, profileId = null, saveProfileName = null, deferAutomation = false
 }) {
   validateUploadBatch([{ buffer: fileBuffer }]);
   const effectiveMapping = mapping || resolveProfileMapping(profileId);
   const analysis = await analyzeStatementInWorker(fileBuffer, originalName, effectiveMapping || {});
   const needsRows = ['delimited', 'tsv', 'excel'].includes(analysis.format) && !effectiveMapping && /\.(csv|xls|xlsx)$/i.test(originalName || '');
-  return importParsed({ accountId, parserOverride, effectiveMapping, saveProfileName, analysis,
+  return importParsed({ accountId, parserOverride, effectiveMapping, saveProfileName, analysis, deferAutomation,
     rawRows: needsRows ? await readRowsInWorker(fileBuffer, originalName) : null });
 }
 
@@ -825,7 +828,7 @@ export async function importBatchAsync({
       if (!resolvedAccountId) throw createHttpError(400, 'Escolhe uma conta ou confirma a criação da conta detetada.');
       const summary = await importStatementFileAsync({
         accountId: resolvedAccountId, fileBuffer: file.fileBuffer,
-        originalName: file.originalName, mapping, profileId
+        originalName: file.originalName, mapping, profileId, deferAutomation: true
       });
       results.push({ filename: file.originalName, ok: true, account_id: resolvedAccountId, summary });
     } catch (error) {
@@ -837,7 +840,16 @@ export async function importBatchAsync({
   for (const result of results.filter((r) => r.ok)) {
     for (const key of Object.keys(totals)) totals[key] += result.summary[key] || 0;
   }
+  let automation = null;
+  let automationWarning = null;
+  if (results.some((r) => r.ok)) {
+    try {
+      automation = { ...autoOrganize(), safe: runSafeAutomation({ learn: false }) };
+    } catch (error) {
+      automationWarning = `Organização automática não concluída: ${error.message}`;
+    }
+  }
   return { files: results, total_files: results.length, ok_files: results.filter((r) => r.ok).length,
     account_id: usedAccountIds.length === 1 ? usedAccountIds[0] : null,
-    account_ids: usedAccountIds, ...totals };
+    account_ids: usedAccountIds, automation, automation_warning: automationWarning, ...totals };
 }
