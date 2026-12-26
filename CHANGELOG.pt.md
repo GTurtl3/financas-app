@@ -4,6 +4,7 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Segurança: triagem Dependabot — transitivas só de desenvolvimento `tar` (Capacitor CLI), `glob` e `minimatch` (testes) fixadas via overrides npm nas versões corrigidas; o Dependabot passa a cobrir também `apps/mobile` e `apps/desktop`. Sem dependências de runtime nem majors.
 - Categorização PR4: painel "Só exceções" no Organizar (100% Ui*, PT-PT/EN) — fila de grupos por impacto € com decisão única (opacos nunca às cegas), execução calibrada com confirmação de lote grande e Desfazer, cartões real vs. bruto com % categorizado e € por confirmar, e cartão de backtest local.
 
 - Categorização PR3: motor calibrado por risco/valor (substitui teto plano ≥95%/<€1.000), Naive Bayes local JS puro com teto 84 (só sugere), backtest temporal com cold-start dry-run, fila de exceções por impacto € com cursor, decisão única por grupo, circuit breaker >200/>€10.000 e auto-pause de regras corrigidas — API `/api/v1/automation/*` com step-up.
