@@ -363,7 +363,7 @@ Alternativa em dois terminais: `npm --prefix backend run dev` e
 |---|---|
 | `npm run setup` | Instala dependências do backend e do frontend (`npm ci`) |
 | `npm run dev` | Arranca backend + frontend |
-| `npm test` | Testes do backend (`node --test tests/`) |
+| `npm test` | Testes backend, incl. smoke/upgrade da release (`backend/tests/releaseSmoke.test.js`; [checklist manual](docs/release-smoke-checklist.pt.md)) |
 | `npm run test:frontend` | Testes do frontend (Vitest: componentes Ui*, seleção em lote, formatação PT-PT/EN) |
 | `npm run build` | Build de produção do frontend |
 
