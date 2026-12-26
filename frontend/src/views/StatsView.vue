@@ -258,7 +258,7 @@ import PageHeader from '../components/layout/PageHeader.vue';
         {{ t('{0} transferências internas prováveis excluídas de entradas/despesas ({1}). Liga os pares em Movimentos para confirmar.', [activeTotals.internal_transfers_excluded.pairs, formatCents(activeTotals.internal_transfers_excluded.amount)]) }}
       </p>
 
-      <details v-if="overviewData.audit" class="bg-surface rounded-xl border border-line p-5 shadow-sm">
+      <details v-if="overviewData.audit" class="bg-surface rounded-xl border border-line p-5 shadow-xs">
         <summary class="min-h-11 cursor-pointer py-2 text-base font-semibold text-ink">{{ t('Auditoria dos cálculos') }}</summary>
         <div class="space-y-2">
         <p class="text-sm text-muted">

@@ -42,7 +42,7 @@ function resolve(action) {
 </script>
 
 <template>
-  <div class="bg-surface rounded-xl border border-warning-line shadow-sm p-5 space-y-4">
+  <div class="bg-surface rounded-xl border border-warning-line shadow-xs p-5 space-y-4">
     <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
       <div class="min-w-0 flex gap-3">
         <label class="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center">

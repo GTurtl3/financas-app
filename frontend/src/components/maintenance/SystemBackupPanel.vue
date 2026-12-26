@@ -319,7 +319,7 @@ onUnmounted(() => clearInterval(pairingTimer));
 </script>
 
 <template>
-  <div class="bg-surface rounded-xl border border-line p-6 shadow-sm space-y-4">
+  <div class="bg-surface rounded-xl border border-line p-6 shadow-xs space-y-4">
     <div class="flex items-start gap-3">
       <div class="w-11 h-11 rounded-xl bg-positive-soft text-positive flex items-center justify-center shrink-0">
         <ShieldCheck class="w-6 h-6" />

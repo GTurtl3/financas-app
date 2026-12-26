@@ -25,7 +25,7 @@ function optionClass(option) {
   }
   const base = 'min-h-11 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors';
   if (!selected) return [base, 'text-ink-2 hover:text-ink'];
-  return [base, props.variant === 'ink' ? 'bg-inkbtn text-inkbtn-ink shadow-sm' : 'bg-surface text-ink shadow-sm'];
+  return [base, props.variant === 'ink' ? 'bg-inkbtn text-inkbtn-ink shadow-xs' : 'bg-surface text-ink shadow-xs'];
 }
 function select(option, focus = false) {
   if (props.disabled || option.disabled) return;

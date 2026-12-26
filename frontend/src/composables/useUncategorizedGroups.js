@@ -8,6 +8,7 @@ import { categoryService } from '../services/categoryService.js';
 import { personService } from '../services/personService.js';
 import { ruleService } from '../services/ruleService.js';
 import { transactionService } from '../services/transactionService.js';
+import { automationService } from '../services/automationService.js';
 import { useBatchSelection } from './useBatchSelection.js';
 import { useSortable } from './useSortable.js';
 
@@ -20,10 +21,14 @@ function toEntityTitleCase(text) {
     .join(' ');
 }
 
-function decorateGroup(group) {
+function decorateGroup(group, suggestion = null) {
   return {
     ...group,
-    selectedCategoryId: '',
+    // OUTROS = sem entidade identificável: nunca decidível em grupo.
+    decidable: group.entityKey !== 'OUTROS',
+    suggestedCategoryId: suggestion?.categoryId || null,
+    suggestionConfidence: suggestion?.confidence || 0,
+    selectedCategoryId: suggestion?.categoryId || '',
     createRule: false, // regra opt-in
     createEntity: false,
     applying: false
@@ -59,6 +64,10 @@ export function useUncategorizedGroups({ onApplied }) {
     defaultSort: { key: 'count', dir: 'desc' }
   });
   const groupSelection = useBatchSelection(() => sortedGroups.value, (group) => group.entityKey);
+  const selectedValid = computed(() => groupSelection.selectedItems.value
+    .filter((g) => g.decidable && Number(bulkCategoryId.value || g.selectedCategoryId)));
+  const selectedSkipped = computed(() => groupSelection.selectedItems.value
+    .filter((g) => !g.decidable || !Number(bulkCategoryId.value || g.selectedCategoryId)));
 
   async function loadGroups() {
     loading.value = true;
@@ -66,8 +75,21 @@ export function useUncategorizedGroups({ onApplied }) {
     feedbackMessage.value = '';
     try {
       const res = await transactionService.getUncategorizedGroups();
+      // Pré-preencher com a sugestão do motor calibrado (exceções).
+      const suggested = new Map();
+      try {
+        let cursor = null;
+        for (let page = 0; page < 10; page += 1) {
+          const exc = await automationService.getExceptions(cursor, 200);
+          for (const g of exc.exceptions || []) {
+            if (g.suggested_category_id) suggested.set(g.group_key, { categoryId: g.suggested_category_id, confidence: g.confidence || 0 });
+          }
+          cursor = exc.next_cursor;
+          if (!cursor) break;
+        }
+      } catch { /* sugestões são opcionais; validação abaixo protege */ }
       totalUncategorized.value = res.totalUncategorized;
-      groups.value = res.groups.map(decorateGroup);
+      groups.value = res.groups.map((g) => decorateGroup(g, suggested.get(g.entityKey) || null));
       groupSelection.clear();
     } catch (error) {
       errorMessage.value = error.message;
@@ -111,14 +133,23 @@ export function useUncategorizedGroups({ onApplied }) {
   // para todos os selecionados. Falhas ficam selecionadas e reportadas.
   async function applySelectedGroups(categoryOverride = null) {
     if (batchApplying.value) return;
-    const chosen = groupSelection.selectedItems.value
+    const selected = groupSelection.selectedItems.value;
+    const chosen = selected
+      .filter((group) => group.decidable)
       .map((group) => ({ group, categoryId: Number(categoryOverride || bulkCategoryId.value || group.selectedCategoryId) }))
       .filter((item) => item.categoryId);
+    const skipped = selected.length - chosen.length;
+    const skippedMovements = selected
+      .filter((g) => !chosen.some((c) => c.group === g))
+      .reduce((sum, g) => sum + g.count, 0);
     if (!chosen.length) {
-      errorMessage.value = t('Seleciona grupos e uma categoria para aplicar em lote.');
+      errorMessage.value = t('Nada aplicado: {0} grupo(s) selecionado(s) sem categoria ({1} movimentos). Escolhe a categoria de cada grupo ou uma categoria do lote.', [skipped, skippedMovements]);
       return;
     }
-    if (!window.confirm(t('Aplicar categoria a {0} grupos selecionados? Podes rever depois em Movimentos.', [chosen.length]))) return;
+    const confirmText = skipped
+      ? t('Aplicar categoria a {0} grupos? {1} grupo(s) sem categoria ({2} movimentos) ficam por categorizar.', [chosen.length, skipped, skippedMovements])
+      : t('Aplicar categoria a {0} grupos selecionados? Podes rever depois em Movimentos.', [chosen.length]);
+    if (!window.confirm(confirmText)) return;
     batchApplying.value = true;
     errorMessage.value = '';
     let applied = 0;
@@ -139,10 +170,22 @@ export function useUncategorizedGroups({ onApplied }) {
     }
     totalUncategorized.value = Math.max(0, totalUncategorized.value - movements);
     groupSelection.selectWhere((group) => failures.some((f) => f.startsWith(`${group.entityKey}:`)));
-    feedbackMessage.value = t('{0} grupos categorizados em lote ({1} movimentos).', [applied, movements]);
+    feedbackMessage.value = skipped
+      ? t('{0} grupos categorizados em lote ({1} movimentos). {2} grupo(s) ignorado(s) sem categoria ({3} movimentos).', [applied, movements, skipped, skippedMovements])
+      : t('{0} grupos categorizados em lote ({1} movimentos).', [applied, movements]);
     if (failures.length) errorMessage.value = failures.join(' · ');
     batchApplying.value = false;
     if (applied) onApplied();
+  }
+
+  const SUGGESTION_THRESHOLD = 80;
+  const highConfidenceGroups = computed(() => groups.value
+    .filter((g) => g.decidable && g.suggestedCategoryId && g.suggestionConfidence >= SUGGESTION_THRESHOLD));
+  async function acceptHighConfidenceSuggestions() {
+    if (batchApplying.value || !highConfidenceGroups.value.length) return;
+    groupSelection.selectWhere((g) => highConfidenceGroups.value.includes(g));
+    bulkCategoryId.value = '';
+    await applySelectedGroups();
   }
 
   async function createCategoryAndApply() {
@@ -164,7 +207,8 @@ export function useUncategorizedGroups({ onApplied }) {
     loading, errorMessage, feedbackMessage, totalUncategorized, groups,
     anyApplying, groupQuery, bulkCategoryId, newCategoryName,
     bulkCreateEntity, bulkCreateRule, batchApplying,
-    sortKey, sortDir, toggleSort, sortedGroups, groupSelection,
-    loadGroups, handleApplyGroup, applySelectedGroups, createCategoryAndApply
+    sortKey, sortDir, toggleSort, sortedGroups, groupSelection, selectedValid, selectedSkipped,
+    loadGroups, handleApplyGroup, applySelectedGroups, createCategoryAndApply,
+    SUGGESTION_THRESHOLD, highConfidenceGroups, acceptHighConfidenceSuggestions
   };
 }

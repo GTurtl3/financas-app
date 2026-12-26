@@ -24,6 +24,9 @@ impacto de segurança/privacidade.
 - [ADR 004 — UI só exceções](004-ui-so-excecoes.md):
   painel no Organizar com decisão única por grupo, real vs. bruto
   e backtest; opacos nunca decididos às cegas.
+- [ADR 005 — Majors frontend](005-frontend-majors-tailwind4-vite8.md):
+  Tailwind 4 CSS-first, Vite 8/Rolldown, vue-router 5, lucide 1.0
+  (migração dedicada do Dependabot #117, sem bump cego).
 
 ## Como adicionar
 

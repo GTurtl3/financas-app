@@ -4,6 +4,12 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Organize: cleanup/automation action cards are sticky and compact while scrolling; backlog groups are pre-filled with calibrated-engine suggestions + confidence, with an accept ≥80% button, a valid/skipped summary, clear no-category validation (never silent), and OUTROS (no entity) excluded from group decisions.
+
+- Layout: main content is fluid up to 1920px (was centred at 1152px with large empty side margins; Dashboard/More no longer narrower), and the language switcher wraps instead of clipping.
+
+- Frontend majors (Dependabot #117, dedicated migration): Tailwind CSS 4 (CSS-first `@theme`, `@tailwindcss/postcss`, autoprefixer dropped, `tailwind.config.js` removed), Vite 8 + @vitejs/plugin-vue 6, vue-router 5, lucide-vue-next 1.0, vue 3.5.48. Visual scale preserved (`shadow-sm`→`shadow-xs`, default border colour restored); ADR 005.
+
 - Docs: README download table now names the published v1.2.2 bundles/image; added `docs/release-notes-v1.2.2.md` (EN/PT-PT).
 
 - Security: Dependabot triage — dev-only transitive `tar` (Capacitor CLI), `glob` and `minimatch` (test tooling) pinned via npm overrides to fixed versions; Dependabot now also covers `apps/mobile` and `apps/desktop`. No runtime dependency or major upgrade.

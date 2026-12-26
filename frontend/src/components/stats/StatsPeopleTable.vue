@@ -37,7 +37,7 @@ const columns = computed(() => [
 </script>
 
 <template>
-  <details class="bg-surface rounded-xl border border-line shadow-sm overflow-hidden">
+  <details class="bg-surface rounded-xl border border-line shadow-xs overflow-hidden">
     <summary class="min-h-11 cursor-pointer px-5 py-4 text-base font-semibold text-ink">{{ t('Resumo de Dívidas por Pessoa') }}</summary>
     <div class="px-5 py-4 border-b border-line flex items-center justify-between">
       <div>

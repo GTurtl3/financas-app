@@ -71,7 +71,7 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
 </script>
 
 <template>
-  <div class="mx-auto max-w-4xl space-y-6">
+  <div class="w-full space-y-6">
     <PageHeader
       :title="t('Início')"
       :description="t('Quanto tens, como vai o mês e o que precisa de ti.')"

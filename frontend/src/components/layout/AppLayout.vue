@@ -187,19 +187,19 @@ watch([() => route.meta?.title, locale], ([title]) => { document.title = `${t(ti
     <AppSidebar :organize-count="organizeCount" :organize-breakdown="organizeBreakdown" @quick-add="openQuickAdd" />
 
     <!-- Conteúdo principal -->
-    <main id="conteudo" tabindex="-1" ref="mainEl" class="min-w-0 flex-1 overflow-y-auto p-4 pb-36 sm:p-6 lg:p-8 lg:pb-24">
-      <div class="app-shell-width mx-auto max-w-6xl">
+    <main id="conteudo" tabindex="-1" ref="mainEl" class="min-w-0 flex-1 overflow-y-auto p-4 pb-36 sm:p-6 lg:p-8 lg:pb-24 2xl:px-12">
+      <div class="app-shell-width mx-auto w-full max-w-[120rem]">
         <div
           v-if="quickToast"
           role="status"
-          class="mb-4 rounded-xl border border-positive-line bg-positive-soft px-4 py-2.5 text-sm font-medium text-positive-strong shadow-sm"
+          class="mb-4 rounded-xl border border-positive-line bg-positive-soft px-4 py-2.5 text-sm font-medium text-positive-strong shadow-xs"
         >
           {{ quickToast }}
         </div>
         <div
           v-if="quickError"
           role="alert"
-          class="mb-4 rounded-xl border border-negative-line bg-negative-soft px-4 py-2.5 text-sm font-medium text-negative shadow-sm"
+          class="mb-4 rounded-xl border border-negative-line bg-negative-soft px-4 py-2.5 text-sm font-medium text-negative shadow-xs"
         >
           {{ quickError }}
         </div>
