@@ -168,6 +168,16 @@ export function findTransfersForAudit({ startDate, endDate, accountIds } = {}) {
     WHERE ${conditions.join(' AND ')} ORDER BY t.date ASC, t.id ASC`).all(...params);
 }
 
+// Links de correspondência não rejeitados (real vs. bruto, PR2).
+export function findTransactionLinks() {
+  const db = getDatabase();
+  const exists = db.prepare(
+    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='transaction_links'").get();
+  if (!exists) return [];
+  return db.prepare(`SELECT link_type, source_tx_id, target_tx_id,
+    allocated_cents, status FROM transaction_links WHERE status != 'REJECTED'`).all();
+}
+
 // --- Agregações pesadas do overview em SQL parametrizado ---
 // Espelham calculateMovementEffect/resolveCategoryMetadata (stats/effects.js):
 // modo, datas, contas e ids excluídos (pares internos detetados) são sempre
