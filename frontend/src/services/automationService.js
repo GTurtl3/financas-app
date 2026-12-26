@@ -5,6 +5,12 @@ import { apiClient } from './apiClient.js';
 export const automationService = {
   autoOrganize() { return apiClient.post('/automation/auto-organize', {}, { idempotencyKey: true }); },
   runSafeAutomation(payload) { return apiClient.post('/automation/run-safe', payload, { idempotencyKey: true }); },
+  runCalibrated(payload) { return apiClient.post('/automation/run', payload, { idempotencyKey: true }); },
+  getExceptions(cursor) { return apiClient.get('/automation/exceptions', cursor ? { cursor } : {}); },
+  groupDecision(payload) { return apiClient.post('/automation/group-decision', payload, { idempotencyKey: true }); },
+  getBacktest() { return apiClient.get('/automation/backtest'); },
+  getAutomationMetrics() { return apiClient.get('/automation/metrics'); },
+  undoAutomationRun(runId) { return apiClient.post(`/automation/runs/${runId}/undo`, {}, { idempotencyKey: true }); },
   getSuggestions() { return apiClient.get('/automation/suggestions'); },
   getTriage() { return apiClient.get('/automation/triage'); },
   previewClassifyGroup(payload) { return apiClient.post('/automation/triage/classify-preview', payload); },

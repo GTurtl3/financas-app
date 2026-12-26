@@ -21,6 +21,9 @@ impacto de segurança/privacidade.
 - [ADR 003 — Motor calibrado + ML local](003-motor-calibrado-ml-local.md):
   Laplace, Naive Bayes local (teto 84), matriz risco/valor, circuit
   breaker, backtest e auto-pause.
+- [ADR 004 — UI só exceções](004-ui-so-excecoes.md):
+  painel no Organizar com decisão única por grupo, real vs. bruto
+  e backtest; opacos nunca decididos às cegas.
 
 ## Como adicionar
 
