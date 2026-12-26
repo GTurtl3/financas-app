@@ -240,7 +240,12 @@ test('publish GHCR: gate antes do push, digest antes das tags', () => {
   const verifyBlock = workflow.slice(verifyAt, publishAt);
   assert.match(verifyBlock, /npm test/);
   assert.match(verifyBlock, /npm run build/);
-  assert.match(verifyBlock, /package-windows\.mjs/);
+  // O gate corre em Ubuntu: o scan empacota o bundle Linux nativo. Pedir o
+  // bundle Windows aqui rebenta na barreira anti cross-packaging (foi o que
+  // partiu a publicação GHCR a partir dos bundles Linux/macOS).
+  assert.match(verifyBlock, /runs-on: ubuntu-latest/);
+  assert.match(verifyBlock, /package-linux\.mjs/);
+  assert.equal(verifyBlock.includes('package-windows.mjs'), false);
   assert.equal(verifyBlock.includes('packages: write'), false);
 
   // Push só por digest, sem tags nesse passo.
