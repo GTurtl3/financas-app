@@ -1,7 +1,7 @@
 // Imports
 import { getDatabase } from '../db/database.js';
 import * as ruleService from './ruleService.js';
-import { matchPortugueseEntitySpec } from './automationService.js';
+import { matchPortugueseEntitySpec, resolveSemanticCategoryId } from './automationService.js';
 import { createHttpError } from '../utils/validation.js';
 import { normalizeText, merchantKey, descriptionKind } from '../utils/merchant.js';
 import { nameSimilarity, nameTokens } from '../utils/nameMatch.js';
@@ -143,16 +143,16 @@ function suggestForTransaction(tx, ctx) {
 
   if (tx.amount < 0 && tx.type === 'EXPENSE') {
     const normalized = normalizeText(tx.description);
-    const spec = matchPortugueseEntitySpec(normalized);
+    const spec = matchPortugueseEntitySpec(tx.description);
     // BK+loja é inequívoco: vence histórico errado (ex.: Transportes).
     const burgerKing = /\bBK\d{3,}\b/.test(normalized);
     if (spec) {
-      const names = [spec.preferredName, ...spec.aliases].map(normalizeText);
-      const category = names.map((name) => ctx.categoriesByNormalizedName.get(name))
-        .find((c) => categoryFitsAmount(c, tx));
+      const resolvedId = resolveSemanticCategoryId(spec.semanticKey, ctx.categoryList);
+      const resolved = resolvedId ? ctx.categories.get(resolvedId) : null;
+      const category = resolved && categoryFitsAmount(resolved, tx) ? resolved : null;
       if (category && category.id !== categoryId && (!categoryId || burgerKing)) {
         categoryId = category.id;
-        confidence = Math.max(confidence, burgerKing ? 0.9 : 0.8);
+        confidence = Math.max(confidence, burgerKing ? 0.92 : spec.confidence / 100);
         reasons.push('KNOWN_ENTITY');
       } else if (category && category.id === categoryId && historyBest?.count >= 2
         && !historyAmbiguous && historyBest.count / Math.max(hist?.total || 1, 1) >= 0.8) {
@@ -183,8 +183,8 @@ function suggestForTransaction(tx, ctx) {
 
   const kind = descriptionKind(tx.description);
   if (kind === 'CASH_WITHDRAWAL' && !categoryId && tx.type === 'EXPENSE' && tx.amount < 0) {
-    const category = ['LEVANTAMENTO', 'LEVANTAMENTOS', 'DINHEIRO', 'ATM', 'CASH']
-      .map((name) => ctx.categoriesByNormalizedName.get(name)).find(Boolean);
+    const cashId = resolveSemanticCategoryId('CASH_ATM', ctx.categoryList);
+    const category = cashId ? ctx.categories.get(cashId) : null;
     if (category) { categoryId = category.id; confidence = Math.max(confidence, 0.9); reasons.push('CASH_WITHDRAWAL'); }
   }
   if (kind === 'TRANSFER_TEXT' && personId) reasons.push('TRANSFER_TEXT');
@@ -383,7 +383,7 @@ function computeAllSuggestions() {
   const people = db.prepare('SELECT * FROM people').all();
   const tags = db.prepare('SELECT * FROM tags').all();
   const ctx = {
-    tagsByTx, categories, people, tags,
+    tagsByTx, categories, categoryList: [...categories.values()], people, tags,
     matchRule: ruleService.createRuleMatcher(),
     categoriesByNormalizedName: new Map([...categories.values()].map((c) => [normalizeText(c.name), c])),
     peopleWithKeywords: people.map((p) => ({

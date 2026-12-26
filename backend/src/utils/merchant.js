@@ -6,7 +6,9 @@ const NOISE_WORDS = new Set([
   'TRF', 'TRANSFERENCIA', 'COMPRA', 'PAGAMENTO', 'PAG', 'MB', 'WAY', 'MBWAY',
   'DEBITO', 'CREDITO', 'CARTAO', 'POS', 'DD', 'REF', 'EUR', 'IMED', 'IMEDIATA',
   'PARA', 'DE', 'DO', 'DA', 'ATM', 'MULTIBANCO', 'LEVANTAMENTO', 'ANULACAO',
-  'REEMBOLSO', 'DEPOSITO', 'JUROS', 'SEPA', 'INSTANT', 'INSTANTANEA'
+  'REEMBOLSO', 'DEPOSITO', 'JUROS', 'SEPA', 'INSTANT', 'INSTANTANEA',
+  'ESTRANG', 'ESTRANGEIRO', 'DIRETO', 'COB', 'REC', 'SERV', 'ESTADO',
+  'NUMERARIO', 'IMPOSTO', 'COMISSAO', 'COMISS'
 ]);
 
 const LOCATION_WORDS = new Set([
@@ -38,10 +40,12 @@ export function merchantKey(description) {
     .filter((w) => w.length >= 3 && !/\d/.test(w) && !NOISE_WORDS.has(w));
   const withoutLocation = words.filter((w) => !LOCATION_WORDS.has(w));
   const key = (withoutLocation.length ? withoutLocation : words).slice(0, 3).join(' ');
-  if (key) return key;
-  // Sem comerciante identificável: agrupar pelo tipo (ex.: todos os levantamentos).
+  // Fail-closed: chave só com prefixo bancário genérico nunca identifica
+  // entidade (BITO DIRETO/COMPRA ESTRANG/TRF MBWAY/COB REC não agrupam).
+  if (key && !isGenericKeyword(key)) return key;
+  // Levantamento agrupa pelo tipo para triagem, mas nunca gera sugestão
+  // de regra (isGenericKeyword cobre-o nas sugestões).
   if (kind === 'CASH_WITHDRAWAL') return 'LEVANTAMENTO';
-  if (kind === 'TRANSFER_TEXT') return 'TRANSFERENCIA';
   return '';
 }
 
@@ -68,8 +72,26 @@ export function normalizedKey(description) {
 const GENERIC_ALIAS_WORDS = new Set([
   ...NOISE_WORDS, 'COMPRA', 'PAGAMENTO', 'TRANSFERENCIA', 'LEVANTAMENTO',
   'DEPOSITO', 'COMISSAO', 'IMPOSTO', 'SALARIO', 'REEMBOLSO', 'ANULACAO',
-  'CARTAO', 'CONTA', 'BANCO', 'ONLINE', 'LOJA', 'SERVICOS', 'GERAL'
+  'CARTAO', 'CONTA', 'BANCO', 'ONLINE', 'LOJA', 'SERVICOS', 'GERAL',
+  'ESTRANG', 'ESTRANGEIRO', 'DIRETO', 'COB', 'REC', 'SERV', 'BITO',
+  'NUMERARIO', 'ESTADO'
 ]);
+
+const GENERIC_KEYWORDS = new Set([
+  'BITO DIRETO', 'DEBITO DIRETO', 'COB REC', 'TRF', 'TRF MBWAY', 'MBWAY',
+  'COMPRA', 'COMPRA ESTRANG', 'PAG', 'PAG SERV', 'LEVANTAMENTO',
+  'LEVANTAMENTO NUMERARIO', 'IMPOSTO', 'TRANSFERENCIA', 'PAGAMENTO',
+  'DEBITO', 'CREDITO', 'SEM DESCRICAO'
+]);
+
+// Verdadeiro se a chave é só rótulo bancário genérico: proibida de gerar
+// sugestão, alias ou regra.
+export function isGenericKeyword(keyword) {
+  const text = normalizeText(keyword);
+  if (!text) return true;
+  if (GENERIC_KEYWORDS.has(text)) return true;
+  return text.split(' ').every((w) => GENERIC_ALIAS_WORDS.has(w) || /\d/.test(w));
+}
 
 export function isGenericAliasPattern(pattern) {
   const text = normalizeText(pattern);
@@ -99,11 +121,14 @@ export function canonicalDescription(description) {
     .match(/PT\d{23}/);
   const isTopup = WALLET_TOPUP_WORDS.some((w) => text.split(' ').includes(w))
     && /^(COMPRA|TRF|TRANSFERENCIA|TOPUP|CARREGAMENTO)\b/.test(text);
+  const mbEntity = text.match(/\bENT(?:IDADE)?\s*(\d{5})\b/);
   return {
     normalized_key: merchantKey(description),
     payment_method: isTopup ? 'topup' : extractPaymentMethod(description),
     kind: descriptionKind(description),
     is_wallet_topup: isTopup,
+    is_foreign: /^COMPRA ESTRANG/.test(text),
+    mb_entity: mbEntity ? mbEntity[1] : null,
     iban: ibanMatch ? ibanMatch[0] : null
   };
 }

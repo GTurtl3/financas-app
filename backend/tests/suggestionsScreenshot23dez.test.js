@@ -20,7 +20,7 @@ function runScenario(code) {
 }
 
 // Main Logic
-test('screenshot 23dez: sem loop 409, COMPRA positiva sem categoria de despesa, BK é Restauração', () => {
+test('screenshot 23dez: sem loop 409, COMPRA positiva sem categoria de despesa, BK é Restaurantes e Cafés', () => {
   const result = runScenario(`
     import { initDatabase } from './src/db/database.js';
     import { getOrganizationSuggestions, applyOrganizationSuggestions } from './src/services/organizationService.js';
@@ -36,7 +36,7 @@ test('screenshot 23dez: sem loop 409, COMPRA positiva sem categoria de despesa, 
     // Histórico de compras negativas; alvos positivos são reembolsos/anulações.
     for (const d of ['2026-01-02', '2026-02-02', '2026-03-02']) {
       insert.run(account, cat('Supermercado'), d, -1432, 'COMPRA *8572 PINGO DOCE COIMBROES VILA NOVA DE', 'EXPENSE');
-      insert.run(account, cat('Restauração'), d, -1200, 'COMPRA *8572 MCDONALDS MATOSINHOS', 'EXPENSE');
+      insert.run(account, cat('Restaurantes e Cafés'), d, -1200, 'COMPRA *8572 MCDONALDS MATOSINHOS', 'EXPENSE');
     }
     const pingo = Number(insert.run(account, null, '2020-08-14', 1432, 'COMPRA *8572 PINGO DOCE COIMBROES VILA NOVA DE', 'INCOME').lastInsertRowid);
     const mcd = Number(insert.run(account, null, '2019-11-22', 1200, 'COMPRA *8572 MCDONALDS MATOSINHOS', 'INCOME').lastInsertRowid);
@@ -55,7 +55,7 @@ test('screenshot 23dez: sem loop 409, COMPRA positiva sem categoria de despesa, 
       applied: applied?.applied ?? null, conflict
     }));
   `);
-  assert.equal(result.bk?.category_name, 'Restauração');
+  assert.equal(result.bk?.category_name, 'Restaurantes e Cafés');
   assert.ok(!result.pingo?.category_id, 'COMPRA positiva não recebe categoria de despesa');
   assert.ok(!result.mcd?.category_id, 'COMPRA positiva não recebe categoria de despesa');
   assert.ok(result.low && result.low.confidence < 0.8);
@@ -68,7 +68,7 @@ test('categorização inicial sem criar categorias: apagada fica NULL, vários f
     import { initDatabase } from './src/db/database.js';
     import * as importService from './src/services/importService.js';
     const db = initDatabase();
-    db.prepare("DELETE FROM categories WHERE name = 'Restauração'").run();
+    db.prepare("DELETE FROM categories WHERE name = 'Restaurantes e Cafés'").run();
     const file = (day, amount, balance, place) => ({
       fileBuffer: Buffer.from('Data Operação;Descrição;Montante;Saldo\\n' + day + '/01/2026;COMPRA MCDONALDS ' + place + ';-' + amount + ';' + balance + '\\n', 'utf-8'),
       originalName: 'santander-' + day + '.csv'
@@ -79,8 +79,8 @@ test('categorização inicial sem criar categorias: apagada fica NULL, vários f
     console.log(JSON.stringify({
       ok: [first.ok_files, second.ok_files, third.ok_files],
       errors: [first.files[0].error, second.files[0].error, third.files[0].error],
-      categories: db.prepare("SELECT COUNT(*) n FROM categories WHERE name = 'Restauração'").get().n,
-      categorized: db.prepare("SELECT COUNT(*) n FROM transactions t JOIN categories c ON c.id = t.category_id WHERE c.name = 'Restauração'").get().n
+      categories: db.prepare("SELECT COUNT(*) n FROM categories WHERE name = 'Restaurantes e Cafés'").get().n,
+      categorized: db.prepare("SELECT COUNT(*) n FROM transactions t JOIN categories c ON c.id = t.category_id WHERE c.name = 'Restaurantes e Cafés'").get().n
     }));
   `);
   assert.deepEqual(result.ok, [1, 1, 1], JSON.stringify(result.errors));

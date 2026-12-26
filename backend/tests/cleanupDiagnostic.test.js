@@ -71,7 +71,7 @@ test('limpeza: fundir contas/pessoas, regras e duplicados exatos com undo', () =
     const cat = db.prepare("SELECT id FROM categories WHERE name = 'Supermercado'").get().id;
     const rule = db.prepare("INSERT INTO categorization_rules (keyword, category_id) VALUES ('LOJA EXEMPLO', ?)");
     rule.run(cat); rule.run(cat);
-    const conflictCat = db.prepare("SELECT id FROM categories WHERE name = 'Compras'").get().id;
+    const conflictCat = db.prepare("SELECT id FROM categories WHERE name = 'Compras e Vestuário'").get().id;
     db.prepare("INSERT INTO categorization_rules (keyword, category_id) VALUES ('CAFE EXEMPLO', ?)").run(cat);
     db.prepare("INSERT INTO categorization_rules (keyword, category_id) VALUES ('CAFE EXEMPLO', ?)").run(conflictCat);
     const rulesReport = cleanup.getCleanupReport().duplicate_rules;
@@ -121,7 +121,7 @@ test('sugestões: levantamento e transferência com perfil', () => {
       trf: suggestions.find((s) => s.transaction_id === trf)
     }));
   `);
-  assert.equal(result.cash.category_name, 'Levantamento');
+  assert.equal(result.cash.category_name, 'Levantamentos e Dinheiro');
   assert.ok(result.cash.reasons.includes('CASH_WITHDRAWAL'));
   assert.equal(result.trf.person_name, 'Maria Exemplo');
   assert.ok(result.trf.reasons.includes('TRANSFER_TEXT'));
@@ -205,7 +205,7 @@ test('nomes parecidos: fuzzy/subset/acrónimo, confirmação, alias e fusões co
     const catConflict2 = Number(db.prepare("INSERT INTO categories (name, type) VALUES ('Renda Casa', 'EXPENSE')").run().lastInsertRowid);
     insert.run(account, '2026-06-01', -1000, 'COMPRA MERCADO');
     db.prepare('UPDATE transactions SET category_id = ? WHERE description = ?').run(catB, 'COMPRA MERCADO');
-    const tagA = Number(db.prepare("INSERT INTO tags (name) VALUES ('Trabalho')").run().lastInsertRowid);
+    const tagA = db.prepare("SELECT id FROM tags WHERE name = 'Trabalho'").get().id;
     const tagB = Number(db.prepare("INSERT INTO tags (name) VALUES ('Trabalho Extra')").run().lastInsertRowid);
     const txId = db.prepare('SELECT id FROM transactions WHERE description = ?').get('COMPRA MERCADO').id;
     db.prepare('INSERT INTO transaction_tags (transaction_id, tag_id) VALUES (?, ?), (?, ?)').run(txId, tagA, txId, tagB);
