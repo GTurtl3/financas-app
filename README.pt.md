@@ -42,6 +42,19 @@ Verifica os downloads com o `SHA256SUMS.txt` da release. Se ainda não
 houver release publicada ou o sistema bloquear o bundle portátil, usa o
 instalador Docker 1 clique abaixo — é a via garantida.
 
+### Qual ficheiro devo escolher?
+
+| Sistema | Ficheiro | Notas |
+|---|---|---|
+| Windows x64 | `financas-app-v1.2.0-windows-x64-portable.zip` | Extrair, duplo clique no launcher; sem Docker/terminal |
+| Linux x64 | `financas-app-v1.2.0-linux-x64-portable.tar.gz` | Extrair, abrir `Abrir-Financas.sh` |
+| macOS arm64 | `financas-app-v1.2.0-macos-arm64-portable.tar.gz` | Extrair, abrir `Abrir-Financas.command` |
+| Servidor caseiro | Imagem GHCR `ghcr.io/gturtl3/financas-app:1.2.0` | Docker; dados no volume |
+| Telemóvel | PWA via Tailscale HTTPS | Sem APK oficial nesta release |
+| Código-fonte | Arquivo do repositório | Node 24; para desenvolvimento |
+
+Atualizar desde a v1.1.4: substituir só a pasta do programa (os dados vivem fora dela) ou fazer pull da imagem nova. No primeiro arranque, as migrações criam um `.pre-v<N>.bak` verificado junto à base de dados antes de a alterar. Verificar primeiro o ficheiro com o `SHA256SUMS.txt` (comandos em [`SECURITY.pt.md`](SECURITY.pt.md)).
+
 ## Instalar — escolhe uma forma
 
 | Queres | Forma mais fácil | Onde ficam os dados |

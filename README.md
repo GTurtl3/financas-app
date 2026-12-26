@@ -42,6 +42,19 @@ against `SHA256SUMS.txt` in the release. If no release is published yet or
 your system blocks the portable bundle, use the one-click Docker installer
 below — it is the guaranteed route.
 
+### Which file should I choose?
+
+| System | File | Notes |
+|---|---|---|
+| Windows x64 | `financas-app-v1.2.0-windows-x64-portable.zip` | Extract, double-click launcher; no Docker/terminal |
+| Linux x64 | `financas-app-v1.2.0-linux-x64-portable.tar.gz` | Extract, run `Abrir-Financas.sh` |
+| macOS arm64 | `financas-app-v1.2.0-macos-arm64-portable.tar.gz` | Extract, open `Abrir-Financas.command` |
+| Home server | GHCR image `ghcr.io/gturtl3/financas-app:1.2.0` | Docker; data in the volume |
+| Phone | PWA via Tailscale HTTPS | No official APK in this release |
+| Source | Repository archive | Node 24; for development |
+
+Upgrading from v1.1.4: replace only the program folder (data lives outside it) or pull the new image. On first start, migrations create a verified `.pre-v<N>.bak` beside the database before changing it. Verify the download against `SHA256SUMS.txt` first (commands in [`SECURITY.md`](SECURITY.md)).
+
 ## Install — choose one way
 
 | You want | Easiest way | Where the data lives |

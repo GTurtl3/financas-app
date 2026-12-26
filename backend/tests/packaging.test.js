@@ -233,12 +233,12 @@ test('release: artefactos aninhados achatados, só ficheiros, checksums certos',
     entries.map((entry) => entry.name).sort(),
     [
       'SHA256SUMS.txt',
-      'financas-app-v1.1.4-linux-x64-desktop.AppImage',
-      'financas-app-v1.1.4-linux-x64-desktop.deb',
       'financas-app-v1.1.4-linux-x64-portable.tar.gz',
-      'financas-app-v1.1.4-macos-arm64-desktop.dmg',
-      'financas-app-v1.1.4-windows-x64-desktop.msi',
-      'financas-app-v1.1.4-windows-x64-portable.zip'
+      'financas-app-v1.2.0-linux-x64-desktop.AppImage',
+      'financas-app-v1.2.0-linux-x64-desktop.deb',
+      'financas-app-v1.2.0-macos-arm64-desktop.dmg',
+      'financas-app-v1.2.0-windows-x64-desktop.msi',
+      'financas-app-v1.2.0-windows-x64-portable.zip'
     ]
   );
   const sums = fs.readFileSync(path.join(dist, 'SHA256SUMS.txt'), 'utf-8').trim().split('\n');

@@ -56,3 +56,29 @@ this repository. Best-effort response from a personal project.
 - Recommended branch protection for `main` (owner setting, solo repo):
   require pull request + CI status check, block force-push/deletion,
   no second reviewer required.
+
+## Verifying release checksums
+
+Download `SHA256SUMS.txt` beside the bundle, then, in that folder:
+
+```powershell
+# Windows PowerShell: compare with the line for your file
+Get-FileHash .\financas-app-v1.2.0-windows-x64-portable.zip -Algorithm SHA256
+```
+
+```bash
+# Linux
+sha256sum -c SHA256SUMS.txt
+# macOS
+shasum -a 256 -c SHA256SUMS.txt
+```
+
+## Rolling back an upgrade
+
+1. Stop the app/container. Keep a copy of the current data folder.
+2. In the data folder, move the current database files aside (the `.sqlite`
+   file plus any `-wal`/`-shm` companions — never delete only one of them).
+3. Copy the verified `.pre-v<N>.bak` created before the migration back to
+   the database filename, with no `-wal`/`-shm` companions beside it.
+4. Start the previous version and confirm the data; if anything looks
+   wrong, restore instead from an encrypted backup v2 + Recovery Kit.
