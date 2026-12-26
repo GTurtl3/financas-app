@@ -15,3 +15,11 @@ updates:
     directory: /
     schedule: {interval: weekly}
     groups: {actions: {patterns: ["*"]}}
+  - package-ecosystem: npm
+    directory: /apps/mobile
+    schedule: {interval: weekly}
+    groups: {mobile: {patterns: ["*"]}}
+  - package-ecosystem: npm
+    directory: /apps/desktop
+    schedule: {interval: weekly}
+    groups: {desktop: {patterns: ["*"]}}

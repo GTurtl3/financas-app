@@ -4,6 +4,7 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Security: Dependabot triage — dev-only transitive `tar` (Capacitor CLI), `glob` and `minimatch` (test tooling) pinned via npm overrides to fixed versions; Dependabot now also covers `apps/mobile` and `apps/desktop`. No runtime dependency or major upgrade.
 - Categorisation PR4: "Exceptions only" panel in Organize (100% Ui*, PT-PT/EN) — impact-ordered group queue with single decision (opaque groups never decided blindly), calibrated run with large-batch confirmation and Undo, real-vs-gross metric cards with categorized % and amount to confirm, and a local backtest card.
 
 - Categorisation PR3: risk/value-calibrated engine (replaces the flat ≥95%/<€1,000 cap), pure-JS local Naive Bayes capped at 84 (suggests only), temporal backtest with cold-start dry-run, impact-ordered exception queue with cursor pagination, one-decision-per-group, >200/>€10,000 circuit breaker and auto-pause for corrected rules — `/api/v1/automation/*` API with step-up.
