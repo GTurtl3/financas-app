@@ -44,7 +44,7 @@ test('BD nova: schema v3 completo, seed com BOTH e tags base', () => {
     assert.ok(result.tables.includes(t), `falta tabela ${t}`);
   }
   assert.ok(result.both >= 1);
-  assert.deepEqual(result.tags, ['Fixo', 'Férias', 'MBWAY', 'Reembolsável']);
+  assert.deepEqual(result.tags, ['Dinheiro', 'Estrangeiro', 'Fixo', 'IRS', 'Imprevisto', 'MBWAY', 'Reembolsável', 'Subscrição', 'Trabalho', 'Viagem']);
   assert.equal(result.ruleHasPerson, true);
 });
 
@@ -137,5 +137,5 @@ test('tags CRUD + movimento com tags + bulk add_tag_ids + regra 2.0', () => {
   assert.deepEqual(result.txTags, ['Teste']);
   assert.equal(result.filtered, 2);
   assert.deepEqual(result.ruleTags, ['Teste']);
-  assert.equal(result.totalTags, 5);
+  assert.equal(result.totalTags, 11);
 });

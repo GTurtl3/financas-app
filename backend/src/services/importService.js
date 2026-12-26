@@ -6,7 +6,8 @@ import * as quarantineRepo from '../repositories/quarantineRepository.js';
 import * as statsRepo from '../repositories/statsRepository.js';
 import { matchRuleForMovement } from './ruleService.js';
 import * as tagRepo from '../repositories/tagRepository.js';
-import { autoOrganize, matchPortugueseEntitySpec } from './automationService.js';
+import { autoOrganize, matchPortugueseEntitySpec, resolveSemanticCategoryId } from './automationService.js';
+import { merchantKey, isGenericKeyword } from '../utils/merchant.js';
 import { runSafeAutomation } from './organizationService.js';
 import * as categoryRepo from '../repositories/categoryRepository.js';
 import { readRowsFromBuffer } from '../utils/fileReader.js';
@@ -34,15 +35,11 @@ function parseByAccountType(parserType, rawRows, accountCurrency = 'EUR') {
 // importação — sem correspondência fica NULL para rever.
 let categoryLookupCache = null;
 let categoryLookupDb = null;
-function categoryCacheKey(name) {
-  return String(name || '').toUpperCase().normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
-}
 function initialCategoryId(description, amount) {
   if (amount >= 0) return null;
-  const normalized = categoryCacheKey(description);
-  const spec = matchPortugueseEntitySpec(normalized);
-  if (!spec) return null;
+  const spec = matchPortugueseEntitySpec(description);
+  // Multipropósito (75) só sugere na triagem; importação não adivinha.
+  if (!spec || spec.confidence < 92) return null;
   // Cache por instância da BD: após apagar/restaurar a BD, ids antigos
   // nunca são reutilizados.
   const db = getDatabase();
@@ -50,13 +47,9 @@ function initialCategoryId(description, amount) {
   if (!categoryLookupCache || categoryLookupDb !== db
     || categoryLookupCache.size !== categoryCount) {
     categoryLookupDb = db;
-    categoryLookupCache = new Map(categoryRepo.findAll().map((c) => [categoryCacheKey(c.name), c]));
+    categoryLookupCache = categoryRepo.findAll();
   }
-  for (const name of [spec.preferredName, ...spec.aliases]) {
-    const found = categoryLookupCache.get(categoryCacheKey(name));
-    if (found) return found.id;
-  }
-  return null;
+  return resolveSemanticCategoryId(spec.semanticKey, categoryLookupCache);
 }
 
 function resolveSuggestions(movement, accountId) {
@@ -764,13 +757,13 @@ export function suggestRules(minCount = 3) {
     .slice(0, 20);
 }
 
+// Chave do comerciante/contraparte via normalizador partilhado (NFD):
+// DÉBITO DIRETO nunca vira 'BITO DIRETO' e prefixos genéricos
+// (TRF MBWAY, COMPRA ESTRANG, COB REC...) devolvem null — sem sugestão.
 function extractKeyword(description) {
-  const words = normalizeText(description).toUpperCase()
-    .replace(/[^A-Z0-9 ]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length >= 3 && !/^\d+$/.test(w));
-  if (words.length === 0) return null;
-  return words.slice(0, 2).join(' ');
+  const key = merchantKey(description);
+  if (!key || isGenericKeyword(key)) return null;
+  return key;
 }
 
 // --- Upload múltiplo: preview/importação em lote, erros isolados ---

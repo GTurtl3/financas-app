@@ -9,79 +9,38 @@ import * as personService from './personService.js';
 import * as transactionService from './transactionService.js';
 
 // Variables
-const PT_ENTITY_SPECS = [
-  {
-    preferredName: 'Supermercado',
-    aliases: ['Supermercados'],
-    type: 'EXPENSE',
-    color: '#10B981',
-    icon: 'shopping-cart',
-    keywords: ['CONTINENTE', 'CONTIN BOM DIA', 'PINGO DOCE', 'LIDL', 'MERCADONA', 'AUCHAN', 'MINI PRECO', 'MINIPRECO', 'ALDI', 'SPAR', 'INTERMARCHE']
-  },
-  {
-    preferredName: 'Restauração',
-    aliases: ['Restaurantes', 'Restauracao'],
-    type: 'EXPENSE',
-    color: '#F59E0B',
-    icon: 'utensils',
-    keywords: ['UBER EATS', 'GLOVO', 'BOLT FOOD', 'MCDONALDS', 'BURGER KING', 'BK3', 'PADARIA', 'PAO QUENTE', 'CONFEITARIA', 'CAFE', 'RESTAURANTE', 'REST ', 'CHURRASQ', 'HAMBURGUERIA']
-  },
-  {
-    preferredName: 'Lazer & Subscrições',
-    aliases: ['Subscrições', 'Subscricoes', 'Lazer'],
-    type: 'EXPENSE',
-    color: '#EC4899',
-    icon: 'film',
-    keywords: ['NOS CINEMAS', 'CINEMAS', 'SPOTIFY', 'NETFLIX', 'YOUTUBE', 'APPLE', 'GOOGLE', 'MICROSOFT', 'LOVABLE', 'RESUME.IO']
-  },
-  {
-    preferredName: 'Transportes',
-    aliases: ['Transporte'],
-    type: 'EXPENSE',
-    color: '#3B82F6',
-    icon: 'car',
-    keywords: ['GALP', 'BP', 'REPSOL', 'PRIO', 'VIA VERDE', 'UBER', 'BOLT', 'CP ', 'METRO', 'TMP', 'TIP', 'REDE NACIONAL', 'RNE ']
-  },
-  {
-    preferredName: 'Casa & Serviços',
-    aliases: ['Serviços', 'Servicos', 'Casa'],
-    type: 'EXPENSE',
-    color: '#8B5CF6',
-    icon: 'home',
-    keywords: ['MEO', 'NOS', 'VODAFONE', 'ALTICE', 'EDP', 'AGUAS', 'SEGURO', 'AEGON', 'CREDITO HABITACAO', 'CREDITO CONSUMO', 'CREDITO PESSOAL', 'BICREDIT', 'INST GEST FINANC', 'SEGURANCA SOCIAL', 'PAGAMENTO AO ESTADO']
-  },
-  {
-    preferredName: 'Saúde',
-    aliases: ['Saude'],
-    type: 'EXPENSE',
-    color: '#EF4444',
-    icon: 'heart-pulse',
-    keywords: ['FARMACIA', 'WELL S', 'WELLS', 'CLINICA', 'HOSPITAL', 'VETERINARIO']
-  },
-  {
-    preferredName: 'Compras',
-    aliases: ['Shopping'],
-    type: 'EXPENSE',
-    color: '#06B6D4',
-    icon: 'shopping-bag',
-    keywords: ['WORTEN', 'DECATHLON', 'TEMU', 'AMAZON', 'EL CORTE INGLES', 'BRICOLAGE', 'FNAC', 'IKEA', 'LIVRARIA']
-  },
-  {
-    preferredName: 'Viagens',
-    aliases: ['Viagem'],
-    type: 'EXPENSE',
-    color: '#14B8A6',
-    icon: 'plane',
-    keywords: ['RYANAIR', 'TAP ', 'EASYJET', 'BOOKING', 'AIRBNB']
-  },
-  {
-    preferredName: 'Taxas & Comissões',
-    aliases: ['Comissões', 'Taxas'],
-    type: 'EXPENSE',
-    color: '#64748B',
-    icon: 'percent',
-    keywords: ['COMISSAO', 'COMISS', 'IMP.SELO', 'IMPOSTO DO SELO', 'JUROS ULTRAP']
-  }
+// Léxico PT desacoplado dos nomes da BD: devolve chaves semânticas,
+// resolvidas em runtime para o category_id existente (mapa de nomes
+// conhecidos, por ordem de preferência). Sem correspondência inequívoca
+// devolve null (exceções) — nunca cria categorias nem renomeia existentes.
+// Confiança: monopropósito teto 92, multipropósito teto 75 (só sugere).
+const SEMANTIC_CATEGORY_NAMES = {
+  GROCERIES: ['Supermercado', 'Supermercados'],
+  RESTAURANTS: ['Restaurantes e Cafés', 'Restauração', 'Restaurantes'],
+  HOUSING: ['Casa e Serviços', 'Casa & Serviços', 'Casa', 'Serviços'],
+  TELECOM: ['Telecomunicações e Subscrições', 'Telecomunicações', 'Lazer & Subscrições', 'Subscrições', 'Casa & Serviços', 'Casa e Serviços'],
+  TRANSPORT: ['Transportes', 'Transporte'],
+  HEALTH: ['Saúde'],
+  SHOPPING: ['Compras e Vestuário', 'Compras', 'Shopping'],
+  LEISURE_TRAVEL: ['Lazer e Viagens', 'Lazer & Subscrições', 'Lazer', 'Viagens', 'Viagem'],
+  EDUCATION: ['Educação'],
+  BANK_FEES: ['Impostos e Taxas Bancárias', 'Taxas & Comissões', 'Comissões', 'Taxas'],
+  CASH_ATM: ['Levantamentos e Dinheiro', 'Levantamentos', 'Levantamento', 'Dinheiro', 'ATM'],
+  SALARY: ['Salário e Trabalho', 'Salário'],
+  OTHER_INCOME: ['Outros Rendimentos', 'Rendimentos Extra'],
+  OTHER: ['Outros / Por Rever', 'Outros (Despesa)', 'Outros (Receita)', 'Outros']
+};
+
+const PT_LEXICON = [
+  { semanticKey: 'GROCERIES', mono: ['CONTINENTE', 'CONTIN BOM DIA', 'PINGO DOCE', 'LIDL', 'MERCADONA', 'AUCHAN', 'MINI PRECO', 'MINIPRECO', 'ALDI', 'SPAR', 'INTERMARCHE'] },
+  { semanticKey: 'RESTAURANTS', mono: ['UBER EATS', 'GLOVO', 'BOLT FOOD', 'MCDONALDS', 'BURGER KING', 'PADARIA', 'PAO QUENTE', 'CONFEITARIA', 'RESTAURANTE', 'CHURRASQ', 'HAMBURGUERIA'], multi: ['CAFE'] },
+  { semanticKey: 'TELECOM', mono: ['MEO', 'NOS', 'VODAFONE', 'ALTICE', 'SPOTIFY', 'NETFLIX', 'YOUTUBE'], multi: ['APPLE', 'GOOGLE', 'MICROSOFT', 'LOVABLE', 'RESUME IO'] },
+  { semanticKey: 'LEISURE_TRAVEL', mono: ['NOS CINEMAS', 'CINEMAS', 'RYANAIR', 'TAP', 'EASYJET', 'BOOKING', 'AIRBNB'] },
+  { semanticKey: 'TRANSPORT', mono: ['GALP', 'BP', 'REPSOL', 'PRIO', 'VIA VERDE', 'CP', 'METRO', 'TMP', 'ANDANTE'], multi: ['UBER', 'BOLT'] },
+  { semanticKey: 'HOUSING', mono: ['EDP', 'AGUAS', 'CREDITO HABITACAO', 'CONDOMINIO', 'IMI'], multi: ['SEGURO', 'AEGON', 'CREDITO CONSUMO', 'CREDITO PESSOAL', 'BICREDIT', 'SEGURANCA SOCIAL', 'PAGAMENTO AO ESTADO'] },
+  { semanticKey: 'HEALTH', mono: ['FARMACIA', 'WELLS', 'CLINICA', 'HOSPITAL', 'VETERINARIO'] },
+  { semanticKey: 'SHOPPING', mono: ['DECATHLON', 'TEMU', 'BRICOLAGE', 'FNAC', 'LIVRARIA'], multi: ['WORTEN', 'AMAZON', 'EL CORTE INGLES', 'IKEA'] },
+  { semanticKey: 'BANK_FEES', mono: ['COMISSAO', 'IMPOSTO DO SELO', 'IMP SELO', 'IMPOSTO SELO', 'JUROS ULTRAP'] }
 ];
 
 // Helper Methods
@@ -90,47 +49,69 @@ function normalizeText(text) {
     .toUpperCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[\x00-\x1F\x7F]/g, '')
+    .replace(/&/g, ' E ')
+    .replace(/[^A-Z0-9 ]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-function buildCategoryLookup(categories) {
-  const map = new Map();
-  for (const cat of categories) {
-    map.set(normalizeText(cat.name), cat);
+// Resolve chave semântica -> category_id existente. Fail-closed: nome
+// ambíguo (2+ categorias distintas com o mesmo nome normalizado) ou sem
+// correspondência devolve null; nunca cria categoria.
+const resolverCache = new WeakMap();
+export function resolveSemanticCategoryId(semanticKey, categories) {
+  const names = SEMANTIC_CATEGORY_NAMES[semanticKey];
+  if (!names || !Array.isArray(categories)) return null;
+  let byName = resolverCache.get(categories);
+  if (!byName) {
+    byName = new Map();
+    for (const c of categories) {
+      const key = normalizeText(c.name);
+      byName.set(key, byName.has(key) ? null : c.id);
+    }
+    resolverCache.set(categories, byName);
   }
-  return map;
-}
-
-// Nunca criar categorias automaticamente: só usar uma existente
-// (nome preferido ou alias); sem correspondência fica NULL para rever.
-function resolveExistingCategoryId(spec, categoryLookup) {
-  for (const name of [spec.preferredName, ...spec.aliases]) {
-    const found = categoryLookup.get(normalizeText(name));
-    if (found) return found.id;
+  for (const name of names) {
+    const found = byName.get(normalizeText(name));
+    if (found) return found;
+    if (found === null) return null;
   }
   return null;
 }
 
-export function matchPortugueseEntitySpec(normalizedDescription) {
-  // BK + número de loja nos extratos PT é Burger King (ex.: BK17333, BK3190).
-  if (/\bBK\d{3,}\b/.test(normalizedDescription)) {
-    return PT_ENTITY_SPECS.find((spec) => spec.preferredName === 'Restauração');
-  }
-  for (const spec of PT_ENTITY_SPECS) {
-    if (spec.keywords.some((kw) => normalizedDescription.includes(kw))) {
-      return spec;
+// Keywords pré-normalizadas uma vez (performance a 60k movimentos).
+for (const spec of PT_LEXICON) {
+  spec.mono = (spec.mono || []).map(normalizeText);
+  spec.multi = (spec.multi || []).map(normalizeText);
+}
+function keywordMatches(paddedText, keyword) {
+  return paddedText.includes(` ${keyword} `);
+}
+
+// Devolve { semanticKey, confidence } ou null. Match por fronteira de
+// palavra: 'NOS'/'BP'/'CP' nunca casam dentro de outra palavra.
+export function matchPortugueseEntitySpec(description) {
+  const text = normalizeText(description);
+  // BK + número de loja nos extratos PT é Burger King (ex.: BK17333).
+  if (/\bBK\d{3,}\b/.test(text)) return { semanticKey: 'RESTAURANTS', confidence: 92 };
+  const padded = ` ${text} `;
+  let multi = null;
+  for (const spec of PT_LEXICON) {
+    if ((spec.mono || []).some((kw) => keywordMatches(padded, kw))) {
+      return { semanticKey: spec.semanticKey, confidence: 92 };
+    }
+    if (!multi && (spec.multi || []).some((kw) => keywordMatches(padded, kw))) {
+      multi = { semanticKey: spec.semanticKey, confidence: 75 };
     }
   }
-  return null;
+  return multi;
 }
 
 function autoCategorizeCommonEntities() {
   const uncategorized = transactionRepo.findUncategorized();
   if (uncategorized.length === 0) return 0;
 
-  const categoryLookup = buildCategoryLookup(categoryRepo.findAll());
+  const categories = categoryRepo.findAll();
   const db = getDatabase();
 
   return db.transaction(() => {
@@ -138,11 +119,11 @@ function autoCategorizeCommonEntities() {
     for (const tx of uncategorized) {
       if (tx.type !== 'EXPENSE' || tx.amount >= 0) continue; // positivo = reembolso/anulação
 
-      const normalizedDesc = normalizeText(tx.description);
-      const spec = matchPortugueseEntitySpec(normalizedDesc);
-      if (!spec) continue;
+      const spec = matchPortugueseEntitySpec(tx.description);
+      // Multipropósito (75) só sugere; nunca aplica direto.
+      if (!spec || spec.confidence < 92) continue;
 
-      const categoryId = resolveExistingCategoryId(spec, categoryLookup);
+      const categoryId = resolveSemanticCategoryId(spec.semanticKey, categories);
       if (!categoryId) continue;
       transactionRepo.updateCategoryAndType(tx.id, categoryId, tx.type);
       updatedCount += 1;

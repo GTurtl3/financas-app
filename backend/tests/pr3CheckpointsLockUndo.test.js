@@ -146,10 +146,12 @@ test('importação nunca cria categorias: existente usa, inexistente fica NULL',
   assert.equal(result.ok_files, 1);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM categories').get().n, before,
     'nenhuma categoria criada na importação');
-  const fee = db.prepare(`SELECT category_id, classification_source
-    FROM transactions WHERE description LIKE '%COMISSAO%'`).get();
-  assert.equal(fee.category_id, null);
-  assert.equal(fee.classification_source, 'unclassified');
+  const fee = db.prepare(`SELECT c.name, t.classification_source
+    FROM transactions t JOIN categories c ON c.id = t.category_id
+    WHERE t.description LIKE '%COMISSAO%'`).get();
+  // Seed novo já traz a categoria; resolver usa a existente, não cria.
+  assert.equal(fee.name, 'Impostos e Taxas Bancárias');
+  assert.equal(fee.classification_source, 'import_heuristic');
   const continente = db.prepare(`SELECT c.name, t.classification_source
     FROM transactions t JOIN categories c ON c.id = t.category_id
     WHERE t.description LIKE '%CONTINENTE%'`).get();

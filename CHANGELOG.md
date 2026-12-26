@@ -4,6 +4,7 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Categorisation PR1: generic-prefix suggestions are gone (`BITO DIRETO`/`COMPRA ESTRANG`/`TRF MBWAY`/`COB REC`, accent bug fixed via shared NFD normalisation), the PT lexicon now returns semantic keys resolved to the existing category (fail-closed, never creates or renames; caps 92/75, word-boundary matching), and the clean 14-category taxonomy plus cross-cutting tags applies to fresh installs only — existing databases stay untouched.
 - Collapsible desktop sidebar (icons only, fluid transition, saved preference, tooltips/ARIA; mobile unchanged) and clickable app title/home icon back to Home, so wide tables get more room.
 
 ## 1.2.2 — 2026-12-26
