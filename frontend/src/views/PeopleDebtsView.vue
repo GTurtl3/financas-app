@@ -250,7 +250,13 @@ async function handleBulkAcceptSuggestions(transactionIds) {
     try {
       const res = await debtService.createBulkSettlements(selectedPersonDetail.value.id, transactionIds);
       await loadPeople(true);
-      showTemporaryFeedback(t('Registado(s) {0} acerto(s) em lote para {1}.', [res.createdCount, selectedPersonDetail.value.name]));
+      if (res.createdCount === 0) {
+        errorMessage.value = t('Nenhum acerto foi registado: os movimentos selecionados já não são elegíveis.');
+      } else if (res.skippedCount > 0) {
+        showTemporaryFeedback(t('Registado(s) {0} acerto(s) em lote para {1}; {2} ignorado(s) por já não serem elegíveis.', [res.createdCount, selectedPersonDetail.value.name, res.skippedCount]));
+      } else {
+        showTemporaryFeedback(t('Registado(s) {0} acerto(s) em lote para {1}.', [res.createdCount, selectedPersonDetail.value.name]));
+      }
     } catch (error) {
       errorMessage.value = error.message;
     }

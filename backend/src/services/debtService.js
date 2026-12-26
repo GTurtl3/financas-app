@@ -340,30 +340,40 @@ export function createBulkSettlements(payload) {
   const uniqueTxIds = [...new Set(payload.transactionIds.map((id) => optionalId(id, 'transactionIds')))];
   const db = getDatabase();
 
-  const created = db.transaction(() => {
-    const inserted = [];
+  // Lote parcial: um movimento inelegível (par ligado, já alocado, de
+  // outra pessoa) é reportado em skipped, não faz rollback dos restantes.
+  const { inserted, skipped } = db.transaction(() => {
+    const created = [];
+    const skippedItems = [];
     for (const txId of uniqueTxIds) {
       const tx = transactionRepo.findById(txId);
       if (!tx) {
-        throw createHttpError(404, `Transação #${txId} não encontrada.`);
+        skippedItems.push({ transaction_id: txId, reason: 'not_found' });
+        continue;
       }
-
       const alreadyAllocated = settlementRepo.sumAllocatedForTransaction(txId);
       const remainingAmount = Math.abs(tx.amount) - alreadyAllocated;
       if (remainingAmount <= 0) {
-        throw createHttpError(400, `A transação #${txId} já está totalmente alocada.`);
+        skippedItems.push({ transaction_id: txId, reason: 'already_allocated' });
+        continue;
       }
-
-      const direction = tx.amount > 0 ? 'PAID_ME' : 'I_PAID';
-      const resolved = resolveBankTransferSettlement({
-        transactionId: txId,
-        amount: remainingAmount,
-        direction,
-        personId
-      });
+      let resolved;
+      try {
+        resolved = resolveBankTransferSettlement({
+          transactionId: txId,
+          amount: remainingAmount,
+          direction: tx.amount > 0 ? 'PAID_ME' : 'I_PAID',
+          personId
+        });
+      } catch (error) {
+        skippedItems.push({ transaction_id: txId, reason: error.message });
+        continue;
+      }
       applyBankSettlementType(resolved);
-
-      const settlement = settlementRepo.create({
+      // Associação direta ao perfil: sem isto o movimento não aparecia
+      // nos movimentos associados da pessoa.
+      transactionRepo.assignPersonToTransactions(personId, [txId]);
+      created.push(settlementRepo.create({
         person_id: personId,
         debt_id: null,
         transaction_id: resolved.transactionId,
@@ -373,15 +383,16 @@ export function createBulkSettlements(payload) {
         date: resolved.date,
         notes: 'Acerto associado em lote',
         original_transaction_type: resolved.originalType || null
-      });
-      inserted.push(settlement);
+      }));
     }
-    return inserted;
+    return { inserted: created, skipped: skippedItems };
   })();
 
   return {
-    createdCount: created.length,
-    settlements: created
+    createdCount: inserted.length,
+    skippedCount: skipped.length,
+    skipped,
+    settlements: inserted
   };
 }
 

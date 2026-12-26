@@ -640,6 +640,8 @@ export default {
   "Reembolso": "Reembolso",
   "Refletir este movimento na conta \"Dinheiro\"": "Refletir este movimento na conta \"Dinheiro\"",
   "Regista snapshots em dias diferentes para veres a evolução.": "Regista snapshots em dias diferentes para veres a evolução.",
+  "Nenhum acerto foi registado: os movimentos selecionados já não são elegíveis.": "Nenhum acerto foi registado: os movimentos selecionados já não são elegíveis.",
+  "Registado(s) {0} acerto(s) em lote para {1}; {2} ignorado(s) por já não serem elegíveis.": "Registado(s) {0} acerto(s) em lote para {1}; {2} ignorado(s) por já não serem elegíveis.",
   "Registado(s) {0} acerto(s) em lote para {1}.": "Registado(s) {0} acerto(s) em lote para {1}.",
   "Registar Acerto": "Registar Acerto",
   "Registar Acerto (": "Registar Acerto (",
