@@ -38,7 +38,11 @@ jobs:
       - run: node scripts/package-windows.mjs
       - name: Zip
         shell: pwsh
-        run: Compress-Archive -Path dist-windows/FinancasApp -DestinationPath "financas-app-v$(node -p \"require('./package.json').version\")-windows-x64-portable.zip"
+        # Versão lida com ConvertFrom-Json nativo: aspas escapadas no pwsh
+        # chegam ao Node com barras e rebentam (unicode escape, v1.2.0).
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          Compress-Archive -Path dist-windows/FinancasApp -DestinationPath "financas-app-v$version-windows-x64-portable.zip"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-portable
