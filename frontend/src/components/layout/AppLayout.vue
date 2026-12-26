@@ -187,8 +187,8 @@ watch([() => route.meta?.title, locale], ([title]) => { document.title = `${t(ti
     <AppSidebar :organize-count="organizeCount" :organize-breakdown="organizeBreakdown" @quick-add="openQuickAdd" />
 
     <!-- Conteúdo principal -->
-    <main id="conteudo" tabindex="-1" ref="mainEl" class="min-w-0 flex-1 overflow-y-auto p-4 pb-36 sm:p-6 lg:p-8 lg:pb-24">
-      <div class="app-shell-width mx-auto w-full max-w-[100rem]">
+    <main id="conteudo" tabindex="-1" ref="mainEl" class="min-w-0 flex-1 overflow-y-auto p-4 pb-36 sm:p-6 lg:p-8 lg:pb-24 2xl:px-12">
+      <div class="app-shell-width mx-auto w-full max-w-[120rem]">
         <div
           v-if="quickToast"
           role="status"

@@ -4,7 +4,7 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
-- Layout: conteúdo principal fluido até 1600px (antes centrado a 1152px com grandes margens vazias; Início/Mais deixam de ser mais estreitos) e o seletor de idioma passa a quebrar linha em vez de cortar.
+- Layout: conteúdo principal fluido até 1920px (antes centrado a 1152px com grandes margens vazias; Início/Mais deixam de ser mais estreitos) e o seletor de idioma passa a quebrar linha em vez de cortar.
 
 - Majors frontend (Dependabot #117, migração dedicada): Tailwind CSS 4 (CSS-first `@theme`, `@tailwindcss/postcss`, autoprefixer removido, `tailwind.config.js` eliminado), Vite 8 + @vitejs/plugin-vue 6, vue-router 5, lucide-vue-next 1.0, vue 3.5.48. Escala visual preservada (`shadow-sm`→`shadow-xs`, cor de borda por omissão reposta); ADR 005.
 

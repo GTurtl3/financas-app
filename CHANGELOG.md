@@ -4,7 +4,7 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
-- Layout: main content is fluid up to 1600px (was centred at 1152px with large empty side margins; Dashboard/More no longer narrower), and the language switcher wraps instead of clipping.
+- Layout: main content is fluid up to 1920px (was centred at 1152px with large empty side margins; Dashboard/More no longer narrower), and the language switcher wraps instead of clipping.
 
 - Frontend majors (Dependabot #117, dedicated migration): Tailwind CSS 4 (CSS-first `@theme`, `@tailwindcss/postcss`, autoprefixer dropped, `tailwind.config.js` removed), Vite 8 + @vitejs/plugin-vue 6, vue-router 5, lucide-vue-next 1.0, vue 3.5.48. Visual scale preserved (`shadow-sm`→`shadow-xs`, default border colour restored); ADR 005.
 
