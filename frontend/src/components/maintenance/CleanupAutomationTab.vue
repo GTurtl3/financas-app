@@ -53,15 +53,15 @@ function handleProfilesCreated(count) {
 </script>
 
 <template>
-  <div class="space-y-4"><ExceptionsPanel :categories="categories" @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" /><TriageQueues :categories="categories" :accounts="accounts" @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" @navigate="emit('navigate', $event)" /><OrganizationSuggestions @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" /><div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-    <div class="bg-surface rounded-xl border border-line p-5 shadow-xs flex flex-col justify-between gap-4">
+  <div class="space-y-4"><ExceptionsPanel :categories="categories" @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" /><TriageQueues :categories="categories" :accounts="accounts" @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" @navigate="emit('navigate', $event)" /><OrganizationSuggestions @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" /><div class="sticky top-2 z-20 grid grid-cols-1 gap-2 rounded-2xl bg-app/95 p-2 shadow-md backdrop-blur md:grid-cols-2 xl:grid-cols-4">
+    <div class="bg-surface rounded-xl border border-line p-3 shadow-xs flex flex-col justify-between gap-2">
       <div class="flex items-start gap-3">
         <div class="w-10 h-10 rounded-lg bg-inkbtn text-primary-bright flex items-center justify-center shrink-0">
           <Sparkles class="w-5 h-5" />
         </div>
         <div>
           <h3 class="text-sm font-bold text-ink">{{ t('Aplicar regras explícitas') }}</h3>
-          <p class="text-xs text-muted mt-1">
+          <p class="mt-1 hidden text-xs text-muted 2xl:block">
 {{ t('Aplica apenas regras explícitas criadas por ti. Heurísticas aparecem acima como sugestões para confirmares.') }} </p>
         </div>
       </div>
@@ -75,14 +75,14 @@ function handleProfilesCreated(count) {
       </button>
     </div>
 
-    <div class="bg-surface rounded-xl border border-line p-5 shadow-xs flex flex-col justify-between gap-4">
+    <div class="bg-surface rounded-xl border border-line p-3 shadow-xs flex flex-col justify-between gap-2">
       <div class="flex items-start gap-3">
         <div class="w-10 h-10 rounded-lg bg-warning-soft text-warning-ink flex items-center justify-center shrink-0">
           <Layers class="w-5 h-5" />
         </div>
         <div>
           <h3 class="text-sm font-bold text-ink">{{ t('Categorizar Backlog por Grupos') }}</h3>
-          <p class="text-xs text-muted mt-1">
+          <p class="mt-1 hidden text-xs text-muted 2xl:block">
 {{ t('Agrupa movimentos sem categoria por entidade para limpar centenas de registos em poucos cliques com criação de regra e entidade.') }} </p>
         </div>
       </div>
@@ -94,14 +94,14 @@ function handleProfilesCreated(count) {
 {{ t('Abrir Categorização por Grupos') }} </button>
     </div>
 
-    <div class="bg-surface rounded-xl border border-line p-5 shadow-xs flex flex-col justify-between gap-4">
+    <div class="bg-surface rounded-xl border border-line p-3 shadow-xs flex flex-col justify-between gap-2">
       <div class="flex items-start gap-3">
         <div class="w-10 h-10 rounded-lg bg-accent-soft text-accent flex items-center justify-center shrink-0">
           <Wand2 class="w-5 h-5" />
         </div>
         <div>
           <h3 class="text-sm font-bold text-ink">{{ t('Auto-ligar Transferências Internas') }}</h3>
-          <p class="text-xs text-muted mt-1">
+          <p class="mt-1 hidden text-xs text-muted 2xl:block">
 {{ t('Procura movimentos em contas diferentes (Santander ↔ Revolut) com o mesmo valor, sinais opostos e ±2 dias de diferença.') }} </p>
         </div>
       </div>
@@ -115,14 +115,14 @@ function handleProfilesCreated(count) {
       </button>
     </div>
 
-    <div class="bg-surface rounded-xl border border-line p-5 shadow-xs flex flex-col justify-between gap-4">
+    <div class="bg-surface rounded-xl border border-line p-3 shadow-xs flex flex-col justify-between gap-2">
       <div class="flex items-start gap-3">
         <div class="w-10 h-10 rounded-lg bg-info-soft text-info flex items-center justify-center shrink-0">
           <UserSearch class="w-5 h-5" />
         </div>
         <div>
           <h3 class="text-sm font-bold text-ink">{{ t('Detetar Perfis nos Movimentos') }}</h3>
-          <p class="text-xs text-muted mt-1">
+          <p class="mt-1 hidden text-xs text-muted 2xl:block">
 {{ t('Analisa descrições dos extratos para sugerir novas Pessoas e Entidades comerciais em lote.') }} </p>
         </div>
       </div>

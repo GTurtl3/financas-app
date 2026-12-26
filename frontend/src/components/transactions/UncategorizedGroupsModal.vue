@@ -30,8 +30,9 @@ const {
   loading, errorMessage, feedbackMessage, totalUncategorized, groups,
   anyApplying, groupQuery, bulkCategoryId, newCategoryName,
   bulkCreateEntity, bulkCreateRule, batchApplying,
-  sortKey, sortDir, toggleSort, sortedGroups, groupSelection,
-  loadGroups, handleApplyGroup, applySelectedGroups, createCategoryAndApply
+  sortKey, sortDir, toggleSort, sortedGroups, groupSelection, selectedValid, selectedSkipped,
+  loadGroups, handleApplyGroup, applySelectedGroups, createCategoryAndApply,
+  SUGGESTION_THRESHOLD, highConfidenceGroups, acceptHighConfidenceSuggestions
 } = useUncategorizedGroups({ onApplied: () => emit('applied') });
 
 const columns = computed(() => [
@@ -79,7 +80,7 @@ watch(() => props.open, (isOpen) => {
         :placeholder="t('Pesquisar entidades')" />
 
       <UiBatchToolbar :total="sortedGroups.length" :selected-count="groupSelection.selectedCount.value"
-        :busy="batchApplying" @select-all="groupSelection.selectAll()"
+        :busy="batchApplying" @select-all="groupSelection.selectWhere((g) => g.decidable)"
         @select-none="groupSelection.selectNone()">
         <div class="flex items-center gap-2 text-sm text-ink">
           <span aria-hidden="true">{{ t('Categoria do lote') }}</span>
@@ -91,11 +92,20 @@ watch(() => props.open, (isOpen) => {
         <UiCheckbox v-model="bulkCreateEntity" class="text-sm text-ink">{{ t('Criar entidade') }}</UiCheckbox>
         <UiCheckbox v-model="bulkCreateRule" class="text-sm text-ink">{{ t('Criar regra') }}</UiCheckbox>
         <UiButton variant="primary" :loading="batchApplying"
-          :disabled="batchApplying || groupSelection.selectedCount.value === 0"
+          :disabled="batchApplying || selectedValid.length === 0"
           @click="applySelectedGroups()">
           {{ t('Aplicar selecionados ({0})', [groupSelection.selectedCount.value]) }}
         </UiButton>
       </UiBatchToolbar>
+
+      <div class="flex flex-wrap items-center gap-2 text-sm text-ink" role="status">
+        <span>{{ t('Resumo: {0} grupo(s) válido(s), {1} sem categoria/opaco(s).', [selectedValid.length, selectedSkipped.length]) }}</span>
+        <UiButton variant="primary" :disabled="batchApplying || !highConfidenceGroups.length"
+          @click="acceptHighConfidenceSuggestions">
+          {{ t('Aceitar sugestões ≥{0}% ({1} grupos)', [SUGGESTION_THRESHOLD, highConfidenceGroups.length]) }}
+        </UiButton>
+        <span v-if="selectedSkipped.length" class="text-warning-ink">{{ t('Sem categoria não é aplicado — fica como exceção manual.') }}</span>
+      </div>
 
       <div class="flex flex-wrap items-end gap-2">
         <UiInput v-model="newCategoryName" class="w-56"
@@ -126,11 +136,15 @@ watch(() => props.open, (isOpen) => {
 
           <template #cell-select="{ row: group }">
             <UiCheckbox class="min-w-11 justify-center" :model-value="groupSelection.isSelected(group)"
+              :disabled="!group.decidable"
               :aria-label="t('Selecionar grupo {0}', [group.entityKey])"
               @change="(checked) => groupSelection.toggle(group, checked)" />
           </template>
           <template #cell-entityKey="{ row: group }">
-            <p class="font-semibold text-ink">{{ group.entityKey }}</p>
+            <p class="font-semibold text-ink">{{ group.entityKey }}
+              <UiBadge v-if="!group.decidable" variant="warning">{{ t('sem entidade — rever à mão') }}</UiBadge>
+              <UiBadge v-else-if="group.suggestedCategoryId" variant="info">{{ t('sugestão {0}%', [group.suggestionConfidence]) }}</UiBadge>
+            </p>
             <p class="text-xs text-muted truncate" :title="group.sampleDescription">
               {{ t('Ex.:') }} {{ group.sampleDescription }}
             </p>
@@ -147,7 +161,7 @@ watch(() => props.open, (isOpen) => {
             {{ group.lastDate ? formatDatePt(group.lastDate) : '—' }}
           </template>
           <template #cell-category="{ row: group }">
-            <UiSelect v-model="group.selectedCategoryId"
+            <UiSelect v-model="group.selectedCategoryId" :disabled="!group.decidable"
               :aria-label="t('Categoria para {0}', [group.entityKey])"
               input-class="min-w-[160px] px-2.5 py-1.5 text-xs">
               <option value="">{{ t('Selecionar categoria...') }}</option>
@@ -166,7 +180,7 @@ watch(() => props.open, (isOpen) => {
           </template>
           <template #cell-action="{ row: group }">
             <UiButton variant="primary" class="gap-1 px-3 py-1.5 text-xs"
-              :disabled="!group.selectedCategoryId || group.applying" :loading="group.applying"
+              :disabled="!group.decidable || !group.selectedCategoryId || group.applying" :loading="group.applying"
               :aria-label="t('Aplicar categoria a {0}', [group.entityKey])"
               @click="handleApplyGroup(group)">
               <Check class="w-3.5 h-3.5" aria-hidden="true" />
