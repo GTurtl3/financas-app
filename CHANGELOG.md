@@ -4,6 +4,10 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+## 1.2.2 — 2026-12-26
+
+- Fix Release workflow macOS jobs: GitHub retired the `macos-14` runner image on 2026-11-02, so `macos-portable` and desktop (macos) were cancelled after 1s in both the v1.2.0 and v1.2.1 runs and the `release` job was skipped — neither release published. It was not concurrency or fail-fast (desktop already has `fail-fast: false` and `macos-portable` is a separate job). The prepared draft in `packaging/release/` now uses the supported arm64 `macos-15` label in both places, with a regression test; the owner still has to copy the draft over `.github/workflows/release.yml` before tagging v1.2.2. The failed v1.2.0/v1.2.1 tags are not moved or recreated.
+
 ## 1.2.1 — 2026-12-26
 
 - Fix Release workflow Windows Zip step: escaped quotes around the inline `node -p` version lookup reached Node with backslashes (`SyntaxError: Expected unicode escape`), failing `windows-portable` and cancelling the macOS jobs via fail-fast, so v1.2.0 never published. The prepared draft in `packaging/release/` now reads the version with native PowerShell `ConvertFrom-Json`, with a regression test; the owner still has to copy the draft over `.github/workflows/release.yml` before tagging v1.2.1. The failed v1.2.0 tag is not moved or recreated.

@@ -4,6 +4,10 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+## 1.2.2 — 2026-12-26
+
+- Correção dos jobs macOS do workflow Release: o GitHub retirou a imagem de runner `macos-14` a 2026-11-02, por isso `macos-portable` e desktop (macos) foram cancelados após 1s nos runs v1.2.0 e v1.2.1 e o job `release` ficou skipped — nenhuma das releases foi publicada. Não era concurrency nem fail-fast (desktop já tem `fail-fast: false` e `macos-portable` é um job separado). O rascunho em `packaging/release/` passa a usar a label arm64 suportada `macos-15` nos dois sítios, com teste de regressão; falta o dono copiar o rascunho para `.github/workflows/release.yml` antes da tag v1.2.2. As tags v1.2.0/v1.2.1 falhadas não são movidas nem recriadas.
+
 ## 1.2.1 — 2026-12-26
 
 - Correção do passo Zip Windows do workflow Release: as aspas escapadas à volta da leitura inline da versão com `node -p` chegavam ao Node com barras (`SyntaxError: Expected unicode escape`), o job `windows-portable` falhava e o fail-fast cancelava os jobs macOS, por isso a v1.2.0 nunca foi publicada. O rascunho em `packaging/release/` passa a ler a versão com `ConvertFrom-Json` nativo do PowerShell, com teste de regressão; falta o dono copiar o rascunho para `.github/workflows/release.yml` antes da tag v1.2.1. A tag v1.2.0 falhada não é movida nem recriada.
