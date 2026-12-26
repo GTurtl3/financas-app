@@ -21,11 +21,19 @@ function toEntityTitleCase(text) {
     .join(' ');
 }
 
+// Canais/contrapartes não são categorias: nunca entram em lote automático.
+const CHANNEL_KEYS = ['PAYPAL', 'REVOLUT', 'CPR', 'MBWAY', 'MB WAY', 'CURVE'];
+export function isChannelKey(entityKey) {
+  const key = String(entityKey || '').toUpperCase();
+  return CHANNEL_KEYS.some((c) => key === c || key.startsWith(`${c} `));
+}
+
 function decorateGroup(group, suggestion = null) {
   return {
     ...group,
     // OUTROS = sem entidade identificável: nunca decidível em grupo.
     decidable: group.entityKey !== 'OUTROS',
+    isChannel: isChannelKey(group.entityKey),
     suggestedCategoryId: suggestion?.categoryId || null,
     suggestionConfidence: suggestion?.confidence || 0,
     selectedCategoryId: suggestion?.categoryId || '',
@@ -54,6 +62,7 @@ export function useUncategorizedGroups({ onApplied }) {
   const bulkCreateEntity = ref(false);
   const bulkCreateRule = ref(false); // regra opt-in
   const batchApplying = ref(false);
+  const invalidKeys = ref([]); // grupos destacados após tentativa sem categoria
   const { sortKey, sortDir, toggleSort, sortedRows: sortedGroups } = useSortable({
     key: 'uncategorized-groups',
     rows: () => filteredGroups.value,
@@ -143,12 +152,18 @@ export function useUncategorizedGroups({ onApplied }) {
       .filter((g) => !chosen.some((c) => c.group === g))
       .reduce((sum, g) => sum + g.count, 0);
     if (!chosen.length) {
+      invalidKeys.value = selected.filter((g) => g.decidable).map((g) => g.entityKey);
       errorMessage.value = t('Nada aplicado: {0} grupo(s) selecionado(s) sem categoria ({1} movimentos). Escolhe a categoria de cada grupo ou uma categoria do lote.', [skipped, skippedMovements]);
       return;
     }
+    invalidKeys.value = selected.filter((g) => !chosen.some((c) => c.group === g)).map((g) => g.entityKey);
+    const chosenMovements = chosen.reduce((sum, c) => sum + c.group.count, 0);
+    const chosenTotal = (chosen.reduce((sum, c) => sum + (c.group.totalAmount || 0), 0) / 100).toFixed(2);
+    const rulesCount = chosen.filter((c) => bulkCreateRule.value || c.group.createRule).length;
+    const summary = t('Resumo: {0} grupos, {1} movimentos, {2} € no total, {3} regra(s) a aprender. Movimentos já confirmados não são alterados.', [chosen.length, chosenMovements, chosenTotal, rulesCount]);
     const confirmText = skipped
-      ? t('Aplicar categoria a {0} grupos? {1} grupo(s) sem categoria ({2} movimentos) ficam por categorizar.', [chosen.length, skipped, skippedMovements])
-      : t('Aplicar categoria a {0} grupos selecionados? Podes rever depois em Movimentos.', [chosen.length]);
+      ? `${summary} ` + t('{0} grupo(s) sem categoria ({1} movimentos) ficam por categorizar.', [skipped, skippedMovements])
+      : summary;
     if (!window.confirm(confirmText)) return;
     batchApplying.value = true;
     errorMessage.value = '';
@@ -180,7 +195,7 @@ export function useUncategorizedGroups({ onApplied }) {
 
   const SUGGESTION_THRESHOLD = 80;
   const highConfidenceGroups = computed(() => groups.value
-    .filter((g) => g.decidable && g.suggestedCategoryId && g.suggestionConfidence >= SUGGESTION_THRESHOLD));
+    .filter((g) => g.decidable && !g.isChannel && g.suggestedCategoryId && g.suggestionConfidence >= SUGGESTION_THRESHOLD));
   async function acceptHighConfidenceSuggestions() {
     if (batchApplying.value || !highConfidenceGroups.value.length) return;
     groupSelection.selectWhere((g) => highConfidenceGroups.value.includes(g));
@@ -209,6 +224,6 @@ export function useUncategorizedGroups({ onApplied }) {
     bulkCreateEntity, bulkCreateRule, batchApplying,
     sortKey, sortDir, toggleSort, sortedGroups, groupSelection, selectedValid, selectedSkipped,
     loadGroups, handleApplyGroup, applySelectedGroups, createCategoryAndApply,
-    SUGGESTION_THRESHOLD, highConfidenceGroups, acceptHighConfidenceSuggestions
+    SUGGESTION_THRESHOLD, highConfidenceGroups, acceptHighConfidenceSuggestions, invalidKeys
   };
 }

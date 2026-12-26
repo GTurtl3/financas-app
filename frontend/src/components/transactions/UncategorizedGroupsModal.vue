@@ -1,7 +1,7 @@
 <script setup>
 // Categorizar backlog por entidade: UiModal + UiDataTable; lógica em
 // useUncategorizedGroups. Regra/entidade são sempre opt-in.
-import { computed, watch } from 'vue';
+import { computed, nextTick, watch } from 'vue';
 import { Layers, Check } from 'lucide-vue-next';
 import { useI18n } from '../../i18n/index.js';
 import { formatCents, formatDatePt } from '../../utils/formatters.js';
@@ -32,7 +32,7 @@ const {
   bulkCreateEntity, bulkCreateRule, batchApplying,
   sortKey, sortDir, toggleSort, sortedGroups, groupSelection, selectedValid, selectedSkipped,
   loadGroups, handleApplyGroup, applySelectedGroups, createCategoryAndApply,
-  SUGGESTION_THRESHOLD, highConfidenceGroups, acceptHighConfidenceSuggestions
+  SUGGESTION_THRESHOLD, highConfidenceGroups, acceptHighConfidenceSuggestions, invalidKeys
 } = useUncategorizedGroups({ onApplied: () => emit('applied') });
 
 const columns = computed(() => [
@@ -47,6 +47,14 @@ const columns = computed(() => [
   { key: 'action', label: t('Ação'), align: 'right' }
 ]);
 const sortableColumns = ['entityKey', 'count', 'totalAmount', 'lastDate'];
+
+async function handleApplySelected() {
+  await applySelectedGroups();
+  if (invalidKeys.value.length) {
+    await nextTick();
+    document.querySelector('[data-invalid-group="true"] select')?.focus();
+  }
+}
 
 // Lifecycle
 watch(() => props.open, (isOpen) => {
@@ -80,7 +88,7 @@ watch(() => props.open, (isOpen) => {
         :placeholder="t('Pesquisar entidades')" />
 
       <UiBatchToolbar :total="sortedGroups.length" :selected-count="groupSelection.selectedCount.value"
-        :busy="batchApplying" @select-all="groupSelection.selectWhere((g) => g.decidable)"
+        :busy="batchApplying" @select-all="groupSelection.selectWhere((g) => g.decidable && !g.isChannel)"
         @select-none="groupSelection.selectNone()">
         <div class="flex items-center gap-2 text-sm text-ink">
           <span aria-hidden="true">{{ t('Categoria do lote') }}</span>
@@ -92,14 +100,16 @@ watch(() => props.open, (isOpen) => {
         <UiCheckbox v-model="bulkCreateEntity" class="text-sm text-ink">{{ t('Criar entidade') }}</UiCheckbox>
         <UiCheckbox v-model="bulkCreateRule" class="text-sm text-ink">{{ t('Criar regra') }}</UiCheckbox>
         <UiButton variant="primary" :loading="batchApplying"
-          :disabled="batchApplying || selectedValid.length === 0"
-          @click="applySelectedGroups()">
-          {{ t('Aplicar selecionados ({0})', [groupSelection.selectedCount.value]) }}
+          :disabled="batchApplying || groupSelection.selectedCount.value === 0"
+          @click="handleApplySelected">
+          {{ selectedSkipped.length && selectedValid.length
+            ? t('Aplicar a {0} grupos prontos (ignorar {1} sem categoria)', [selectedValid.length, selectedSkipped.length])
+            : t('Aplicar selecionados ({0})', [groupSelection.selectedCount.value]) }}
         </UiButton>
       </UiBatchToolbar>
 
       <div class="flex flex-wrap items-center gap-2 text-sm text-ink" role="status">
-        <span>{{ t('Resumo: {0} grupo(s) válido(s), {1} sem categoria/opaco(s).', [selectedValid.length, selectedSkipped.length]) }}</span>
+        <span>{{ t('Selecionados: {0} · Prontos: {1} · Sem categoria: {2}', [groupSelection.selectedCount.value, selectedValid.length, selectedSkipped.length]) }}</span>
         <UiButton variant="primary" :disabled="batchApplying || !highConfidenceGroups.length"
           @click="acceptHighConfidenceSuggestions">
           {{ t('Aceitar sugestões ≥{0}% ({1} grupos)', [SUGGESTION_THRESHOLD, highConfidenceGroups.length]) }}
@@ -143,6 +153,7 @@ watch(() => props.open, (isOpen) => {
           <template #cell-entityKey="{ row: group }">
             <p class="font-semibold text-ink">{{ group.entityKey }}
               <UiBadge v-if="!group.decidable" variant="warning">{{ t('sem entidade — rever à mão') }}</UiBadge>
+              <UiBadge v-else-if="group.isChannel" variant="warning">{{ t('canal/contraparte — não é categoria') }}</UiBadge>
               <UiBadge v-else-if="group.suggestedCategoryId" variant="info">{{ t('sugestão {0}%', [group.suggestionConfidence]) }}</UiBadge>
             </p>
             <p class="text-xs text-muted truncate" :title="group.sampleDescription">
@@ -161,12 +172,15 @@ watch(() => props.open, (isOpen) => {
             {{ group.lastDate ? formatDatePt(group.lastDate) : '—' }}
           </template>
           <template #cell-category="{ row: group }">
+            <span :data-invalid-group="invalidKeys.includes(group.entityKey) && !group.selectedCategoryId ? 'true' : undefined">
             <UiSelect v-model="group.selectedCategoryId" :disabled="!group.decidable"
+              :error="invalidKeys.includes(group.entityKey) && !group.selectedCategoryId ? t('Escolhe uma categoria') : ''"
               :aria-label="t('Categoria para {0}', [group.entityKey])"
               input-class="min-w-[160px] px-2.5 py-1.5 text-xs">
               <option value="">{{ t('Selecionar categoria...') }}</option>
               <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
             </UiSelect>
+            </span>
           </template>
           <template #cell-createRule="{ row: group }">
             <UiCheckbox v-model="group.createRule" class="min-w-11 justify-center"
