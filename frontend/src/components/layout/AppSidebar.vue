@@ -104,7 +104,7 @@ function toggleCollapsed() {
 
     <div class="space-y-3 overflow-hidden border-t border-sidebar-line px-3 py-4">
       <p v-if="!collapsed" class="whitespace-nowrap px-3 text-xs text-sidebar-muted">{{ t('Base de dados local · EUR') }}</p>
-      <LanguageSwitcher v-if="!collapsed" />
+      <LanguageSwitcher :compact="collapsed" />
     </div>
   </aside>
 </template>

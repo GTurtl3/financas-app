@@ -4,11 +4,12 @@ import { useI18n } from '../../i18n/index.js';
 
 // Variables
 const { t, locale, setLocale, LOCALES } = useI18n();
+defineProps({ compact: { type: Boolean, default: false } });
 </script>
 
 <template>
   <div class="inline-flex max-w-full flex-wrap items-center gap-2 px-1" role="group" :aria-label="t('Idioma')">
-    <span class="whitespace-nowrap text-sm font-semibold text-current" aria-hidden="true">{{ t('Idioma') }}</span>
+    <span v-if="!compact" class="whitespace-nowrap text-sm font-semibold text-current" aria-hidden="true">{{ t('Idioma') }}</span>
     <span class="inline-flex shrink-0 overflow-hidden rounded-lg border border-line-strong bg-surface">
       <button
         v-for="option in LOCALES"
