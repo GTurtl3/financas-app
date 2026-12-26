@@ -10,6 +10,7 @@ import DiscoverProfilesModal from '../people/DiscoverProfilesModal.vue';
 import OrganizationSuggestions from './OrganizationSuggestions.vue';
 import InternalTransfersModal from '../transactions/InternalTransfersModal.vue';
 import TriageQueues from './TriageQueues.vue';
+import ExceptionsPanel from './ExceptionsPanel.vue';
 
 // Props & Emits
 defineProps({
@@ -52,7 +53,7 @@ function handleProfilesCreated(count) {
 </script>
 
 <template>
-  <div class="space-y-4"><TriageQueues :categories="categories" :accounts="accounts" @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" @navigate="emit('navigate', $event)" /><OrganizationSuggestions @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" /><div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+  <div class="space-y-4"><ExceptionsPanel :categories="categories" @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" /><TriageQueues :categories="categories" :accounts="accounts" @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" @navigate="emit('navigate', $event)" /><OrganizationSuggestions @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" /><div class="grid grid-cols-1 md:grid-cols-2 gap-4">
     <div class="bg-surface rounded-xl border border-line p-5 shadow-sm flex flex-col justify-between gap-4">
       <div class="flex items-start gap-3">
         <div class="w-10 h-10 rounded-lg bg-inkbtn text-primary-bright flex items-center justify-center shrink-0">

@@ -1,0 +1,272 @@
+<script setup>
+// Painel "só exceções" (categorização PR4): fila de grupos por impacto €
+// com decisão única, execução calibrada com circuit breaker + Desfazer,
+// métricas real vs. bruto e backtest local. Só componentes Ui*.
+import { computed, onMounted, ref } from 'vue';
+import { useI18n } from '../../i18n/index.js';
+import { automationService } from '../../services/automationService.js';
+import { statsService } from '../../services/statsService.js';
+import { formatCents } from '../../utils/formatters.js';
+import {
+  UiAlert, UiBadge, UiButton, UiCard, UiEmptyState, UiErrorState,
+  UiLoadingState, UiMetricCard, UiSelect
+} from '../ui/index.js';
+
+const { t } = useI18n();
+const props = defineProps({
+  categories: { type: Array, default: () => [] }
+});
+const emit = defineEmits(['success', 'error', 'refresh']);
+
+// Variables
+const loading = ref(true);
+const loadError = ref('');
+const busy = ref(false);
+const exceptions = ref([]);
+const totalGroups = ref(0);
+const nextCursor = ref(null);
+const metrics = ref(null);
+const backtest = ref(null);
+const breakdown = ref(null);
+const pendingRun = ref(null);
+const lastRun = ref(null);
+const chosen = ref({});
+
+const categoryOptions = computed(() => [
+  { value: '', label: t('Escolhe a categoria…') },
+  ...props.categories.map((c) => ({ value: c.id, label: c.name }))
+]);
+const pct = (v) => (v === null || v === undefined ? '—' : `${String(v).replace('.', ',')}%`);
+const ratioPct = (v) => (v === null || v === undefined ? '—' : pct(Math.round(v * 1000) / 10));
+
+// Main Logic
+async function load() {
+  loading.value = true;
+  loadError.value = '';
+  try {
+    const [exc, met, bt, overview] = await Promise.all([
+      automationService.getExceptions(),
+      automationService.getAutomationMetrics(),
+      automationService.getBacktest(),
+      statsService.getOverview({})
+    ]);
+    exceptions.value = exc.exceptions || [];
+    totalGroups.value = exc.total_groups || 0;
+    nextCursor.value = exc.next_cursor || null;
+    chosen.value = Object.fromEntries(
+      exceptions.value.map((g) => [g.group_key, g.suggested_category_id || '']));
+    metrics.value = met;
+    backtest.value = bt;
+    breakdown.value = overview.economic_breakdown || null;
+  } catch (error) {
+    loadError.value = error.message;
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function loadMore() {
+  if (!nextCursor.value || busy.value) return;
+  busy.value = true;
+  try {
+    const exc = await automationService.getExceptions(nextCursor.value);
+    exceptions.value = [...exceptions.value, ...(exc.exceptions || [])];
+    for (const g of exc.exceptions || []) {
+      if (!(g.group_key in chosen.value)) chosen.value[g.group_key] = g.suggested_category_id || '';
+    }
+    nextCursor.value = exc.next_cursor || null;
+  } catch (error) {
+    emit('error', error.message);
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function runCalibrated(confirm = false) {
+  if (busy.value) return;
+  busy.value = true;
+  try {
+    const result = await automationService.runCalibrated({ confirm });
+    if (result.status === 'NEEDS_CONFIRMATION') {
+      pendingRun.value = result;
+    } else {
+      pendingRun.value = null;
+      lastRun.value = result.run_id ? result : null;
+      emit('success', t('Automatizei {0}. Faltam {1} exceções por rever. Podes desfazer.',
+        [result.applied || 0, totalGroups.value]));
+      emit('refresh');
+      await load();
+    }
+  } catch (error) {
+    emit('error', error.message);
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function undoLastRun() {
+  if (!lastRun.value?.run_id || busy.value) return;
+  busy.value = true;
+  try {
+    await automationService.undoAutomationRun(lastRun.value.run_id);
+    lastRun.value = null;
+    emit('success', t('Execução desfeita.'));
+    emit('refresh');
+    await load();
+  } catch (error) {
+    emit('error', error.message);
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function decideGroup(group) {
+  const categoryId = chosen.value[group.group_key];
+  if (!categoryId || busy.value) return;
+  busy.value = true;
+  try {
+    const result = await automationService.groupDecision({
+      group_key: group.group_key,
+      category_id: categoryId,
+      expected_count: group.count
+    });
+    emit('success', t('Grupo classificado: {0} movimento(s).', [result.applied ?? group.count]));
+    emit('refresh');
+    await load();
+  } catch (error) {
+    emit('error', error.message);
+  } finally {
+    busy.value = false;
+  }
+}
+
+onMounted(load);
+</script>
+
+<template>
+  <section class="space-y-4" :aria-label="t('Só exceções')">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h3 class="text-base font-bold text-ink">{{ t('Só exceções') }}</h3>
+        <p class="text-xs text-muted mt-1">
+          {{ t('A automação trata do resto. Aqui decides uma vez por grupo, por ordem de impacto.') }}
+        </p>
+      </div>
+      <UiButton variant="primary" :loading="busy" @click="runCalibrated(false)">
+        {{ t('Automatizar com motor calibrado') }}
+      </UiButton>
+    </div>
+
+    <UiLoadingState v-if="loading" :label="t('A carregar exceções…')" />
+    <UiErrorState v-else-if="loadError" :message="loadError" @retry="load" />
+    <template v-else>
+      <UiAlert v-if="pendingRun" variant="warning">
+        <span>
+          {{ t('Lote grande: {0} movimentos, {1} de impacto. Confirmas a aplicação?',
+            [pendingRun.eligible, formatCents(pendingRun.impact_cents)]) }}
+        </span>
+        <UiButton variant="primary" :loading="busy" @click="runCalibrated(true)">
+          {{ t('Confirmar e aplicar') }}
+        </UiButton>
+        <UiButton variant="ghost" :disabled="busy" @click="pendingRun = null">
+          {{ t('Cancelar') }}
+        </UiButton>
+      </UiAlert>
+      <UiAlert v-if="lastRun" variant="success">
+        <span>{{ t('Última execução: {0} movimento(s) classificados.', [lastRun.applied || 0]) }}</span>
+        <UiButton variant="secondary" :loading="busy" @click="undoLastRun">{{ t('Desfazer') }}</UiButton>
+      </UiAlert>
+
+      <div v-if="metrics && breakdown" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <UiMetricCard
+          :title="t('Despesas categorizadas')"
+          :value="pct(breakdown.categorized_expense_pct)"
+          :subtitle="t('Todos os anos · despesas reais (bruto menos ligações confirmadas)')"
+          tone="accent"
+        />
+        <UiMetricCard
+          :title="t('Por confirmar')"
+          :value="formatCents(breakdown.unconfirmed_cents)"
+          :subtitle="t('{0} sem categoria em {1} movimentos',
+            [metrics.uncategorized, metrics.total_transactions])"
+          tone="negative"
+        />
+        <UiMetricCard
+          :title="t('Entradas reais vs. brutas')"
+          :value="formatCents(breakdown.real_income_cents)"
+          :subtitle="t('Brutas: {0} · todos os anos', [formatCents(breakdown.gross_income_cents)])"
+          tone="positive"
+        />
+        <UiMetricCard
+          :title="t('Despesas reais vs. brutas')"
+          :value="formatCents(breakdown.real_expense_cents)"
+          :subtitle="t('Brutas: {0} · líquido real {1}',
+            [formatCents(breakdown.gross_expense_cents), formatCents(breakdown.net_cents)])"
+          tone="negative"
+        />
+      </div>
+
+      <UiCard v-if="backtest">
+        <h4 class="text-sm font-bold text-ink">{{ t('Backtest local') }}</h4>
+        <p v-if="backtest.status === 'INSUFFICIENT_LOCKED_DATA'" class="text-xs text-muted mt-1">
+          {{ t('Ainda sem dados confirmados suficientes ({0}/30). Cobertura estimada: {1} sem categoria, {2} opacos.',
+            [backtest.locked_count, backtest.dry_run?.uncategorized ?? 0,
+             backtest.dry_run?.coverage?.opaque ?? 0]) }}
+        </p>
+        <p v-else class="text-xs text-muted mt-1">
+          {{ t('Precisão {0} · recall {1} · cobertura {2} · falsos positivos {3} (validação temporal 70/30, {4} movimentos de teste).',
+            [ratioPct(backtest.precision), ratioPct(backtest.recall), ratioPct(backtest.coverage),
+             formatCents(backtest.false_positive_cents), backtest.test_count]) }}
+        </p>
+      </UiCard>
+
+      <UiEmptyState
+        v-if="!exceptions.length"
+        :title="t('Sem exceções por rever')"
+        :description="t('Tudo o que falta está categorizado ou bloqueado por ti.')"
+      />
+      <template v-else>
+        <p class="text-xs text-muted">
+          {{ t('{0} grupo(s) por decidir, maior impacto primeiro.', [totalGroups]) }}
+        </p>
+        <UiCard v-for="group in exceptions" :key="group.group_key">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-sm font-bold text-ink break-words">{{ group.group_key }}</p>
+              <p class="text-xs text-muted mt-1">
+                {{ t('{0} movimento(s) · {1} no total', [group.count, formatCents(group.total_cents)]) }}
+              </p>
+            </div>
+            <UiBadge v-if="group.confidence" :variant="group.confidence >= 90 ? 'positive' : 'warning'">
+              {{ t('Confiança {0}%', [group.confidence]) }}
+            </UiBadge>
+            <UiBadge v-else variant="neutral">{{ t('Sem sugestão') }}</UiBadge>
+          </div>
+          <div class="mt-3 flex flex-wrap items-end gap-3">
+            <UiSelect
+              v-model="chosen[group.group_key]"
+              class="flex-1 min-w-[200px]"
+              :label="t('Categoria do grupo')"
+              :options="categoryOptions"
+              :disabled="group.group_key.startsWith('OPACO:')"
+            />
+            <UiButton
+              variant="primary"
+              :loading="busy"
+              :disabled="!chosen[group.group_key] || group.group_key.startsWith('OPACO:')"
+              @click="decideGroup(group)"
+            >
+              {{ t('Decisão única') }}
+            </UiButton>
+          </div>
+          <p v-if="group.group_key.startsWith('OPACO:')" class="text-xs text-muted mt-2">
+            {{ t('Grupo opaco sem contraparte: revê movimento a movimento, nunca às cegas.') }}
+          </p>
+        </UiCard>
+        <UiButton v-if="nextCursor" variant="secondary" :loading="busy" @click="loadMore">
+          {{ t('Carregar mais grupos') }}
+        </UiButton>
+      </template>
+    </template>
+  </section>
+</template>
