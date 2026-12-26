@@ -4,6 +4,10 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+## 1.2.1 — 2026-12-26
+
+- Fix Release workflow Windows Zip step: escaped quotes around the inline `node -p` version lookup reached Node with backslashes (`SyntaxError: Expected unicode escape`), failing `windows-portable` and cancelling the macOS jobs via fail-fast, so v1.2.0 never published. The prepared draft in `packaging/release/` now reads the version with native PowerShell `ConvertFrom-Json`, with a regression test; the owner still has to copy the draft over `.github/workflows/release.yml` before tagging v1.2.1. The failed v1.2.0 tag is not moved or recreated.
+
 - Fix in People → Automatic Suggestions: transactions ineligible for settlement (linked transfer/refund pair, already allocated, or belonging to another person) are no longer suggested, and one ineligible transaction no longer makes the whole “Associate Selected” batch fail without associating any — eligible ones are recorded, skipped ones are reported in the feedback, and each transaction is now linked directly to the profile.
 
 - Fix GHCR publish gate: the Ubuntu verify job packaged the Windows bundle, which the shared builder's anti-cross-packaging barrier rejects, so image publishing failed since the Linux/macOS portable bundles landed. The prepared workflow draft in `packaging/security/` now packages the native Linux bundle for the secret/data scan, with a regression test; the owner still has to copy the draft over `.github/workflows/publish-image.yml`.

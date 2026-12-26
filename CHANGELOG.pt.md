@@ -4,6 +4,10 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+## 1.2.1 — 2026-12-26
+
+- Correção do passo Zip Windows do workflow Release: as aspas escapadas à volta da leitura inline da versão com `node -p` chegavam ao Node com barras (`SyntaxError: Expected unicode escape`), o job `windows-portable` falhava e o fail-fast cancelava os jobs macOS, por isso a v1.2.0 nunca foi publicada. O rascunho em `packaging/release/` passa a ler a versão com `ConvertFrom-Json` nativo do PowerShell, com teste de regressão; falta o dono copiar o rascunho para `.github/workflows/release.yml` antes da tag v1.2.1. A tag v1.2.0 falhada não é movida nem recriada.
+
 - Correção em Pessoas → Sugestões Automáticas: movimentos inelegíveis para acerto (par ligado transferência/reembolso, já alocados ou de outra pessoa) deixam de ser sugeridos e um movimento inelegível já não faz o lote “Associar Selecionados” falhar inteiro sem associar nenhum — os elegíveis são registados, os ignorados são reportados no feedback e cada movimento passa a ficar associado diretamente ao perfil.
 
 - Correção do gate de publicação GHCR: o job de verificação em Ubuntu empacotava o bundle Windows, que a barreira anti cross-packaging do builder partilhado rejeita, e a publicação da imagem falhava desde os bundles portáteis Linux/macOS. O rascunho de workflow em `packaging/security/` passa a empacotar o bundle Linux nativo para o scan de segredos/dados, com teste de regressão; falta o dono copiar o rascunho para `.github/workflows/publish-image.yml`.

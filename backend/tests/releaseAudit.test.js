@@ -48,6 +48,17 @@ test('check-version e gate são chamados nos workflows packaging', () => {
   assert.equal(pkg.scripts['check:version'], 'node scripts/check-version.mjs');
 });
 
+test('release Windows Zip: versão sem quoting node -p escapado no pwsh', () => {
+  const workflow = releaseWorkflow();
+  // Regressão v1.2.0: $(node -p \"require(...)\") no pwsh entrega as barras
+  // ao Node -> SyntaxError: Expected unicode escape, e o fail-fast cancela
+  // os jobs macOS. A versão lê-se com ConvertFrom-Json nativo.
+  assert.doesNotMatch(workflow, /node -p/);
+  assert.doesNotMatch(workflow, /\\"/);
+  assert.match(workflow, /ConvertFrom-Json\)\.version/);
+  assert.match(workflow, /Compress-Archive -Path dist-windows\/FinancasApp -DestinationPath "financas-app-v\$version-windows-x64-portable\.zip"/);
+});
+
 test('versionCode APK: estável, crescente, derivado da versão', () => {
   assert.equal(versionCodeFor('1.1.4'), 1001004);
   assert.equal(versionCodeFor('v1.1.4'), 1001004);
