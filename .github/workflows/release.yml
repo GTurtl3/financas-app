@@ -74,7 +74,7 @@ jobs:
           path: dist-artifacts/financas-app-v*-linux-x64-portable.tar.gz
 
   macos-portable:
-    runs-on: macos-14 # arm64 nativo
+    runs-on: macos-15 # arm64 nativo (macos-14 retirado pelo GitHub a 2026-11-02)
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -108,7 +108,7 @@ jobs:
             label: windows
           - os: ubuntu-22.04
             label: linux
-          - os: macos-14 # arm64 nativo
+          - os: macos-15 # arm64 nativo (macos-14 retirado pelo GitHub a 2026-11-02)
             label: macos
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
