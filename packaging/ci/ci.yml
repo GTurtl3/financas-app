@@ -39,12 +39,18 @@ jobs:
         run: |
           npm ci
           npm test
+      - name: Auditoria de dependências (backend)
+        working-directory: backend
+        run: npm audit --audit-level=high
       - name: Instalar frontend, testar (Vitest) e compilar
         working-directory: frontend
         run: |
           npm ci
           npm test
           npm run build
+      - name: Auditoria de dependências (frontend)
+        working-directory: frontend
+        run: npm audit --audit-level=high
 
   verify-windows:
     # Portabilidade: a suite tem de passar também em Windows (release).
