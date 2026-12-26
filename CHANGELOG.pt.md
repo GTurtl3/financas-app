@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Correção em Pessoas → Sugestões Automáticas: movimentos inelegíveis para acerto (par ligado transferência/reembolso, já alocados ou de outra pessoa) deixam de ser sugeridos e um movimento inelegível já não faz o lote “Associar Selecionados” falhar inteiro sem associar nenhum — os elegíveis são registados, os ignorados são reportados no feedback e cada movimento passa a ficar associado diretamente ao perfil.
+
 - Correção do gate de publicação GHCR: o job de verificação em Ubuntu empacotava o bundle Windows, que a barreira anti cross-packaging do builder partilhado rejeita, e a publicação da imagem falhava desde os bundles portáteis Linux/macOS. O rascunho de workflow em `packaging/security/` passa a empacotar o bundle Linux nativo para o scan de segredos/dados, com teste de regressão; falta o dono copiar o rascunho para `.github/workflows/publish-image.yml`.
 
 ## 1.2.0 — 2026-12-26

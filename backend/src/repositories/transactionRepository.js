@@ -305,19 +305,24 @@ export function findSimilarMovement(accountId, amount, date, maxExistingId) {
   `).get(maxExistingId, accountId, amount, date, date, date);
 }
 
-export function findUnlinkedSettlementCandidates(limit = 300, offset = 0) {
+export function findUnlinkedSettlementCandidates(limit = 300, offset = 0, personId = null) {
   const db = getDatabase();
+  // Só movimentos que o acerto aceita: pares ligados (TRANSFER/REFUND),
+  // acertos já registados e movimentos de outra pessoa ficavam sugeridos
+  // e faziam o lote inteiro falhar sem associar nenhum.
   return db.prepare(`
     SELECT t.*, a.name AS account_name
     FROM transactions t
     JOIN accounts a ON a.id = t.account_id
-    WHERE t.type != 'TRANSFER'
+    WHERE t.type NOT IN ('TRANSFER', 'REFUND', 'DEBT_SETTLEMENT')
+      AND t.linked_transaction_id IS NULL
+      AND (t.person_id IS NULL OR t.person_id = ?)
       AND t.id NOT IN (
         SELECT transaction_id FROM debt_settlements WHERE transaction_id IS NOT NULL
       )
     ORDER BY t.date DESC, t.id DESC
     LIMIT ? OFFSET ?
-  `).all(limit, offset);
+  `).all(personId, limit, offset);
 }
 
 export function findAutoLinkTransferCandidates() {

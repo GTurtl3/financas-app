@@ -214,7 +214,7 @@ export function getSuggestedTransactionsForPerson(personId) {
     return [];
   }
 
-  const candidates = transactionRepo.findUnlinkedSettlementCandidates(300);
+  const candidates = transactionRepo.findUnlinkedSettlementCandidates(300, 0, personId);
   const openDebts = debtRepo.findAll({ personId, status: 'OPEN' })
     .concat(debtRepo.findAll({ personId, status: 'PARTIAL' }));
 

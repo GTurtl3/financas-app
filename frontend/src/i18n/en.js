@@ -640,6 +640,8 @@ export default {
   "Reembolso": "Refund",
   "Refletir este movimento na conta \"Dinheiro\"": "Reflect this transaction in the \"Cash\" account",
   "Regista snapshots em dias diferentes para veres a evolução.": "Record snapshots on different days to see the trend.",
+  "Nenhum acerto foi registado: os movimentos selecionados já não são elegíveis.": "No settlement was recorded: the selected transactions are no longer eligible.",
+  "Registado(s) {0} acerto(s) em lote para {1}; {2} ignorado(s) por já não serem elegíveis.": "Recorded {0} settlement(s) in batch for {1}; {2} skipped as no longer eligible.",
   "Registado(s) {0} acerto(s) em lote para {1}.": "Recorded {0} settlement(s) in batch for {1}.",
   "Registar Acerto": "Record Settlement",
   "Registar Acerto (": "Record Settlement (",
