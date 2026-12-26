@@ -59,6 +59,18 @@ test('release Windows Zip: versão sem quoting node -p escapado no pwsh', () => 
   assert.match(workflow, /Compress-Archive -Path dist-windows\/FinancasApp -DestinationPath "financas-app-v\$version-windows-x64-portable\.zip"/);
 });
 
+test('release macOS: runner arm64 suportado, sem label macos-14 retirado', () => {
+  const workflow = releaseWorkflow();
+  // Regressão v1.2.0/v1.2.1: o GitHub retirou a imagem macos-14 a
+  // 2026-11-02; macos-portable e desktop (macos) eram cancelados após 1s
+  // e o job release ficava skipped. Não era concurrency nem fail-fast:
+  // desktop tem fail-fast: false e macos-portable é um job separado.
+  assert.doesNotMatch(workflow, /(?:runs-on:|- os:) macos-14/);
+  assert.match(workflow, /runs-on: macos-15 # arm64 nativo/);
+  assert.match(workflow, /- os: macos-15 # arm64 nativo/);
+  assert.equal((workflow.match(/macos-15/g) || []).length, 2);
+});
+
 test('versionCode APK: estável, crescente, derivado da versão', () => {
   assert.equal(versionCodeFor('1.1.4'), 1001004);
   assert.equal(versionCodeFor('v1.1.4'), 1001004);
