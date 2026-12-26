@@ -29,6 +29,7 @@ import loanRoutes from './routes/loanRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
 import { createLocalAccessGuard, parseAllowedHosts, NATIVE_ORIGINS } from './middleware/localAccessGuard.js';
 import { createRateLimiter } from './middleware/rateLimit.js';
+import { problemDetails } from './middleware/problemDetails.js';
 import { createLocalAuth } from './auth/localAuth.js';
 import { createApiTokens } from './auth/apiTokens.js';
 import { createAuthRouter } from './routes/authRoutes.js';
@@ -57,6 +58,7 @@ function configureMiddleware(app, auth) {
   const origins = [...new Set([allowedOrigin, ...(extraOrigin ? [extraOrigin] : []), ...NATIVE_ORIGINS])];
   if (process.env.TRUST_PROXY === 'loopback') app.set('trust proxy', 'loopback');
   app.use(helmet());
+  app.use(problemDetails());
   app.use((req, res, next) => {
     req.requestId = crypto.randomUUID();
     res.setHeader('X-Request-Id', req.requestId);
