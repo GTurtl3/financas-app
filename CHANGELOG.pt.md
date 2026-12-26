@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Categorização PR3: motor calibrado por risco/valor (substitui teto plano ≥95%/<€1.000), Naive Bayes local JS puro com teto 84 (só sugere), backtest temporal com cold-start dry-run, fila de exceções por impacto € com cursor, decisão única por grupo, circuit breaker >200/>€10.000 e auto-pause de regras corrigidas — API `/api/v1/automation/*` com step-up.
+
 - Categorização PR2: grafo de correspondências (classes económicas, candidatos interno/topup/reembolso/pass-through), séries anónimas de débito direto por cadência/valor e métricas real vs. bruto no overview com uma só fonte de efeito por movimento (sem dupla dedução).
 
 - Categorização PR1: fim das sugestões genéricas (`BITO DIRETO`/`COMPRA ESTRANG`/`TRF MBWAY`/`COB REC`, bug de acentos corrigido com NFD partilhado), léxico PT por chaves semânticas resolvidas para a categoria existente (fail-closed, nunca cria nem renomeia; tetos 92/75, fronteira de palavra) e taxonomia limpa de 14 categorias + tags transversais só em instalações novas — BDs existentes ficam intactas.

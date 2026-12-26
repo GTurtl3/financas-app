@@ -15,6 +15,13 @@ impacto de segurança/privacidade.
   nomes existentes intactos, 14 categorias só no seed novo, chaves
   semânticas fail-closed, prefixos genéricos sem sugestões.
 
+- [ADR 002 — Grafo de correspondências](002-grafo-correspondencias.md):
+  classes económicas, séries anónimas DD e real vs. bruto com uma
+  só fonte de efeito por movimento.
+- [ADR 003 — Motor calibrado + ML local](003-motor-calibrado-ml-local.md):
+  Laplace, Naive Bayes local (teto 84), matriz risco/valor, circuit
+  breaker, backtest e auto-pause.
+
 ## Como adicionar
 
 1. Criar `docs/adr/NNN-titulo-curto.md` (numeração sequencial).

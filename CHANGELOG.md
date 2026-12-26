@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Categorisation PR3: risk/value-calibrated engine (replaces the flat ≥95%/<€1,000 cap), pure-JS local Naive Bayes capped at 84 (suggests only), temporal backtest with cold-start dry-run, impact-ordered exception queue with cursor pagination, one-decision-per-group, >200/>€10,000 circuit breaker and auto-pause for corrected rules — `/api/v1/automation/*` API with step-up.
+
 - Categorisation PR2: correspondence graph (economic classes, internal/top-up/refund/pass-through candidates), anonymous direct-debit series by cadence/amount and real-vs-gross metrics in the overview with a single effect source per movement (no double deduction).
 
 - Categorisation PR1: generic-prefix suggestions are gone (`BITO DIRETO`/`COMPRA ESTRANG`/`TRF MBWAY`/`COB REC`, accent bug fixed via shared NFD normalisation), the PT lexicon now returns semantic keys resolved to the existing category (fail-closed, never creates or renames; caps 92/75, word-boundary matching), and the clean 14-category taxonomy plus cross-cutting tags applies to fresh installs only — existing databases stay untouched.
