@@ -21,6 +21,6 @@
     "package:macos": "node scripts/package-macos.mjs"
   },
   "type": "module",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "license": "MIT"
 }

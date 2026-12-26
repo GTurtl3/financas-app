@@ -229,16 +229,18 @@ test('release: artefactos aninhados achatados, só ficheiros, checksums certos',
   assert.equal(run.status, 0, run.stderr);
   const entries = fs.readdirSync(dist, { withFileTypes: true });
   assert.ok(entries.every((entry) => entry.isFile()), 'dist/ só tem ficheiros, sem pastas');
+  // flatten renomeia legados para a versão atual do package.json (não fixa).
+  const version = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8')).version;
   assert.deepEqual(
     entries.map((entry) => entry.name).sort(),
     [
       'SHA256SUMS.txt',
       'financas-app-v1.1.4-linux-x64-portable.tar.gz',
-      'financas-app-v1.2.0-linux-x64-desktop.AppImage',
-      'financas-app-v1.2.0-linux-x64-desktop.deb',
-      'financas-app-v1.2.0-macos-arm64-desktop.dmg',
-      'financas-app-v1.2.0-windows-x64-desktop.msi',
-      'financas-app-v1.2.0-windows-x64-portable.zip'
+      `financas-app-v${version}-linux-x64-desktop.AppImage`,
+      `financas-app-v${version}-linux-x64-desktop.deb`,
+      `financas-app-v${version}-macos-arm64-desktop.dmg`,
+      `financas-app-v${version}-windows-x64-desktop.msi`,
+      `financas-app-v${version}-windows-x64-portable.zip`
     ]
   );
   const sums = fs.readFileSync(path.join(dist, 'SHA256SUMS.txt'), 'utf-8').trim().split('\n');

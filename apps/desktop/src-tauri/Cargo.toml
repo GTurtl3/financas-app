@@ -1,6 +1,6 @@
 [package]
 name = "financas-desktop"
-version = "1.2.0"
+version = "1.2.1"
 description = "Finanças Pessoais desktop shell"
 authors = ["David Freitas"]
 edition = "2021"
