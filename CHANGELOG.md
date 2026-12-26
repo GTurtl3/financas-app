@@ -4,9 +4,11 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Collapsible desktop sidebar (icons only, fluid transition, saved preference, tooltips/ARIA; mobile unchanged) and clickable app title/home icon back to Home, so wide tables get more room.
+
 ## 1.2.2 — 2026-12-26
 
-- Fix Release workflow macOS jobs: GitHub retired the `macos-14` runner image on 2026-11-02, so `macos-portable` and desktop (macos) were cancelled after 1s in both the v1.2.0 and v1.2.1 runs and the `release` job was skipped — neither release published. It was not concurrency or fail-fast (desktop already has `fail-fast: false` and `macos-portable` is a separate job). The prepared draft in `packaging/release/` now uses the supported arm64 `macos-15` label in both places, with a regression test; the owner still has to copy the draft over `.github/workflows/release.yml` before tagging v1.2.2. The failed v1.2.0/v1.2.1 tags are not moved or recreated.
+- Fix Release workflow macOS jobs: GitHub retired the `macos-14` runner image, cancelling macOS jobs after 1s; draft now uses `macos-15`.
 
 ## 1.2.1 — 2026-12-26
 

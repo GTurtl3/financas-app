@@ -1,9 +1,10 @@
 <script setup>
 // --- Imports ---
+import { ref } from 'vue';
 import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
 import { RouterLink, useRoute } from 'vue-router';
-import { Plus } from 'lucide-vue-next';
+import { Home, PanelLeftClose, PanelLeftOpen, Plus } from 'lucide-vue-next';
 import { navItems, morePaths } from './navItems.js';
 import { formatCompactCount } from '../../utils/formatters.js';
 import LanguageSwitcher from './LanguageSwitcher.vue';
@@ -14,25 +15,64 @@ const emit = defineEmits(['quick-add']);
 
 // --- Variables ---
 const route = useRoute();
+const STORAGE_KEY = 'financas-sidebar-collapsed';
+const collapsed = ref(false);
+try { collapsed.value = localStorage.getItem(STORAGE_KEY) === '1'; } catch { /* preferência opcional */ }
 
 // --- Helper Methods ---
 function isActive(path) {
   if (path === '/mais') return morePaths.includes(route.path);
   return route.path === path;
 }
+function toggleCollapsed() {
+  collapsed.value = !collapsed.value;
+  try { localStorage.setItem(STORAGE_KEY, collapsed.value ? '1' : '0'); } catch { /* preferência opcional */ }
+}
 </script>
 
 <template>
-  <aside class="hidden w-64 shrink-0 flex-col bg-sidebar text-sidebar-ink lg:flex">
-    <div class="border-b border-sidebar-line px-6 py-5">
-      <p class="text-lg font-bold tracking-tight">{{ t('FinançasApp') }}</p>
-      <p class="mt-0.5 text-xs text-sidebar-muted">{{ t('Centro Financeiro Pessoal') }}</p>
+  <aside
+    class="hidden shrink-0 flex-col overflow-hidden bg-sidebar text-sidebar-ink transition-[width] duration-300 ease-in-out motion-reduce:transition-none lg:flex"
+    :class="collapsed ? 'w-[4.5rem]' : 'w-64'"
+    :data-collapsed="collapsed"
+  >
+    <div class="flex items-start justify-between gap-2 border-b border-sidebar-line px-3 py-5" :class="collapsed ? 'flex-col items-center' : 'px-6'">
+      <RouterLink
+        to="/"
+        class="flex min-h-11 min-w-0 items-center rounded-lg transition-colors hover:text-sidebar-ink"
+        :class="collapsed ? 'min-w-11 justify-center' : ''"
+        :aria-label="t('Início')"
+        :title="collapsed ? t('Início') : undefined"
+      >
+        <Home v-if="collapsed" class="h-5 w-5 shrink-0" aria-hidden="true" />
+        <span v-else class="min-w-0 overflow-hidden whitespace-nowrap">
+          <span class="block text-lg font-bold tracking-tight">{{ t('FinançasApp') }}</span>
+          <span class="mt-0.5 block text-xs text-sidebar-muted">{{ t('Centro Financeiro Pessoal') }}</span>
+        </span>
+      </RouterLink>
+      <button
+        type="button"
+        class="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg text-sidebar-ink/80 transition-colors hover:bg-sidebar-hover hover:text-sidebar-ink"
+        :aria-expanded="!collapsed"
+        :aria-label="collapsed ? t('Expandir menu lateral') : t('Recolher menu lateral')"
+        :title="collapsed ? t('Expandir menu lateral') : t('Recolher menu lateral')"
+        @click="toggleCollapsed"
+      >
+        <component :is="collapsed ? PanelLeftOpen : PanelLeftClose" class="h-5 w-5" aria-hidden="true" />
+      </button>
     </div>
 
     <div class="px-3 pt-4">
-      <button type="button" class="btn-primary w-full" @click="emit('quick-add')">
-        <Plus class="h-5 w-5" aria-hidden="true" />
-        {{ t('Novo movimento') }}
+      <button
+        type="button"
+        class="btn-primary w-full overflow-hidden whitespace-nowrap"
+        :class="collapsed ? 'justify-center px-0' : ''"
+        :aria-label="t('Novo movimento')"
+        :title="collapsed ? t('Novo movimento') : undefined"
+        @click="emit('quick-add')"
+      >
+        <Plus class="h-5 w-5 shrink-0" aria-hidden="true" />
+        <span v-if="!collapsed">{{ t('Novo movimento') }}</span>
       </button>
     </div>
 
@@ -42,22 +82,29 @@ function isActive(path) {
         :key="item.to"
         :to="item.to"
         :aria-current="isActive(item.to) ? 'page' : undefined"
-        class="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors"
-        :class="isActive(item.to) ? 'bg-primary text-primary-ink' : 'text-sidebar-ink/80 hover:bg-sidebar-hover hover:text-sidebar-ink'"
+        :aria-label="t(item.label)"
+        :title="collapsed ? t(item.label) : undefined"
+        class="relative flex min-h-11 items-center gap-3 overflow-hidden whitespace-nowrap rounded-lg px-3 py-2.5 text-sm font-medium transition-colors"
+        :class="[isActive(item.to) ? 'bg-primary text-primary-ink' : 'text-sidebar-ink/80 hover:bg-sidebar-hover hover:text-sidebar-ink', collapsed ? 'justify-center px-0' : '']"
       >
         <component :is="item.icon" class="h-5 w-5 shrink-0" aria-hidden="true" />
-        <span class="flex-1">{{ t(item.label) }}</span>
+        <span v-if="!collapsed" class="flex-1">{{ t(item.label) }}</span>
         <span
-          v-if="item.showOrganizeBadge && organizeCount > 0"
+          v-if="item.showOrganizeBadge && organizeCount > 0 && !collapsed"
           class="rounded-full bg-warning-solid px-2 py-0.5 text-xs font-semibold text-warning-solid-ink"
           role="img" :aria-label="organizeBreakdown ? t('{0} por organizar: {1} em quarentena, {2} sem categoria, {3} sugestões', [organizeCount, organizeBreakdown.pending, organizeBreakdown.uncategorized, organizeBreakdown.suggestions ?? 0]) : t('{0} movimentos por organizar (quarentena ou sem categoria)', [organizeCount])"
         >{{ formatCompactCount(organizeCount) }}</span>
+        <span
+          v-else-if="item.showOrganizeBadge && organizeCount > 0"
+          class="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-warning-solid"
+          role="img" :aria-label="organizeBreakdown ? t('{0} por organizar: {1} em quarentena, {2} sem categoria, {3} sugestões', [organizeCount, organizeBreakdown.pending, organizeBreakdown.uncategorized, organizeBreakdown.suggestions ?? 0]) : t('{0} movimentos por organizar (quarentena ou sem categoria)', [organizeCount])"
+        />
       </RouterLink>
     </nav>
 
-    <div class="space-y-3 border-t border-sidebar-line px-3 py-4">
-      <p class="px-3 text-xs text-sidebar-muted">{{ t('Base de dados local · EUR') }}</p>
-      <LanguageSwitcher />
+    <div class="space-y-3 overflow-hidden border-t border-sidebar-line px-3 py-4">
+      <p v-if="!collapsed" class="whitespace-nowrap px-3 text-xs text-sidebar-muted">{{ t('Base de dados local · EUR') }}</p>
+      <LanguageSwitcher v-if="!collapsed" />
     </div>
   </aside>
 </template>

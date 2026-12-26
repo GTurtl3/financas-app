@@ -4,9 +4,11 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Menu lateral desktop recolhível (só ícones, transição fluida, preferência guardada, tooltips/ARIA; mobile intacto) e título/ícone clicável para voltar ao Início, dando mais espaço às tabelas largas.
+
 ## 1.2.2 — 2026-12-26
 
-- Correção dos jobs macOS do workflow Release: o GitHub retirou a imagem de runner `macos-14` a 2026-11-02, por isso `macos-portable` e desktop (macos) foram cancelados após 1s nos runs v1.2.0 e v1.2.1 e o job `release` ficou skipped — nenhuma das releases foi publicada. Não era concurrency nem fail-fast (desktop já tem `fail-fast: false` e `macos-portable` é um job separado). O rascunho em `packaging/release/` passa a usar a label arm64 suportada `macos-15` nos dois sítios, com teste de regressão; falta o dono copiar o rascunho para `.github/workflows/release.yml` antes da tag v1.2.2. As tags v1.2.0/v1.2.1 falhadas não são movidas nem recriadas.
+- Correção dos jobs macOS do workflow Release: o GitHub retirou a imagem `macos-14`, cancelando os jobs macOS após 1s; o rascunho passa a usar `macos-15`.
 
 ## 1.2.1 — 2026-12-26
 
