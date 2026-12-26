@@ -4,6 +4,12 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+## 1.2.0 — 2026-12-26
+
+### Release v1.2.0 PR3/PR4: clean-user smoke, upgrade proof and version bump (26 Dec)
+
+- Integrated clean-user smoke without Docker: clean start/bootstrap/401, account + 120-transaction import (COUNT 120, SUM -19140 cents), batch triage with exact undo, encrypted backup v2 + Recovery Kit wipe/restore with negative cases, full Vault cycle, and v1.1.4-schema upgrade with `.pre-v3.bak`, integrity/FK checks and proven rollback. Manual per-OS checklist PT-PT/EN. Version bumped to 1.2.0 in every manifest/lockfile; no external dependency, APK or sync changes.
+
 ### Release v1.2.0 PR2: Linux/macOS portable bundles (25 Dec)
 
 - Zero-Docker portable bundles for Linux x64 (`Abrir-Financas.sh`/`.desktop`) and macOS arm64 (`Abrir-Financas.command`) at parity with Windows: pinned Node 24 with verified SHA-256, data outside the program folder (XDG/Application Support/`%APPDATA%`), 0700/0600 permissions and `+x` preserved in `.tar.gz`, 3 `better_sqlite3.node` barriers (native runner, ELF/Mach-O/PE header, embedded-Node smoke) and foreign-OS prebuilds excluded. Family guides PT-PT/EN and native jobs in the `packaging/release/` draft. No bump, deps, APK or sync.

@@ -142,9 +142,9 @@ test('flatten idempotente: segunda corrida igual, .rpm incluído, sums regenerad
     write('deb/FinancasApp_1.1.4_amd64.deb', 'deb');
     write('linux/financas-app-v1.1.4-linux-x64-portable.tar.gz', 'tar');
     write('velho/SHA256SUMS.txt', 'lixo de corrida anterior');
-    const first = flattenRelease(dist);
+    const first = flattenRelease(dist, { version: '1.1.4' });
     const sumsFirst = fs.readFileSync(path.join(dist, 'SHA256SUMS.txt'), 'utf-8');
-    const second = flattenRelease(dist);
+    const second = flattenRelease(dist, { version: '1.1.4' });
     assert.deepEqual(second, first);
     assert.equal(fs.readFileSync(path.join(dist, 'SHA256SUMS.txt'), 'utf-8'), sumsFirst);
     assert.ok(first.includes('financas-app-v1.1.4-linux-x64-desktop.rpm'));

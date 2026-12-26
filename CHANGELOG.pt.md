@@ -4,6 +4,12 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+## 1.2.0 — 2026-12-26
+
+### Release v1.2.0 PR3/PR4: smoke de utilizador limpo, prova de upgrade e bump (26 dez)
+
+- Smoke integrado de utilizador limpo sem Docker: arranque limpo/bootstrap/401, conta + importação de 120 movimentos (COUNT 120, SUM -19140 cêntimos), triagem em lote com desfazer exato, backup encriptado v2 + Recovery Kit com wipe/restauro e casos negativos, ciclo completo do Cofre e upgrade do schema v1.1.4 com `.pre-v3.bak`, integridade/FK e rollback provado. Checklist manual por SO PT-PT/EN. Versão 1.2.0 em todos os manifestos/lockfiles; sem dependências externas, APK ou sync.
+
 ### Release v1.2.0 PR2: bundles portáteis Linux/macOS (25 dez)
 
 - Portáteis zero-Docker Linux x64 (`Abrir-Financas.sh`/`.desktop`) e macOS arm64 (`Abrir-Financas.command`) em paridade com Windows: Node 24 pinado com SHA-256 verificado, dados fora da pasta do programa (XDG/Application Support/`%APPDATA%`), permissões 0700/0600 e `+x` no `.tar.gz`, 3 barreiras `better_sqlite3.node` (runner nativo, cabeçalho ELF/Mach-O/PE, smoke com Node embutido) e prebuilds de outros SOs fora do bundle. Guias familiares PT-PT/EN (`docs/instalar-portatil.pt.md`, `docs/install-portable.md`) e jobs nativos no rascunho `packaging/release/`. Sem bump, deps, APK ou sync.

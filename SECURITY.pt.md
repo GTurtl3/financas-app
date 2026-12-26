@@ -55,3 +55,29 @@ repositório. Resposta best-effort de um projeto pessoal.
   volume de dados nunca é apagado. Verificar `SHA256SUMS.txt` nos bundles.
 - Branch protection recomendada para `main` (definição do dono, repo
   solo): exigir PR + check CI, bloquear force-push/apagar, sem 2.º reviewer.
+
+## Verificar checksums da release
+
+Descarregar o `SHA256SUMS.txt` junto ao bundle e, nessa pasta:
+
+```powershell
+# Windows PowerShell: comparar com a linha do teu ficheiro
+Get-FileHash .\financas-app-v1.2.0-windows-x64-portable.zip -Algorithm SHA256
+```
+
+```bash
+# Linux
+sha256sum -c SHA256SUMS.txt
+# macOS
+shasum -a 256 -c SHA256SUMS.txt
+```
+
+## Rollback de um upgrade
+
+1. Parar a app/contentor. Guardar uma cópia da pasta de dados atual.
+2. Na pasta de dados, afastar os ficheiros atuais da base de dados (o
+   `.sqlite` mais eventuais `-wal`/`-shm` — nunca apagar só um deles).
+3. Copiar o `.pre-v<N>.bak` verificado, criado antes da migração, para o
+   nome da base de dados, sem `-wal`/`-shm` ao lado.
+4. Arrancar a versão anterior e confirmar os dados; se algo parecer
+   errado, restaurar antes a partir de um backup encriptado v2 + Recovery Kit.
