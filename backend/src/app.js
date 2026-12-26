@@ -158,6 +158,8 @@ function configureMiddleware(app, auth) {
     '/automation/triage/classify-group',
     '/automation/auto-organize',
     '/automation/run-safe',
+    '/automation/run',
+    '/automation/group-decision',
     '/automation/duplicates/exact-resolve',
     '/automation/duplicates/resolve',
     '/automation/rules/cleanup',
@@ -174,7 +176,7 @@ function configureMiddleware(app, auth) {
     { method: 'PATCH', pattern: /^\/transactions\/bulk$/ },
     { method: 'POST', pattern: /^\/people\/\d+\/link-transactions$/ },
     // Undos destrutivos/em lote (repõem ou apagam muitos registos).
-    { method: 'POST', pattern: /^\/(audit\/\d+\/undo|automation\/undo\/\d+|automation\/duplicates\/undo\/\d+|automation\/cleanup\/undo\/\d+|transactions\/bulk-undo|transactions\/auto-link-undo|people\/bulk-undo|people\/delete-undo|imports\/quarantine\/bulk-undo)$/ },
+    { method: 'POST', pattern: /^\/(audit\/\d+\/undo|automation\/undo\/\d+|automation\/runs\/\d+\/undo|automation\/duplicates\/undo\/\d+|automation\/cleanup\/undo\/\d+|transactions\/bulk-undo|transactions\/auto-link-undo|people\/bulk-undo|people\/delete-undo|imports\/quarantine\/bulk-undo)$/ },
     // Deletes com cascata (filhos apagados ou referências anuladas em lote).
     { method: 'DELETE', pattern: /^\/(accounts|categories|tags|people|goals|investments|loans)\/\d+$/ }
   ];

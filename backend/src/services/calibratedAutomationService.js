@@ -1,0 +1,376 @@
+// Motor calibrado risco/valor (PR3 categorização): confiança Laplace,
+// Naive Bayes local JS puro (teto 84 sozinho), matriz de auto-aplicação
+// por classe/valor, circuit breaker, fila de exceções por impacto,
+// backtest temporal e auto-pause por correções. Zero dependências novas;
+// movimentos is_locked/categorizados nunca são tocados pela automação.
+import { getDatabase } from '../db/database.js';
+import { merchantKey, normalizeText } from '../utils/merchant.js';
+import { createHttpError } from '../utils/validation.js';
+import { classifyKind } from './correspondenceGraphService.js';
+import {
+  applyOrganizationSuggestions, classifyUncategorizedGroup,
+  computeAllSuggestionsForAutomation, undoOrganizationBatch
+} from './organizationService.js';
+
+// --- Confiança calibrada ---
+export function laplaceConfidence(agree, total) {
+  if (!total) return 0;
+  return Math.min(95, Math.round(100 * (agree + 1) / (total + 2)));
+}
+
+// Margem Top1-Top2 < 15pp => ambíguo (exceção obrigatória).
+export function scoreCandidates(candidates) {
+  const sorted = [...candidates].sort((a, b) => b.confidence - a.confidence);
+  const top = sorted[0] || null;
+  const second = sorted[1] || null;
+  const margin = top ? top.confidence - (second?.confidence || 0) : 0;
+  return { top, second, margin, ambiguous: Boolean(top && second && margin < 15) };
+}
+
+// --- Naive Bayes local (tokens da chave comerciante, só is_locked) ---
+function tokensOf(description) {
+  return merchantKey(description).split(' ').filter((w) => w.length >= 3);
+}
+
+export function trainNaiveBayes(rows) {
+  const classes = new Map();
+  const vocab = new Set();
+  for (const row of rows) {
+    if (!row.category_id) continue;
+    if (!classes.has(row.category_id)) {
+      classes.set(row.category_id, { docs: 0, tokens: new Map(), totalTokens: 0 });
+    }
+    const cls = classes.get(row.category_id);
+    cls.docs += 1;
+    for (const token of tokensOf(row.description)) {
+      vocab.add(token);
+      cls.tokens.set(token, (cls.tokens.get(token) || 0) + 1);
+      cls.totalTokens += 1;
+    }
+  }
+  return { classes, vocabSize: Math.max(vocab.size, 1), totalDocs: rows.length };
+}
+
+export function predictNaiveBayes(model, description) {
+  const tokens = tokensOf(description);
+  if (!tokens.length || model.classes.size < 2) return null;
+  const scored = [];
+  for (const [categoryId, cls] of model.classes) {
+    let logP = Math.log(cls.docs / model.totalDocs);
+    for (const token of tokens) {
+      logP += Math.log(((cls.tokens.get(token) || 0) + 1)
+        / (cls.totalTokens + model.vocabSize));
+    }
+    scored.push({ category_id: categoryId, logP });
+  }
+  scored.sort((a, b) => b.logP - a.logP);
+  const max = scored[0].logP;
+  const weights = scored.map((s) => Math.exp(s.logP - max));
+  const sum = weights.reduce((a, b) => a + b, 0);
+  const candidates = scored.map((s, i) => ({
+    category_id: s.category_id,
+    // Teto rígido 84: ML sozinho nunca auto-aplica no modo equilibrado.
+    confidence: Math.min(84, Math.round(100 * weights[i] / sum))
+  }));
+  const { top, margin, ambiguous } = scoreCandidates(candidates);
+  return { ...top, margin, ambiguous, reasons: ['ML_LOCAL'] };
+}
+
+// --- Matriz risco/valor (substitui teto plano >=95%/<1000 EUR) ---
+const RISK_MATRIX = {
+  DUPLICATE: { threshold: 100, capCents: Infinity },
+  OWN_INTERNAL_TRANSFER: { threshold: 95, capCents: 1000000 },
+  SALARY_INCOME: { threshold: 95, capCents: Infinity },
+  BANK_FEE_INTEREST: { threshold: 92, capCents: 25000 },
+  ATM_WITHDRAWAL: { threshold: 92, capCents: 25000 },
+  RECURRING: { threshold: 90, capCents: 100000 },
+  REIMBURSEMENT: { threshold: 95, capCents: 50000 },
+  THIRD_PARTY_PASSTHROUGH: { threshold: 96, capCents: 30000 }
+};
+
+export function riskDecision(kind, amountCents, confidence, { allowLarge = false } = {}) {
+  const abs = Math.abs(amountCents);
+  const rule = RISK_MATRIX[kind];
+  if (rule) {
+    return {
+      auto: confidence >= rule.threshold && abs <= rule.capCents,
+      threshold: rule.threshold, cap_cents: rule.capCents === Infinity ? null : rule.capCents
+    };
+  }
+  // MERCHANT_EXPENSE / desconhecido: limiar sobe com o valor.
+  if (abs >= 50000 && !allowLarge) return { auto: false, threshold: 100, cap_cents: 50000 };
+  const threshold = abs < 10000 ? 90 : 95;
+  return { auto: confidence >= threshold, threshold, cap_cents: allowLarge ? null : 50000 };
+}
+
+// Confiança calibrada de uma sugestão existente (0-100).
+function calibratedConfidence(suggestion) {
+  if (suggestion.reasons.includes('RULE')) return 98;
+  if (suggestion.reasons.includes('HISTORY') && suggestion.history_count >= 3) {
+    const total = suggestion.history_share > 0
+      ? Math.round(suggestion.history_count / suggestion.history_share)
+      : suggestion.history_count;
+    const laplace = laplaceConfidence(suggestion.history_count, total);
+    if (suggestion.reasons.includes('KNOWN_ENTITY')) return Math.max(laplace, 96);
+    return laplace;
+  }
+  return Math.round(suggestion.confidence * 100);
+}
+
+function loadLockedCategorized(db) {
+  return db.prepare(`SELECT id, date, amount, description, category_id
+    FROM transactions WHERE is_locked = 1 AND category_id IS NOT NULL
+    ORDER BY date, id`).all();
+}
+
+// --- Backtest local ---
+export function backtestRows(rows) {
+  const locked = rows.filter((r) => r.category_id)
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.id - b.id);
+  if (locked.length < 30) {
+    return { status: 'INSUFFICIENT_LOCKED_DATA', locked_count: locked.length };
+  }
+  const split = Math.floor(locked.length * 0.7);
+  const model = trainNaiveBayes(locked.slice(0, split));
+  const test = locked.slice(split);
+  let predicted = 0; let correct = 0; let falsePositiveCents = 0;
+  const bands = {};
+  for (const row of test) {
+    const pred = predictNaiveBayes(model, row.description);
+    if (!pred) continue;
+    predicted += 1;
+    const band = pred.confidence >= 80 ? '80-84' : pred.confidence >= 60 ? '60-79' : '<60';
+    bands[band] = bands[band] || { predicted: 0, correct: 0 };
+    bands[band].predicted += 1;
+    if (pred.category_id === row.category_id) { correct += 1; bands[band].correct += 1; }
+    else falsePositiveCents += Math.abs(row.amount);
+  }
+  return {
+    status: 'OK',
+    locked_count: locked.length,
+    train_count: split,
+    test_count: test.length,
+    precision: predicted ? Number((correct / predicted).toFixed(4)) : null,
+    recall: test.length ? Number((correct / test.length).toFixed(4)) : null,
+    coverage: test.length ? Number((predicted / test.length).toFixed(4)) : null,
+    false_positive_cents: falsePositiveCents,
+    by_confidence_band: bands
+  };
+}
+
+export function getBacktest() {
+  const db = getDatabase();
+  const locked = loadLockedCategorized(db);
+  const result = backtestRows(locked);
+  if (result.status !== 'INSUFFICIENT_LOCKED_DATA') return result;
+  // Cold start: dry-run coverage das camadas determinísticas + amostras.
+  const { transactions, allSuggestions } = computeAllSuggestionsForAutomation();
+  const uncat = transactions.filter((tx) => !tx.category_id);
+  const suggestionById = new Map(allSuggestions.map((s) => [s.transaction_id, s]));
+  const coverage = { rule: 0, history: 0, known_entity: 0, kind_only: 0, opaque: 0 };
+  const samples = [];
+  for (const tx of uncat) {
+    const s = suggestionById.get(tx.id);
+    let layer = 'opaque';
+    if (s?.reasons.includes('RULE')) layer = 'rule';
+    else if (s?.reasons.includes('HISTORY')) layer = 'history';
+    else if (s?.reasons.includes('KNOWN_ENTITY')) layer = 'known_entity';
+    else if (classifyKind(tx).kind) layer = 'kind_only';
+    coverage[layer] += 1;
+    if (samples.length < 5 && layer !== 'opaque') {
+      samples.push({ transaction_id: tx.id, layer, amount_cents: tx.amount });
+    }
+  }
+  return { ...result, dry_run: { uncategorized: uncat.length, coverage, samples } };
+}
+
+// --- Auto-pause por correções ---
+export function autoPauseRules(db = getDatabase()) {
+  const paused = [];
+  const rules = db.prepare(
+    'SELECT id FROM categorization_rules WHERE auto_apply_enabled = 1').all();
+  for (const rule of rules) {
+    const recent = db.prepare(`SELECT feedback_type FROM classification_feedback
+      WHERE rule_id = ? ORDER BY created_at DESC, id DESC LIMIT 20`).all(rule.id);
+    const corrected = recent.filter((r) => r.feedback_type === 'CORRECTED').length;
+    const rate = recent.length ? corrected / recent.length : 0;
+    if (corrected >= 2 || (recent.length >= 5 && rate > 0.1)) {
+      db.prepare(`UPDATE categorization_rules
+        SET auto_apply_enabled = 0, paused_reason = 'HIGH_CORRECTION_RATE'
+        WHERE id = ?`).run(rule.id);
+      paused.push(rule.id);
+    }
+  }
+  return paused;
+}
+
+// --- Fila de exceções ordenada por impacto EUR (cursor) ---
+export function getExceptions({ cursor = null, limit = 50 } = {}) {
+  const { transactions, allSuggestions } = computeAllSuggestionsForAutomation();
+  const suggestionById = new Map(allSuggestions.map((s) => [s.transaction_id, s]));
+  const groups = new Map();
+  for (const tx of transactions) {
+    if (tx.category_id || tx.is_locked) continue;
+    if (['TRANSFER', 'REFUND', 'DEBT_SETTLEMENT'].includes(tx.type)) continue;
+    const key = merchantKey(tx.description) || `OPACO:${classifyKind(tx).kind || 'SEM_TIPO'}`;
+    if (!groups.has(key)) {
+      groups.set(key, {
+        group_key: key, count: 0, total_cents: 0, transaction_ids: [],
+        suggested_category_id: null, confidence: 0, reasons: []
+      });
+    }
+    const group = groups.get(key);
+    group.count += 1;
+    group.total_cents += Math.abs(tx.amount);
+    if (group.transaction_ids.length < 20) group.transaction_ids.push(tx.id);
+    const s = suggestionById.get(tx.id);
+    if (s?.category_id && calibratedConfidence(s) > group.confidence) {
+      group.suggested_category_id = s.category_id;
+      group.confidence = calibratedConfidence(s);
+      group.reasons = s.reasons;
+    }
+  }
+  const weighted = [...groups.values()].map((g) => ({
+    ...g,
+    impact_cents: Math.round(g.total_cents
+      * (g.group_key.startsWith('OPACO:') ? 2 : g.total_cents >= 25000 ? 1.5 : 1))
+  })).sort((a, b) => b.impact_cents - a.impact_cents
+    || a.group_key.localeCompare(b.group_key));
+  let start = 0;
+  if (cursor) {
+    const decoded = Buffer.from(String(cursor), 'base64url').toString('utf8');
+    const idx = weighted.findIndex((g) => g.group_key === decoded);
+    if (idx < 0) throw createHttpError(400, 'Cursor de exceções inválido.');
+    start = idx + 1;
+  }
+  const pageSize = Math.min(Math.max(Number(limit) || 50, 1), 200);
+  const page = weighted.slice(start, start + pageSize);
+  const hasMore = start + pageSize < weighted.length;
+  return {
+    exceptions: page,
+    total_groups: weighted.length,
+    next_cursor: hasMore
+      ? Buffer.from(page[page.length - 1].group_key).toString('base64url') : null
+  };
+}
+
+// --- Run calibrado com circuit breaker ---
+export function runCalibratedAutomation(payload = {}) {
+  const db = getDatabase();
+  autoPauseRules(db);
+  const { transactions, allSuggestions } = computeAllSuggestionsForAutomation();
+  const suggestionById = new Map(allSuggestions.map((s) => [s.transaction_id, s]));
+  const model = trainNaiveBayes(loadLockedCategorized(db));
+  const eligible = [];
+  const exceptions = { below_threshold: 0, ambiguous: 0, large_amount: 0, locked: 0, ml_only: 0 };
+  let impactCents = 0;
+  for (const tx of transactions) {
+    if (tx.category_id || ['TRANSFER', 'REFUND', 'DEBT_SETTLEMENT'].includes(tx.type)) continue;
+    if (tx.is_locked) { exceptions.locked += 1; continue; }
+    const s = suggestionById.get(tx.id);
+    const kind = classifyKind(tx).kind;
+    let categoryId = s?.category_id || null;
+    let confidence = s ? calibratedConfidence(s) : 0;
+    let mlOnly = false;
+    if (!categoryId) {
+      const pred = predictNaiveBayes(model, tx.description);
+      if (pred && !pred.ambiguous) {
+        categoryId = pred.category_id;
+        confidence = pred.confidence;
+        mlOnly = true;
+      }
+    }
+    if (!categoryId) { exceptions.below_threshold += 1; continue; }
+    if (s?.ambiguous) { exceptions.ambiguous += 1; continue; }
+    if (mlOnly) { exceptions.ml_only += 1; continue; }
+    const decision = riskDecision(kind, tx.amount, confidence, {
+      allowLarge: payload.allow_large_amount === true
+    });
+    if (!decision.auto) {
+      if (Math.abs(tx.amount) > (decision.cap_cents ?? Infinity)) exceptions.large_amount += 1;
+      else exceptions.below_threshold += 1;
+      continue;
+    }
+    eligible.push({
+      transaction_id: tx.id, category_id: categoryId, person_id: null,
+      tag_ids: [], keyword: s.keyword, reasons: s.reasons,
+      confidence, kind
+    });
+    if (kind !== 'OWN_INTERNAL_TRANSFER') impactCents += Math.abs(tx.amount);
+  }
+  const needsConfirmation = eligible.length > 200 || impactCents > 1000000;
+  if (needsConfirmation && payload.confirm !== true) {
+    return {
+      status: 'NEEDS_CONFIRMATION', applied: 0, eligible: eligible.length,
+      impact_cents: impactCents, exceptions,
+      hint: 'Repete com confirm=true (e Idempotency-Key) para aplicar o lote.'
+    };
+  }
+  const applied = eligible.length
+    ? applyOrganizationSuggestions(
+      { items: eligible, learn: payload.learn === true }, { auto: true })
+    : { applied: 0, batch_id: null, learned_rules: 0 };
+  let runId = null;
+  if (applied.batch_id) {
+    const run = db.prepare(`INSERT INTO automation_runs
+      (trigger_source, mode, status, summary_json, total_affected, exceptions_count, audit_log_id)
+      VALUES ('MANUAL_RUN', 'BALANCED', 'APPLIED', ?, ?, ?, ?)`)
+      .run(JSON.stringify({ impact_cents: impactCents, exceptions }),
+        applied.applied,
+        Object.values(exceptions).reduce((a, b) => a + b, 0),
+        applied.batch_id);
+    runId = Number(run.lastInsertRowid);
+  }
+  return {
+    status: 'APPLIED', ...applied, run_id: runId,
+    eligible: eligible.length, impact_cents: impactCents, exceptions
+  };
+}
+
+// Decisão única por grupo: aplica, bloqueia e aprende sem duplicar regras.
+export function groupDecision(payload = {}) {
+  const entityKey = normalizeText(payload.entity_key || payload.group_key || '');
+  if (!entityKey || entityKey.startsWith('OPACO')) {
+    throw createHttpError(400, 'Grupo opaco não aceita decisão única; revê movimento a movimento.');
+  }
+  return classifyUncategorizedGroup({
+    entity_key: entityKey,
+    category_id: payload.category_id,
+    expected_count: payload.expected_count,
+    create_rule: payload.create_rule !== false
+  });
+}
+
+export function undoRun(runId, { force = false } = {}) {
+  const db = getDatabase();
+  const run = db.prepare('SELECT * FROM automation_runs WHERE id = ?').get(Number(runId));
+  if (!run || run.status === 'UNDONE' || !run.audit_log_id) {
+    throw createHttpError(400, 'Esta execução não pode ser desfeita.');
+  }
+  const result = undoOrganizationBatch(run.audit_log_id, { force });
+  db.prepare("UPDATE automation_runs SET status = 'UNDONE', undone_at = datetime('now') WHERE id = ?")
+    .run(run.id);
+  return { ...result, run_id: run.id };
+}
+
+export function getAutomationMetrics() {
+  const db = getDatabase();
+  const totals = db.prepare(`SELECT COUNT(*) AS total,
+      SUM(CASE WHEN category_id IS NULL THEN 1 ELSE 0 END) AS uncategorized,
+      SUM(CASE WHEN is_locked = 1 THEN 1 ELSE 0 END) AS locked
+    FROM transactions`).get();
+  const paused = db.prepare(
+    'SELECT COUNT(*) AS n FROM categorization_rules WHERE auto_apply_enabled = 0').get().n;
+  const lastRun = db.prepare(
+    'SELECT id, status, total_affected, exceptions_count, created_at FROM automation_runs ORDER BY id DESC LIMIT 1').get() || null;
+  return {
+    total_transactions: totals.total,
+    uncategorized: totals.uncategorized || 0,
+    categorized_pct: totals.total
+      ? Number((((totals.total - (totals.uncategorized || 0)) / totals.total) * 100).toFixed(1))
+      : null,
+    locked: totals.locked || 0,
+    paused_rules: paused,
+    last_run: lastRun
+  };
+}

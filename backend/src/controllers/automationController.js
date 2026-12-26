@@ -2,6 +2,7 @@
 import * as automationService from '../services/automationService.js';
 import * as organizationService from '../services/organizationService.js';
 import * as cleanupService from '../services/cleanupService.js';
+import * as calibrated from '../services/calibratedAutomationService.js';
 
 // Main Logic
 export function runAutoOrganize(req, res, next) {
@@ -86,4 +87,23 @@ export function resolveExactDuplicates(req, res, next) {
 
 export function undoCleanupAction(req, res, next) {
   try { res.json(cleanupService.undoCleanupAction(Number(req.params.batchId))); } catch (error) { next(error); }
+}
+
+export function runCalibrated(req, res, next) {
+  try { res.json(calibrated.runCalibratedAutomation(req.body || {})); } catch (error) { next(error); }
+}
+export function getExceptions(req, res, next) {
+  try { res.json(calibrated.getExceptions({ cursor: req.query.cursor, limit: req.query.limit })); } catch (error) { next(error); }
+}
+export function groupDecision(req, res, next) {
+  try { res.json(calibrated.groupDecision(req.body || {})); } catch (error) { next(error); }
+}
+export function getBacktest(req, res, next) {
+  try { res.json(calibrated.getBacktest()); } catch (error) { next(error); }
+}
+export function getMetrics(req, res, next) {
+  try { res.json(calibrated.getAutomationMetrics()); } catch (error) { next(error); }
+}
+export function undoRun(req, res, next) {
+  try { res.json(calibrated.undoRun(Number(req.params.id), { force: req.body?.force === true })); } catch (error) { next(error); }
 }

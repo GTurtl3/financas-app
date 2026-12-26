@@ -403,6 +403,8 @@ function computeAllSuggestions() {
   return { db, transactions, allSuggestions };
 }
 
+export function computeAllSuggestionsForAutomation() { return computeAllSuggestions(); }
+
 export function countOrganizationSuggestions() {
   return computeAllSuggestions().allSuggestions.length;
 }

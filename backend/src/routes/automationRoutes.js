@@ -8,6 +8,12 @@ const router = Router();
 // Routes
 router.post('/auto-organize', automationController.runAutoOrganize);
 router.post('/run-safe', automationController.runSafeAutomation);
+router.post('/run', automationController.runCalibrated);
+router.get('/exceptions', automationController.getExceptions);
+router.post('/group-decision', automationController.groupDecision);
+router.get('/backtest', automationController.getBacktest);
+router.get('/metrics', automationController.getMetrics);
+router.post('/runs/:id/undo', automationController.undoRun);
 router.get('/suggestions', automationController.getSuggestions);
 router.get('/triage', automationController.getTriage);
 router.post('/triage/classify-preview', automationController.previewClassifyGroup);
