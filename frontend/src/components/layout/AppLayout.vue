@@ -164,7 +164,7 @@ watch([() => route.meta?.title, locale], ([title]) => { document.title = `${t(ti
 
     <!-- Cabeçalho compacto em ecrãs pequenos -->
     <header class="z-30 flex h-14 shrink-0 items-center justify-between border-b border-line bg-surface px-4 lg:hidden">
-      <span class="text-base font-bold text-ink">{{ t(pageTitle) }}</span>
+      <RouterLink to="/" class="flex min-h-11 items-center text-base font-bold text-ink" :aria-label="t('Início')">{{ t(pageTitle) }}</RouterLink>
 
       <div class="flex items-center">
       <LanguageSwitcher />
