@@ -120,7 +120,7 @@ test('Docker COPY allowlist: sem COPY de pastas inteiras, contexto allowlist', (
   const dockerfile = read('Dockerfile');
   assert.doesNotMatch(dockerfile, /^COPY (frontend|backend)\/ \.\//m);
   for (const copy of [
-    'COPY frontend/index.html frontend/vite.config.js frontend/tailwind.config.js frontend/postcss.config.js ./',
+    'COPY frontend/index.html frontend/vite.config.js frontend/postcss.config.js ./',
     'COPY frontend/public ./public',
     'COPY frontend/scripts ./scripts',
     'COPY frontend/src ./src',
@@ -133,7 +133,7 @@ test('Docker COPY allowlist: sem COPY de pastas inteiras, contexto allowlist', (
   }
   // Tudo o que o Dockerfile copia existe no repo.
   for (const rel of [
-    'frontend/index.html', 'frontend/vite.config.js', 'frontend/tailwind.config.js',
+    'frontend/index.html', 'frontend/vite.config.js',
     'frontend/postcss.config.js', 'frontend/public', 'frontend/scripts', 'frontend/src',
     'backend/package.json', 'backend/server.js', 'backend/src',
     'backend/scripts/bootstrap-url.mjs', 'docker-entrypoint.sh'

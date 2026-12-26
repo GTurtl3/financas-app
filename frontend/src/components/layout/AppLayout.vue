@@ -192,14 +192,14 @@ watch([() => route.meta?.title, locale], ([title]) => { document.title = `${t(ti
         <div
           v-if="quickToast"
           role="status"
-          class="mb-4 rounded-xl border border-positive-line bg-positive-soft px-4 py-2.5 text-sm font-medium text-positive-strong shadow-sm"
+          class="mb-4 rounded-xl border border-positive-line bg-positive-soft px-4 py-2.5 text-sm font-medium text-positive-strong shadow-xs"
         >
           {{ quickToast }}
         </div>
         <div
           v-if="quickError"
           role="alert"
-          class="mb-4 rounded-xl border border-negative-line bg-negative-soft px-4 py-2.5 text-sm font-medium text-negative shadow-sm"
+          class="mb-4 rounded-xl border border-negative-line bg-negative-soft px-4 py-2.5 text-sm font-medium text-negative shadow-xs"
         >
           {{ quickError }}
         </div>

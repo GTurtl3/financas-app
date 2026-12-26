@@ -17,7 +17,6 @@
 !frontend/package-lock.json
 !frontend/index.html
 !frontend/vite.config.js
-!frontend/tailwind.config.js
 !frontend/postcss.config.js
 !frontend/public
 !frontend/public/**

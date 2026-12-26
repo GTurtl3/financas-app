@@ -33,7 +33,7 @@ function contrastRatio([r1, g1, b1], [r2, g2, b2]) {
 }
 
 function tokenValues(css, name) {
-  return [...css.matchAll(new RegExp(`--color-${name}:\\s*(\\d+)\\s+(\\d+)\\s+(\\d+);`, 'g'))]
+  return [...css.matchAll(new RegExp(`--rgb-${name}:\\s*(\\d+)\\s+(\\d+)\\s+(\\d+);`, 'g'))]
     .map((match) => [Number(match[1]), Number(match[2]), Number(match[3])]);
 }
 
@@ -118,7 +118,7 @@ test('modais emit-save: busy, guarda de duplo-submit e erro dentro do modal', ()
 
 test('contraste: botões destrutivos usam bg-negative-solid (AA nos dois temas)', () => {
   const css = read('frontend/src/style.css');
-  // --color-negative é texto sobre fundo claro/escuro; como fundo com texto
+  // --rgb-negative é texto sobre fundo claro/escuro; como fundo com texto
   // branco falha no tema escuro (2.69:1). O token solid passa nos dois.
   for (const rgb of tokenValues(css, 'negative-solid')) {
     assert.ok(contrastRatio([255, 255, 255], rgb) >= 4.5, `negative-solid ${rgb}`);

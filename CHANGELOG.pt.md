@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Majors frontend (Dependabot #117, migração dedicada): Tailwind CSS 4 (CSS-first `@theme`, `@tailwindcss/postcss`, autoprefixer removido, `tailwind.config.js` eliminado), Vite 8 + @vitejs/plugin-vue 6, vue-router 5, lucide-vue-next 1.0, vue 3.5.48. Escala visual preservada (`shadow-sm`→`shadow-xs`, cor de borda por omissão reposta); ADR 005.
+
 - Docs: tabela de download do README passa a nomear os bundles/imagem v1.2.2 publicados; adicionadas notas de release v1.2.2 (PT-PT/EN).
 
 - Segurança: triagem Dependabot — transitivas só de desenvolvimento `tar` (Capacitor CLI), `glob` e `minimatch` (testes) fixadas via overrides npm nas versões corrigidas; o Dependabot passa a cobrir também `apps/mobile` e `apps/desktop`. Sem dependências de runtime nem majors.

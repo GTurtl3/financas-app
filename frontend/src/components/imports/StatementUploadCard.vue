@@ -352,7 +352,7 @@ onMounted(loadProfiles);
 </script>
 
 <template>
-  <div class="bg-surface rounded-xl border border-line shadow-sm p-5 space-y-4">
+  <div class="bg-surface rounded-xl border border-line shadow-xs p-5 space-y-4">
     <div>
       <h2 class="text-base font-semibold text-ink">{{ t('Carregar extrato (qualquer banco)') }}</h2>
       <p class="text-xs text-muted mt-1">

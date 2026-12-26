@@ -9,7 +9,7 @@ RUN npm ci
 # Allowlist explícita (nunca COPY frontend/ inteiro): só o que o build Vite
 # lê. Um ficheiro estranho em frontend/ não entra no contexto (.dockerignore
 # também é allowlist) nem na imagem.
-COPY frontend/index.html frontend/vite.config.js frontend/tailwind.config.js frontend/postcss.config.js ./
+COPY frontend/index.html frontend/vite.config.js frontend/postcss.config.js ./
 COPY frontend/public ./public
 COPY frontend/scripts ./scripts
 COPY frontend/src ./src

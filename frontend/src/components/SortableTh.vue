@@ -26,7 +26,7 @@ const alignClass = computed(() => (
   props.align === 'right' ? 'text-right' : props.align === 'center' ? 'text-center' : 'text-left'
 ));
 const buttonClass = computed(() => [
-  'inline-flex items-center gap-1 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus rounded-sm',
+  'inline-flex items-center gap-1 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus rounded-xs',
   props.align === 'right' ? 'justify-end' : props.align === 'center' ? 'justify-center' : ''
 ]);
 </script>

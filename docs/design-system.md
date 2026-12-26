@@ -6,7 +6,7 @@ Portuguese version: `docs/design-system.pt.md` (full reference).
 
 ## Tokens (`frontend/src/style.css`)
 
-Semantic `--color-*` colours (light/dark, accent palettes, AA),
+Semantic `--rgb-*` colour triplets mapped to Tailwind v4 `@theme` `--color-*` (light/dark, accent palettes, AA),
 `--space-1..8`, `--font-size-xs..2xl`, `--radius-sm|md|lg|full`,
 `--shadow-sm|md|lg`; classes for buttons, inputs, cards, badges,
 alerts, empty/loading states, modals, batch lists and data tables.

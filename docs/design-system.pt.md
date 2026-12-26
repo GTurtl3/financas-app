@@ -5,7 +5,7 @@ templates ainda sem uso atual: usar daqui em vez de recriar markup.
 
 ## Tokens (`frontend/src/style.css`)
 
-- Cores semânticas `--color-*` (claro/escuro, paletas de acento, AA).
+- Tripletos de cor semânticos `--rgb-*` mapeados para `--color-*` no `@theme` do Tailwind v4 (claro/escuro, paletas de acento, AA).
 - Espaçamento `--space-1..8`, tipografia `--font-size-xs..2xl`,
   raio `--radius-sm|md|lg|full`, sombra `--shadow-sm|md|lg`.
 - Classes: `.btn-primary|secondary|danger|danger-outline|ghost|dark|icon`,

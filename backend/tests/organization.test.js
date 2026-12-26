@@ -91,7 +91,7 @@ test('acessibilidade: disabled legível, ajuda, atalhos e memória de escolhas',
   const bulk = fs.readFileSync(path.join(rootDir, 'frontend/src/components/transactions/TransactionBulkBar.vue'), 'utf-8');
   const layout = fs.readFileSync(path.join(rootDir, 'frontend/src/components/layout/AppLayout.vue'), 'utf-8');
   const help = fs.readFileSync(path.join(rootDir, 'frontend/src/components/layout/ShortcutHelp.vue'), 'utf-8');
-  assert.match(style, /--color-disabled-ink/);
+  assert.match(style, /--rgb-disabled-ink/);
   assert.match(style, /button:disabled[\s\S]*opacity: 1 !important/);
   assert.doesNotMatch(bulk, /disabled:opacity/);
   assert.match(bulk, /Categorias frequentes/);

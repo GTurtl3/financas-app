@@ -41,7 +41,7 @@ test('selecionar todos os filtrados acima de 500, confirmar contagem e desfazer'
 test('contraste global de inputs e botão selecionar todos', () => {
   const style = fs.readFileSync(path.join(rootDir, 'frontend/src/style.css'), 'utf-8');
   const view = fs.readFileSync(path.join(rootDir, 'frontend/src/views/TransactionsView.vue'), 'utf-8');
-  assert.match(style, /input:not\(\[type='checkbox'\]\)[\s\S]*background-color: rgb\(var\(--color-surface\)\)/);
+  assert.match(style, /input:not\(\[type='checkbox'\]\)[\s\S]*background-color: rgb\(var\(--rgb-surface\)\)/);
   assert.match(style, /calendar-picker-indicator/);
   assert.match(view, /Selecionar todos os \{0\} filtrados/);
   assert.match(view, /all_filtered: true/);

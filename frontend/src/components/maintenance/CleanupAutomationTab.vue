@@ -54,7 +54,7 @@ function handleProfilesCreated(count) {
 
 <template>
   <div class="space-y-4"><ExceptionsPanel :categories="categories" @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" /><TriageQueues :categories="categories" :accounts="accounts" @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" @navigate="emit('navigate', $event)" /><OrganizationSuggestions @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" /><div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-    <div class="bg-surface rounded-xl border border-line p-5 shadow-sm flex flex-col justify-between gap-4">
+    <div class="bg-surface rounded-xl border border-line p-5 shadow-xs flex flex-col justify-between gap-4">
       <div class="flex items-start gap-3">
         <div class="w-10 h-10 rounded-lg bg-inkbtn text-primary-bright flex items-center justify-center shrink-0">
           <Sparkles class="w-5 h-5" />
@@ -75,7 +75,7 @@ function handleProfilesCreated(count) {
       </button>
     </div>
 
-    <div class="bg-surface rounded-xl border border-line p-5 shadow-sm flex flex-col justify-between gap-4">
+    <div class="bg-surface rounded-xl border border-line p-5 shadow-xs flex flex-col justify-between gap-4">
       <div class="flex items-start gap-3">
         <div class="w-10 h-10 rounded-lg bg-warning-soft text-warning-ink flex items-center justify-center shrink-0">
           <Layers class="w-5 h-5" />
@@ -94,7 +94,7 @@ function handleProfilesCreated(count) {
 {{ t('Abrir Categorização por Grupos') }} </button>
     </div>
 
-    <div class="bg-surface rounded-xl border border-line p-5 shadow-sm flex flex-col justify-between gap-4">
+    <div class="bg-surface rounded-xl border border-line p-5 shadow-xs flex flex-col justify-between gap-4">
       <div class="flex items-start gap-3">
         <div class="w-10 h-10 rounded-lg bg-accent-soft text-accent flex items-center justify-center shrink-0">
           <Wand2 class="w-5 h-5" />
@@ -115,7 +115,7 @@ function handleProfilesCreated(count) {
       </button>
     </div>
 
-    <div class="bg-surface rounded-xl border border-line p-5 shadow-sm flex flex-col justify-between gap-4">
+    <div class="bg-surface rounded-xl border border-line p-5 shadow-xs flex flex-col justify-between gap-4">
       <div class="flex items-start gap-3">
         <div class="w-10 h-10 rounded-lg bg-info-soft text-info flex items-center justify-center shrink-0">
           <UserSearch class="w-5 h-5" />
