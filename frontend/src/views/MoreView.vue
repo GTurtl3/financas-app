@@ -36,7 +36,7 @@ const groups = [
 </script>
 
 <template>
-  <div class="mx-auto max-w-3xl space-y-8">
+  <div class="w-full space-y-8">
     <PageHeader
       :title="t('Mais')"
       :description="t('Áreas que usas menos vezes, agrupadas por tema.')"

@@ -540,7 +540,7 @@
 :root[data-theme="dark"][data-accent="rosa"] { --rgb-primary: 244 114 182; --rgb-primary-hover: 249 168 212; --rgb-primary-ink: 80 7 36; --rgb-primary-soft: 80 7 36; --rgb-primary-line: 190 24 93; --rgb-accent: 244 114 182; --rgb-focus: 244 114 182; }
 /* Largura do conteúdo. */
 :root[data-layout="estreita"] .app-shell-width { max-width: 56rem; }
-:root[data-layout="larga"] .app-shell-width { max-width: 90rem; }
+:root[data-layout="larga"] .app-shell-width { max-width: 100rem; }
 
 :root[data-text-size="112"] { font-size: 112.5%; }
 :root[data-text-size="125"] { font-size: 125%; }
