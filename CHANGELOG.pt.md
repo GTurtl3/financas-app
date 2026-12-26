@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Docs: tabela de download do README passa a nomear os bundles/imagem v1.2.2 publicados; adicionadas notas de release v1.2.2 (PT-PT/EN).
+
 - Segurança: triagem Dependabot — transitivas só de desenvolvimento `tar` (Capacitor CLI), `glob` e `minimatch` (testes) fixadas via overrides npm nas versões corrigidas; o Dependabot passa a cobrir também `apps/mobile` e `apps/desktop`. Sem dependências de runtime nem majors.
 - Categorização PR4: painel "Só exceções" no Organizar (100% Ui*, PT-PT/EN) — fila de grupos por impacto € com decisão única (opacos nunca às cegas), execução calibrada com confirmação de lote grande e Desfazer, cartões real vs. bruto com % categorizado e € por confirmar, e cartão de backtest local.
 

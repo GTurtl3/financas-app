@@ -46,10 +46,10 @@ instalador Docker 1 clique abaixo — é a via garantida.
 
 | Sistema | Ficheiro | Notas |
 |---|---|---|
-| Windows x64 | `financas-app-v1.2.0-windows-x64-portable.zip` | Extrair, duplo clique no launcher; sem Docker/terminal |
-| Linux x64 | `financas-app-v1.2.0-linux-x64-portable.tar.gz` | Extrair, abrir `Abrir-Financas.sh` |
-| macOS arm64 | `financas-app-v1.2.0-macos-arm64-portable.tar.gz` | Extrair, abrir `Abrir-Financas.command` |
-| Servidor caseiro | Imagem GHCR `ghcr.io/gturtl3/financas-app:1.2.0` | Docker; dados no volume |
+| Windows x64 | `financas-app-v1.2.2-windows-x64-portable.zip` | Extrair, duplo clique no launcher; sem Docker/terminal |
+| Linux x64 | `financas-app-v1.2.2-linux-x64-portable.tar.gz` | Extrair, abrir `Abrir-Financas.sh` |
+| macOS arm64 | `financas-app-v1.2.2-macos-arm64-portable.tar.gz` | Extrair, abrir `Abrir-Financas.command` |
+| Servidor caseiro | Imagem GHCR `ghcr.io/gturtl3/financas-app:1.2.2` | Docker; dados no volume |
 | Telemóvel | PWA via Tailscale HTTPS | Sem APK oficial nesta release |
 | Código-fonte | Arquivo do repositório | Node 24; para desenvolvimento |
 

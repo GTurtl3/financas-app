@@ -46,10 +46,10 @@ below — it is the guaranteed route.
 
 | System | File | Notes |
 |---|---|---|
-| Windows x64 | `financas-app-v1.2.0-windows-x64-portable.zip` | Extract, double-click launcher; no Docker/terminal |
-| Linux x64 | `financas-app-v1.2.0-linux-x64-portable.tar.gz` | Extract, run `Abrir-Financas.sh` |
-| macOS arm64 | `financas-app-v1.2.0-macos-arm64-portable.tar.gz` | Extract, open `Abrir-Financas.command` |
-| Home server | GHCR image `ghcr.io/gturtl3/financas-app:1.2.0` | Docker; data in the volume |
+| Windows x64 | `financas-app-v1.2.2-windows-x64-portable.zip` | Extract, double-click launcher; no Docker/terminal |
+| Linux x64 | `financas-app-v1.2.2-linux-x64-portable.tar.gz` | Extract, run `Abrir-Financas.sh` |
+| macOS arm64 | `financas-app-v1.2.2-macos-arm64-portable.tar.gz` | Extract, open `Abrir-Financas.command` |
+| Home server | GHCR image `ghcr.io/gturtl3/financas-app:1.2.2` | Docker; data in the volume |
 | Phone | PWA via Tailscale HTTPS | No official APK in this release |
 | Source | Repository archive | Node 24; for development |
 

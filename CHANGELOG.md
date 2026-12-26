@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Docs: README download table now names the published v1.2.2 bundles/image; added `docs/release-notes-v1.2.2.md` (EN/PT-PT).
+
 - Security: Dependabot triage — dev-only transitive `tar` (Capacitor CLI), `glob` and `minimatch` (test tooling) pinned via npm overrides to fixed versions; Dependabot now also covers `apps/mobile` and `apps/desktop`. No runtime dependency or major upgrade.
 - Categorisation PR4: "Exceptions only" panel in Organize (100% Ui*, PT-PT/EN) — impact-ordered group queue with single decision (opaque groups never decided blindly), calibrated run with large-batch confirmation and Undo, real-vs-gross metric cards with categorized % and amount to confirm, and a local backtest card.
 
