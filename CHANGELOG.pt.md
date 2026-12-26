@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Correção do gate de publicação GHCR: o job de verificação em Ubuntu empacotava o bundle Windows, que a barreira anti cross-packaging do builder partilhado rejeita, e a publicação da imagem falhava desde os bundles portáteis Linux/macOS. O rascunho de workflow em `packaging/security/` passa a empacotar o bundle Linux nativo para o scan de segredos/dados, com teste de regressão; falta o dono copiar o rascunho para `.github/workflows/publish-image.yml`.
+
 ## 1.2.0 — 2026-12-26
 
 ### Release v1.2.0 PR3/PR4: smoke de utilizador limpo, prova de upgrade e bump (26 dez)

@@ -60,8 +60,11 @@ jobs:
         run: |
           npm ci
           npm run build
-      - name: Empacotar bundle e correr scan de segredos/dados
-        run: node scripts/package-windows.mjs
+      # Runner Ubuntu: empacotar o bundle Linux nativo. O bundle Windows
+      # exige runner Windows (barreira anti cross-packaging do builder
+      # partilhado) e fazia o gate falhar desde os bundles Linux/macOS.
+      - name: Empacotar bundle Linux nativo e correr scan de segredos/dados
+        run: node scripts/package-linux.mjs
 
   publish:
     name: Push por digest, atestar, assinar, promover tags

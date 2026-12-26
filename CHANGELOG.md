@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Fix GHCR publish gate: the Ubuntu verify job packaged the Windows bundle, which the shared builder's anti-cross-packaging barrier rejects, so image publishing failed since the Linux/macOS portable bundles landed. The prepared workflow draft in `packaging/security/` now packages the native Linux bundle for the secret/data scan, with a regression test; the owner still has to copy the draft over `.github/workflows/publish-image.yml`.
+
 ## 1.2.0 — 2026-12-26
 
 ### Release v1.2.0 PR3/PR4: clean-user smoke, upgrade proof and version bump (26 Dec)
