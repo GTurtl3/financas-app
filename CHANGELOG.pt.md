@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Categorização PR2: grafo de correspondências (classes económicas, candidatos interno/topup/reembolso/pass-through), séries anónimas de débito direto por cadência/valor e métricas real vs. bruto no overview com uma só fonte de efeito por movimento (sem dupla dedução).
+
 - Categorização PR1: fim das sugestões genéricas (`BITO DIRETO`/`COMPRA ESTRANG`/`TRF MBWAY`/`COB REC`, bug de acentos corrigido com NFD partilhado), léxico PT por chaves semânticas resolvidas para a categoria existente (fail-closed, nunca cria nem renomeia; tetos 92/75, fronteira de palavra) e taxonomia limpa de 14 categorias + tags transversais só em instalações novas — BDs existentes ficam intactas.
 - Menu lateral desktop recolhível (só ícones, transição fluida, preferência guardada, tooltips/ARIA; mobile intacto) e título/ícone clicável para voltar ao Início, dando mais espaço às tabelas largas.
 

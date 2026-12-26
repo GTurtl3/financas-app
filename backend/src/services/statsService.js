@@ -19,6 +19,7 @@ import {
   assembleOverviewAggregates, eurRows, summarizePeopleBalances, totalsWithCurrency
 } from './stats/aggregates.js';
 import { auditStats } from './stats/audit.js';
+import { economicBreakdown } from './correspondenceGraphService.js';
 
 export { detectInternalTransferIds } from './stats/transfers.js';
 
@@ -112,6 +113,7 @@ export function getStatsOverview(query = {}) {
     available_years: statsRepo.findAvailableYears(),
     ...aggregates,
     totals: { ...aggregates.totals, internal_transfers_excluded },
+    economic_breakdown: economicBreakdown(allRows, statsRepo.findTransactionLinks()),
     people_breakdown: people,
     audit: auditStats(allRows, rows, mode, internal_transfers_excluded, Boolean(startDate || endDate || accountIds.length), statsRepo.findTransfersForAudit(filters))
   };
