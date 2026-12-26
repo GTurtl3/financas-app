@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Refactor (ADR 006, modularisation by domain): duplicate/recurring detection extracted from `organizationService.js` (1117→981 lines) into `services/organization/detection.js`; zero behaviour change.
+
 - Organize: cleanup/automation action cards are sticky and compact while scrolling; backlog groups are pre-filled with calibrated-engine suggestions + confidence, with an accept ≥80% button, a valid/skipped summary, clear no-category validation (never silent), and OUTROS (no entity) excluded from group decisions.
 
 - Layout: main content is fluid up to 1920px (was centred at 1152px with large empty side margins; Dashboard/More no longer narrower), and the language switcher wraps instead of clipping.

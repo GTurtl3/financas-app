@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Refactor (ADR 006, modularização por domínio): deteção de duplicados/recorrentes extraída de `organizationService.js` (1117→981 linhas) para `services/organization/detection.js`; zero mudança de comportamento.
+
 - Organizar: cartões de ação de limpeza/automação sticky e compactos ao fazer scroll; grupos do backlog pré-preenchidos com sugestões do motor calibrado + confiança, botão aceitar ≥80%, resumo válido/ignorado, validação clara sem categoria (nunca silencioso) e OUTROS (sem entidade) fora das decisões em grupo.
 
 - Layout: conteúdo principal fluido até 1920px (antes centrado a 1152px com grandes margens vazias; Início/Mais deixam de ser mais estreitos) e o seletor de idioma passa a quebrar linha em vez de cortar.

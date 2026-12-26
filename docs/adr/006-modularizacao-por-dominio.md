@@ -1,0 +1,54 @@
+# ADR 006 — Modularização por domínio (sem fragmentação)
+
+- Data: 2026-12-27
+- Estado: Aceite
+- Âmbito: organização de código em todos os projetos do David
+  (regras completas no kit standards 2026,
+  `docs/standards/modularizacao-codigo-2026.md`)
+
+## Contexto
+
+Auditoria à main `d3372dc`: 263 ficheiros em `backend/src` +
+`frontend/src`; 18 ficheiros de código >450 linhas e 9 entre
+300–450 (i18n excluído da leitura: dicionários são exceção).
+Maior: `backend/src/services/organizationService.js` (1117),
+seguido de `importService.js` (848) e `TransactionsView.vue` (665).
+A estrutura já é por camadas com módulos (`backend/src/modules`,
+`frontend/src/modules`, design system `components/ui`), sem
+`fetch` direto em componentes Vue nem SQL em rotas; os problemas
+são ficheiros grandes com várias razões de mudança, não fronteiras
+partidas. `process.env` aparece em 5 ficheiros backend (alvo:
+só config). Clone local é shallow, por isso churn/co-change de
+90 dias não foi medido — não inventar esses números.
+
+## Decisão
+
+- Dividir por domínio/responsabilidade, não ao máximo: alvo
+  80–250 linhas/ficheiro, alerta 300, vermelho 450 (exceções:
+  gerados, migrações, i18n, fixtures). Extrair só com razão de
+  mudança distinta ou reutilização real (regra de três).
+- 1 PR = 1 extração/fronteira, zero mudança de comportamento,
+  testes de caracterização existentes antes/depois.
+- Primeiro passo: deteção de duplicados/recorrentes sai de
+  `organizationService.js` (1117→981) para
+  `services/organization/detection.js` (142), funções puras
+  sobre movimentos carregados, mesma API pública do serviço.
+- Fila seguinte (por ordem, PRs separados): triagem/automação
+  segura do mesmo serviço; `importService.js` (parsing vs.
+  persistência); vistas Vue >450 (extrair composables/componentes
+  de domínio, coordenar com trabalho de layout); centralizar
+  `process.env` em config.
+
+## Alternativas rejeitadas
+
+- Reescrever para `modules/<domínio>/` em todo o backend de uma
+  vez: diff gigante, risco sem ganho imediato; a fronteira atual
+  services/repositories/routes já separa camadas.
+- Fragmentar em ficheiros triviais: cria saltos e co-change.
+
+## Consequências
+
+- Refactors pequenos e reversíveis; cada PR prova comportamento
+  igual com a suite existente.
+- Ficheiros >450 continuam a existir até à sua vez na fila;
+  nenhum ficheiro novo deve nascer >300 sem justificação.
