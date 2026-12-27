@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Refactor (ADR 006): debt/settlement actions extracted from `PeopleDebtsView.vue` (472→413 lines) into `composables/usePeopleDebtActions.js`; zero behaviour change.
+
 - Refactor (ADR 006): suggestion selection/apply logic extracted from `OrganizationSuggestions.vue` (515→413 lines) into `composables/useSuggestionSelection.js`; zero behaviour change.
 
 - Refactor (ADR 006): sessions/pairing/PIN logic extracted from `SystemBackupPanel.vue` (524→420 lines) into `composables/useSystemAuth.js`; zero behaviour change.
