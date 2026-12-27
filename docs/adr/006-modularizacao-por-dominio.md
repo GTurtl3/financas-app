@@ -58,9 +58,12 @@ só config). Clone local é shallow, por isso churn/co-change de
   `StatementUploadCard.vue` (616→294) para
   `composables/useStatementUpload.js` (354), componente fica
   só com template, comportamento inalterado.
+- Feito a seguir: formulários CRUD do planeamento saem de
+  `PlanningView.vue` (551→267) para
+  `composables/usePlanningForms.js` (316), dependências
+  injetadas, comportamento inalterado.
 - Fila seguinte (por ordem, PRs separados): restantes
-  vistas/componentes Vue >450 (`PlanningView` 551,
-  `SystemBackupPanel` 524,
+  vistas/componentes Vue >450 (`SystemBackupPanel` 524,
   `OrganizationSuggestions` 515, `PeopleDebtsView` 472,
   `TriageQueues` 467, resto de `TransactionsView` 592).
 
