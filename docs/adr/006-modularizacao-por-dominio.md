@@ -116,6 +116,12 @@ só config). Clone local é shallow, por isso churn/co-change de
   `services/person/deletion.js` (96), mesma API pública,
   comportamento inalterado. O serviço fica abaixo de
   450 linhas.
+- Feito a seguir: listagem de movimentos (filtros/ordenação)
+  e leitura por id saem de `transactionRepository.js`
+  (536→388) para `repositories/transaction/queries.js` (156),
+  mesma API pública, comportamento inalterado; o repositório
+  importa `findById` do novo módulo para uso interno, sem
+  ciclo. O repositório fica abaixo de 450 linhas.
 
 ## Alternativas rejeitadas
 
