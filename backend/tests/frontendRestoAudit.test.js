@@ -63,7 +63,8 @@ test('listas acionáveis: insights, forecast, orçamentos, contribuições', () 
 });
 
 test('auto-organizar/auto-ligar só com confirmação prévia', () => {
-  for (const file of ['frontend/src/views/TransactionsView.vue',
+  // ADR 006: auto-organizar de movimentos extraído para useTransactionQuickActions.
+  for (const file of ['frontend/src/composables/useTransactionQuickActions.js',
     'frontend/src/components/maintenance/CleanupAutomationTab.vue']) {
     const src = read(file);
     const confirmAt = src.indexOf('window.confirm');

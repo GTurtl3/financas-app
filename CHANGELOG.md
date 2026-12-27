@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Refactor (ADR 006): quick actions/auto-organize extracted from `TransactionsView.vue` (527→416 lines) into `composables/useTransactionQuickActions.js`; zero behaviour change. No Vue file over 450 lines remains.
+
 - Refactor (ADR 006): transaction modals extracted from `TransactionsView.vue` (592→527 lines) into `composables/useTransactionModals.js`; zero behaviour change.
 
 - Refactor (ADR 006): triage queue 1 classify/preview logic extracted from `TriageQueues.vue` (467→398 lines) into `composables/useTriageClassify.js`; zero behaviour change.

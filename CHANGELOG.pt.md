@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Refactor (ADR 006): ações rápidas/auto-organização extraídas de `TransactionsView.vue` (527→416 linhas) para `composables/useTransactionQuickActions.js`; zero mudança de comportamento. Já não resta nenhum Vue >450 linhas.
+
 - Refactor (ADR 006): modais de movimentos extraídos de `TransactionsView.vue` (592→527 linhas) para `composables/useTransactionModals.js`; zero mudança de comportamento.
 
 - Refactor (ADR 006): fila 1 de triagem (classificar com preview) extraída de `TriageQueues.vue` (467→398 linhas) para `composables/useTriageClassify.js`; zero mudança de comportamento.
