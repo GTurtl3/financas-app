@@ -4,6 +4,7 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Correção: cursor de mão restaurado nos elementos clicáveis (botões, ligações, selects, summaries, labels) — o preflight do Tailwind v4 tinha-o retirado dos botões; controlos desativados mantêm `not-allowed`.
 - Refactor (ADR 006): listagem de movimentos (filtros/ordenação) e leitura por id extraídas de `transactionRepository.js` (536→388 linhas) para `repositories/transaction/queries.js`; zero mudança de comportamento. `transactionRepository.js` fica abaixo de 450 linhas.
 - Refactor (ADR 006): apagar perfil com snapshot em auditoria/desfazer extraído de `personService.js` (521→434 linhas) para `services/person/deletion.js`; zero mudança de comportamento. `personService.js` fica abaixo de 450 linhas.
 - Refactor (ADR 006): relatório de limpeza só-leitura (deteção de duplicados/sobreposições) extraído de `cleanupService.js` (557→370 linhas) para `services/cleanup/report.js`; zero mudança de comportamento. `cleanupService.js` fica abaixo de 450 linhas.
