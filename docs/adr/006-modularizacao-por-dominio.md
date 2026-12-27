@@ -54,9 +54,13 @@ só config). Clone local é shallow, por isso churn/co-change de
 - Feito a seguir: upload múltiplo/lote sai de
   `importService.js` (510→438) para `services/import/batch.js`
   (95), dependências injetadas, mesma API pública do serviço.
+- Feito a seguir: lógica de upload/pré-visualização sai de
+  `StatementUploadCard.vue` (616→294) para
+  `composables/useStatementUpload.js` (354), componente fica
+  só com template, comportamento inalterado.
 - Fila seguinte (por ordem, PRs separados): restantes
-  vistas/componentes Vue >450 (`StatementUploadCard`
-  616, `PlanningView` 551, `SystemBackupPanel` 524,
+  vistas/componentes Vue >450 (`PlanningView` 551,
+  `SystemBackupPanel` 524,
   `OrganizationSuggestions` 515, `PeopleDebtsView` 472,
   `TriageQueues` 467, resto de `TransactionsView` 592).
 
