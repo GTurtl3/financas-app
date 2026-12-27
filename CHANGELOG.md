@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Refactor (ADR 006): planning CRUD forms (recurring/bills/budgets/reconcile) extracted from `PlanningView.vue` (551→267 lines) into `composables/usePlanningForms.js`; zero behaviour change.
+
 - Refactor (ADR 006): statement upload/preview logic extracted from `StatementUploadCard.vue` (616→294 lines) into `composables/useStatementUpload.js`; zero behaviour change.
 
 - Refactor (ADR 006): multi-file upload/batch extracted from `importService.js` (510→438 lines) into `services/import/batch.js` (dependency-injected, same public API); zero behaviour change.
