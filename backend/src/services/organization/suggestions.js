@@ -159,6 +159,18 @@ function suggestForTransaction(tx, ctx) {
     }
   }
 
+  // Salário explícito no extrato: determinístico, categoria de entrada.
+  if (tx.amount > 0 && tx.type === 'INCOME'
+    && /\b(VENCIMENTO|SALARIO|ORDENADO)\b/.test(normalizeText(tx.description))) {
+    const salaryId = resolveSemanticCategoryId('SALARY', ctx.categoryList);
+    const category = salaryId ? ctx.categories.get(salaryId) : null;
+    if (category && categoryFitsAmount(category, tx) && (!categoryId || category.id === categoryId)) {
+      categoryId = category.id;
+      confidence = Math.max(confidence, 0.95);
+      reasons.push('SALARY');
+    }
+  }
+
   const kind = descriptionKind(tx.description);
   if (kind === 'CASH_WITHDRAWAL' && !categoryId && tx.type === 'EXPENSE' && tx.amount < 0) {
     const cashId = resolveSemanticCategoryId('CASH_ATM', ctx.categoryList);
