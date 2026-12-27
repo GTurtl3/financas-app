@@ -102,6 +102,11 @@ só config). Clone local é shallow, por isso churn/co-change de
   `transactionRepository.js`, `personService.js`,
   `database.js`.
 
+- Feito a seguir: pares de transferência interna
+  (preview/auto-link/undo) saem de `transactionService.js`
+  (642→464) para `services/transaction/transfers.js` (192),
+  mesma API pública, comportamento inalterado.
+
 ## Alternativas rejeitadas
 
 - Reescrever para `modules/<domínio>/` em todo o backend de uma

@@ -4,6 +4,7 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Refactor (ADR 006): internal-transfer pairs (preview/auto-link/undo) extracted from `transactionService.js` (642→464 lines) into `services/transaction/transfers.js`; zero behaviour change.
 - Refactor (ADR 006): duplicate/recurring review extracted from `organizationService.js` (582→394 lines) into `services/organization/review.js`; zero behaviour change. `organizationService.js` is now under 450 lines.
 
 - Refactor (ADR 006): organization suggestion engine extracted from `organizationService.js` (837→582 lines) into `services/organization/suggestions.js`; zero behaviour change.
