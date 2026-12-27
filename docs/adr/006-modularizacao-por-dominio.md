@@ -111,6 +111,11 @@ só config). Clone local é shallow, por isso churn/co-change de
   (557→370) para `services/cleanup/report.js` (195), mesma API
   pública; as ações de limpeza importam os detetores do novo
   módulo. O serviço fica abaixo de 450 linhas.
+- Feito a seguir: apagar perfil com snapshot em auditoria e
+  desfazer sai de `personService.js` (521→434) para
+  `services/person/deletion.js` (96), mesma API pública,
+  comportamento inalterado. O serviço fica abaixo de
+  450 linhas.
 
 ## Alternativas rejeitadas
 
