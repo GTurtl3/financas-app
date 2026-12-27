@@ -36,9 +36,13 @@ só config). Clone local é shallow, por isso churn/co-change de
 - Feito a seguir: triagem/automação segura do mesmo serviço
   (981→837) para `services/organization/triage.js`, dependências
   injetadas para não criar ciclo de imports.
-- Fila seguinte (por ordem, PRs separados): `importService.js`
-  (parsing vs.
-  persistência); vistas Vue >450 (extrair composables/componentes
+- Feito a seguir: perfis + pré-visualização de extratos
+  (parsing, só leitura) saem de `importService.js` (848→698) para
+  `services/import/preview.js` (185), dependências injetadas para
+  não criar ciclo de imports, mesma API pública do serviço.
+- Fila seguinte (por ordem, PRs separados): resto do
+  `importService.js` (698; quarentena/sugestões de regras);
+  vistas Vue >450 (extrair composables/componentes
   de domínio, coordenar com trabalho de layout); centralizar
   `process.env` em config.
 
