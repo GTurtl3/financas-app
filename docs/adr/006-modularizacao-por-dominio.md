@@ -88,7 +88,11 @@ só config). Clone local é shallow, por isso churn/co-change de
   dependências injetadas, comportamento inalterado.
 - Fila Vue >450 concluída: maior Vue é
   `SystemBackupPanel` 420. Restantes ficheiros >450 são
-  backend (fora desta fila).
+  backend.
+- Feito a seguir: motor de sugestões sai de
+  `organizationService.js` (837→582) para
+  `services/organization/suggestions.js` (260), mesma API
+  pública do serviço, comportamento inalterado.
 
 ## Alternativas rejeitadas
 
