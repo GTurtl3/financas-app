@@ -4,6 +4,7 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Fix: pointer cursor restored on clickable elements (buttons, links, selects, summaries, labels) — Tailwind v4 preflight had removed it from buttons; disabled controls keep `not-allowed`.
 - Refactor (ADR 006): transaction listing (filters/sorting) and read-by-id extracted from `transactionRepository.js` (536→388 lines) into `repositories/transaction/queries.js`; zero behaviour change. `transactionRepository.js` is now under 450 lines.
 - Refactor (ADR 006): profile deletion with audit snapshot/undo extracted from `personService.js` (521→434 lines) into `services/person/deletion.js`; zero behaviour change. `personService.js` is now under 450 lines.
 - Refactor (ADR 006): read-only cleanup report (duplicate/overlap detection) extracted from `cleanupService.js` (557→370 lines) into `services/cleanup/report.js`; zero behaviour change. `cleanupService.js` is now under 450 lines.

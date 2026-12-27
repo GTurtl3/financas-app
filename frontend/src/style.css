@@ -382,6 +382,21 @@
     color: rgb(var(--rgb-ink));
   }
 
+  /* Tailwind v4 preflight: botões deixaram de ter cursor pointer por
+     omissão. Restaurar a mão em tudo o que é clicável (design system). */
+  button:not(:disabled),
+  a[href],
+  select:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  summary,
+  label[for],
+  label:has(> input:not(:disabled)) {
+    cursor: pointer;
+  }
+  [role='button'][aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
   /* Estado desativado legível: nunca apagar texto com opacity baixa. */
   button:disabled,
   input:disabled,
