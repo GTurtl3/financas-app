@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Refactor (ADR 006): modais de movimentos extraídos de `TransactionsView.vue` (592→527 linhas) para `composables/useTransactionModals.js`; zero mudança de comportamento.
+
 - Refactor (ADR 006): fila 1 de triagem (classificar com preview) extraída de `TriageQueues.vue` (467→398 linhas) para `composables/useTriageClassify.js`; zero mudança de comportamento.
 
 - Refactor (ADR 006): ações de dívidas/acertos extraídas de `PeopleDebtsView.vue` (472→413 linhas) para `composables/usePeopleDebtActions.js`; zero mudança de comportamento.

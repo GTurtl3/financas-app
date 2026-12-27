@@ -111,7 +111,10 @@ test('modais emit-save: busy, guarda de duplo-submit e erro dentro do modal', ()
   }
   for (const view of ['frontend/src/views/PeopleDebtsView.vue', 'frontend/src/views/TransactionsView.vue']) {
     const src = read(view);
-    assert.match(src, /useModalSubmission\(\)/, view);
+    // ADR 006: modais de movimentos extraídos para useTransactionModals.
+    const submissionSrc = view.includes('TransactionsView')
+      ? read('frontend/src/composables/useTransactionModals.js') : src;
+    assert.match(submissionSrc, /useModalSubmission\(\)/, view);
     assert.match(src, /:submit-error=/, view);
     assert.match(src, /:busy=/, view);
   }

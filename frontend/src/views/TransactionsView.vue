@@ -8,7 +8,6 @@ import { transactionService } from '../services/transactionService.js';
 import { accountService } from '../services/accountService.js';
 import { categoryService } from '../services/categoryService.js';
 import { personService } from '../services/personService.js';
-import { debtService } from '../services/debtService.js';
 import { ruleService } from '../services/ruleService.js';
 import { automationService } from '../services/automationService.js';
 import { tagService } from '../services/tagService.js';
@@ -31,13 +30,13 @@ import UiErrorState from '../components/ui/UiErrorState.vue';
 import UiLoadingState from '../components/ui/UiLoadingState.vue';
 import UiSelect from '../components/ui/UiSelect.vue';
 import UiSegmentedControl from '../components/ui/UiSegmentedControl.vue';
-import { useModalSubmission } from '../composables/useModalSubmission.js';
 import { useTransactionSelection } from '../composables/useTransactionSelection.js';
 import TransactionsTable from '../components/transactions/TransactionsTable.vue';
 import TransactionsActionsHeader from '../components/transactions/TransactionsActionsHeader.vue';
 import { createRequestSequencer } from '../utils/requestSequence.js';
 import { useActionBusy } from '../composables/useActionBusy.js';
 import { useTransactionBulkActions } from '../composables/useTransactionBulkActions.js';
+import { useTransactionModals } from '../composables/useTransactionModals.js';
 
 // Variables
 const route = useRoute();
@@ -81,21 +80,6 @@ const ruleSuggestion = ref(null);
 const savingRule = ref(false);
 const autoLinking = ref(false);
 const autoOrganizing = ref(false);
-
-const showTxModal = ref(false);
-const editingTx = ref(null);
-const showTransferModal = ref(false);
-const showSplitModal = ref(false);
-const splittingTx = ref(null);
-const showLinkModal = ref(false);
-const linkingTx = ref(null);
-const showGroupsModal = ref(false);
-
-// Submissão dos modais: busy bloqueia duplo-submit e o erro fica no modal.
-const { busy: txBusy, error: txSubmitError, run: runTxSave, reset: resetTxSave } = useModalSubmission();
-const { busy: transferBusy, error: transferSubmitError, run: runTransferSave, reset: resetTransferSave } = useModalSubmission();
-const { busy: splitBusy, error: splitSubmitError, run: runSplitSave, reset: resetSplitSave } = useModalSubmission();
-const { busy: linkBusy, error: linkSubmitError, run: runLinkSave, reset: resetLinkSave } = useModalSubmission();
 
 const {
   selectedIds, allFilteredSelected, excludedIds,
@@ -233,63 +217,14 @@ function prevPage() {
   }
 }
 
-// Main Logic
-function openCreateModal() {
-  editingTx.value = null;
-  showTxModal.value = true;
-}
-
-function openEditModal(tx) {
-  editingTx.value = tx;
-  showTxModal.value = true;
-}
-
-function openSplitModal(tx) {
-  splittingTx.value = tx;
-  showSplitModal.value = true;
-}
-
-function openLinkModal(tx) {
-  linkingTx.value = tx;
-  showLinkModal.value = true;
-}
-
-async function handleSaveTransaction({ id, payload }) {
-  await runTxSave(async () => {
-    if (id) {
-      await transactionService.update(id, payload);
-    } else {
-      await transactionService.create(payload);
-    }
-    showTxModal.value = false;
-    await loadTransactions();
-  });
-}
-
-async function handleSaveTransfer(payload) {
-  await runTransferSave(async () => {
-    await transactionService.createTransfer(payload);
-    showTransferModal.value = false;
-    await loadTransactions();
-  });
-}
-
-async function handleSaveSplit(payload) {
-  const saved = await runSplitSave(async () => {
-    await debtService.splitTransaction(payload);
-    showSplitModal.value = false;
-  });
-  if (saved) showTemporaryFeedback(t('Divisão registada nas dívidas da(s) pessoa(s).'));
-}
-
-async function handleSaveLink(payload) {
-  const saved = await runLinkSave(async () => {
-    await transactionService.linkPair(payload);
-    showLinkModal.value = false;
-    await loadTransactions();
-  });
-  if (saved) showTemporaryFeedback(t('Movimentos ligados com sucesso.'));
-}
+const {
+  showTxModal, editingTx, showTransferModal, showSplitModal, splittingTx,
+  showLinkModal, linkingTx, showGroupsModal,
+  txBusy, txSubmitError, resetTxSave, transferBusy, transferSubmitError, resetTransferSave,
+  splitBusy, splitSubmitError, resetSplitSave, linkBusy, linkSubmitError, resetLinkSave,
+  openCreateModal, openEditModal, openSplitModal, openLinkModal,
+  handleSaveTransaction, handleSaveTransfer, handleSaveSplit, handleSaveLink
+} = useTransactionModals({ loadTransactions, showTemporaryFeedback });
 
 async function handleQuickCategoryChange(tx, value, event) {
   const newCategoryId = value ? Number(value) : null;
