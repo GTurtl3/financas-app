@@ -10,7 +10,7 @@ import {
   ensureDefaultTagsSeeded,
   ensureGenericAccounts,
   ensurePeopleTypeColumn,
-  ensureRealCategories,
+  ensureRealCategories, ensureRealCategoriesV2,
   ensureRulePersonIdColumn,
   ensureSettlementOriginalTypeColumn,
   ensureSnapshotOwedColumn,
@@ -168,6 +168,7 @@ function applySchemaAndSeed(db, preMigrationBackup = null) {
         ensureDefaultTagsSeeded(db);
       }
       ensureRealCategories(db);
+      ensureRealCategoriesV2(db);
       db.prepare("INSERT OR IGNORE INTO app_settings (key, value) VALUES ('seed_completed', '1')").run();
     })();
   } finally {

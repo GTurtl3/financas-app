@@ -15,7 +15,7 @@ import * as transactionService from './transactionService.js';
 // devolve null (exceções) — nunca cria categorias nem renomeia existentes.
 // Confiança: monopropósito teto 92, multipropósito teto 75 (só sugere).
 const SEMANTIC_CATEGORY_NAMES = {
-  GROCERIES: ['Supermercado', 'Supermercados'],
+  GROCERIES: ['Alimentação e Supermercado', 'Supermercado', 'Supermercados'],
   RESTAURANTS: ['Restaurantes e Cafés', 'Restauração', 'Restaurantes'],
   HOUSING: ['Casa e Serviços', 'Casa & Serviços', 'Casa', 'Serviços'],
   TELECOM: ['Telecomunicações e Subscrições', 'Telecomunicações', 'Lazer & Subscrições', 'Subscrições', 'Casa & Serviços', 'Casa e Serviços'],
@@ -23,7 +23,10 @@ const SEMANTIC_CATEGORY_NAMES = {
   HEALTH: ['Saúde'],
   SHOPPING: ['Compras e Vestuário', 'Compras', 'Shopping'],
   LEISURE_TRAVEL: ['Lazer e Viagens', 'Lazer & Subscrições', 'Lazer', 'Viagens', 'Viagem'],
-  EDUCATION: ['Educação'],
+  EDUCATION: ['Educação e Formação', 'Educação'],
+  TRAVEL: ['Viagens', 'Lazer e Viagens'],
+  PETS: ['Animais'],
+  WORK_BUSINESS: ['Trabalho e Negócio', 'Salário e Trabalho'],
   BANK_FEES: ['Impostos e Taxas Bancárias', 'Taxas & Comissões', 'Comissões', 'Taxas'],
   CASH_ATM: ['Levantamentos e Dinheiro', 'Levantamentos', 'Levantamento', 'Dinheiro', 'ATM'],
   SALARY: ['Salário e Trabalho', 'Salário'],
@@ -36,18 +39,21 @@ const SEMANTIC_CATEGORY_NAMES = {
 };
 
 const PT_LEXICON = [
-  { semanticKey: 'GROCERIES', mono: ['CONTINENTE', 'CONTIN BOM DIA', 'PINGO DOCE', 'LIDL', 'MERCADONA', 'AUCHAN', 'MINI PRECO', 'MINIPRECO', 'ALDI', 'SPAR', 'INTERMARCHE', 'LECLERC', 'FROIZ', 'COVIRAN', 'MEU SUPER', 'AMANHECER', 'MAKRO', 'RECHEIO', 'TALHO', 'PEIXARIA', 'FRUTARIA'] },
-  { semanticKey: 'RESTAURANTS', mono: ['UBER EATS', 'GLOVO', 'BOLT FOOD', 'MCDONALDS', 'BURGER KING', 'KFC', 'PIZZA HUT', 'TELEPIZZA', 'DOMINOS', 'SUBWAY', 'STARBUCKS', 'PADARIA', 'PAO QUENTE', 'CONFEITARIA', 'PASTELARIA', 'RESTAURANTE', 'CHURRASQUEIRA', 'HAMBURGUERIA', 'CERVEJARIA', 'MARISQUEIRA', 'GELATARIA', 'SNACK BAR'], multi: ['CAFE', 'TASCA'] },
+  { semanticKey: 'GROCERIES', mono: ['CONTINENTE', 'CONTIN BOM DIA', 'PINGO DOCE', 'LIDL', 'MERCADONA', 'AUCHAN', 'MINI PRECO', 'MINIPRECO', 'ALDI', 'SPAR', 'INTERMARCHE', 'LECLERC', 'FROIZ', 'COVIRAN', 'MEU SUPER', 'AMANHECER', 'MAKRO', 'RECHEIO', 'TALHO', 'PEIXARIA', 'FRUTARIA', 'SUPERMERCADO', 'SUPERMERC', 'MINIMERCADO', 'MERCEARIA', 'PANIFICADORA', 'PADARIA'] },
+  { semanticKey: 'RESTAURANTS', mono: ['UBER EATS', 'GLOVO', 'BOLT FOOD', 'MCDONALDS', 'BURGER KING', 'KFC', 'PIZZA HUT', 'TELEPIZZA', 'DOMINOS', 'SUBWAY', 'STARBUCKS', 'PAO QUENTE', 'CONFEITARIA', 'PASTELARIA', 'RESTAURANTE', 'CHURRASQUEIRA', 'HAMBURGUERIA', 'CERVEJARIA', 'MARISQUEIRA', 'GELATARIA', 'SNACK BAR'], multi: ['CAFE', 'TASCA'] },
   { semanticKey: 'TELECOM', mono: ['MEO', 'NOS', 'VODAFONE', 'ALTICE', 'DIGI', 'NOWO', 'SPOTIFY', 'NETFLIX', 'YOUTUBE', 'DISNEY', 'ICLOUD', 'DROPBOX', 'ADOBE', 'CANVA', 'CHATGPT', 'OPENAI', 'GITHUB'], multi: ['APPLE', 'GOOGLE', 'MICROSOFT', 'LOVABLE', 'RESUME IO'] },
-  { semanticKey: 'LEISURE_TRAVEL', mono: ['NOS CINEMAS', 'CINEMAS', 'CINEMA CITY', 'UCI', 'RYANAIR', 'TAP', 'EASYJET', 'BOOKING', 'AIRBNB', 'HOTEL', 'HOSTEL', 'STEAM', 'PLAYSTATION', 'XBOX', 'NINTENDO'] },
+  { semanticKey: 'LEISURE_TRAVEL', mono: ['NOS CINEMAS', 'CINEMAS', 'CINEMA CITY', 'UCI', 'STEAM', 'PLAYSTATION', 'XBOX', 'NINTENDO'] },
+  { semanticKey: 'TRAVEL', mono: ['RYANAIR', 'EASYJET', 'BOOKING', 'AIRBNB', 'HOTEL', 'HOSTEL', 'AGENCIA VIAGENS', 'COMPANHIA AEREA'] },
+  { semanticKey: 'PETS', mono: ['VETERINARIO', 'CLINICA VETERINARIA', 'PET SHOP', 'PETSHOP', 'ZOOPLUS', 'ANIMALIA'] },
+  { semanticKey: 'WORK_BUSINESS', mono: ['COWORK', 'CONTABILIDADE', 'HONORARIOS', 'RECIBOS VERDES'] },
   { semanticKey: 'TRANSPORT', mono: ['GALP', 'BP', 'REPSOL', 'PRIO', 'CEPSA', 'VIA VERDE', 'CP', 'METRO', 'TMP', 'ANDANTE', 'CARRIS', 'STCP', 'FLIXBUS', 'REDE EXPRESSOS', 'TRANSTEJO', 'ESTACIONAMENTO', 'EMEL', 'BRISA', 'PORTAGENS'], multi: ['UBER', 'BOLT', 'OFICINA'] },
   { semanticKey: 'HOUSING', mono: ['EDP', 'IBERDROLA', 'ENDESA', 'GOLDENERGY', 'AGUAS', 'EPAL', 'CREDITO HABITACAO', 'CONDOMINIO', 'IMI', 'ARRENDAMENTO'], multi: ['SEGURO', 'AEGON', 'SEGURANCA SOCIAL', 'PAGAMENTO AO ESTADO', 'RENDA'] },
   { semanticKey: 'CREDIT_DEBT', mono: ['CREDITO PESSOAL', 'CREDITO CONSUMO', 'BICREDIT', 'PRESTACAO CREDITO'], multi: ['PRESTACAO', 'EMPRESTIMO'] },
   { semanticKey: 'SAVINGS_INVESTMENT', mono: ['POUPANCA', 'INVESTIMENTO', 'DEPOSITO A PRAZO', 'PPR', 'ETF'], multi: ['REVOLUT INVEST'] },
   { semanticKey: 'REFUNDS_SHARES', mono: ['REEMBOLSO', 'PARTILHA DESPESAS'], multi: [] },
-  { semanticKey: 'HEALTH', mono: ['FARMACIA', 'PARAFARMACIA', 'WELLS', 'CLINICA', 'HOSPITAL', 'DENTISTA', 'OTICA', 'VETERINARIO', 'GINASIO', 'BASIC FIT', 'SOLINCA', 'FITNESS'] },
+  { semanticKey: 'HEALTH', mono: ['FARMACIA', 'PARAFARMACIA', 'WELLS', 'CLINICA', 'HOSPITAL', 'DENTISTA', 'OTICA', 'GINASIO', 'BASIC FIT', 'SOLINCA', 'FITNESS'] },
   { semanticKey: 'SHOPPING', mono: ['DECATHLON', 'TEMU', 'BRICOLAGE', 'FNAC', 'LIVRARIA', 'PAPELARIA', 'ZARA', 'BERSHKA', 'STRADIVARIUS', 'PRIMARK', 'LEFTIES', 'SPORT ZONE', 'NIKE', 'ADIDAS', 'PCDIGA', 'RADIO POPULAR', 'MEDIAMARKT', 'LEGO'], multi: ['WORTEN', 'AMAZON', 'EL CORTE INGLES', 'IKEA'] },
-  { semanticKey: 'EDUCATION', mono: ['UDEMY', 'COURSERA', 'UNIVERSIDADE', 'FORMACAO'], multi: ['ESCOLA'] },
+  { semanticKey: 'EDUCATION', mono: ['UDEMY', 'COURSERA', 'UNIVERSIDADE', 'FORMACAO', 'ISLA', 'INSTITUTO SUPERIOR', 'POLITECNICO', 'FACULDADE', 'CRECHE', 'EXPLICACOES', 'PROPINAS'], multi: ['ESCOLA', 'COLEGIO'] },
   { semanticKey: 'BANK_FEES', mono: ['COMISSAO', 'ANUIDADE', 'IMPOSTO DO SELO', 'IMPOSTO DE SELO', 'IMP SELO', 'IMPOSTO SELO', 'JUROS ULTRAP', 'JUROS', 'MANUTENCAO DE CONTA'] }
 ];
 

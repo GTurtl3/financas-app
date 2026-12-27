@@ -88,14 +88,19 @@ test('migração BD antiga (pré-v3) preserva dados e é idempotente', () => {
     console.log(JSON.stringify({ cats, rules, tags, fk }));
   `;
   const first = runScenario(dbPath, migrate);
-  // Categorias existentes intactas + 4 reais BOTH acrescentadas uma vez.
+  // Categorias existentes intactas + reais v1/v2 acrescentadas uma vez (Viagens já existia).
   assert.deepEqual(first.cats, [
     { name: 'Viagens', type: 'BOTH' },
     { name: 'Salário', type: 'INCOME' },
     { name: 'Transferências entre Pessoas', type: 'BOTH' },
     { name: 'Reembolsos e Partilhas', type: 'BOTH' },
     { name: 'Poupança e Investimento', type: 'BOTH' },
-    { name: 'Crédito e Dívidas', type: 'BOTH' }
+    { name: 'Crédito e Dívidas', type: 'BOTH' },
+    { name: 'Educação e Formação', type: 'EXPENSE' },
+    { name: 'Saúde', type: 'EXPENSE' },
+    { name: 'Alimentação e Supermercado', type: 'EXPENSE' },
+    { name: 'Trabalho e Negócio', type: 'BOTH' },
+    { name: 'Animais', type: 'EXPENSE' }
   ]);
   assert.equal(first.rules.length, 1);
   assert.equal(first.rules[0].keyword, 'HOTEL EXEMPLO');

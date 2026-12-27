@@ -5,7 +5,7 @@
 INSERT OR IGNORE INTO accounts (name, type, parser_type, initial_balance) VALUES
   ('Dinheiro', 'CASH', 'MANUAL', 0);
 
--- Taxonomia base: 18 categorias planas PT-PT (tags são a subdimensão).
+-- Taxonomia base: 23 categorias planas PT-PT (tags são a subdimensão).
 -- Transferências próprias/pass-through/duplicados são tipos económicos,
 -- nunca categorias; transferências entre pessoas/reembolsos/poupança/
 -- crédito são categorias reais BOTH (entrada e saída).
@@ -27,6 +27,11 @@ INSERT OR IGNORE INTO categories (name, type, color, icon) VALUES
   ('Reembolsos e Partilhas', 'BOTH', '#F97316', 'hand-coins'),
   ('Poupança e Investimento', 'BOTH', '#059669', 'piggy-bank'),
   ('Crédito e Dívidas', 'BOTH', '#DC2626', 'landmark'),
+  ('Educação e Formação', 'EXPENSE', '#6366F1', 'graduation-cap'),
+  ('Alimentação e Supermercado', 'EXPENSE', '#10B981', 'shopping-cart'),
+  ('Trabalho e Negócio', 'BOTH', '#0F766E', 'briefcase-business'),
+  ('Viagens', 'EXPENSE', '#0284C7', 'plane'),
+  ('Animais', 'EXPENSE', '#A16207', 'paw-print'),
   ('Outros / Por Rever', 'BOTH', '#94A3B8', 'tag');
 
 -- Tags transversais base (sem '#' guardado na BD)

@@ -169,6 +169,23 @@ export function ensureRealCategories(db) {
   db.prepare("INSERT OR IGNORE INTO app_settings (key, value) VALUES ('real_categories_v1', '1')").run();
 }
 
+// v2: categorias reais em falta pedidas depois (Saúde já existia no seed;
+// INSERT OR IGNORE por nome exato, marcador próprio anti-ressurreição).
+export function ensureRealCategoriesV2(db) {
+  if (!tableExists(db, 'categories') || !tableExists(db, 'app_settings')) return;
+  if (db.prepare("SELECT value FROM app_settings WHERE key = 'real_categories_v2'").get()) return;
+  db.exec(`
+    INSERT OR IGNORE INTO categories (name, type, color, icon) VALUES
+      ('Educação e Formação', 'EXPENSE', '#6366F1', 'graduation-cap'),
+      ('Saúde', 'EXPENSE', '#EF4444', 'heart-pulse'),
+      ('Alimentação e Supermercado', 'EXPENSE', '#10B981', 'shopping-cart'),
+      ('Trabalho e Negócio', 'BOTH', '#0F766E', 'briefcase-business'),
+      ('Viagens', 'EXPENSE', '#0284C7', 'plane'),
+      ('Animais', 'EXPENSE', '#A16207', 'paw-print')
+  `);
+  db.prepare("INSERT OR IGNORE INTO app_settings (key, value) VALUES ('real_categories_v2', '1')").run();
+}
+
 export function tableExists(db, name) {
   return Boolean(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(name));
 }

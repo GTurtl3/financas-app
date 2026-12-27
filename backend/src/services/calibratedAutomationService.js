@@ -4,7 +4,9 @@
 // backtest temporal e auto-pause por correções. Zero dependências novas;
 // movimentos is_locked/categorizados nunca são tocados pela automação.
 import { getDatabase } from '../db/database.js';
-import { descriptionKind, merchantKey, normalizeText } from '../utils/merchant.js';
+import { descriptionKind, isChannelKey, merchantKey, normalizeText } from '../utils/merchant.js';
+import { categoryFitsAmount } from './organization/suggestions.js';
+import { matchPortugueseEntitySpec, resolveSemanticCategoryId } from './automationService.js';
 import { createHttpError } from '../utils/validation.js';
 import { classifyKind } from './correspondenceGraphService.js';
 import {
@@ -366,8 +368,9 @@ function collectBatchCandidates(db) {
   const { transactions, allSuggestions } = computeAllSuggestionsForAutomation();
   const suggestionById = new Map(allSuggestions.map((s) => [s.transaction_id, s]));
   const model = trainNaiveBayes(loadLockedCategorized(db));
-  const categoryName = new Map(db.prepare('SELECT id, name FROM categories').all()
-    .map((c) => [c.id, c.name]));
+  const categories = new Map(db.prepare('SELECT id, name, type FROM categories').all()
+    .map((c) => [c.id, c]));
+  const categoryName = new Map([...categories].map(([id, c]) => [id, c.name]));
   const items = [];
   for (const tx of transactions) {
     if (tx.category_id || tx.is_locked) continue;
@@ -380,26 +383,53 @@ function collectBatchCandidates(db) {
     if (s?.ambiguous) continue;
     if (!categoryId || confidence < BATCH_MIN_CONFIDENCE) {
       const pred = predictNaiveBayes(model, tx.description);
-      if (pred && !pred.ambiguous && pred.confidence > confidence) {
+      if (pred && !pred.ambiguous && pred.confidence > confidence
+        && categoryFitsAmount(categories.get(pred.category_id), tx)) {
         categoryId = pred.category_id;
         confidence = pred.confidence;
         source = 'ML';
       }
     }
+    // Léxico inequívoco (92) vence ML/grupo: ISLA é educação e
+    // supermercado/padaria é alimentação, nunca Compras genérico.
+    // Regra explícita do utilizador continua a vencer o léxico.
+    if (!s?.reasons.includes('RULE')) {
+      const spec = matchPortugueseEntitySpec(tx.description);
+      if (spec && spec.confidence >= 92) {
+        const lexId = resolveSemanticCategoryId(spec.semanticKey, [...categories.values()]);
+        if (lexId && categoryFitsAmount(categories.get(lexId), tx)) {
+          categoryId = lexId; confidence = Math.max(confidence, spec.confidence); source = 'GROUP';
+        }
+      }
+    }
     if (!categoryId || confidence < BATCH_MIN_CONFIDENCE) continue;
+    // Preview nunca promete o que o apply recusa: categoria tem de
+    // combinar com sinal/tipo (reembolso positivo != categoria despesa).
+    if (!categoryFitsAmount(categories.get(categoryId), tx)) continue;
+    // Canal sem sub-comerciante (PAYPAL EUROPE) não é categoria nem
+    // transferência entre pessoas: fica para exceção manual.
+    const groupKey0 = merchantKey(tx.description);
+    if (isChannelKey(groupKey0)) continue;
+    // Empresa (LDA/SA/UNIPESSOAL...) e nome único tipo self (DAVID)
+    // nunca são Transferências entre Pessoas em lote: exceção manual.
+    if (categoryName.get(categoryId) === 'Transferências entre Pessoas') {
+      const tokens = groupKey0.split(' ').filter(Boolean);
+      const company = tokens.some((w) => ['LDA', 'SA', 'UNIPESSOAL', 'SGPS', 'CRL', 'ACE', 'EIM'].includes(w));
+      if (company || tokens.length < 2) continue;
+    }
     // TRF/MB Way só entra se a categoria for de transferências/reembolsos
     // ou houver regra explícita do utilizador; nunca como despesa comum.
     if (descriptionKind(tx.description) === 'TRANSFER_TEXT'
       && !s?.reasons.includes('RULE')
       && !TRANSFER_SAFE_CATEGORIES.has(categoryName.get(categoryId))) continue;
-    const groupKey = merchantKey(tx.description) || 'SEM_ENTIDADE';
+    const groupKey = groupKey0 || 'SEM_ENTIDADE';
     items.push({
       transaction_id: tx.id, category_id: categoryId,
       category_name: categoryName.get(categoryId) || null,
       person_id: null, tag_ids: [], keyword: s?.keyword || null,
       reasons: source === 'ML' ? ['ML_LOCAL'] : (s?.reasons || []),
       confidence, source, group_key: groupKey,
-      amount_cents: tx.amount, kind: classifyKind(tx).kind
+      amount_cents: tx.amount, sign: tx.amount < 0 ? 'NEG' : 'POS', kind: classifyKind(tx).kind
     });
   }
   return items;
@@ -408,12 +438,12 @@ function collectBatchCandidates(db) {
 function batchPreview(items) {
   const groups = new Map();
   for (const item of items) {
-    const key = `${item.group_key}|${item.category_id}|${item.source}`;
+    const key = `${item.group_key}|${item.category_id}|${item.source}|${item.sign}`;
     if (!groups.has(key)) {
       groups.set(key, {
         key, group_key: item.group_key, category_id: item.category_id,
         category_name: item.category_name, source: item.source,
-        count: 0, total_cents: 0, min_confidence: item.confidence
+        sign: item.sign, count: 0, total_cents: 0, min_confidence: item.confidence
       });
     }
     const g = groups.get(key);
@@ -437,14 +467,22 @@ export function batchReview(payload = {}) {
   const excluded = new Set(Array.isArray(payload.exclude_keys)
     ? payload.exclude_keys.map(String).slice(0, 5000) : []);
   const items = collectBatchCandidates(db)
-    .filter((i) => !excluded.has(`${i.group_key}|${i.category_id}|${i.source}`));
+    .filter((i) => !excluded.has(`${i.group_key}|${i.category_id}|${i.source}|${i.sign}`));
   const preview = batchPreview(items);
   if (payload.confirm !== true) {
     return { status: 'NEEDS_CONFIRMATION', applied: 0, ...preview };
   }
-  const applied = items.length
-    ? applyOrganizationSuggestions({ items, learn: false }, { auto: true })
-    : { applied: 0, batch_id: null, learned_rules: 0 };
+  // Atómico: applyOrganizationSuggestions corre em transação; se algo
+  // falhar, nada fica aplicado e o erro diz isso (sem parcial silencioso).
+  let applied;
+  try {
+    applied = items.length
+      ? applyOrganizationSuggestions({ items, learn: false }, { auto: true })
+      : { applied: 0, batch_id: null, learned_rules: 0 };
+  } catch (error) {
+    throw createHttpError(error.status || 400,
+      `Lote não aplicado (nada foi alterado): ${error.message}`);
+  }
   let runId = null;
   if (applied.batch_id) {
     const run = db.prepare(`INSERT INTO automation_runs
