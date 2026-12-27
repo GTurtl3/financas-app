@@ -33,8 +33,11 @@ só config). Clone local é shallow, por isso churn/co-change de
   `organizationService.js` (1117→981) para
   `services/organization/detection.js` (142), funções puras
   sobre movimentos carregados, mesma API pública do serviço.
-- Fila seguinte (por ordem, PRs separados): triagem/automação
-  segura do mesmo serviço; `importService.js` (parsing vs.
+- Feito a seguir: triagem/automação segura do mesmo serviço
+  (981→837) para `services/organization/triage.js`, dependências
+  injetadas para não criar ciclo de imports.
+- Fila seguinte (por ordem, PRs separados): `importService.js`
+  (parsing vs.
   persistência); vistas Vue >450 (extrair composables/componentes
   de domínio, coordenar com trabalho de layout); centralizar
   `process.env` em config.
