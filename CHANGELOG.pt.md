@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Refactor (ADR 006): revisão de duplicados/recorrentes extraída de `organizationService.js` (582→394 linhas) para `services/organization/review.js`; zero mudança de comportamento. `organizationService.js` fica abaixo de 450 linhas.
+
 - Refactor (ADR 006): motor de sugestões de organização extraído de `organizationService.js` (837→582 linhas) para `services/organization/suggestions.js`; zero mudança de comportamento.
 
 - Refactor (ADR 006): ações rápidas/auto-organização extraídas de `TransactionsView.vue` (527→416 linhas) para `composables/useTransactionQuickActions.js`; zero mudança de comportamento. Já não resta nenhum Vue >450 linhas.

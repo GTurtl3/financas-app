@@ -93,6 +93,14 @@ só config). Clone local é shallow, por isso churn/co-change de
   `organizationService.js` (837→582) para
   `services/organization/suggestions.js` (260), mesma API
   pública do serviço, comportamento inalterado.
+- Feito a seguir: revisão de duplicados/recorrentes sai de
+  `organizationService.js` (582→394) para
+  `services/organization/review.js` (197), mesma API pública;
+  o serviço fica abaixo de 450 linhas. Restantes backend
+  >450: `transactionService.js`, `localAuth.js`,
+  `vaultService.js`, `cleanupService.js`,
+  `transactionRepository.js`, `personService.js`,
+  `database.js`.
 
 ## Alternativas rejeitadas
 

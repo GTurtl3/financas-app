@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Refactor (ADR 006): duplicate/recurring review extracted from `organizationService.js` (582→394 lines) into `services/organization/review.js`; zero behaviour change. `organizationService.js` is now under 450 lines.
+
 - Refactor (ADR 006): organization suggestion engine extracted from `organizationService.js` (837→582 lines) into `services/organization/suggestions.js`; zero behaviour change.
 
 - Refactor (ADR 006): quick actions/auto-organize extracted from `TransactionsView.vue` (527→416 lines) into `composables/useTransactionQuickActions.js`; zero behaviour change. No Vue file over 450 lines remains.
