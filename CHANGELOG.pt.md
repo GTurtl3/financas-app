@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Refactor (ADR 006): filas de triagem + automatização segura extraídas de `organizationService.js` (981→837 linhas) para `services/organization/triage.js` (injeção de dependências, mesma API pública); zero mudança de comportamento.
+
 - Auditoria Gemini layout/backlog: canais de pagamento (PayPal/Revolut/CPR/MB Way/Curve) com badge canal/contraparte e fora de selecionar-tudo/aceitar-sugestões; backlog com contadores Selecionados/Prontos/Sem categoria, rótulo dinâmico, destaque aria-invalid + foco no 1.º grupo incompleto e resumo pré-aplicação (grupos/movimentos/€/regras); cartões de limpeza colapsam para barra sticky de uma linha ao deslizar; seletor de idioma visível (PT/EN compacto) na sidebar recolhida.
 
 - Refactor (ADR 006, modularização por domínio): deteção de duplicados/recorrentes extraída de `organizationService.js` (1117→981 linhas) para `services/organization/detection.js`; zero mudança de comportamento.
