@@ -7,18 +7,19 @@ import { assertSafeBindConfiguration } from './src/middleware/localAccessGuard.j
 import { startAutoBackupScheduler } from './src/services/backupService.js';
 import { ensureInstanceSecret } from './src/auth/localAuth.js';
 import { resolveDatabasePath } from './src/db/database.js';
+import { env } from './src/config/env.js';
 
 // Variables
-const HOST = process.env.HOST || '127.0.0.1';
-const PORT = Number(process.env.PORT) || 3001;
+const HOST = env.host();
+const PORT = env.port();
 
 // Main Logic
 function startServer() {
-  assertSafeBindConfiguration(HOST, process.env.API_TOKEN || '', {
+  assertSafeBindConfiguration(HOST, env.apiToken(), {
     // Só no contentor: a porta publicada no host é loopback (compose),
     // por isso o bind interno 0.0.0.0 não expõe a app à rede.
-    containerLocalOnly: process.env.CONTAINER_LOCAL_ONLY === '1',
-    authDisabled: process.env.AUTH_DISABLED === '1'
+    containerLocalOnly: env.containerLocalOnly(),
+    authDisabled: env.authDisabled()
   });
   ensureInstanceSecret(resolveDatabasePath());
   if (isVaultPresent(resolveDatabasePath())) {
@@ -39,7 +40,7 @@ function startServer() {
 
   app.listen(PORT, HOST, () => {
     console.log(`Servidor API a correr localmente em http://${HOST}:${PORT}`);
-    if (process.env.AUTH_DISABLED !== '1') {
+    if (!env.authDisabled()) {
       // URL de uso único (60s) só na consola local/logs do contentor.
       const code = app.locals.auth.bootstrapCode();
       console.log(`Abre a app (válido 60s): http://localhost:${PORT}/auth/bootstrap?code=${encodeURIComponent(code)}`);

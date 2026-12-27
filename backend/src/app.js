@@ -39,10 +39,11 @@ import { createVaultGate, flushVault } from './services/vaultService.js';
 import { isDatabaseWriteGateClosed, resolveDatabasePath } from './db/database.js';
 import { modules, listModules, API_VERSION } from './modules/registry.js';
 import { buildOpenApiSpec } from './docs/openapi.js';
+import { env } from './config/env.js';
 
 // Helper Methods
 function resolveStrictCorsOrigin() {
-  const origin = (process.env.CORS_ORIGIN || 'http://localhost:5173').trim();
+  const origin = env.corsOrigin().trim();
   if (origin === '*') {
     throw new Error('Configuração insegura: CORS_ORIGIN não pode ser "*".');
   }
@@ -51,12 +52,12 @@ function resolveStrictCorsOrigin() {
 
 function configureMiddleware(app, auth) {
   const allowedOrigin = resolveStrictCorsOrigin();
-  const extraOrigin = (process.env.ALLOWED_ORIGIN || '').trim();
+  const extraOrigin = env.allowedOrigin().trim();
   if (extraOrigin === '*') {
     throw new Error('Configuração insegura: ALLOWED_ORIGIN não pode ser "*".');
   }
   const origins = [...new Set([allowedOrigin, ...(extraOrigin ? [extraOrigin] : []), ...NATIVE_ORIGINS])];
-  if (process.env.TRUST_PROXY === 'loopback') app.set('trust proxy', 'loopback');
+  if (env.trustProxyLoopback()) app.set('trust proxy', 'loopback');
   app.use(helmet());
   app.use(problemDetails());
   app.use((req, res, next) => {
@@ -67,8 +68,8 @@ function configureMiddleware(app, auth) {
   });
   app.use(createLocalAccessGuard({
     configuredOrigin: origins,
-    apiToken: process.env.API_TOKEN || '',
-    allowedHosts: parseAllowedHosts(process.env.ALLOWED_HOSTS || '')
+    apiToken: env.apiToken(),
+    allowedHosts: parseAllowedHosts(env.allowedHosts())
   }));
   app.use(cors({ origin: origins, credentials: true }));
   app.use(express.json({ limit: '1mb' }));
@@ -226,7 +227,7 @@ function registerRoutes(app, auth) {
 function registerStaticFrontend(app) {
   // Empacotamento (Docker/instalador): o backend serve o frontend compilado
   // na mesma origem — sem Vite, sem CORS, um só processo/porta.
-  const staticDir = process.env.STATIC_DIR || '';
+  const staticDir = env.staticDir();
   if (!staticDir) return;
   const indexFile = path.join(staticDir, 'index.html');
   if (!fs.existsSync(indexFile)) return;
@@ -283,8 +284,8 @@ export function createApp(options = {}) {
   const auth = createLocalAuth({
     databasePath,
     apiTokens: createApiTokens({ databasePath }),
-    disabled: process.env.AUTH_DISABLED === '1',
-    apiToken: process.env.API_TOKEN || '',
+    disabled: env.authDisabled(),
+    apiToken: env.apiToken(),
     ...options.auth
   });
   app.locals.auth = auth;

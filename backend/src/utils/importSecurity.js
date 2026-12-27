@@ -2,9 +2,10 @@
 // anti-zip-bomb, schema pós-parse e neutralização de CSV formula injection.
 import path from 'node:path';
 import { createHttpError } from './validation.js';
+import { env } from '../config/env.js';
 
 function envInt(name, fallback, min, max) {
-  const value = Number(process.env[name]);
+  const value = env.importLimitInt(name);
   if (!Number.isInteger(value)) return fallback;
   return Math.min(max, Math.max(min, value));
 }
