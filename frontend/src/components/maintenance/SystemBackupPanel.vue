@@ -5,15 +5,15 @@
 // --- Imports ---
 import { useI18n } from '../../i18n/index.js';
 const { t, intlLocale } = useI18n();
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { backendText } from '../../utils/backendText.js';
 import { useActionBusy } from '../../composables/useActionBusy.js';
 import { useListControls } from '../../composables/useListControls.js';
+import { useSystemAuth } from '../../composables/useSystemAuth.js';
 import ListControls from '../layout/ListControls.vue';
 import { ShieldCheck, Download } from 'lucide-vue-next';
 import { backupService } from '../../services/backupService.js';
 import { undoWithForce } from '../../services/undoWithForce.js';
-import { authService } from '../../services/authService.js';
 import { requestPin } from '../../services/reauthService.js';
 import VaultSettingsSection from './VaultSettingsSection.vue';
 import ApiTokensPanel from './ApiTokensPanel.vue';
@@ -29,7 +29,6 @@ const restoreFile = ref(null);
 const restorePassphrase = ref('');
 const recoveryKitText = ref('');
 const auditEntries = ref([]);
-const authSessions = ref([]);
 const securityStatus = ref(null);
 const diagnostic = ref(null);
 const diagnosticBusy = ref(false);
@@ -40,16 +39,13 @@ const dangerBusy = ref(false);
 const dangerFeedback = ref('');
 const dangerFeedbackError = ref(false);
 const isLocalDesktop = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
-const pairingCode = ref('');
-const newPin = ref('');
-const pinSet = ref(false);
-const autoLockMinutes = ref(15);
-const savedAutoLockMinutes = ref(0);
-const pinFeedback = ref('');
-const pinFeedbackError = ref(false);
 const { isBusy, run: runBusy } = useActionBusy();
-const pairingSecondsLeft = ref(0);
-let pairingTimer = null;
+const {
+  authSessions, pairingCode, pairingSecondsLeft, newPin, pinSet,
+  autoLockMinutes, savedAutoLockMinutes, pinFeedback, pinFeedbackError,
+  AUTO_LOCK_PRESETS, loadAuthTab, generatePairingCode, copyPairingCode,
+  revokeAuthSession, savePin, saveAutoLock, removePin
+} = useSystemAuth({ emit, runBusy });
 const auditSortOptions = [
   { value: 'created', label: 'Data', get: (e) => e.created_at },
   { value: 'action', label: 'Ação', get: (e) => e.action }
@@ -58,105 +54,6 @@ const { query: auditQuery, sortValue: auditSort, sortDir: auditSortDir, page: au
   useListControls(auditEntries, { searchText: (e) => `${e.action} ${e.created_at}`, sortOptions: auditSortOptions, pageSize: 15, defaultSort: 'created' });
 
 // --- Helper Methods ---
-async function loadAuthTab() {
-  try {
-    authSessions.value = (await authService.sessions()).sessions;
-  } catch (error) {
-    emit('error', t('Não foi possível carregar as sessões: {0}', [error.message]));
-  }
-  let status = null;
-  try {
-    status = await authService.status();
-  } catch (error) {
-    emit('error', t('Não foi possível carregar o estado de segurança: {0}', [error.message]));
-  }
-  if (status) {
-    pinSet.value = Boolean(status.pin_set);
-    autoLockMinutes.value = Number(status.auto_lock_minutes) || 0;
-    savedAutoLockMinutes.value = autoLockMinutes.value;
-  }
-}
-
-async function generatePairingCode() {
-  await runBusy('pairing-code', async () => {
-    try {
-      pairingCode.value = (await authService.pairingCode()).code;
-      pairingSecondsLeft.value = 120;
-      clearInterval(pairingTimer);
-      pairingTimer = setInterval(() => {
-        pairingSecondsLeft.value -= 1;
-        if (pairingSecondsLeft.value <= 0) {
-          pairingSecondsLeft.value = 0;
-          pairingCode.value = '';
-          clearInterval(pairingTimer);
-        }
-      }, 1000);
-    } catch (error) { emit('error', error.message); }
-  });
-}
-async function copyPairingCode() {
-  try {
-    await navigator.clipboard.writeText(pairingCode.value);
-    emit('success', t('Código de emparelhamento copiado.'));
-  } catch {
-    emit('error', t('Não foi possível copiar automaticamente. Copia o código manualmente.'));
-  }
-}
-
-async function revokeAuthSession(session) {
-  const warning = session.current
-    ? t('Revogar ESTA sessão? Vais ser desligado neste dispositivo e terás de emparelhar outra vez.')
-    : t('Revogar a sessão "{0}"?', [session.label]);
-  if (!window.confirm(warning)) return;
-  await runBusy(`revoke:${session.id}`, async () => {
-    try {
-      await authService.revokeSession(session.id);
-      await loadAuthTab();
-    } catch (error) { emit('error', error.message); }
-  });
-}
-
-async function savePin() {
-  await runBusy('pin-save', async () => {
-  try {
-    await authService.setPin(newPin.value, autoLockMinutes.value);
-    newPin.value = '';
-    await loadAuthTab();
-    pinFeedbackError.value = false;
-    pinFeedback.value = autoLockMinutes.value > 0
-      ? t('PIN guardado. A sessão bloqueia após {0} minutos sem atividade.', [autoLockMinutes.value])
-      : t('PIN guardado. O bloqueio automático está desligado (0 minutos).');
-  } catch (error) { pinFeedbackError.value = true; pinFeedback.value = error.message; }
-  });
-}
-
-const AUTO_LOCK_PRESETS = [0, 5, 15, 30, 60];
-async function saveAutoLock() {
-  await runBusy('auto-lock-save', async () => {
-    try {
-      // PIN vazio = mudar só o tempo, mantendo o PIN atual.
-      await authService.setPin('', autoLockMinutes.value);
-      await loadAuthTab();
-      pinFeedbackError.value = false;
-      pinFeedback.value = autoLockMinutes.value > 0
-        ? t('Tempo guardado. A sessão bloqueia após {0} minutos sem atividade.', [autoLockMinutes.value])
-        : t('Tempo guardado. O bloqueio automático está desligado: nunca bloqueia sozinho.');
-    } catch (error) { pinFeedbackError.value = true; pinFeedback.value = error.message; }
-  });
-}
-
-async function removePin() {
-  if (!window.confirm(t('Remover o PIN de bloqueio?'))) return;
-  await runBusy('pin-remove', async () => {
-  try {
-    await authService.removePin();
-    await loadAuthTab();
-    pinFeedbackError.value = false;
-    pinFeedback.value = t('PIN removido.');
-  } catch (error) { pinFeedbackError.value = true; pinFeedback.value = error.message; }
-  });
-}
-
 async function loadBackupTab() {
   const jobs = [
     [t('definições de backup'), () => backupService.getSettings(), (v) => { autoBackup.value = v; }],
@@ -315,7 +212,6 @@ async function handleImportKit() {
 
 // --- Lifecycle ---
 onMounted(() => { loadBackupTab(); loadAuthTab(); });
-onUnmounted(() => clearInterval(pairingTimer));
 </script>
 
 <template>
