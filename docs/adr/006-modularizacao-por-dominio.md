@@ -130,6 +130,13 @@ só config). Clone local é shallow, por isso churn/co-change de
   `TRANSACTION_TYPES`, `assertRelationsExist`,
   `parseOptionalId` e os validadores do novo módulo, sem
   ciclo. O serviço fica abaixo de 450 linhas.
+- Feito a seguir: helpers legados de colunas/seed `ensure*`
+  (mais `tableExists`/`seedAlreadyDone`, só usados por eles e
+  por `applySchemaAndSeed`) saem de `database.js` (491→344)
+  para `db/ensureColumns.js` (163), verbatim, mesma API
+  pública, mesmo SQL/condições/ordem de chamadas;
+  `ensureColumns.js` não importa nada, sem ciclo. A base de
+  dados fica abaixo de 450 linhas.
 
 ## Alternativas rejeitadas
 
