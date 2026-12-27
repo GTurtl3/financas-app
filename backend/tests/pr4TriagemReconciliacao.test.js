@@ -174,7 +174,10 @@ test('UI triagem/reconciliação: só Ui*, enriquecimento colapsado, regra opt-i
   }
   assert.doesNotMatch(triageUi, /<button|<input|<select/);
   assert.match(triageUi, /enrichmentOpen = ref\(false\)/);
-  assert.match(triageUi, /previewRule\.value = false/);
+  // ADR 006: lógica de classificação extraída para useTriageClassify.
+  const classify = fs.readFileSync(
+    path.join(rootDir, 'frontend/src/composables/useTriageClassify.js'), 'utf-8');
+  assert.match(classify, /previewRule\.value = false/);
   assert.match(triageUi, /BalanceReconcilePanel/);
 
   const panel = fs.readFileSync(

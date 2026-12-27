@@ -74,9 +74,12 @@ só config). Clone local é shallow, por isso churn/co-change de
   `PeopleDebtsView.vue` (472→413) para
   `composables/usePeopleDebtActions.js` (85), dependências
   injetadas, comportamento inalterado.
-- Fila seguinte (por ordem, PRs separados): restantes
-  vistas/componentes Vue >450 (`TriageQueues` 467, resto de
-  `TransactionsView` 592).
+- Feito a seguir: fila 1 (classificar com preview) sai de
+  `TriageQueues.vue` (467→398) para
+  `composables/useTriageClassify.js` (89), dependências
+  injetadas, comportamento inalterado.
+- Fila seguinte (por ordem, PRs separados): resto de
+  `TransactionsView` 592 (único Vue >450).
 
 ## Alternativas rejeitadas
 
