@@ -8,8 +8,17 @@ const NOISE_WORDS = new Set([
   'PARA', 'DE', 'DO', 'DA', 'ATM', 'MULTIBANCO', 'LEVANTAMENTO', 'ANULACAO',
   'REEMBOLSO', 'DEPOSITO', 'JUROS', 'SEPA', 'INSTANT', 'INSTANTANEA',
   'ESTRANG', 'ESTRANGEIRO', 'DIRETO', 'COB', 'REC', 'SERV', 'ESTADO',
-  'NUMERARIO', 'IMPOSTO', 'COMISSAO', 'COMISS'
+  'NUMERARIO', 'IMPOSTO', 'COMISSAO', 'COMISS', 'ENTIDADE', 'REFERENCIA',
+  'ONLINE', 'COM', 'WWW', 'HTTP', 'HTTPS'
 ]);
+
+// Canais de pagamento: não são categoria. Com sub-comerciante na
+// descrição (PAYPAL *NETFLIX) o grupo é o comerciante; sem ele, o
+// grupo fica o canal e nunca entra em lote automático.
+const CHANNEL_WORDS = new Set(['PAYPAL', 'REVOLUT', 'CURVE', 'MOEY', 'WISE', 'BUNQ', 'CPR']);
+const CHANNEL_SUFFIXES = new Set(['EUROPE', 'EUROPA', 'PAYMENTS', 'LTD', 'INC', 'SARL', 'GMBH']);
+// Siglas curtas inequívocas que identificam entidade (BP, CP, BK...).
+const KNOWN_SHORT_WORDS = new Set(['BP', 'CP', 'BK']);
 
 const LOCATION_WORDS = new Set([
   'LISBOA', 'PORTO', 'GAIA', 'BRAGA', 'COIMBRA', 'FARO', 'AVEIRO', 'VISEU',
@@ -33,20 +42,41 @@ export function descriptionKind(description) {
   return 'OTHER';
 }
 
+// Token colado a dígitos guarda a parte alfabética: BK17333 -> BK,
+// CONTINENTE123 -> CONTINENTE. Referências puras (5VN222) caem fora.
+function cleanToken(word) {
+  if (!/\d/.test(word)) return word;
+  const leading = word.match(/^([A-Z]{2,})\d/);
+  if (leading) return leading[1];
+  const trailing = word.match(/\d([A-Z]{3,})$/);
+  return trailing ? trailing[1] : '';
+}
+
 export function merchantKey(description) {
   const kind = descriptionKind(description);
   if (kind === 'CASH_WITHDRAWAL') return 'LEVANTAMENTO';
-  const words = normalizeText(description).split(' ')
-    .filter((w) => w.length >= 3 && !/\d/.test(w) && !NOISE_WORDS.has(w));
+  const words = normalizeText(description).split(' ').map(cleanToken)
+    .filter((w) => (w.length >= 3 || KNOWN_SHORT_WORDS.has(w)) && !NOISE_WORDS.has(w));
   const withoutLocation = words.filter((w) => !LOCATION_WORDS.has(w));
-  const key = (withoutLocation.length ? withoutLocation : words).slice(0, 3).join(' ');
+  let tokens = withoutLocation.length ? withoutLocation : words;
+  // Canal com sub-comerciante em compra/pagamento: agrupa pelo
+  // comerciante. Em transferência mantém o canal à frente (contraparte
+  // não é categoria e nunca entra em lote automático).
+  if ((kind === 'PURCHASE' || kind === 'PAYMENT')
+    && tokens.some((w) => CHANNEL_WORDS.has(w))) {
+    const sub = tokens.filter((w) => !CHANNEL_WORDS.has(w) && !CHANNEL_SUFFIXES.has(w));
+    if (sub.length && !isGenericKeyword(sub.slice(0, 3).join(' '))) tokens = sub;
+  }
+  const key = tokens.slice(0, 3).join(' ');
   // Fail-closed: chave só com prefixo bancário genérico nunca identifica
   // entidade (BITO DIRETO/COMPRA ESTRANG/TRF MBWAY/COB REC não agrupam).
   if (key && !isGenericKeyword(key)) return key;
-  // Levantamento agrupa pelo tipo para triagem, mas nunca gera sugestão
-  // de regra (isGenericKeyword cobre-o nas sugestões).
-  if (kind === 'CASH_WITHDRAWAL') return 'LEVANTAMENTO';
   return '';
+}
+
+export function isChannelKey(entityKey) {
+  const first = normalizeText(entityKey).split(' ')[0];
+  return CHANNEL_WORDS.has(first);
 }
 
 // Meio de pagamento extraído da descrição bancária. Nunca define natureza

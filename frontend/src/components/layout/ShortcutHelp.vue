@@ -35,9 +35,9 @@ function hide() { open.value = false; }
       role="dialog"
       aria-modal="true"
       :aria-labelledby="titleId"
-      class="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-surface p-5 text-ink shadow-xl"
+      class="modal-panel max-w-lg text-ink"
     >
-      <div class="flex items-start justify-between gap-4">
+      <div class="modal-header">
         <div>
           <h2 :id="titleId" class="text-lg font-bold">{{ t('Ajuda e atalhos de teclado') }}</h2>
           <p class="mt-1 text-sm text-muted">{{ t('Os atalhos funcionam fora de campos de texto.') }}</p>
@@ -47,7 +47,8 @@ function hide() { open.value = false; }
         </button>
       </div>
 
-      <dl class="mt-4 space-y-3 text-sm">
+      <div class="modal-body">
+      <dl class="space-y-3 text-sm">
         <div class="flex items-center justify-between gap-4"><dt>{{ t('Novo movimento') }}</dt><dd><kbd>Alt</kbd> + <kbd>N</kbd></dd></div>
         <div class="flex items-center justify-between gap-4"><dt>{{ t('Ir para uma secção') }}</dt><dd><kbd>Alt</kbd> + <kbd>1</kbd>…<kbd>9</kbd></dd></div>
         <div class="flex items-center justify-between gap-4"><dt>{{ t('Categoria em lote') }}</dt><dd><kbd>Alt</kbd> + <kbd>C</kbd></dd></div>
@@ -64,6 +65,7 @@ function hide() { open.value = false; }
           <li>{{ t('Escolhe categoria, tipo ou tag e aplica em lote.') }}</li>
           <li>{{ t('Se errares, usa Desfazer lote.') }}</li>
         </ol>
+      </div>
       </div>
     </section>
   </div>

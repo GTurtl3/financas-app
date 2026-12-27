@@ -84,11 +84,11 @@ test('resolver semântico: nomes antigos e novos, fail-closed, nunca cria', () =
   assert.equal(resolveSemanticCategoryId('INEXISTENTE', oldDb), null);
 });
 
-test('seed novo: 14 categorias; suggestRules sem genéricos', () => {
+test('seed novo: 18 categorias; suggestRules sem genéricos', () => {
   const db = initDatabase();
   const categories = db.prepare('SELECT name, type FROM categories ORDER BY id').all();
-  assert.equal(categories.length, 14);
-  assert.equal(categories.filter((c) => c.type === 'BOTH').length, 1);
+  assert.equal(categories.length, 18);
+  assert.equal(categories.filter((c) => c.type === 'BOTH').length, 5);
   const account = db.prepare("SELECT id FROM accounts WHERE name = 'Dinheiro'").get().id;
   const insert = db.prepare(
     "INSERT INTO transactions (account_id, date, amount, description, type) VALUES (?, '2026-01-01', -1000, ?, 'EXPENSE')"

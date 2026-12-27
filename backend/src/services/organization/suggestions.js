@@ -184,6 +184,26 @@ function suggestForTransaction(tx, ctx) {
     if (mbway && !tagIds.has(mbway.id)) { tagIds.add(mbway.id); confidence = Math.max(confidence, 0.9); reasons.push('MBWAY'); }
   }
 
+  // TRF/MB Way entre pessoas nunca sugere Impostos/comerciante por
+  // histórico/ML: sem regra explícita, a sugestão é Transferências
+  // entre Pessoas (faixa de revisão, nunca auto-aplica no motor).
+  if (kind === 'TRANSFER_TEXT' && !reasons.includes('RULE') && !tx.category_id) {
+    const peopleId = resolveSemanticCategoryId('PEOPLE_TRANSFERS', ctx.categoryList);
+    const category = peopleId ? ctx.categories.get(peopleId) : null;
+    if (category && categoryFitsAmount(category, tx)) {
+      categoryId = category.id;
+      // Faixa de revisão (70-79): nunca aplicar-todas, sobretudo com
+      // pessoa fuzzy/parcial associada.
+      confidence = 0.75;
+      reasons.push('TRANSFER_PEOPLE');
+    } else if (categoryId) {
+      // Sem categoria de transferências na BD: melhor nenhuma sugestão
+      // do que uma errada (ex.: Impostos a 79%).
+      categoryId = null;
+      confidence = Math.min(confidence, 0.5);
+    }
+  }
+
   if (tx.is_locked) categoryId = tx.category_id || null;
   const changed = categoryId !== tx.category_id || personId !== tx.person_id ||
     [...tagIds].some((id) => !(ctx.tagsByTx.get(tx.id) || []).includes(id));
