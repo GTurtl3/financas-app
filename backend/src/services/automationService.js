@@ -27,20 +27,28 @@ const SEMANTIC_CATEGORY_NAMES = {
   BANK_FEES: ['Impostos e Taxas Bancárias', 'Taxas & Comissões', 'Comissões', 'Taxas'],
   CASH_ATM: ['Levantamentos e Dinheiro', 'Levantamentos', 'Levantamento', 'Dinheiro', 'ATM'],
   SALARY: ['Salário e Trabalho', 'Salário'],
+  PEOPLE_TRANSFERS: ['Transferências entre Pessoas'],
+  REFUNDS_SHARES: ['Reembolsos e Partilhas'],
+  SAVINGS_INVESTMENT: ['Poupança e Investimento'],
+  CREDIT_DEBT: ['Crédito e Dívidas'],
   OTHER_INCOME: ['Outros Rendimentos', 'Rendimentos Extra'],
   OTHER: ['Outros / Por Rever', 'Outros (Despesa)', 'Outros (Receita)', 'Outros']
 };
 
 const PT_LEXICON = [
-  { semanticKey: 'GROCERIES', mono: ['CONTINENTE', 'CONTIN BOM DIA', 'PINGO DOCE', 'LIDL', 'MERCADONA', 'AUCHAN', 'MINI PRECO', 'MINIPRECO', 'ALDI', 'SPAR', 'INTERMARCHE'] },
-  { semanticKey: 'RESTAURANTS', mono: ['UBER EATS', 'GLOVO', 'BOLT FOOD', 'MCDONALDS', 'BURGER KING', 'PADARIA', 'PAO QUENTE', 'CONFEITARIA', 'RESTAURANTE', 'CHURRASQ', 'HAMBURGUERIA'], multi: ['CAFE'] },
-  { semanticKey: 'TELECOM', mono: ['MEO', 'NOS', 'VODAFONE', 'ALTICE', 'SPOTIFY', 'NETFLIX', 'YOUTUBE'], multi: ['APPLE', 'GOOGLE', 'MICROSOFT', 'LOVABLE', 'RESUME IO'] },
-  { semanticKey: 'LEISURE_TRAVEL', mono: ['NOS CINEMAS', 'CINEMAS', 'RYANAIR', 'TAP', 'EASYJET', 'BOOKING', 'AIRBNB'] },
-  { semanticKey: 'TRANSPORT', mono: ['GALP', 'BP', 'REPSOL', 'PRIO', 'VIA VERDE', 'CP', 'METRO', 'TMP', 'ANDANTE'], multi: ['UBER', 'BOLT'] },
-  { semanticKey: 'HOUSING', mono: ['EDP', 'AGUAS', 'CREDITO HABITACAO', 'CONDOMINIO', 'IMI'], multi: ['SEGURO', 'AEGON', 'CREDITO CONSUMO', 'CREDITO PESSOAL', 'BICREDIT', 'SEGURANCA SOCIAL', 'PAGAMENTO AO ESTADO'] },
-  { semanticKey: 'HEALTH', mono: ['FARMACIA', 'WELLS', 'CLINICA', 'HOSPITAL', 'VETERINARIO'] },
-  { semanticKey: 'SHOPPING', mono: ['DECATHLON', 'TEMU', 'BRICOLAGE', 'FNAC', 'LIVRARIA'], multi: ['WORTEN', 'AMAZON', 'EL CORTE INGLES', 'IKEA'] },
-  { semanticKey: 'BANK_FEES', mono: ['COMISSAO', 'IMPOSTO DO SELO', 'IMPOSTO DE SELO', 'IMP SELO', 'IMPOSTO SELO', 'JUROS ULTRAP', 'JUROS', 'MANUTENCAO DE CONTA'] }
+  { semanticKey: 'GROCERIES', mono: ['CONTINENTE', 'CONTIN BOM DIA', 'PINGO DOCE', 'LIDL', 'MERCADONA', 'AUCHAN', 'MINI PRECO', 'MINIPRECO', 'ALDI', 'SPAR', 'INTERMARCHE', 'LECLERC', 'FROIZ', 'COVIRAN', 'MEU SUPER', 'AMANHECER', 'MAKRO', 'RECHEIO', 'TALHO', 'PEIXARIA', 'FRUTARIA'] },
+  { semanticKey: 'RESTAURANTS', mono: ['UBER EATS', 'GLOVO', 'BOLT FOOD', 'MCDONALDS', 'BURGER KING', 'KFC', 'PIZZA HUT', 'TELEPIZZA', 'DOMINOS', 'SUBWAY', 'STARBUCKS', 'PADARIA', 'PAO QUENTE', 'CONFEITARIA', 'PASTELARIA', 'RESTAURANTE', 'CHURRASQUEIRA', 'HAMBURGUERIA', 'CERVEJARIA', 'MARISQUEIRA', 'GELATARIA', 'SNACK BAR'], multi: ['CAFE', 'TASCA'] },
+  { semanticKey: 'TELECOM', mono: ['MEO', 'NOS', 'VODAFONE', 'ALTICE', 'DIGI', 'NOWO', 'SPOTIFY', 'NETFLIX', 'YOUTUBE', 'DISNEY', 'ICLOUD', 'DROPBOX', 'ADOBE', 'CANVA', 'CHATGPT', 'OPENAI', 'GITHUB'], multi: ['APPLE', 'GOOGLE', 'MICROSOFT', 'LOVABLE', 'RESUME IO'] },
+  { semanticKey: 'LEISURE_TRAVEL', mono: ['NOS CINEMAS', 'CINEMAS', 'CINEMA CITY', 'UCI', 'RYANAIR', 'TAP', 'EASYJET', 'BOOKING', 'AIRBNB', 'HOTEL', 'HOSTEL', 'STEAM', 'PLAYSTATION', 'XBOX', 'NINTENDO'] },
+  { semanticKey: 'TRANSPORT', mono: ['GALP', 'BP', 'REPSOL', 'PRIO', 'CEPSA', 'VIA VERDE', 'CP', 'METRO', 'TMP', 'ANDANTE', 'CARRIS', 'STCP', 'FLIXBUS', 'REDE EXPRESSOS', 'TRANSTEJO', 'ESTACIONAMENTO', 'EMEL', 'BRISA', 'PORTAGENS'], multi: ['UBER', 'BOLT', 'OFICINA'] },
+  { semanticKey: 'HOUSING', mono: ['EDP', 'IBERDROLA', 'ENDESA', 'GOLDENERGY', 'AGUAS', 'EPAL', 'CREDITO HABITACAO', 'CONDOMINIO', 'IMI', 'ARRENDAMENTO'], multi: ['SEGURO', 'AEGON', 'SEGURANCA SOCIAL', 'PAGAMENTO AO ESTADO', 'RENDA'] },
+  { semanticKey: 'CREDIT_DEBT', mono: ['CREDITO PESSOAL', 'CREDITO CONSUMO', 'BICREDIT', 'PRESTACAO CREDITO'], multi: ['PRESTACAO', 'EMPRESTIMO'] },
+  { semanticKey: 'SAVINGS_INVESTMENT', mono: ['POUPANCA', 'INVESTIMENTO', 'DEPOSITO A PRAZO', 'PPR', 'ETF'], multi: ['REVOLUT INVEST'] },
+  { semanticKey: 'REFUNDS_SHARES', mono: ['REEMBOLSO', 'PARTILHA DESPESAS'], multi: [] },
+  { semanticKey: 'HEALTH', mono: ['FARMACIA', 'PARAFARMACIA', 'WELLS', 'CLINICA', 'HOSPITAL', 'DENTISTA', 'OTICA', 'VETERINARIO', 'GINASIO', 'BASIC FIT', 'SOLINCA', 'FITNESS'] },
+  { semanticKey: 'SHOPPING', mono: ['DECATHLON', 'TEMU', 'BRICOLAGE', 'FNAC', 'LIVRARIA', 'PAPELARIA', 'ZARA', 'BERSHKA', 'STRADIVARIUS', 'PRIMARK', 'LEFTIES', 'SPORT ZONE', 'NIKE', 'ADIDAS', 'PCDIGA', 'RADIO POPULAR', 'MEDIAMARKT', 'LEGO'], multi: ['WORTEN', 'AMAZON', 'EL CORTE INGLES', 'IKEA'] },
+  { semanticKey: 'EDUCATION', mono: ['UDEMY', 'COURSERA', 'UNIVERSIDADE', 'FORMACAO'], multi: ['ESCOLA'] },
+  { semanticKey: 'BANK_FEES', mono: ['COMISSAO', 'ANUIDADE', 'IMPOSTO DO SELO', 'IMPOSTO DE SELO', 'IMP SELO', 'IMPOSTO SELO', 'JUROS ULTRAP', 'JUROS', 'MANUTENCAO DE CONTA'] }
 ];
 
 // Helper Methods
@@ -95,16 +103,24 @@ export function matchPortugueseEntitySpec(description) {
   // BK + número de loja nos extratos PT é Burger King (ex.: BK17333).
   if (/\bBK\d{3,}\b/.test(text)) return { semanticKey: 'RESTAURANTS', confidence: 92 };
   const padded = ` ${text} `;
-  let multi = null;
+  // Match mais longo vence: NOS CINEMAS é lazer (não NOS telecom),
+  // UBER EATS é restaurante (não UBER transporte).
+  let bestMono = null;
+  let bestMulti = null;
   for (const spec of PT_LEXICON) {
-    if ((spec.mono || []).some((kw) => keywordMatches(padded, kw))) {
-      return { semanticKey: spec.semanticKey, confidence: 92 };
+    for (const kw of spec.mono || []) {
+      if (keywordMatches(padded, kw) && (!bestMono || kw.length > bestMono.kw.length)) {
+        bestMono = { semanticKey: spec.semanticKey, kw };
+      }
     }
-    if (!multi && (spec.multi || []).some((kw) => keywordMatches(padded, kw))) {
-      multi = { semanticKey: spec.semanticKey, confidence: 75 };
+    for (const kw of spec.multi || []) {
+      if (keywordMatches(padded, kw) && (!bestMulti || kw.length > bestMulti.kw.length)) {
+        bestMulti = { semanticKey: spec.semanticKey, kw };
+      }
     }
   }
-  return multi;
+  if (bestMono) return { semanticKey: bestMono.semanticKey, confidence: 92 };
+  return bestMulti ? { semanticKey: bestMulti.semanticKey, confidence: 75 } : null;
 }
 
 function autoCategorizeCommonEntities() {

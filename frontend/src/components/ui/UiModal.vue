@@ -30,7 +30,7 @@ const sizeClass = computed(() => props.wide
   <div v-if="open" class="modal-overlay">
     <div ref="dialogRef" tabindex="-1" role="dialog" aria-modal="true" :aria-busy="busy || undefined"
       :aria-labelledby="titleId" class="modal-panel" :class="[sizeClass, panelClass]">
-      <div class="flex items-start justify-between gap-4">
+      <div class="modal-header">
         <div class="min-w-0">
           <slot name="header" :title-id="titleId">
             <h2 :id="titleId" class="text-lg font-bold text-ink">{{ title }}</h2>
@@ -40,8 +40,8 @@ const sizeClass = computed(() => props.wide
         <UiButton variant="icon" class="-mr-2 -mt-2 shrink-0 text-lg leading-none"
           :aria-label="t('Fechar')" :disabled="busy" @click="requestClose">✕</UiButton>
       </div>
-      <div class="mt-4"><slot /></div>
-      <div v-if="$slots.footer" class="mt-5 flex flex-wrap justify-end gap-2"><slot name="footer" /></div>
+      <div class="modal-body"><slot /></div>
+      <div v-if="$slots.footer" class="modal-footer"><slot name="footer" /></div>
     </div>
   </div>
 </template>

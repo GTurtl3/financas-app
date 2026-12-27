@@ -7,7 +7,7 @@ import * as tagRepo from '../repositories/tagRepository.js';
 import * as tagService from './tagService.js';
 import { logAudit } from './auditService.js';
 import { captureAfterState } from './auditSnapshot.js';
-import { merchantKey } from '../utils/merchant.js';
+import { descriptionKind, isChannelKey, merchantKey } from '../utils/merchant.js';
 import { restoreTransactionRefs, snapshotTransactionRefs } from '../utils/transactionRefs.js';
 import {
   createHttpError,
@@ -61,8 +61,15 @@ function parseQueryFilters(query = {}) {
   };
 }
 
+// Sem entidade identificável: decompõe por tipo de movimento para o
+// utilizador ver onde está o volume; continua não decidível em grupo.
+const OPAQUE_KIND_LABELS = {
+  PURCHASE: 'COMPRA', TRANSFER_TEXT: 'TRF', PAYMENT: 'PAGAMENTO',
+  CASH_WITHDRAWAL: 'LEVANTAMENTO', OTHER: 'OUTRO'
+};
 function extractCleanEntityKey(description) {
-  return merchantKey(description) || 'OUTROS';
+  return merchantKey(description)
+    || `OUTROS (${OPAQUE_KIND_LABELS[descriptionKind(description)] || 'OUTRO'})`;
 }
 
 // Main Logic
@@ -294,6 +301,10 @@ export function getUncategorizedGroups() {
     if (!groupMap.has(entityKey)) {
       groupMap.set(entityKey, {
         entityKey,
+        // Opaco (OUTROS ...) nunca decidível em grupo; canal nunca
+        // entra em lote automático (contraparte não é categoria).
+        decidable: !entityKey.startsWith('OUTROS'),
+        isChannel: isChannelKey(entityKey),
         sampleDescription: tx.description,
         count: 0,
         totalAmount: 0,

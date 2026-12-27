@@ -120,7 +120,7 @@ function findUncategorizedGroup(entityKey) {
   const key = normalizeText(entityKey);
   if (!key) throw createHttpError(400, 'Grupo inválido.');
   const group = transactionService.getUncategorizedGroups().groups
-    .find((g) => g.entityKey === key);
+    .find((g) => normalizeText(g.entityKey) === key);
   if (!group) throw createHttpError(404, 'Este grupo já não existe. Atualiza a lista.');
   return group;
 }

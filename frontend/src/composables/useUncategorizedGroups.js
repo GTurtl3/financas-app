@@ -22,7 +22,7 @@ function toEntityTitleCase(text) {
 }
 
 // Canais/contrapartes não são categorias: nunca entram em lote automático.
-const CHANNEL_KEYS = ['PAYPAL', 'REVOLUT', 'CPR', 'MBWAY', 'MB WAY', 'CURVE'];
+const CHANNEL_KEYS = ['PAYPAL', 'REVOLUT', 'CPR', 'MBWAY', 'MB WAY', 'CURVE', 'MOEY', 'WISE', 'BUNQ'];
 export function isChannelKey(entityKey) {
   const key = String(entityKey || '').toUpperCase();
   return CHANNEL_KEYS.some((c) => key === c || key.startsWith(`${c} `));
@@ -32,8 +32,9 @@ function decorateGroup(group, suggestion = null) {
   return {
     ...group,
     // OUTROS = sem entidade identificável: nunca decidível em grupo.
-    decidable: group.entityKey !== 'OUTROS',
-    isChannel: isChannelKey(group.entityKey),
+    // Backend manda as flags; fallback para respostas antigas.
+    decidable: group.decidable ?? !group.entityKey.startsWith('OUTROS'),
+    isChannel: group.isChannel ?? isChannelKey(group.entityKey),
     suggestedCategoryId: suggestion?.categoryId || null,
     suggestionConfidence: suggestion?.confidence || 0,
     selectedCategoryId: suggestion?.categoryId || '',
@@ -193,14 +194,26 @@ export function useUncategorizedGroups({ onApplied }) {
     if (applied) onApplied();
   }
 
+  // Faixas claras: >=80% aceita em lote (com confirmação/resumo);
+  // 70-79% só seleciona para rever grupo a grupo antes de aplicar.
   const SUGGESTION_THRESHOLD = 80;
+  const MEDIUM_THRESHOLD = 70;
   const highConfidenceGroups = computed(() => groups.value
     .filter((g) => g.decidable && !g.isChannel && g.suggestedCategoryId && g.suggestionConfidence >= SUGGESTION_THRESHOLD));
+  const mediumConfidenceGroups = computed(() => groups.value
+    .filter((g) => g.decidable && !g.isChannel && g.suggestedCategoryId
+      && g.suggestionConfidence >= MEDIUM_THRESHOLD && g.suggestionConfidence < SUGGESTION_THRESHOLD));
   async function acceptHighConfidenceSuggestions() {
     if (batchApplying.value || !highConfidenceGroups.value.length) return;
     groupSelection.selectWhere((g) => highConfidenceGroups.value.includes(g));
     bulkCategoryId.value = '';
     await applySelectedGroups();
+  }
+  function selectMediumConfidenceSuggestions() {
+    if (batchApplying.value || !mediumConfidenceGroups.value.length) return;
+    groupSelection.selectWhere((g) => mediumConfidenceGroups.value.includes(g));
+    bulkCategoryId.value = '';
+    feedbackMessage.value = t('{0} grupo(s) com sugestão 70–79% selecionado(s) para reveres antes de aplicar.', [mediumConfidenceGroups.value.length]);
   }
 
   async function createCategoryAndApply() {
@@ -224,6 +237,7 @@ export function useUncategorizedGroups({ onApplied }) {
     bulkCreateEntity, bulkCreateRule, batchApplying,
     sortKey, sortDir, toggleSort, sortedGroups, groupSelection, selectedValid, selectedSkipped,
     loadGroups, handleApplyGroup, applySelectedGroups, createCategoryAndApply,
-    SUGGESTION_THRESHOLD, highConfidenceGroups, acceptHighConfidenceSuggestions, invalidKeys
+    SUGGESTION_THRESHOLD, highConfidenceGroups, acceptHighConfidenceSuggestions,
+    MEDIUM_THRESHOLD, mediumConfidenceGroups, selectMediumConfidenceSuggestions, invalidKeys
   };
 }

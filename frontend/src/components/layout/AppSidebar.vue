@@ -32,7 +32,7 @@ function toggleCollapsed() {
 
 <template>
   <aside
-    class="hidden shrink-0 flex-col overflow-hidden bg-sidebar text-sidebar-ink transition-[width] duration-300 ease-in-out motion-reduce:transition-none lg:flex"
+    class="sticky top-0 hidden h-dvh shrink-0 flex-col overflow-hidden bg-sidebar text-sidebar-ink transition-[width] duration-300 ease-in-out motion-reduce:transition-none lg:flex"
     :class="collapsed ? 'w-[4.5rem]' : 'w-64'"
     :data-collapsed="collapsed"
   >

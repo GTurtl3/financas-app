@@ -14,9 +14,16 @@ seed antigo.
 
 - BDs existentes: nomes de categorias intactos. Zero renomeação ou fusão
   automática em migrações; histórico, orçamentos e regras preservados.
-- Instalações novas (`seed.sql`): taxonomia limpa de 14 categorias
+- Instalações novas (`seed.sql`): taxonomia limpa de 18 categorias
   planas PT-PT + tags transversais. Transferências próprias,
   pass-through e duplicados são tipos económicos, nunca categorias.
+- Categorias reais BOTH pedidas pelo utilizador (2026-12-27):
+  Transferências entre Pessoas, Reembolsos e Partilhas, Poupança e
+  Investimento, Crédito e Dívidas. Entram uma vez em BDs existentes
+  (`ensureRealCategories`, marcador próprio, sem renomear nada);
+  apagadas depois, não ressuscitam. TRF/MB Way entre pessoas sugere
+  Transferências entre Pessoas, nunca Impostos/comerciante por
+  histórico — só regra explícita do utilizador vence.
 - Léxico PT devolve chaves semânticas (`GROCERIES`, `HOUSING`,
   `TELECOM`, `BANK_FEES`, `CASH_ATM`, `SALARY`, …), resolvidas em
   runtime para o `category_id` existente por mapa de nomes conhecidos

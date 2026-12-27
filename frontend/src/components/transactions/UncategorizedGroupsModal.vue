@@ -32,7 +32,8 @@ const {
   bulkCreateEntity, bulkCreateRule, batchApplying,
   sortKey, sortDir, toggleSort, sortedGroups, groupSelection, selectedValid, selectedSkipped,
   loadGroups, handleApplyGroup, applySelectedGroups, createCategoryAndApply,
-  SUGGESTION_THRESHOLD, highConfidenceGroups, acceptHighConfidenceSuggestions, invalidKeys
+  SUGGESTION_THRESHOLD, highConfidenceGroups, acceptHighConfidenceSuggestions,
+  mediumConfidenceGroups, selectMediumConfidenceSuggestions, invalidKeys
 } = useUncategorizedGroups({ onApplied: () => emit('applied') });
 
 const columns = computed(() => [
@@ -114,6 +115,10 @@ watch(() => props.open, (isOpen) => {
           @click="acceptHighConfidenceSuggestions">
           {{ t('Aceitar sugestões ≥{0}% ({1} grupos)', [SUGGESTION_THRESHOLD, highConfidenceGroups.length]) }}
         </UiButton>
+        <UiButton variant="secondary" :disabled="batchApplying || !mediumConfidenceGroups.length"
+          @click="selectMediumConfidenceSuggestions">
+          {{ t('Selecionar sugestões 70–79% para rever ({0} grupos)', [mediumConfidenceGroups.length]) }}
+        </UiButton>
         <span v-if="selectedSkipped.length" class="text-warning-ink">{{ t('Sem categoria não é aplicado — fica como exceção manual.') }}</span>
       </div>
 
@@ -154,7 +159,8 @@ watch(() => props.open, (isOpen) => {
             <p class="font-semibold text-ink">{{ group.entityKey }}
               <UiBadge v-if="!group.decidable" variant="warning">{{ t('sem entidade — rever à mão') }}</UiBadge>
               <UiBadge v-else-if="group.isChannel" variant="warning">{{ t('canal/contraparte — não é categoria') }}</UiBadge>
-              <UiBadge v-else-if="group.suggestedCategoryId" variant="info">{{ t('sugestão {0}%', [group.suggestionConfidence]) }}</UiBadge>
+              <UiBadge v-else-if="group.suggestedCategoryId"
+                :variant="group.suggestionConfidence >= 90 ? 'positive' : group.suggestionConfidence >= 80 ? 'info' : 'warning'">{{ t('sugestão {0}%', [group.suggestionConfidence]) }}</UiBadge>
             </p>
             <p class="text-xs text-muted truncate" :title="group.sampleDescription">
               {{ t('Ex.:') }} {{ group.sampleDescription }}

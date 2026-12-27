@@ -153,6 +153,22 @@ export function ensureDefaultTagsSeeded(db) {
   `);
 }
 
+// Categorias reais em falta (pedidas pelo utilizador): entram uma vez
+// em BDs existentes sem renomear/apagar nada; marcador próprio para
+// não ressuscitarem se forem apagadas depois.
+export function ensureRealCategories(db) {
+  if (!tableExists(db, 'categories') || !tableExists(db, 'app_settings')) return;
+  if (db.prepare("SELECT value FROM app_settings WHERE key = 'real_categories_v1'").get()) return;
+  db.exec(`
+    INSERT OR IGNORE INTO categories (name, type, color, icon) VALUES
+      ('Transferências entre Pessoas', 'BOTH', '#0EA5E9', 'users'),
+      ('Reembolsos e Partilhas', 'BOTH', '#F97316', 'hand-coins'),
+      ('Poupança e Investimento', 'BOTH', '#059669', 'piggy-bank'),
+      ('Crédito e Dívidas', 'BOTH', '#DC2626', 'landmark')
+  `);
+  db.prepare("INSERT OR IGNORE INTO app_settings (key, value) VALUES ('real_categories_v1', '1')").run();
+}
+
 export function tableExists(db, name) {
   return Boolean(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?").get(name));
 }
