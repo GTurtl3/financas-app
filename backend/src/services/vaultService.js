@@ -11,10 +11,8 @@ import {
   isDatabaseOpen,
   isMemoryDatabase,
   registerDatabaseWriteHook,
-  resolveDatabasePath,
   serializeDatabase,
-  validateDatabaseBuffer,
-  vaultPathFor
+  validateDatabaseBuffer
 } from '../db/database.js';
 import {
   createVault,
@@ -27,9 +25,18 @@ import {
   rotateVaultDek,
   verifyVaultCredential
 } from '../utils/vaultCrypto.js';
-import { ensurePrivateDirectory, restrictPath } from '../utils/permissions.js';
+import { restrictPath } from '../utils/permissions.js';
 import { createHttpError } from '../utils/validation.js';
 import { logAudit } from './auditService.js';
+import {
+  databasePath,
+  fsyncDirectory,
+  preVaultBackupPath,
+  previousVaultPath,
+  vaultPath,
+  writePlainAtomic,
+  writeVaultAtomic
+} from './vault/io.js';
 
 // Variables
 const PENDING_TTL_MS = 10 * 60 * 1000;
@@ -38,71 +45,6 @@ let unlockedState = null; // { dek, wraps, generation, createdAt }
 let dirty = false;
 let persistTimer = null;
 const pendingEnables = new Map();
-
-// --- Paths ---
-function databasePath() {
-  return resolveDatabasePath();
-}
-function vaultPath() {
-  return vaultPathFor(databasePath());
-}
-function previousVaultPath() {
-  return `${vaultPath()}.prev`;
-}
-function preVaultBackupPath() {
-  return `${databasePath()}.pre-vault.bak`;
-}
-
-// --- Helpers ---
-function fsyncDirectory(dir) {
-  try {
-    const fd = fs.openSync(dir, 'r');
-    try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-  } catch { /* Windows não permite fsync de diretório */ }
-}
-
-// Escrita atómica do Cofre: tmp na mesma pasta, fsync, geração anterior
-// guardada em .prev, rename, fsync da pasta. Um crash deixa sempre uma
-// geração íntegra (atual ou anterior) para desbloquear.
-function writeVaultAtomic(buffer) {
-  const target = vaultPath();
-  ensurePrivateDirectory(path.dirname(target));
-  const staging = `${target}.tmp-${crypto.randomUUID()}`;
-  const fd = fs.openSync(staging, 'w', 0o600);
-  try {
-    fs.writeFileSync(fd, buffer);
-    fs.fsyncSync(fd);
-  } finally {
-    fs.closeSync(fd);
-  }
-  restrictPath(staging, 0o600);
-  try {
-    if (fs.existsSync(target)) fs.renameSync(target, previousVaultPath());
-    fs.renameSync(staging, target);
-  } catch (error) {
-    try { fs.unlinkSync(staging); } catch { /* já removido */ }
-    throw error;
-  }
-  restrictPath(target, 0o600);
-  if (fs.existsSync(previousVaultPath())) restrictPath(previousVaultPath(), 0o600);
-  fsyncDirectory(path.dirname(target));
-}
-
-function writePlainAtomic(buffer, target) {
-  ensurePrivateDirectory(path.dirname(target));
-  const staging = `${target}.tmp-${crypto.randomUUID()}`;
-  const fd = fs.openSync(staging, 'w', 0o600);
-  try {
-    fs.writeFileSync(fd, buffer);
-    fs.fsyncSync(fd);
-  } finally {
-    fs.closeSync(fd);
-  }
-  restrictPath(staging, 0o600);
-  fs.renameSync(staging, target);
-  restrictPath(target, 0o600);
-  fsyncDirectory(path.dirname(target));
-}
 
 function markDirty() {
   if (!unlockedState) return;
