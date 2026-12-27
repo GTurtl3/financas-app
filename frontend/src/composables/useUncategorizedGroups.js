@@ -168,30 +168,35 @@ export function useUncategorizedGroups({ onApplied }) {
     if (!window.confirm(confirmText)) return;
     batchApplying.value = true;
     errorMessage.value = '';
-    let applied = 0;
-    let movements = 0;
-    const failures = [];
-    for (const { group, categoryId } of chosen) {
-      try {
-        await applyGroupCore(group, categoryId, {
-          createRule: bulkCreateRule.value || group.createRule,
-          createEntity: bulkCreateEntity.value || group.createEntity
-        });
-        applied += 1;
-        movements += group.count;
-        groups.value = groups.value.filter((g) => g.entityKey !== group.entityKey);
-      } catch (error) {
-        failures.push(`${group.entityKey}: ${error.message}`);
-      }
+    try {
+      // UM pedido transacional: antes era 1 pedido/grupo e batia no
+      // rate limit próprio (429) com falhas parciais.
+      const result = await automationService.groupsBulk({
+        items: chosen.map(({ group, categoryId }) => ({
+          entity_key: group.entityKey,
+          category_id: categoryId,
+          expected_count: group.count,
+          create_rule: bulkCreateRule.value || group.createRule,
+          create_entity: bulkCreateEntity.value || group.createEntity
+        }))
+      });
+      const applied = result.applied_groups ?? chosen.length;
+      const movements = result.applied_movements ?? chosenMovements;
+      const doneKeys = new Set(chosen.map((c) => c.group.entityKey));
+      groups.value = groups.value.filter((g) => !doneKeys.has(g.entityKey));
+      totalUncategorized.value = result.remaining_uncategorized
+        ?? Math.max(0, totalUncategorized.value - movements);
+      groupSelection.clear();
+      feedbackMessage.value = skipped
+        ? t('{0} grupos categorizados em lote ({1} movimentos). {2} grupo(s) ignorado(s) sem categoria ({3} movimentos).', [applied, movements, skipped, skippedMovements])
+        : t('{0} grupos categorizados em lote ({1} movimentos).', [applied, movements]);
+      onApplied();
+    } catch (error) {
+      // Erro resumido do servidor; seleção mantém-se para corrigir/repetir.
+      errorMessage.value = error.message;
+    } finally {
+      batchApplying.value = false;
     }
-    totalUncategorized.value = Math.max(0, totalUncategorized.value - movements);
-    groupSelection.selectWhere((group) => failures.some((f) => f.startsWith(`${group.entityKey}:`)));
-    feedbackMessage.value = skipped
-      ? t('{0} grupos categorizados em lote ({1} movimentos). {2} grupo(s) ignorado(s) sem categoria ({3} movimentos).', [applied, movements, skipped, skippedMovements])
-      : t('{0} grupos categorizados em lote ({1} movimentos).', [applied, movements]);
-    if (failures.length) errorMessage.value = failures.join(' · ');
-    batchApplying.value = false;
-    if (applied) onApplied();
   }
 
   // Faixas claras: >=80% aceita em lote (com confirmação/resumo);

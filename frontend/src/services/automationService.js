@@ -7,6 +7,8 @@ export const automationService = {
   runSafeAutomation(payload) { return apiClient.post('/automation/run-safe', payload, { idempotencyKey: true }); },
   runCalibrated(payload) { return apiClient.post('/automation/run', payload, { idempotencyKey: true }); },
   getExceptions(cursor, limit = 200) { return apiClient.get('/automation/exceptions', { ...(cursor ? { cursor } : {}), limit }); },
+  batchReview(payload) { return apiClient.post('/automation/batch-review', payload, { idempotencyKey: true }); },
+  groupsBulk(payload) { return apiClient.post('/automation/groups-bulk', payload, { idempotencyKey: true }); },
   groupDecision(payload) { return apiClient.post('/automation/group-decision', payload, { idempotencyKey: true }); },
   getBacktest() { return apiClient.get('/automation/backtest'); },
   getAutomationMetrics() { return apiClient.get('/automation/metrics'); },

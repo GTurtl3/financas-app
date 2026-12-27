@@ -38,6 +38,11 @@ onMounted(() => {
   sentinelObserver.observe(sentinelEl.value);
 });
 onBeforeUnmount(() => sentinelObserver?.disconnect());
+// Expandir volta ao topo: cartões expandidos nunca são sticky/sobrepostos.
+function expandCards() {
+  cardsExpanded.value = false;
+  sentinelEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 
 // Main Logic
 async function handleAutoOrganize() {
@@ -67,7 +72,7 @@ function handleProfilesCreated(count) {
 </script>
 
 <template>
-  <div class="space-y-4"><div ref="sentinelEl" aria-hidden="true" class="h-px"></div><div v-if="compactBar && !cardsExpanded" class="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-2xl bg-app/95 p-2 shadow-md backdrop-blur"><button type="button" class="min-h-11 rounded-lg bg-inkbtn px-3 text-sm font-semibold text-inkbtn-ink" :disabled="runningOrganize" @click="handleAutoOrganize">{{ t('Aplicar regras explícitas') }}</button><button type="button" class="min-h-11 rounded-lg border border-warning-line bg-warning-soft px-3 text-sm font-semibold text-warning-ink" @click="showGroupsModal = true">{{ t('Categorizar Backlog por Grupos') }}</button><button type="button" class="min-h-11 rounded-lg border border-accent-line bg-accent-soft px-3 text-sm font-semibold text-accent" @click="showTransfersModal = true">{{ t('Rever e Ligar Pares') }}</button><button type="button" class="min-h-11 rounded-lg border border-info-line bg-info-soft px-3 text-sm font-semibold text-info-ink" @click="showDiscoverModal = true">{{ t('Detetar Perfis nos Movimentos') }}</button><button type="button" class="min-h-11 rounded-lg px-3 text-sm font-semibold text-ink hover:bg-surface-2" @click="cardsExpanded = true">{{ t('Expandir cartões') }}</button></div><div v-else class="sticky top-2 z-20 grid grid-cols-1 gap-2 rounded-2xl bg-app/95 p-2 shadow-md backdrop-blur md:grid-cols-2 xl:grid-cols-4">
+  <div class="space-y-4"><div ref="sentinelEl" aria-hidden="true" class="h-px"></div><div v-if="compactBar" class="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-2xl bg-app/95 p-2 shadow-md backdrop-blur"><button type="button" class="min-h-11 rounded-lg bg-inkbtn px-3 text-sm font-semibold text-inkbtn-ink" :disabled="runningOrganize" @click="handleAutoOrganize">{{ t('Aplicar regras explícitas') }}</button><button type="button" class="min-h-11 rounded-lg border border-warning-line bg-warning-soft px-3 text-sm font-semibold text-warning-ink" @click="showGroupsModal = true">{{ t('Categorizar Backlog por Grupos') }}</button><button type="button" class="min-h-11 rounded-lg border border-accent-line bg-accent-soft px-3 text-sm font-semibold text-accent" @click="showTransfersModal = true">{{ t('Rever e Ligar Pares') }}</button><button type="button" class="min-h-11 rounded-lg border border-info-line bg-info-soft px-3 text-sm font-semibold text-info-ink" @click="showDiscoverModal = true">{{ t('Detetar Perfis nos Movimentos') }}</button><button type="button" class="min-h-11 rounded-lg px-3 text-sm font-semibold text-ink hover:bg-surface-2" @click="expandCards">{{ t('Expandir cartões') }}</button></div><div v-else class="grid grid-cols-1 gap-2 rounded-2xl bg-app/95 p-2 shadow-md backdrop-blur md:grid-cols-2 xl:grid-cols-4">
     <div class="bg-surface rounded-xl border border-line p-3 shadow-xs flex flex-col justify-between gap-2">
       <div class="flex items-start gap-3">
         <div class="w-10 h-10 rounded-lg bg-inkbtn text-primary-bright flex items-center justify-center shrink-0">

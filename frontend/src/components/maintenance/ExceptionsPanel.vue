@@ -32,6 +32,8 @@ const pendingRun = ref(null);
 const lastRun = ref(null);
 const lastResult = ref(null);
 const chosen = ref({});
+const batchPreview = ref(null);
+const batchExcluded = ref(new Set());
 
 const categoryOptions = computed(() => [
   { value: '', label: t('Escolhe a categoria…') },
@@ -107,6 +109,44 @@ async function runCalibrated(confirm = false) {
   }
 }
 
+async function openBatchReview() {
+  if (busy.value) return;
+  busy.value = true;
+  try {
+    batchPreview.value = await automationService.batchReview({ confirm: false });
+    batchExcluded.value = new Set();
+  } catch (error) { emit('error', error.message); } finally { busy.value = false; }
+}
+function toggleBatchGroup(key) {
+  const next = new Set(batchExcluded.value);
+  if (next.has(key)) next.delete(key); else next.add(key);
+  batchExcluded.value = next;
+}
+const batchSelected = computed(() => {
+  const groups = (batchPreview.value?.groups || [])
+    .filter((g) => !batchExcluded.value.has(g.key));
+  return {
+    groups: groups.length,
+    movements: groups.reduce((n, g) => n + g.count, 0),
+    impact: groups.reduce((n, g) => n + g.total_cents, 0)
+  };
+});
+async function confirmBatchReview() {
+  if (busy.value || !batchSelected.value.movements) return;
+  busy.value = true;
+  try {
+    const result = await automationService.batchReview({
+      confirm: true, exclude_keys: [...batchExcluded.value]
+    });
+    batchPreview.value = null;
+    lastResult.value = null;
+    lastRun.value = result.run_id ? result : null;
+    await load();
+    emit('refresh');
+    emit('success', t('Lote aplicado: {0} movimento(s). Podes desfazer.', [result.applied || 0]));
+  } catch (error) { emit('error', error.message); } finally { busy.value = false; }
+}
+
 async function undoLastRun() {
   if (!lastRun.value?.run_id || busy.value) return;
   busy.value = true;
@@ -156,14 +196,55 @@ onMounted(load);
           {{ t('A automação trata do resto. Aqui decides uma vez por grupo, por ordem de impacto.') }}
         </p>
       </div>
-      <UiButton variant="primary" :loading="busy" @click="runCalibrated(false)">
-        {{ t('Automatizar com motor calibrado') }}
-      </UiButton>
+      <div class="flex flex-wrap gap-2">
+        <UiButton variant="secondary" :loading="busy" @click="openBatchReview">
+          {{ t('Rever lote de sugestões ≥70%') }}
+        </UiButton>
+        <UiButton variant="primary" :loading="busy" @click="runCalibrated(false)">
+          {{ t('Automatizar com motor calibrado') }}
+        </UiButton>
+      </div>
     </div>
 
     <UiLoadingState v-if="loading" :label="t('A carregar exceções…')" />
     <UiErrorState v-else-if="loadError" :message="loadError" @retry="load" />
     <template v-else>
+      <UiModal :open="Boolean(batchPreview)" :busy="busy" size="lg"
+        :title="t('Rever lote de sugestões ≥70%')" @close="batchPreview = null">
+        <div v-if="batchPreview" class="space-y-3 text-sm text-ink">
+          <p>{{ t('Nada é aplicado sem confirmares. Desmarca os grupos que não queres: {0} grupo(s), {1} movimento(s), {2} de impacto selecionados.',
+            [batchSelected.groups, batchSelected.movements, formatCents(batchSelected.impact)]) }}</p>
+          <UiEmptyState v-if="!batchPreview.groups.length"
+            :title="t('Sem sugestões ≥70% por rever')"
+            :description="t('Decide os grupos abaixo ou aceita sugestões no backlog.')" />
+          <div v-else class="max-h-[50dvh] space-y-1 overflow-y-auto pr-1">
+            <label v-for="g in batchPreview.groups" :key="g.key"
+              class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 hover:bg-surface-2">
+              <input type="checkbox" class="h-5 w-5 shrink-0"
+                :checked="!batchExcluded.has(g.key)" @change="toggleBatchGroup(g.key)" />
+              <span class="min-w-0 flex-1">
+                <span class="block truncate font-semibold">{{ g.group_key }}</span>
+                <span class="block text-xs text-muted">
+                  {{ g.category_name }} · {{ g.source === 'ML' ? t('ML local') : t('grupo') }}
+                  · {{ t('confiança ≥{0}%', [g.min_confidence]) }}
+                </span>
+              </span>
+              <span class="shrink-0 text-xs text-muted">
+                {{ t('{0} movimento(s) · {1}', [g.count, formatCents(g.total_cents)]) }}
+              </span>
+            </label>
+          </div>
+          <div class="flex flex-wrap justify-end gap-2">
+            <UiButton variant="ghost" :disabled="busy" @click="batchPreview = null">
+              {{ t('Cancelar') }}
+            </UiButton>
+            <UiButton variant="primary" :loading="busy"
+              :disabled="!batchSelected.movements" @click="confirmBatchReview">
+              {{ t('Confirmar e aplicar {0}', [batchSelected.movements]) }}
+            </UiButton>
+          </div>
+        </div>
+      </UiModal>
       <UiModal :open="Boolean(pendingRun)" :busy="busy" size="sm"
         :title="t('Automatizar com motor calibrado')" @close="pendingRun = null">
         <div v-if="pendingRun" class="space-y-3 text-sm text-ink">
