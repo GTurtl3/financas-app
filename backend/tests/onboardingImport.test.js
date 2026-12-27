@@ -31,7 +31,7 @@ test('onboarding: conta detetada criada e categorização inicial automática', 
     JOIN accounts a ON a.id=t.account_id LEFT JOIN categories c ON c.id=t.category_id
     WHERE t.description LIKE '%CONTINENTE%'`).get();
   assert.match(tx.account, /Santander/);
-  assert.equal(tx.category, 'Supermercado');
+  assert.equal(tx.category, 'Alimentação e Supermercado');
 });
 test('onboarding UI: sem conta por defeito, detetada marcada', () => {
   const s = fs.readFileSync(new URL('../../frontend/src/components/imports/StatementUploadCard.vue', import.meta.url), 'utf8')

@@ -155,7 +155,7 @@ test('importação nunca cria categorias: existente usa, inexistente fica NULL',
   const continente = db.prepare(`SELECT c.name, t.classification_source
     FROM transactions t JOIN categories c ON c.id = t.category_id
     WHERE t.description LIKE '%CONTINENTE%'`).get();
-  assert.equal(continente.name, 'Supermercado');
+  assert.equal(continente.name, 'Alimentação e Supermercado');
   assert.equal(continente.classification_source, 'import_heuristic');
 });
 

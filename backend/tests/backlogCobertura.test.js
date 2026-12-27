@@ -81,21 +81,21 @@ test('grupos backlog: OUTROS decomposto e flags decidable/channel', () => {
   assert.equal(groups.reduce((s, g) => s + g.count, 0), 6);
 });
 
-test('categorias reais: seed 18, idempotente, apagar não ressuscita', async () => {
+test('categorias reais: seed 23, idempotente, apagar não ressuscita', async () => {
   const db = initDatabase();
   const names = db.prepare('SELECT name FROM categories').all().map((r) => r.name);
   for (const name of ['Transferências entre Pessoas', 'Reembolsos e Partilhas',
     'Poupança e Investimento', 'Crédito e Dívidas']) {
     assert.ok(names.includes(name), name);
   }
-  assert.equal(names.length, 18);
+  assert.equal(names.length, 23);
   const { ensureRealCategories } = await import('../src/db/ensureColumns.js');
   ensureRealCategories(db);
   ensureRealCategories(db);
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM categories').get().n, 18);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM categories').get().n, 23);
   db.prepare("DELETE FROM categories WHERE name = 'Crédito e Dívidas'").run();
   ensureRealCategories(db);
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM categories').get().n, 17);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM categories').get().n, 22);
   // Repõe para os testes seguintes da mesma BD.
   db.prepare("INSERT INTO categories (name, type, color, icon) VALUES ('Crédito e Dívidas', 'BOTH', '#DC2626', 'landmark')").run();
 });

@@ -230,7 +230,7 @@ onMounted(load);
                 </span>
               </span>
               <span class="shrink-0 text-xs text-muted">
-                {{ t('{0} movimento(s) · {1}', [g.count, formatCents(g.total_cents)]) }}
+                {{ t('{0} movimento(s) · {1}', [g.count, formatCents(g.sign === 'POS' ? g.total_cents : -g.total_cents)]) }}
               </span>
             </label>
           </div>
