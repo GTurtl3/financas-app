@@ -4,6 +4,9 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Fix: calibrated engine no longer applies zero on consistent history (Laplace 3/3=80 was always below the 90 threshold; consistent history now reaches up to 94), ATM withdrawals align with their 92 threshold, stamp-duty variants classify as bank fees, and every run shows a persistent result panel with applied/eligible/exception breakdown instead of only a toast.
+- Fix: chart axes/dates/legend were unreadable in dark mode — tokenColor read `--color-*` (already `rgb(...)`) and wrapped it again, producing invalid colours; it now reads the `--rgb-*` triplets and Chart.js defaults use ink-2 (WCAG AA) for ticks/legend/tooltip.
+- Fix: the four Cleanup & Automation action cards (explicit rules, backlog by groups, internal transfers, profile detection) now sit at the top of the tab, before the exceptions/triage/suggestions lists, keeping the sticky compact bar on scroll.
 - Refactor (ADR 006, red-zone draft): PIN/instance-secret/bootstrap crypto helpers extracted verbatim from `localAuth.js` (602→552 lines) into `auth/cryptoHelpers.js`; zero behaviour change, public API re-exported unchanged. The session closure itself was not touched.
 - Refactor (ADR 006, red-zone draft): vault paths + atomic IO helpers extracted verbatim from `vaultService.js` (585→527 lines) into `services/vault/io.js`; zero behaviour change, public API unchanged. Unlocked-state/DEK handling was not touched.
 - Refactor (ADR 006): legacy column/seed `ensure*` helpers extracted from `database.js` (491→344 lines) into `db/ensureColumns.js`; zero behaviour change (same SQL, conditions and call order). `database.js` is now under 450 lines.

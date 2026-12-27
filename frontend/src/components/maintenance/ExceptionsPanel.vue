@@ -30,6 +30,7 @@ const backtest = ref(null);
 const breakdown = ref(null);
 const pendingRun = ref(null);
 const lastRun = ref(null);
+const lastResult = ref(null);
 const chosen = ref({});
 
 const categoryOptions = computed(() => [
@@ -87,6 +88,7 @@ async function runCalibrated(confirm = false) {
   busy.value = true;
   try {
     const result = await automationService.runCalibrated({ confirm });
+    lastResult.value = result;
     if (result.status === 'NEEDS_CONFIRMATION') {
       pendingRun.value = result;
     } else {
@@ -171,6 +173,19 @@ onMounted(load);
         <UiButton variant="ghost" :disabled="busy" @click="pendingRun = null">
           {{ t('Cancelar') }}
         </UiButton>
+      </UiAlert>
+      <UiAlert v-if="lastResult && lastResult.status !== 'NEEDS_CONFIRMATION'"
+        :variant="lastResult.applied ? 'success' : 'warning'">
+        <span>
+          {{ t('Motor calibrado: {0} aplicados de {1} elegíveis. Por rever: {2} abaixo do limiar, {3} ambíguos, {4} valor grande, {5} só ML, {6} bloqueados.',
+            [lastResult.applied || 0, lastResult.eligible || 0,
+             lastResult.exceptions?.below_threshold || 0, lastResult.exceptions?.ambiguous || 0,
+             lastResult.exceptions?.large_amount || 0, lastResult.exceptions?.ml_only || 0,
+             lastResult.exceptions?.locked || 0]) }}
+          <template v-if="!lastResult.applied">
+            {{ t('Nada foi alterado: decide os grupos abaixo ou aceita sugestões no backlog.') }}
+          </template>
+        </span>
       </UiAlert>
       <UiAlert v-if="lastRun" variant="success">
         <span>{{ t('Última execução: {0} movimento(s) classificados.', [lastRun.applied || 0]) }}</span>

@@ -1126,7 +1126,7 @@ export default {
   "provável subscrição": "likely subscription",
   "provável recorrente": "likely recurring",
   "Aplicar regras explícitas": "Apply explicit rules",
-  "Aplica apenas regras explícitas criadas por ti. Heurísticas aparecem acima como sugestões para confirmares.": "Applies only explicit rules created by you. Heuristics appear above as suggestions for you to confirm.",
+  "Aplica apenas regras explícitas criadas por ti. Heurísticas aparecem abaixo como sugestões para confirmares.": "Applies only explicit rules created by you. Heuristics appear below as suggestions for you to confirm.",
   "A executar...": "Running...",
   "A procurar pares...": "Looking for pairs...",
   "Seleciona pelo menos uma sugestão.": "Select at least one suggestion.",
@@ -1457,7 +1457,7 @@ export default {
   "Abrir perfil": "Open profile",
   "Abrir perfil de {0}": "Open profile of {0}",
   "Adicionar contribuição a {0}": "Add contribution to {0}",
-  "Aplicar agora as regras explícitas e entidades conhecidas a movimentos sem categoria, criar/associar perfis e ligar transferências internas? Heurísticas incertas continuam como sugestões para confirmares acima.": "Apply your explicit rules and known entities to uncategorised transactions now, create/link profiles and link internal transfers? Uncertain heuristics stay as suggestions for you to confirm above.",
+  "Aplicar agora as regras explícitas e entidades conhecidas a movimentos sem categoria, criar/associar perfis e ligar transferências internas? Heurísticas incertas continuam como sugestões para confirmares abaixo.": "Apply your explicit rules and known entities to uncategorised transactions now, create/link profiles and link internal transfers? Uncertain heuristics stay as suggestions for you to confirm below.",
   "Atualizar preço de {0}": "Update price of {0}",
   "Auto-organizar tudo agora? Aplica as tuas regras explícitas e entidades conhecidas a movimentos sem categoria, cria/associa perfis e liga transferências internas. Heurísticas incertas continuam a aparecer como sugestões para confirmares.": "Auto-organise everything now? It applies your explicit rules and known entities to uncategorised transactions, creates/links profiles and links internal transfers. Uncertain heuristics still appear as suggestions for you to confirm.",
   "Balanço líquido de {0}": "Net balance for {0}",
@@ -1855,5 +1855,7 @@ export default {
   "{0} grupo(s) por decidir, maior impacto primeiro.": "{0} group(s) to decide, highest impact first.",
   "{0} movimento(s) · {1} no total": "{0} transaction(s) · {1} total",
   "{0} sem categoria em {1} movimentos": "{0} uncategorized of {1} transactions",
-  "Última execução: {0} movimento(s) classificados.": "Last run: {0} transaction(s) classified."
+  "Última execução: {0} movimento(s) classificados.": "Last run: {0} transaction(s) classified.",
+  "Motor calibrado: {0} aplicados de {1} elegíveis. Por rever: {2} abaixo do limiar, {3} ambíguos, {4} valor grande, {5} só ML, {6} bloqueados.": "Calibrated engine: {0} applied of {1} eligible. To review: {2} below threshold, {3} ambiguous, {4} large amount, {5} ML-only, {6} locked.",
+  "Nada foi alterado: decide os grupos abaixo ou aceita sugestões no backlog.": "Nothing was changed: decide the groups below or accept backlog suggestions.",
 };

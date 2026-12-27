@@ -1126,7 +1126,7 @@ export default {
   "provável subscrição": "provável subscrição",
   "provável recorrente": "provável recorrente",
   "Aplicar regras explícitas": "Aplicar regras explícitas",
-  "Aplica apenas regras explícitas criadas por ti. Heurísticas aparecem acima como sugestões para confirmares.": "Aplica apenas regras explícitas criadas por ti. Heurísticas aparecem acima como sugestões para confirmares.",
+  "Aplica apenas regras explícitas criadas por ti. Heurísticas aparecem abaixo como sugestões para confirmares.": "Aplica apenas regras explícitas criadas por ti. Heurísticas aparecem abaixo como sugestões para confirmares.",
   "A executar...": "A executar...",
   "A procurar pares...": "A procurar pares...",
   "Seleciona pelo menos uma sugestão.": "Seleciona pelo menos uma sugestão.",
@@ -1457,7 +1457,7 @@ export default {
   "Abrir perfil": "Abrir perfil",
   "Abrir perfil de {0}": "Abrir perfil de {0}",
   "Adicionar contribuição a {0}": "Adicionar contribuição a {0}",
-  "Aplicar agora as regras explícitas e entidades conhecidas a movimentos sem categoria, criar/associar perfis e ligar transferências internas? Heurísticas incertas continuam como sugestões para confirmares acima.": "Aplicar agora as regras explícitas e entidades conhecidas a movimentos sem categoria, criar/associar perfis e ligar transferências internas? Heurísticas incertas continuam como sugestões para confirmares acima.",
+  "Aplicar agora as regras explícitas e entidades conhecidas a movimentos sem categoria, criar/associar perfis e ligar transferências internas? Heurísticas incertas continuam como sugestões para confirmares abaixo.": "Aplicar agora as regras explícitas e entidades conhecidas a movimentos sem categoria, criar/associar perfis e ligar transferências internas? Heurísticas incertas continuam como sugestões para confirmares abaixo.",
   "Atualizar preço de {0}": "Atualizar preço de {0}",
   "Auto-organizar tudo agora? Aplica as tuas regras explícitas e entidades conhecidas a movimentos sem categoria, cria/associa perfis e liga transferências internas. Heurísticas incertas continuam a aparecer como sugestões para confirmares.": "Auto-organizar tudo agora? Aplica as tuas regras explícitas e entidades conhecidas a movimentos sem categoria, cria/associa perfis e liga transferências internas. Heurísticas incertas continuam a aparecer como sugestões para confirmares.",
   "Balanço líquido de {0}": "Balanço líquido de {0}",
@@ -1855,5 +1855,7 @@ export default {
   "{0} grupo(s) por decidir, maior impacto primeiro.": "{0} grupo(s) por decidir, maior impacto primeiro.",
   "{0} movimento(s) · {1} no total": "{0} movimento(s) · {1} no total",
   "{0} sem categoria em {1} movimentos": "{0} sem categoria em {1} movimentos",
-  "Última execução: {0} movimento(s) classificados.": "Última execução: {0} movimento(s) classificados."
+  "Última execução: {0} movimento(s) classificados.": "Última execução: {0} movimento(s) classificados.",
+  "Motor calibrado: {0} aplicados de {1} elegíveis. Por rever: {2} abaixo do limiar, {3} ambíguos, {4} valor grande, {5} só ML, {6} bloqueados.": "Motor calibrado: {0} aplicados de {1} elegíveis. Por rever: {2} abaixo do limiar, {3} ambíguos, {4} valor grande, {5} só ML, {6} bloqueados.",
+  "Nada foi alterado: decide os grupos abaixo ou aceita sugestões no backlog.": "Nada foi alterado: decide os grupos abaixo ou aceita sugestões no backlog.",
 };
