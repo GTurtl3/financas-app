@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Refactor (ADR 006): `process.env` centralised in `backend/src/config/env.js` (lazy reads, same defaults); zero behaviour change.
+
 - Refactor (ADR 006): smart quarantine + rule suggestions extracted from `importService.js` (698→510 lines) into `services/import/quarantine.js` (dependency-injected, same public API); zero behaviour change.
 
 - Refactor (ADR 006): import profiles + statement preview (parsing, read-only) extracted from `importService.js` (848→698 lines) into `services/import/preview.js` (dependency-injected, same public API); zero behaviour change.

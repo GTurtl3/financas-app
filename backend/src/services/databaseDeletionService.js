@@ -13,6 +13,7 @@ import { createHttpError } from '../utils/validation.js';
 import { createConsistentBackupBuffer, encryptCurrentBackup } from './backupService.js';
 import { logAudit } from './auditService.js';
 import { isVaultEnabled, resetVaultStateForDatabaseDeletion } from './vaultService.js';
+import { env } from '../config/env.js';
 
 // --- Helpers ---
 function isLoopbackRemoteAddress(address) {
@@ -37,7 +38,7 @@ function localOnlyError() {
   return error;
 }
 
-export function assertDesktopLocalRequest(req, { containerLocalOnly = process.env.CONTAINER_LOCAL_ONLY === '1' } = {}) {
+export function assertDesktopLocalRequest(req, { containerLocalOnly = env.containerLocalOnly() } = {}) {
   const forwarded = ['x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'forwarded']
     .some((header) => req.headers?.[header]);
   const origin = req.headers?.origin;

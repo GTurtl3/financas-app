@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import { ensurePrivateDirectory, hardenSensitivePaths } from '../utils/permissions.js';
 import { pendingMigrations, runMigrations } from './migrations.js';
+import { env } from '../config/env.js';
 
 // Variables
 const __filename = fileURLToPath(import.meta.url);
@@ -18,7 +19,7 @@ let writeGateClosed = false;
 // Helper Methods
 const BACKEND_DIR = path.resolve(__dirname, '..', '..');
 
-export function resolveDatabasePath(configuredPath = process.env.DB_PATH || '../data/financas.sqlite') {
+export function resolveDatabasePath(configuredPath = env.dbPath()) {
   // Relativo à pasta backend/, nunca ao cwd: arrancar o servidor de outra
   // pasta não pode criar uma base de dados nova noutro sítio.
   return path.resolve(BACKEND_DIR, configuredPath);

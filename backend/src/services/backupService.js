@@ -47,6 +47,7 @@ import { ensureBackupKey, exportRecoveryKit, importRecoveryKit, listPreservedBac
 import { createHttpError } from '../utils/validation.js';
 import { logAudit } from './auditService.js';
 import { flushVault, isVaultEnabled, replaceVaultDatabase } from './vaultService.js';
+import { env } from '../config/env.js';
 
 function getSetting(key, fallback = null) {
   const row = getDatabase().prepare('SELECT value FROM app_settings WHERE key = ?').get(key);
@@ -86,7 +87,7 @@ export function encryptCurrentBackup(plain, passphrase = '') {
   const key = ensureBackupKey(resolveDatabasePath());
   return encryptBackupBufferV2(plain, {
     key,
-    passphrase: passphrase || process.env.BACKUP_PASSPHRASE || ''
+    passphrase: passphrase || env.backupPassphrase()
   });
 }
 
@@ -154,7 +155,7 @@ export async function runAutoBackup({ force = false } = {}) {
     await writeFileAtomic(target, encrypted);
     const written = await fs.readFile(target);
     const key = readBackupKey(resolveDatabasePath());
-    validateDatabaseBuffer(decryptAnyBackupBuffer(written, { key, passphrase: process.env.BACKUP_PASSPHRASE || '' }));
+    validateDatabaseBuffer(decryptAnyBackupBuffer(written, { key, passphrase: env.backupPassphrase() }));
     setSetting('auto_backup_last_verified_at', new Date().toISOString());
     setSetting('auto_backup_last_error', '');
 
