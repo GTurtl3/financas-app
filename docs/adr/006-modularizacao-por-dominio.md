@@ -138,6 +138,15 @@ só config). Clone local é shallow, por isso churn/co-change de
   `ensureColumns.js` não importa nada, sem ciclo. A base de
   dados fica abaixo de 450 linhas.
 
+- Red-zone (rascunho para revisão do David, sem merge
+  automático): helpers cripto de PIN/segredo da instância/
+  bootstrap saem de `auth/localAuth.js` (602→552) para
+  `auth/cryptoHelpers.js` (72), verbatim, API pública
+  re-exportada igual, sem ciclo. A closure de sessões
+  (~520 linhas) fica intacta de propósito: extraí-la é
+  risco auth e exige revisão dedicada; o ficheiro continua
+  acima de 450 até essa decisão.
+
 ## Alternativas rejeitadas
 
 - Reescrever para `modules/<domínio>/` em todo o backend de uma

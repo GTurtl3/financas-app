@@ -4,6 +4,7 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Refactor (ADR 006, rascunho red-zone): helpers cripto de PIN/segredo da instância/bootstrap extraídos verbatim de `localAuth.js` (602→552 linhas) para `auth/cryptoHelpers.js`; zero mudança de comportamento, API pública re-exportada igual. A closure de sessões não foi tocada.
 - Refactor (ADR 006): helpers legados de colunas/seed `ensure*` extraídos de `database.js` (491→344 linhas) para `db/ensureColumns.js`; zero mudança de comportamento (mesmo SQL, condições e ordem de chamadas). `database.js` fica abaixo de 450 linhas.
 - Refactor (ADR 006): validação de payloads de movimento (criar/atualizar, relações, ligação manual) extraída de `transactionService.js` (464→337 linhas) para `services/transaction/validation.js`; zero mudança de comportamento. `transactionService.js` fica abaixo de 450 linhas.
 - Correção: cursor de mão restaurado nos elementos clicáveis (botões, ligações, selects, summaries, labels) — o preflight do Tailwind v4 tinha-o retirado dos botões; controlos desativados mantêm `not-allowed`.
