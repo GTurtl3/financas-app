@@ -51,9 +51,11 @@ só config). Clone local é shallow, por isso churn/co-change de
 - Feito a seguir: ações em lote de `TransactionsView.vue`
   (665→592) para `composables/useTransactionBulkActions.js`
   (107), dependências injetadas, comportamento inalterado.
-- Fila seguinte (por ordem, PRs separados): resto do
-  `importService.js` (510; upload múltiplo/lote);
-  restantes vistas/componentes Vue >450 (`StatementUploadCard`
+- Feito a seguir: upload múltiplo/lote sai de
+  `importService.js` (510→438) para `services/import/batch.js`
+  (95), dependências injetadas, mesma API pública do serviço.
+- Fila seguinte (por ordem, PRs separados): restantes
+  vistas/componentes Vue >450 (`StatementUploadCard`
   616, `PlanningView` 551, `SystemBackupPanel` 524,
   `OrganizationSuggestions` 515, `PeopleDebtsView` 472,
   `TriageQueues` 467, resto de `TransactionsView` 592).

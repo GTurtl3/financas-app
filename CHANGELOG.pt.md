@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Refactor (ADR 006): upload múltiplo/lote extraído de `importService.js` (510→438 linhas) para `services/import/batch.js` (dependências injetadas, mesma API pública); zero mudança de comportamento.
+
 - Refactor (ADR 006): ações em lote de movimentos extraídas de `TransactionsView.vue` (665→592 linhas) para `composables/useTransactionBulkActions.js`; zero mudança de comportamento.
 
 - Refactor (ADR 006): `process.env` centralizado em `backend/src/config/env.js` (leitura preguiçosa, mesmos valores por omissão); zero mudança de comportamento.
