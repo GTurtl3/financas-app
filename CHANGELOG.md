@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Refactor (ADR 006): statement upload/preview logic extracted from `StatementUploadCard.vue` (616→294 lines) into `composables/useStatementUpload.js`; zero behaviour change.
+
 - Refactor (ADR 006): multi-file upload/batch extracted from `importService.js` (510→438 lines) into `services/import/batch.js` (dependency-injected, same public API); zero behaviour change.
 
 - Refactor (ADR 006): transaction bulk actions extracted from `TransactionsView.vue` (665→592 lines) into `composables/useTransactionBulkActions.js`; zero behaviour change.

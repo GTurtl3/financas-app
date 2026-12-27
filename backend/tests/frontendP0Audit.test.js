@@ -81,7 +81,8 @@ test('import: preview fica stale ao mudar conta, perfil, conta detetada ou mapea
 });
 
 test('import: cartão bloqueia importar com preview stale', () => {
-  const card = read('frontend/src/components/imports/StatementUploadCard.vue');
+  const card = read('frontend/src/components/imports/StatementUploadCard.vue')
+    + read('frontend/src/composables/useStatementUpload.js');
   assert.match(card, /isPreviewStale\(previewSnapshot\.value/);
   assert.match(card, /!previewStale\.value/);
   assert.match(card, /previewSnapshot\.value = \{ \.\.\.usedInputs/);

@@ -34,7 +34,8 @@ test('onboarding: conta detetada criada e categorização inicial automática', 
   assert.equal(tx.category, 'Supermercado');
 });
 test('onboarding UI: sem conta por defeito, detetada marcada', () => {
-  const s = fs.readFileSync(new URL('../../frontend/src/components/imports/StatementUploadCard.vue', import.meta.url), 'utf8');
+  const s = fs.readFileSync(new URL('../../frontend/src/components/imports/StatementUploadCard.vue', import.meta.url), 'utf8')
+    + fs.readFileSync(new URL('../../frontend/src/composables/useStatementUpload.js', import.meta.url), 'utf8');
   assert.doesNotMatch(s, /selectedAccountId\.value = accounts\[0\]/);
   assert.match(s, /const createDetected = ref\(true\)/);
   assert.match(s, /cashMismatch/);
