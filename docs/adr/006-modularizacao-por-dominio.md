@@ -48,10 +48,15 @@ só config). Clone local é shallow, por isso churn/co-change de
   `backend/src/config/env.js` (leitura preguiçosa, testes mudam
   o ambiente em runtime); `backend/src` + `server.js` já não lêem
   o ambiente diretamente. Scripts de entrada ficam à parte.
+- Feito a seguir: ações em lote de `TransactionsView.vue`
+  (665→592) para `composables/useTransactionBulkActions.js`
+  (107), dependências injetadas, comportamento inalterado.
 - Fila seguinte (por ordem, PRs separados): resto do
   `importService.js` (510; upload múltiplo/lote);
-  vistas Vue >450 (extrair composables/componentes
-  de domínio, coordenar com trabalho de layout).
+  restantes vistas/componentes Vue >450 (`StatementUploadCard`
+  616, `PlanningView` 551, `SystemBackupPanel` 524,
+  `OrganizationSuggestions` 515, `PeopleDebtsView` 472,
+  `TriageQueues` 467, resto de `TransactionsView` 592).
 
 ## Alternativas rejeitadas
 
