@@ -122,6 +122,14 @@ só config). Clone local é shallow, por isso churn/co-change de
   mesma API pública, comportamento inalterado; o repositório
   importa `findById` do novo módulo para uso interno, sem
   ciclo. O repositório fica abaixo de 450 linhas.
+- Feito a seguir: validação de payloads de movimento
+  (criar/atualizar, relações, ligação manual) sai de
+  `transactionService.js` (464→337) para
+  `services/transaction/validation.js` (152), mesma API
+  pública, comportamento inalterado; o serviço importa
+  `TRANSACTION_TYPES`, `assertRelationsExist`,
+  `parseOptionalId` e os validadores do novo módulo, sem
+  ciclo. O serviço fica abaixo de 450 linhas.
 
 ## Alternativas rejeitadas
 
