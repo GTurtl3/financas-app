@@ -28,6 +28,10 @@ impacto de segurança/privacidade.
   Tailwind 4 CSS-first, Vite 8/Rolldown, vue-router 5, lucide 1.0
   (migração dedicada do Dependabot #117, sem bump cego).
 
+- [ADR 006 — Modularização por domínio](006-modularizacao-por-dominio.md):
+  dividir por responsabilidade (alvo 80–250 linhas), 1 PR = 1
+  extração sem mudar comportamento; fila de ficheiros >450.
+
 ## Como adicionar
 
 1. Criar `docs/adr/NNN-titulo-curto.md` (numeração sequencial).
