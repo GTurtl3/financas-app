@@ -9,6 +9,7 @@ import { transactionService } from '../../services/transactionService.js';
 import { undoWithForce } from '../../services/undoWithForce.js';
 import { formatCents, formatSignedCents, formatDatePt } from '../../utils/formatters.js';
 import { useBatchSelection } from '../../composables/useBatchSelection.js';
+import { useTriageClassify } from '../../composables/useTriageClassify.js';
 import BalanceReconcilePanel from './BalanceReconcilePanel.vue';
 import UiBadge from '../ui/UiBadge.vue';
 import UiBatchList from '../ui/UiBatchList.vue';
@@ -34,12 +35,6 @@ const errorMessage = ref('');
 const status = ref('');
 const lastUndo = ref(null); // { kind: 'organization'|'transfer'|'duplicate', batchId }
 const enrichmentOpen = ref(false);
-const categoryByGroup = ref({});
-const bulkCategoryId = ref('');
-const previewGroup = ref(null);
-const preview = ref(null);
-const previewRule = ref(false);
-const previewLoading = ref(false);
 const learnRules = ref(false);
 
 const queues = computed(() => triage.value?.queues || null);
@@ -118,74 +113,10 @@ async function undoLast() {
   }, t('Ação desfeita.'));
 }
 
-// --- Fila 1: classificar grupo (preview Afeta X + regra opt-in) ---
-async function openPreview(group) {
-  const categoryId = categoryByGroup.value[group.entity_key] || bulkCategoryId.value;
-  if (!categoryId) { errorMessage.value = t('Escolhe uma categoria para este grupo.'); return; }
-  previewGroup.value = { ...group, category_id: Number(categoryId) };
-  previewRule.value = false;
-  preview.value = null;
-  await refreshPreview();
-}
-async function refreshPreview() {
-  previewLoading.value = true;
-  try {
-    preview.value = await automationService.previewClassifyGroup({
-      entity_key: previewGroup.value.entity_key,
-      category_id: previewGroup.value.category_id,
-      create_rule: previewRule.value
-    });
-  } catch (error) {
-    errorMessage.value = error.message;
-    previewGroup.value = null;
-  } finally {
-    previewLoading.value = false;
-  }
-}
-async function togglePreviewRule() {
-  previewRule.value = !previewRule.value;
-  await refreshPreview();
-}
-async function confirmClassify() {
-  const group = previewGroup.value;
-  const expected = preview.value?.affects_count;
-  previewGroup.value = null;
-  await run(async () => {
-    const result = await automationService.classifyGroup({
-      entity_key: group.entity_key, category_id: group.category_id,
-      create_rule: previewRule.value, expected_count: expected
-    });
-    return { ...result, undo: { kind: 'organization', batchId: result.batch_id } };
-  }, (r) => t('{0} movimentos classificados. Podes desfazer.', [r.applied]));
-}
-async function classifySelectedGroups() {
-  const chosen = groupSel.selectedItems.value;
-  if (!chosen.length || !bulkCategoryId.value) {
-    errorMessage.value = t('Seleciona grupos e uma categoria para aplicar em lote.');
-    return;
-  }
-  const affects = chosen.reduce((sum, g) => sum + g.count, 0);
-  if (!window.confirm(t('Classificar {0} grupos ({1} movimentos) sem criar regras? Podes desfazer o último lote.', [chosen.length, affects]))) return;
-  await run(async () => {
-    let applied = 0;
-    let lastBatch = null;
-    const failures = [];
-    for (const group of chosen) {
-      try {
-        const result = await automationService.classifyGroup({
-          entity_key: group.entity_key, category_id: Number(bulkCategoryId.value),
-          create_rule: false, expected_count: group.count
-        });
-        applied += result.applied;
-        lastBatch = result.batch_id;
-      } catch (error) {
-        failures.push(`${group.entity_key}: ${error.message}`);
-      }
-    }
-    if (failures.length) errorMessage.value = failures.join(' · ');
-    return { applied, undo: lastBatch ? { kind: 'organization', batchId: lastBatch } : null };
-  }, (r) => t('{0} movimentos classificados em lote. Podes desfazer.', [r.applied]));
-}
+const {
+  categoryByGroup, bulkCategoryId, previewGroup, preview, previewRule,
+  previewLoading, openPreview, togglePreviewRule, confirmClassify, classifySelectedGroups
+} = useTriageClassify({ run, errorMessage, groupSel });
 
 // --- Fila 2: ligar pares selecionados ---
 async function linkSelectedPairs() {
