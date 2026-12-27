@@ -106,6 +106,11 @@ só config). Clone local é shallow, por isso churn/co-change de
   (preview/auto-link/undo) saem de `transactionService.js`
   (642→464) para `services/transaction/transfers.js` (192),
   mesma API pública, comportamento inalterado.
+- Feito a seguir: relatório de limpeza só-leitura (deteção de
+  duplicados/sobreposições) sai de `cleanupService.js`
+  (557→370) para `services/cleanup/report.js` (195), mesma API
+  pública; as ações de limpeza importam os detetores do novo
+  módulo. O serviço fica abaixo de 450 linhas.
 
 ## Alternativas rejeitadas
 
