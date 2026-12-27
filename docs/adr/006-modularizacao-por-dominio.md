@@ -78,8 +78,12 @@ só config). Clone local é shallow, por isso churn/co-change de
   `TriageQueues.vue` (467→398) para
   `composables/useTriageClassify.js` (89), dependências
   injetadas, comportamento inalterado.
-- Fila seguinte (por ordem, PRs separados): resto de
-  `TransactionsView` 592 (único Vue >450).
+- Feito a seguir: modais de movimentos saem de
+  `TransactionsView.vue` (592→527) para
+  `composables/useTransactionModals.js` (92), dependências
+  injetadas, comportamento inalterado.
+- Fila seguinte: resto de `TransactionsView` 527 (único
+  Vue >450; ações rápidas/auto-organização).
 
 ## Alternativas rejeitadas
 
