@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Refactor (ADR 006): quarentena inteligente + sugestões de regras extraídas de `importService.js` (698→510 linhas) para `services/import/quarantine.js` (injeção de dependências, mesma API pública); zero mudança de comportamento.
+
 - Refactor (ADR 006): perfis de importação + pré-visualização de extratos (parsing, só leitura) extraídos de `importService.js` (848→698 linhas) para `services/import/preview.js` (injeção de dependências, mesma API pública); zero mudança de comportamento.
 
 - Refactor (ADR 006): filas de triagem + automatização segura extraídas de `organizationService.js` (981→837 linhas) para `services/organization/triage.js` (injeção de dependências, mesma API pública); zero mudança de comportamento.
