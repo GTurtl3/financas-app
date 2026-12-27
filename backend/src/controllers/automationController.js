@@ -95,6 +95,12 @@ export function runCalibrated(req, res, next) {
 export function getExceptions(req, res, next) {
   try { res.json(calibrated.getExceptions({ cursor: req.query.cursor, limit: req.query.limit })); } catch (error) { next(error); }
 }
+export function batchReview(req, res, next) {
+  try { res.json(calibrated.batchReview(req.body || {})); } catch (error) { next(error); }
+}
+export function groupsBulk(req, res, next) {
+  try { res.json(calibrated.groupsBulk(req.body || {})); } catch (error) { next(error); }
+}
 export function groupDecision(req, res, next) {
   try { res.json(calibrated.groupDecision(req.body || {})); } catch (error) { next(error); }
 }

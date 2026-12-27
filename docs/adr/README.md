@@ -32,6 +32,11 @@ impacto de segurança/privacidade.
   dividir por responsabilidade (alvo 80–250 linhas), 1 PR = 1
   extração sem mudar comportamento; fila de ficheiros >450.
 
+- [ADR 007 — Arquitetura universal de categorização](007-arquitetura-universal-categorizacao.md):
+  plano Gemini auditado ao repo, fases sem duplicar o existente;
+  lote transacional sem 429, métricas 6 blocos, regras TOKEN_WORD,
+  canais/sub-comerciantes, entidades semelhantes, walk-forward.
+
 ## Como adicionar
 
 1. Criar `docs/adr/NNN-titulo-curto.md` (numeração sequencial).

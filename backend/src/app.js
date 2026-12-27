@@ -161,6 +161,8 @@ function configureMiddleware(app, auth) {
     '/automation/run-safe',
     '/automation/run',
     '/automation/group-decision',
+    '/automation/batch-review',
+    '/automation/groups-bulk',
     '/automation/duplicates/exact-resolve',
     '/automation/duplicates/resolve',
     '/automation/rules/cleanup',

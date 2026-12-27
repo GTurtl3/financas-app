@@ -351,6 +351,164 @@ export function runCalibratedAutomation(payload = {}) {
   };
 }
 
+
+// --- Revisão em lote de sugestões >=70% (preview + confirmação + undo) ---
+// Nunca auto silencioso: sem confirm=true devolve só o preview agrupado.
+// O servidor recalcula os candidatos ao aplicar; o cliente só pode excluir
+// grupos do preview, nunca injetar movimentos/categorias.
+const BATCH_MIN_CONFIDENCE = 70;
+const BATCH_MAX_TX_CENTS = 50000;
+const TRANSFER_SAFE_CATEGORIES = new Set([
+  'Transferências entre Pessoas', 'Reembolsos e Partilhas'
+]);
+
+function collectBatchCandidates(db) {
+  const { transactions, allSuggestions } = computeAllSuggestionsForAutomation();
+  const suggestionById = new Map(allSuggestions.map((s) => [s.transaction_id, s]));
+  const model = trainNaiveBayes(loadLockedCategorized(db));
+  const categoryName = new Map(db.prepare('SELECT id, name FROM categories').all()
+    .map((c) => [c.id, c.name]));
+  const items = [];
+  for (const tx of transactions) {
+    if (tx.category_id || tx.is_locked) continue;
+    if (['TRANSFER', 'REFUND', 'DEBT_SETTLEMENT'].includes(tx.type)) continue;
+    if (Math.abs(tx.amount) >= BATCH_MAX_TX_CENTS) continue;
+    const s = suggestionById.get(tx.id);
+    let categoryId = s?.category_id || null;
+    let confidence = s ? calibratedConfidence(s) : 0;
+    let source = 'GROUP';
+    if (s?.ambiguous) continue;
+    if (!categoryId || confidence < BATCH_MIN_CONFIDENCE) {
+      const pred = predictNaiveBayes(model, tx.description);
+      if (pred && !pred.ambiguous && pred.confidence > confidence) {
+        categoryId = pred.category_id;
+        confidence = pred.confidence;
+        source = 'ML';
+      }
+    }
+    if (!categoryId || confidence < BATCH_MIN_CONFIDENCE) continue;
+    // TRF/MB Way só entra se a categoria for de transferências/reembolsos
+    // ou houver regra explícita do utilizador; nunca como despesa comum.
+    if (descriptionKind(tx.description) === 'TRANSFER_TEXT'
+      && !s?.reasons.includes('RULE')
+      && !TRANSFER_SAFE_CATEGORIES.has(categoryName.get(categoryId))) continue;
+    const groupKey = merchantKey(tx.description) || 'SEM_ENTIDADE';
+    items.push({
+      transaction_id: tx.id, category_id: categoryId,
+      category_name: categoryName.get(categoryId) || null,
+      person_id: null, tag_ids: [], keyword: s?.keyword || null,
+      reasons: source === 'ML' ? ['ML_LOCAL'] : (s?.reasons || []),
+      confidence, source, group_key: groupKey,
+      amount_cents: tx.amount, kind: classifyKind(tx).kind
+    });
+  }
+  return items;
+}
+
+function batchPreview(items) {
+  const groups = new Map();
+  for (const item of items) {
+    const key = `${item.group_key}|${item.category_id}|${item.source}`;
+    if (!groups.has(key)) {
+      groups.set(key, {
+        key, group_key: item.group_key, category_id: item.category_id,
+        category_name: item.category_name, source: item.source,
+        count: 0, total_cents: 0, min_confidence: item.confidence
+      });
+    }
+    const g = groups.get(key);
+    g.count += 1;
+    g.total_cents += Math.abs(item.amount_cents);
+    g.min_confidence = Math.min(g.min_confidence, item.confidence);
+  }
+  const list = [...groups.values()]
+    .sort((a, b) => b.total_cents - a.total_cents || b.count - a.count);
+  return {
+    groups: list,
+    total_groups: list.length,
+    total_movements: items.length,
+    impact_cents: items.reduce((sum, i) => sum + Math.abs(i.amount_cents), 0),
+    min_confidence: BATCH_MIN_CONFIDENCE
+  };
+}
+
+export function batchReview(payload = {}) {
+  const db = getDatabase();
+  const excluded = new Set(Array.isArray(payload.exclude_keys)
+    ? payload.exclude_keys.map(String).slice(0, 5000) : []);
+  const items = collectBatchCandidates(db)
+    .filter((i) => !excluded.has(`${i.group_key}|${i.category_id}|${i.source}`));
+  const preview = batchPreview(items);
+  if (payload.confirm !== true) {
+    return { status: 'NEEDS_CONFIRMATION', applied: 0, ...preview };
+  }
+  const applied = items.length
+    ? applyOrganizationSuggestions({ items, learn: false }, { auto: true })
+    : { applied: 0, batch_id: null, learned_rules: 0 };
+  let runId = null;
+  if (applied.batch_id) {
+    const run = db.prepare(`INSERT INTO automation_runs
+      (trigger_source, mode, status, summary_json, total_affected, exceptions_count, audit_log_id)
+      VALUES ('MANUAL_RUN', 'BALANCED', 'APPLIED', ?, ?, 0, ?)`)
+      .run(JSON.stringify({ impact_cents: preview.impact_cents,
+        batch_review: true, min_confidence: BATCH_MIN_CONFIDENCE, excluded_groups: excluded.size }),
+        applied.applied, applied.batch_id);
+    runId = Number(run.lastInsertRowid);
+  }
+  return {
+    status: 'APPLIED', ...applied, run_id: runId, ...preview,
+    remaining_uncategorized: db.prepare(
+      'SELECT COUNT(*) AS n FROM transactions WHERE category_id IS NULL').get().n
+  };
+}
+
+
+// Backlog em lote: UM pedido transacional (antes: 1 pedido/grupo batia no
+// rate limit próprio, HTTP 429, com falhas parciais). Tudo ou nada; erro
+// resumido com o grupo que falhou, sem lista de dezenas de erros.
+export function groupsBulk(payload = {}) {
+  const items = Array.isArray(payload.items) ? payload.items : [];
+  if (!items.length || items.length > 1000) {
+    throw createHttpError(400, 'Lote inválido: indica entre 1 e 1000 grupos.');
+  }
+  const db = getDatabase();
+  return db.transaction(() => {
+    let appliedGroups = 0;
+    let appliedMovements = 0;
+    for (const item of items) {
+      const entityKey = normalizeText(item?.entity_key || '');
+      try {
+        if (!entityKey || entityKey.startsWith('OPACO')) {
+          throw createHttpError(400, 'Grupo opaco não aceita decisão em lote.');
+        }
+        const result = classifyUncategorizedGroup({
+          entity_key: entityKey,
+          category_id: item.category_id,
+          expected_count: item.expected_count,
+          create_rule: item.create_rule === true
+        });
+        if (item.create_entity === true) {
+          const name = entityKey.toLowerCase().split(' ').filter(Boolean)
+            .map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+          db.prepare(`INSERT OR IGNORE INTO people (name, type) VALUES (?, 'ENTITY')`)
+            .run(name);
+        }
+        appliedGroups += 1;
+        appliedMovements += result.applied ?? item.expected_count ?? 0;
+      } catch (error) {
+        throw createHttpError(error.status || 400,
+          `Lote não aplicado (nada foi alterado): grupo "${entityKey || '?'}": ${error.message}`);
+      }
+    }
+    return {
+      applied_groups: appliedGroups,
+      applied_movements: appliedMovements,
+      remaining_uncategorized: db.prepare(
+        'SELECT COUNT(*) AS n FROM transactions WHERE category_id IS NULL').get().n
+    };
+  })();
+}
+
 // Decisão única por grupo: aplica, bloqueia e aprende sem duplicar regras.
 export function groupDecision(payload = {}) {
   const entityKey = normalizeText(payload.entity_key || payload.group_key || '');
