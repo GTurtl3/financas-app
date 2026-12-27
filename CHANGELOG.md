@@ -4,6 +4,7 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Refactor (ADR 006): legacy column/seed `ensure*` helpers extracted from `database.js` (491→344 lines) into `db/ensureColumns.js`; zero behaviour change (same SQL, conditions and call order). `database.js` is now under 450 lines.
 - Refactor (ADR 006): movement payload validation (create/update, relations, manual linking) extracted from `transactionService.js` (464→337 lines) into `services/transaction/validation.js`; zero behaviour change. `transactionService.js` is now under 450 lines.
 - Fix: pointer cursor restored on clickable elements (buttons, links, selects, summaries, labels) — Tailwind v4 preflight had removed it from buttons; disabled controls keep `not-allowed`.
 - Refactor (ADR 006): transaction listing (filters/sorting) and read-by-id extracted from `transactionRepository.js` (536→388 lines) into `repositories/transaction/queries.js`; zero behaviour change. `transactionRepository.js` is now under 450 lines.
