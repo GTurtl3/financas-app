@@ -138,6 +138,16 @@ só config). Clone local é shallow, por isso churn/co-change de
   `ensureColumns.js` não importa nada, sem ciclo. A base de
   dados fica abaixo de 450 linhas.
 
+- Red-zone (rascunho para revisão do David, sem merge
+  automático): caminhos do Cofre e helpers de IO atómico
+  (tmp+fsync+rename, geração .prev) saem de
+  `services/vaultService.js` (585→527) para
+  `services/vault/io.js` (72), verbatim, API pública igual,
+  sem ciclo (`io.js` só importa `db/database.js` e
+  `utils/permissions.js`). O estado desbloqueado/DEK em
+  memória fica intacto de propósito; o ficheiro continua
+  acima de 450 até revisão dedicada dessa parte.
+
 ## Alternativas rejeitadas
 
 - Reescrever para `modules/<domínio>/` em todo o backend de uma
