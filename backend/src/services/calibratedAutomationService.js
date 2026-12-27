@@ -4,7 +4,7 @@
 // backtest temporal e auto-pause por correções. Zero dependências novas;
 // movimentos is_locked/categorizados nunca são tocados pela automação.
 import { getDatabase } from '../db/database.js';
-import { merchantKey, normalizeText } from '../utils/merchant.js';
+import { descriptionKind, merchantKey, normalizeText } from '../utils/merchant.js';
 import { createHttpError } from '../utils/validation.js';
 import { classifyKind } from './correspondenceGraphService.js';
 import {
@@ -115,6 +115,11 @@ function calibratedConfidence(suggestion) {
     // Historico consistente (>=3, partilha >=80%): Laplace puro (3/3=80)
     // ficava sempre abaixo do limiar 90 e o motor aplicava zero na BD real.
     // A confianca da sugestao ja penaliza poucos exemplos; teto 94.
+    // Histórico forte (>=5 exemplos, partilha >=90%): evidência suficiente
+    // para o limiar de 100-500 EUR (95); teto de valor mantém-se.
+    if (suggestion.history_count >= 5 && suggestion.history_share >= 0.9) {
+      return Math.max(laplace, 96);
+    }
     if (suggestion.history_share >= 0.8) {
       return Math.max(laplace, Math.min(94, Math.round(suggestion.confidence * 100)));
     }
@@ -268,7 +273,9 @@ export function runCalibratedAutomation(payload = {}) {
   const suggestionById = new Map(allSuggestions.map((s) => [s.transaction_id, s]));
   const model = trainNaiveBayes(loadLockedCategorized(db));
   const eligible = [];
-  const exceptions = { below_threshold: 0, ambiguous: 0, large_amount: 0, locked: 0, ml_only: 0 };
+  const exceptions = {
+    below_threshold: 0, ambiguous: 0, large_amount: 0, locked: 0, ml_only: 0, no_suggestion: 0
+  };
   let impactCents = 0;
   for (const tx of transactions) {
     if (tx.category_id || ['TRANSFER', 'REFUND', 'DEBT_SETTLEMENT'].includes(tx.type)) continue;
@@ -286,7 +293,13 @@ export function runCalibratedAutomation(payload = {}) {
         mlOnly = true;
       }
     }
-    if (!categoryId) { exceptions.below_threshold += 1; continue; }
+    if (!categoryId) { exceptions.no_suggestion += 1; continue; }
+    // Transferência/MB Way nunca auto como despesa: só regra explícita
+    // do utilizador pode classificá-la sem revisão (capital/TRF).
+    if (descriptionKind(tx.description) === 'TRANSFER_TEXT'
+      && !s?.reasons.includes('RULE')) {
+      exceptions.below_threshold += 1; continue;
+    }
     if (s?.ambiguous) { exceptions.ambiguous += 1; continue; }
     if (mlOnly) { exceptions.ml_only += 1; continue; }
     const decision = riskDecision(kind, tx.amount, confidence, {
@@ -304,11 +317,14 @@ export function runCalibratedAutomation(payload = {}) {
     });
     if (kind !== 'OWN_INTERNAL_TRANSFER') impactCents += Math.abs(tx.amount);
   }
+  const remainingUncategorized = () => db.prepare(
+    'SELECT COUNT(*) AS n FROM transactions WHERE category_id IS NULL').get().n;
   const needsConfirmation = eligible.length > 200 || impactCents > 1000000;
   if (needsConfirmation && payload.confirm !== true) {
     return {
       status: 'NEEDS_CONFIRMATION', applied: 0, eligible: eligible.length,
       impact_cents: impactCents, exceptions,
+      remaining_uncategorized: remainingUncategorized(),
       hint: 'Repete com confirm=true (e Idempotency-Key) para aplicar o lote.'
     };
   }
@@ -329,7 +345,9 @@ export function runCalibratedAutomation(payload = {}) {
   }
   return {
     status: 'APPLIED', ...applied, run_id: runId,
-    eligible: eligible.length, impact_cents: impactCents, exceptions
+    eligible: eligible.length, impact_cents: impactCents, exceptions,
+    // Contagem pós-execução da BD: UI nunca mostra o valor pré-run.
+    remaining_uncategorized: remainingUncategorized()
   };
 }
 

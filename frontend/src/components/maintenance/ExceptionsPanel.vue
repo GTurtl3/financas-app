@@ -94,10 +94,11 @@ async function runCalibrated(confirm = false) {
     } else {
       pendingRun.value = null;
       lastRun.value = result.run_id ? result : null;
+      // Refrescar antes do banner: contagens nunca são as pré-execução.
+      await load();
+      emit('refresh');
       emit('success', t('Automatizei {0}. Faltam {1} exceções por rever. Podes desfazer.',
         [result.applied || 0, totalGroups.value]));
-      emit('refresh');
-      await load();
     }
   } catch (error) {
     emit('error', error.message);
@@ -112,9 +113,10 @@ async function undoLastRun() {
   try {
     await automationService.undoAutomationRun(lastRun.value.run_id);
     lastRun.value = null;
-    emit('success', t('Execução desfeita.'));
-    emit('refresh');
+    lastResult.value = null;
     await load();
+    emit('refresh');
+    emit('success', t('Execução desfeita.'));
   } catch (error) {
     emit('error', error.message);
   } finally {
@@ -132,9 +134,9 @@ async function decideGroup(group) {
       category_id: categoryId,
       expected_count: group.count
     });
-    emit('success', t('Grupo classificado: {0} movimento(s).', [result.applied ?? group.count]));
-    emit('refresh');
     await load();
+    emit('refresh');
+    emit('success', t('Grupo classificado: {0} movimento(s).', [result.applied ?? group.count]));
   } catch (error) {
     emit('error', error.message);
   } finally {
@@ -170,11 +172,12 @@ onMounted(load);
               [pendingRun.eligible, formatCents(pendingRun.impact_cents)]) }}
           </p>
           <p class="text-xs text-muted">
-            {{ t('Motor calibrado: {0} aplicados de {1} elegíveis. Por rever: {2} abaixo do limiar, {3} ambíguos, {4} valor grande, {5} só ML, {6} bloqueados.',
+            {{ t('Motor calibrado: {0} aplicados de {1} elegíveis. Por rever: {2} abaixo do limiar, {3} ambíguos, {4} valor grande, {5} só ML, {6} bloqueados, {7} sem sugestão.',
               [0, pendingRun.eligible || 0,
                pendingRun.exceptions?.below_threshold || 0, pendingRun.exceptions?.ambiguous || 0,
                pendingRun.exceptions?.large_amount || 0, pendingRun.exceptions?.ml_only || 0,
-               pendingRun.exceptions?.locked || 0]) }}
+               pendingRun.exceptions?.locked || 0,
+               pendingRun.exceptions?.no_suggestion || 0]) }}
           </p>
           <div class="flex flex-wrap justify-end gap-2">
             <UiButton variant="ghost" :disabled="busy" @click="pendingRun = null">
@@ -189,11 +192,12 @@ onMounted(load);
       <UiAlert v-if="lastResult && lastResult.status !== 'NEEDS_CONFIRMATION'"
         :variant="lastResult.applied ? 'success' : 'warning'">
         <span>
-          {{ t('Motor calibrado: {0} aplicados de {1} elegíveis. Por rever: {2} abaixo do limiar, {3} ambíguos, {4} valor grande, {5} só ML, {6} bloqueados.',
+          {{ t('Motor calibrado: {0} aplicados de {1} elegíveis. Por rever: {2} abaixo do limiar, {3} ambíguos, {4} valor grande, {5} só ML, {6} bloqueados, {7} sem sugestão.',
             [lastResult.applied || 0, lastResult.eligible || 0,
              lastResult.exceptions?.below_threshold || 0, lastResult.exceptions?.ambiguous || 0,
              lastResult.exceptions?.large_amount || 0, lastResult.exceptions?.ml_only || 0,
-             lastResult.exceptions?.locked || 0]) }}
+             lastResult.exceptions?.locked || 0,
+             lastResult.exceptions?.no_suggestion || 0]) }}
           <template v-if="!lastResult.applied">
             {{ t('Nada foi alterado: decide os grupos abaixo ou aceita sugestões no backlog.') }}
           </template>

@@ -4,6 +4,7 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Correção: o painel de exceções refresca antes do banner de sucesso (contagens eram pré-execução, ex.: 813 vs 812 grupos), desfazer limpa o painel de resultado stale e o motor devolve `remaining_uncategorized` pós-execução; movimentos sem sugestão contam à parte dos abaixo do limiar. Cobertura: histórico forte (>=5, partilha >=90%) chega a 96 e compras de comerciante de 100-500 EUR auto-aplicam, salário explícito e manutenção de conta classificam deterministicamente, e texto de transferência/MB Way nunca auto-classifica como despesa sem regra explícita do utilizador.
 - Correção: o motor calibrado já não aplica zero com histórico consistente (Laplace 3/3=80 ficava sempre abaixo do limiar 90; histórico consistente chega agora até 94), levantamentos alinham com o limiar 92, variantes de imposto do selo classificam como taxas bancárias, e cada execução mostra painel persistente com aplicados/elegíveis/exceções em vez de só um toast.
 - Correção: eixos/datas/legenda dos gráficos ilegíveis em dark — tokenColor lia `--color-*` (já `rgb(...)`) e embrulhava outra vez, gerando cores inválidas; passa a ler os tripletos `--rgb-*` e os defaults do Chart.js usam ink-2 (WCAG AA) em ticks/legenda/tooltip.
 - Correção: os quatro cartões de ação de Limpeza & Automação (regras explícitas, backlog por grupos, transferências internas, deteção de perfis) passam para o início da tab, antes das listas de exceções/triagem/sugestões, mantendo a barra sticky compacta ao deslizar.

@@ -4,6 +4,7 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Fix: exceptions panel refreshes before the success banner (counts were pre-run, e.g. 813 vs 812 groups), undo clears the stale result panel, and the engine returns post-run `remaining_uncategorized`; no-suggestion movements are counted separately from below-threshold. Coverage: strong history (>=5, >=90% share) reaches 96 so 100-500 EUR merchant purchases auto-apply, explicit salary and account-maintenance fees classify deterministically, and transfer/MB Way text never auto-classifies as expense without an explicit user rule.
 - Fix: calibrated engine no longer applies zero on consistent history (Laplace 3/3=80 was always below the 90 threshold; consistent history now reaches up to 94), ATM withdrawals align with their 92 threshold, stamp-duty variants classify as bank fees, and every run shows a persistent result panel with applied/eligible/exception breakdown instead of only a toast.
 - Fix: chart axes/dates/legend were unreadable in dark mode — tokenColor read `--color-*` (already `rgb(...)`) and wrapped it again, producing invalid colours; it now reads the `--rgb-*` triplets and Chart.js defaults use ink-2 (WCAG AA) for ticks/legend/tooltip.
 - Fix: the four Cleanup & Automation action cards (explicit rules, backlog by groups, internal transfers, profile detection) now sit at the top of the tab, before the exceptions/triage/suggestions lists, keeping the sticky compact bar on scroll.

@@ -1856,6 +1856,6 @@ export default {
   "{0} movimento(s) · {1} no total": "{0} transaction(s) · {1} total",
   "{0} sem categoria em {1} movimentos": "{0} uncategorized of {1} transactions",
   "Última execução: {0} movimento(s) classificados.": "Last run: {0} transaction(s) classified.",
-  "Motor calibrado: {0} aplicados de {1} elegíveis. Por rever: {2} abaixo do limiar, {3} ambíguos, {4} valor grande, {5} só ML, {6} bloqueados.": "Calibrated engine: {0} applied of {1} eligible. To review: {2} below threshold, {3} ambiguous, {4} large amount, {5} ML-only, {6} locked.",
+  "Motor calibrado: {0} aplicados de {1} elegíveis. Por rever: {2} abaixo do limiar, {3} ambíguos, {4} valor grande, {5} só ML, {6} bloqueados, {7} sem sugestão.": "Calibrated engine: {0} applied of {1} eligible. To review: {2} below threshold, {3} ambiguous, {4} large amount, {5} ML-only, {6} locked, {7} no suggestion.",
   "Nada foi alterado: decide os grupos abaixo ou aceita sugestões no backlog.": "Nothing was changed: decide the groups below or accept backlog suggestions.",
 };

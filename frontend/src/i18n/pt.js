@@ -1856,6 +1856,6 @@ export default {
   "{0} movimento(s) · {1} no total": "{0} movimento(s) · {1} no total",
   "{0} sem categoria em {1} movimentos": "{0} sem categoria em {1} movimentos",
   "Última execução: {0} movimento(s) classificados.": "Última execução: {0} movimento(s) classificados.",
-  "Motor calibrado: {0} aplicados de {1} elegíveis. Por rever: {2} abaixo do limiar, {3} ambíguos, {4} valor grande, {5} só ML, {6} bloqueados.": "Motor calibrado: {0} aplicados de {1} elegíveis. Por rever: {2} abaixo do limiar, {3} ambíguos, {4} valor grande, {5} só ML, {6} bloqueados.",
+  "Motor calibrado: {0} aplicados de {1} elegíveis. Por rever: {2} abaixo do limiar, {3} ambíguos, {4} valor grande, {5} só ML, {6} bloqueados, {7} sem sugestão.": "Motor calibrado: {0} aplicados de {1} elegíveis. Por rever: {2} abaixo do limiar, {3} ambíguos, {4} valor grande, {5} só ML, {6} bloqueados, {7} sem sugestão.",
   "Nada foi alterado: decide os grupos abaixo ou aceita sugestões no backlog.": "Nada foi alterado: decide os grupos abaixo ou aceita sugestões no backlog.",
 };
