@@ -1,0 +1,260 @@
+// Motor de sugestões de organização (extraído de organizationService,
+// ADR 006): mesma lógica e resultados; o serviço mantém a API pública.
+import { getDatabase } from '../../db/database.js';
+import * as ruleService from '../ruleService.js';
+import { matchPortugueseEntitySpec, resolveSemanticCategoryId } from '../automationService.js';
+import { normalizeText, merchantKey, descriptionKind } from '../../utils/merchant.js';
+import { nameSimilarity, nameTokens } from '../../utils/nameMatch.js';
+
+// --- Text helpers ---
+
+function topEntry(counts) {
+  let best = null;
+  for (const [id, count] of counts) if (!best || count > best.count) best = { id, count };
+  return best;
+}
+
+function confidenceFromHistory(best, total) {
+  if (!best || total === 0) return 0;
+  const share = best.count / total;
+  const raw = Math.min(0.98, 0.45 + share * 0.4 + Math.min(best.count, 5) * 0.03);
+  // Poucos exemplos não chegam ao limiar de aplicar-todas (>=0,80).
+  const capped = best.count < 3 ? Math.min(raw, 0.79) : raw;
+  return Math.round(capped * 100) / 100;
+}
+
+// --- Data loading ---
+export function loadTransactions(db) {
+  return db.prepare(`SELECT t.id, t.account_id, t.category_id, t.person_id, t.date, t.amount,
+      t.description, t.notes, t.type, t.source, t.external_hash, t.is_locked,
+      a.name AS account_name, c.name AS category_name, p.name AS person_name
+    FROM transactions t
+    LEFT JOIN accounts a ON a.id = t.account_id
+    LEFT JOIN categories c ON c.id = t.category_id
+    LEFT JOIN people p ON p.id = t.person_id
+    ORDER BY t.date DESC, t.id DESC`).all();
+}
+
+
+export function loadTagsByTransaction(db) {
+  const map = new Map();
+  for (const row of db.prepare('SELECT transaction_id, tag_id FROM transaction_tags').all()) {
+    if (!map.has(row.transaction_id)) map.set(row.transaction_id, []);
+    map.get(row.transaction_id).push(row.tag_id);
+  }
+  return map;
+}
+
+function buildHistory(transactions, tagsByTx) {
+  const history = new Map();
+  for (const tx of transactions) {
+    const key = merchantKey(tx.description);
+    tx.merchant_key = key;
+    if (!key) continue;
+    if (!history.has(key)) history.set(key, { total: 0, categories: new Map(), people: new Map(), tags: new Map() });
+    const entry = history.get(key);
+    if (tx.category_id) { entry.total += 1; entry.categories.set(tx.category_id, (entry.categories.get(tx.category_id) || 0) + 1); }
+    if (tx.person_id) entry.people.set(tx.person_id, (entry.people.get(tx.person_id) || 0) + 1);
+    for (const tagId of tagsByTx.get(tx.id) || []) entry.tags.set(tagId, (entry.tags.get(tagId) || 0) + 1);
+  }
+  return history;
+}
+
+// --- Suggestions ---
+// Categoria de despesa nunca vai para movimento positivo (reembolso/anulação
+// de COMPRA) nem categoria de entrada para movimento negativo.
+export function categoryFitsAmount(category, tx) {
+  if (!category) return false;
+  if (category.type === 'BOTH') return true;
+  if (tx.amount < 0) return category.type === 'EXPENSE';
+  if (tx.amount > 0) return category.type === 'INCOME';
+  return category.type === tx.type;
+}
+
+function suggestForTransaction(tx, ctx) {
+  const reasons = [];
+  let categoryId = tx.category_id || null;
+  let personId = tx.person_id || null;
+  const tagIds = new Set(ctx.tagsByTx.get(tx.id) || []);
+  let confidence = 0;
+
+  const rule = ctx.matchRule(tx.description, tx.account_id);
+  const ruleCategoryId = categoryFitsAmount(ctx.categories.get(rule.category_id), tx) ? rule.category_id : null;
+  if (ruleCategoryId || rule.person_id || rule.tag_ids.length) {
+    categoryId = categoryId || ruleCategoryId;
+    personId = personId || rule.person_id;
+    rule.tag_ids.forEach((id) => tagIds.add(id));
+    confidence = Math.max(confidence, 1);
+    reasons.push('RULE');
+  }
+
+  const key = tx.merchant_key ?? merchantKey(tx.description);
+  const hist = ctx.history.get(key);
+  let historyBest = null;
+  let historyAmbiguous = false;
+  if (hist) {
+    const rankedCats = [...hist.categories.entries()]
+      .filter(([id]) => categoryFitsAmount(ctx.categories.get(id), tx))
+      .map(([id, count]) => ({ id, count })).sort((a, b) => b.count - a.count);
+    const bestCat = rankedCats[0] || null;
+    historyBest = bestCat;
+    historyAmbiguous = Boolean(rankedCats[1]
+      && (bestCat.count - rankedCats[1].count) / Math.max(hist.total, 1) < 0.2);
+    if (!categoryId && bestCat) {
+      categoryId = bestCat.id;
+      const historyConfidence = confidenceFromHistory(bestCat, hist.total);
+      // Categoria é o campo principal: não herda 100% de regra só-tag/pessoa.
+      confidence = confidence > 0 ? Math.min(confidence, Math.max(historyConfidence, 0.5)) : historyConfidence;
+      if (reasons.includes('RULE') && !ruleCategoryId) confidence = historyConfidence;
+      reasons.push('HISTORY');
+    }
+    const bestPerson = topEntry(hist.people);
+    if (!personId && bestPerson) {
+      personId = bestPerson.id;
+      confidence = Math.max(confidence, confidenceFromHistory(bestPerson, Math.max(hist.total, bestPerson.count)));
+      reasons.push('HISTORY');
+    }
+    for (const [tagId, count] of hist.tags) {
+      if (count >= 2 && !tagIds.has(tagId)) { tagIds.add(tagId); reasons.push('TAG_HISTORY'); confidence = Math.max(confidence, 0.75); }
+    }
+  }
+
+  if (tx.amount < 0 && tx.type === 'EXPENSE') {
+    const normalized = normalizeText(tx.description);
+    const spec = matchPortugueseEntitySpec(tx.description);
+    // BK+loja é inequívoco: vence histórico errado (ex.: Transportes).
+    const burgerKing = /\bBK\d{3,}\b/.test(normalized);
+    if (spec) {
+      const resolvedId = resolveSemanticCategoryId(spec.semanticKey, ctx.categoryList);
+      const resolved = resolvedId ? ctx.categories.get(resolvedId) : null;
+      const category = resolved && categoryFitsAmount(resolved, tx) ? resolved : null;
+      if (category && category.id !== categoryId && (!categoryId || burgerKing)) {
+        categoryId = category.id;
+        confidence = Math.max(confidence, burgerKing ? 0.92 : spec.confidence / 100);
+        reasons.push('KNOWN_ENTITY');
+      } else if (category && category.id === categoryId && historyBest?.count >= 2
+        && !historyAmbiguous && historyBest.count / Math.max(hist?.total || 1, 1) >= 0.8) {
+        // Comerciante conhecido + histórico consistente a concordar:
+        // evidência combinada chega ao limiar de automação segura.
+        confidence = Math.max(confidence, 0.96);
+        reasons.push('KNOWN_ENTITY');
+      }
+    }
+  }
+
+  if (!personId) {
+    const normalized = normalizeText(tx.description);
+    const person = ctx.peopleWithKeywords.find((p) => p.keywords.some((k) => normalized.includes(k)));
+    if (person) { personId = person.id; confidence = Math.max(confidence, 0.85); reasons.push('PERSON_KEYWORD'); }
+  }
+
+  if (!personId && key) {
+    // Nome parecido/parcial: provável >=0,92; médio fica <0,80 para nunca
+    // entrar no aplicar-todas sem confirmação manual do utilizador.
+    const match = fuzzyPersonMatch(ctx, key);
+    if (match) {
+      personId = match.person.id;
+      confidence = Math.max(confidence, match.confidence);
+      reasons.push(match.score >= 0.92 ? 'NAME_SIMILAR' : 'NAME_PARTIAL');
+    }
+  }
+
+  const kind = descriptionKind(tx.description);
+  if (kind === 'CASH_WITHDRAWAL' && !categoryId && tx.type === 'EXPENSE' && tx.amount < 0) {
+    const cashId = resolveSemanticCategoryId('CASH_ATM', ctx.categoryList);
+    const category = cashId ? ctx.categories.get(cashId) : null;
+    if (category) { categoryId = category.id; confidence = Math.max(confidence, 0.9); reasons.push('CASH_WITHDRAWAL'); }
+  }
+  if (kind === 'TRANSFER_TEXT' && personId) reasons.push('TRANSFER_TEXT');
+
+  if (normalizeText(tx.description).includes('MB WAY') || normalizeText(tx.description).includes('MBWAY')) {
+    const mbway = ctx.mbwayTag;
+    if (mbway && !tagIds.has(mbway.id)) { tagIds.add(mbway.id); confidence = Math.max(confidence, 0.9); reasons.push('MBWAY'); }
+  }
+
+  if (tx.is_locked) categoryId = tx.category_id || null;
+  const changed = categoryId !== tx.category_id || personId !== tx.person_id ||
+    [...tagIds].some((id) => !(ctx.tagsByTx.get(tx.id) || []).includes(id));
+  if (!changed) return null;
+  return {
+    transaction_id: tx.id, date: tx.date, amount: tx.amount, description: tx.description,
+    keyword: key, category_id: categoryId, category_name: ctx.categories.get(categoryId)?.name || null,
+    person_id: personId, person_name: ctx.peopleById.get(personId)?.name || null,
+    tag_ids: [...tagIds], tag_names: [...tagIds].map((id) => ctx.tagsById.get(id)?.name).filter(Boolean),
+    confidence, reasons: [...new Set(reasons)],
+    history_count: historyBest?.count || 0,
+    history_share: hist?.total ? Math.round((historyBest?.count || 0) / hist.total * 100) / 100 : 0,
+    ambiguous: historyAmbiguous
+  };
+}
+
+function buildPeopleNameIndex(peopleWithKeywords) {
+  const index = new Map();
+  const add = (key, person) => {
+    if (!key) return;
+    if (!index.has(key)) index.set(key, new Set());
+    index.get(key).add(person);
+  };
+  for (const person of peopleWithKeywords) {
+    for (const label of [person.name, ...(person.keywords || [])]) {
+      const tokens = nameTokens(label);
+      for (const token of tokens) { add(token, person); add(token.slice(0, 3), person); }
+      if (tokens.length >= 2) add(tokens.map((w) => w[0]).join(''), person);
+    }
+  }
+  return index;
+}
+
+function fuzzyPersonMatch(ctx, key) {
+  if (ctx.fuzzyCache.has(key)) return ctx.fuzzyCache.get(key);
+  const candidates = new Set();
+  for (const token of nameTokens(key)) {
+    for (const lookup of [token, token.slice(0, 3)]) {
+      for (const person of ctx.peopleNameIndex.get(lookup) || []) candidates.add(person);
+    }
+  }
+  const scored = [...candidates].map((person) => ({
+    person,
+    score: Math.max(nameSimilarity(key, person.name).score,
+      ...(person.keywords || []).map((keyword) => nameSimilarity(key, keyword).score))
+  })).filter((entry) => entry.score >= 0.78).sort((a, b) => b.score - a.score);
+  let result = null;
+  if (scored.length) {
+    const [best, second] = scored;
+    const ambiguous = second && best.score - second.score < 0.03;
+    result = {
+      person: best.person, score: best.score,
+      confidence: ambiguous ? 0.7 : best.score >= 0.92 ? Math.min(0.9, best.score) : Math.min(0.79, best.score)
+    };
+  }
+  ctx.fuzzyCache.set(key, result);
+  return result;
+}
+
+export function computeAllSuggestions() {
+  const db = getDatabase();
+  const transactions = loadTransactions(db);
+  const tagsByTx = loadTagsByTransaction(db);
+  const categories = new Map(db.prepare('SELECT * FROM categories').all().map((c) => [c.id, c]));
+  const people = db.prepare('SELECT * FROM people').all();
+  const tags = db.prepare('SELECT * FROM tags').all();
+  const ctx = {
+    tagsByTx, categories, categoryList: [...categories.values()], people, tags,
+    matchRule: ruleService.createRuleMatcher(),
+    categoriesByNormalizedName: new Map([...categories.values()].map((c) => [normalizeText(c.name), c])),
+    peopleWithKeywords: people.map((p) => ({
+      ...p,
+      keywords: (p.match_keywords || p.name).split(',').map(normalizeText).filter((k) => k.length >= 3)
+    })),
+    mbwayTag: tags.find((t) => normalizeText(t.name) === 'MBWAY') || null,
+    peopleById: new Map(people.map((p) => [p.id, p])),
+    tagsById: new Map(tags.map((t) => [t.id, t])),
+    history: buildHistory(transactions, tagsByTx),
+    fuzzyCache: new Map()
+  };
+  ctx.peopleNameIndex = buildPeopleNameIndex(ctx.peopleWithKeywords);
+  const allSuggestions = transactions
+    .map((tx) => suggestForTransaction(tx, ctx)).filter(Boolean)
+    .sort((a, b) => b.confidence - a.confidence);
+  return { db, transactions, allSuggestions };
+}
