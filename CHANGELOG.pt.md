@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Refactor (ADR 006): seleção/aplicação de sugestões extraída de `OrganizationSuggestions.vue` (515→413 linhas) para `composables/useSuggestionSelection.js`; zero mudança de comportamento.
+
 - Refactor (ADR 006): sessões/emparelhamento/PIN extraídos de `SystemBackupPanel.vue` (524→420 linhas) para `composables/useSystemAuth.js`; zero mudança de comportamento.
 
 - Refactor (ADR 006): formulários CRUD do planeamento (recorrentes/faturas/orçamentos/reconciliação) extraídos de `PlanningView.vue` (551→267 linhas) para `composables/usePlanningForms.js`; zero mudança de comportamento.

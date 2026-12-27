@@ -66,10 +66,13 @@ só config). Clone local é shallow, por isso churn/co-change de
   `SystemBackupPanel.vue` (524→420) para
   `composables/useSystemAuth.js` (127), dependências injetadas,
   comportamento inalterado.
+- Feito a seguir: seleção/aplicação de sugestões sai de
+  `OrganizationSuggestions.vue` (515→413) para
+  `composables/useSuggestionSelection.js` (123), dependências
+  injetadas, comportamento inalterado.
 - Fila seguinte (por ordem, PRs separados): restantes
-  vistas/componentes Vue >450 (`OrganizationSuggestions` 515,
-  `PeopleDebtsView` 472, `TriageQueues` 467, resto de
-  `TransactionsView` 592).
+  vistas/componentes Vue >450 (`PeopleDebtsView` 472,
+  `TriageQueues` 467, resto de `TransactionsView` 592).
 
 ## Alternativas rejeitadas
 
