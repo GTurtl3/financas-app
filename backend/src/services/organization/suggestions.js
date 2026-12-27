@@ -163,7 +163,7 @@ function suggestForTransaction(tx, ctx) {
   if (kind === 'CASH_WITHDRAWAL' && !categoryId && tx.type === 'EXPENSE' && tx.amount < 0) {
     const cashId = resolveSemanticCategoryId('CASH_ATM', ctx.categoryList);
     const category = cashId ? ctx.categories.get(cashId) : null;
-    if (category) { categoryId = category.id; confidence = Math.max(confidence, 0.9); reasons.push('CASH_WITHDRAWAL'); }
+    if (category) { categoryId = category.id; confidence = Math.max(confidence, 0.92); reasons.push('CASH_WITHDRAWAL'); }
   }
   if (kind === 'TRANSFER_TEXT' && personId) reasons.push('TRANSFER_TEXT');
 

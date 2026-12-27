@@ -4,6 +4,9 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Correção: o motor calibrado já não aplica zero com histórico consistente (Laplace 3/3=80 ficava sempre abaixo do limiar 90; histórico consistente chega agora até 94), levantamentos alinham com o limiar 92, variantes de imposto do selo classificam como taxas bancárias, e cada execução mostra painel persistente com aplicados/elegíveis/exceções em vez de só um toast.
+- Correção: eixos/datas/legenda dos gráficos ilegíveis em dark — tokenColor lia `--color-*` (já `rgb(...)`) e embrulhava outra vez, gerando cores inválidas; passa a ler os tripletos `--rgb-*` e os defaults do Chart.js usam ink-2 (WCAG AA) em ticks/legenda/tooltip.
+- Correção: os quatro cartões de ação de Limpeza & Automação (regras explícitas, backlog por grupos, transferências internas, deteção de perfis) passam para o início da tab, antes das listas de exceções/triagem/sugestões, mantendo a barra sticky compacta ao deslizar.
 - Refactor (ADR 006, rascunho red-zone): helpers cripto de PIN/segredo da instância/bootstrap extraídos verbatim de `localAuth.js` (602→552 linhas) para `auth/cryptoHelpers.js`; zero mudança de comportamento, API pública re-exportada igual. A closure de sessões não foi tocada.
 - Refactor (ADR 006, rascunho red-zone): caminhos do Cofre + helpers de IO atómico extraídos verbatim de `vaultService.js` (585→527 linhas) para `services/vault/io.js`; zero mudança de comportamento, API pública igual. O estado desbloqueado/DEK não foi tocado.
 - Refactor (ADR 006): helpers legados de colunas/seed `ensure*` extraídos de `database.js` (491→344 linhas) para `db/ensureColumns.js`; zero mudança de comportamento (mesmo SQL, condições e ordem de chamadas). `database.js` fica abaixo de 450 linhas.

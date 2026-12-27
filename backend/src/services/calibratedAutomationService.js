@@ -112,6 +112,12 @@ function calibratedConfidence(suggestion) {
       : suggestion.history_count;
     const laplace = laplaceConfidence(suggestion.history_count, total);
     if (suggestion.reasons.includes('KNOWN_ENTITY')) return Math.max(laplace, 96);
+    // Historico consistente (>=3, partilha >=80%): Laplace puro (3/3=80)
+    // ficava sempre abaixo do limiar 90 e o motor aplicava zero na BD real.
+    // A confianca da sugestao ja penaliza poucos exemplos; teto 94.
+    if (suggestion.history_share >= 0.8) {
+      return Math.max(laplace, Math.min(94, Math.round(suggestion.confidence * 100)));
+    }
     return laplace;
   }
   return Math.round(suggestion.confidence * 100);
