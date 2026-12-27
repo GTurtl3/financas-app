@@ -82,8 +82,13 @@ só config). Clone local é shallow, por isso churn/co-change de
   `TransactionsView.vue` (592→527) para
   `composables/useTransactionModals.js` (92), dependências
   injetadas, comportamento inalterado.
-- Fila seguinte: resto de `TransactionsView` 527 (único
-  Vue >450; ações rápidas/auto-organização).
+- Feito a seguir: ações rápidas/auto-organização saem de
+  `TransactionsView.vue` (527→416) para
+  `composables/useTransactionQuickActions.js` (141),
+  dependências injetadas, comportamento inalterado.
+- Fila Vue >450 concluída: maior Vue é
+  `SystemBackupPanel` 420. Restantes ficheiros >450 são
+  backend (fora desta fila).
 
 ## Alternativas rejeitadas
 
