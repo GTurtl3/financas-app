@@ -9,7 +9,7 @@ import { statsService } from '../../services/statsService.js';
 import { formatCents } from '../../utils/formatters.js';
 import {
   UiAlert, UiBadge, UiButton, UiCard, UiEmptyState, UiErrorState,
-  UiLoadingState, UiMetricCard, UiSelect
+  UiLoadingState, UiMetricCard, UiModal, UiSelect
 } from '../ui/index.js';
 
 const { t } = useI18n();
@@ -162,18 +162,30 @@ onMounted(load);
     <UiLoadingState v-if="loading" :label="t('A carregar exceções…')" />
     <UiErrorState v-else-if="loadError" :message="loadError" @retry="load" />
     <template v-else>
-      <UiAlert v-if="pendingRun" variant="warning">
-        <span>
-          {{ t('Lote grande: {0} movimentos, {1} de impacto. Confirmas a aplicação?',
-            [pendingRun.eligible, formatCents(pendingRun.impact_cents)]) }}
-        </span>
-        <UiButton variant="primary" :loading="busy" @click="runCalibrated(true)">
-          {{ t('Confirmar e aplicar') }}
-        </UiButton>
-        <UiButton variant="ghost" :disabled="busy" @click="pendingRun = null">
-          {{ t('Cancelar') }}
-        </UiButton>
-      </UiAlert>
+      <UiModal :open="Boolean(pendingRun)" :busy="busy" size="sm"
+        :title="t('Automatizar com motor calibrado')" @close="pendingRun = null">
+        <div v-if="pendingRun" class="space-y-3 text-sm text-ink">
+          <p>
+            {{ t('Lote grande: {0} movimentos, {1} de impacto. Confirmas a aplicação?',
+              [pendingRun.eligible, formatCents(pendingRun.impact_cents)]) }}
+          </p>
+          <p class="text-xs text-muted">
+            {{ t('Motor calibrado: {0} aplicados de {1} elegíveis. Por rever: {2} abaixo do limiar, {3} ambíguos, {4} valor grande, {5} só ML, {6} bloqueados.',
+              [0, pendingRun.eligible || 0,
+               pendingRun.exceptions?.below_threshold || 0, pendingRun.exceptions?.ambiguous || 0,
+               pendingRun.exceptions?.large_amount || 0, pendingRun.exceptions?.ml_only || 0,
+               pendingRun.exceptions?.locked || 0]) }}
+          </p>
+          <div class="flex flex-wrap justify-end gap-2">
+            <UiButton variant="ghost" :disabled="busy" @click="pendingRun = null">
+              {{ t('Cancelar') }}
+            </UiButton>
+            <UiButton variant="primary" :loading="busy" @click="runCalibrated(true)">
+              {{ t('Confirmar e aplicar') }}
+            </UiButton>
+          </div>
+        </div>
+      </UiModal>
       <UiAlert v-if="lastResult && lastResult.status !== 'NEEDS_CONFIRMATION'"
         :variant="lastResult.applied ? 'success' : 'warning'">
         <span>
