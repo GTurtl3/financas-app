@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Refactor (ADR 006): transaction bulk actions extracted from `TransactionsView.vue` (665→592 lines) into `composables/useTransactionBulkActions.js`; zero behaviour change.
+
 - Refactor (ADR 006): `process.env` centralised in `backend/src/config/env.js` (lazy reads, same defaults); zero behaviour change.
 
 - Refactor (ADR 006): smart quarantine + rule suggestions extracted from `importService.js` (698→510 lines) into `services/import/quarantine.js` (dependency-injected, same public API); zero behaviour change.
