@@ -139,6 +139,15 @@ só config). Clone local é shallow, por isso churn/co-change de
   dados fica abaixo de 450 linhas.
 
 - Red-zone (rascunho para revisão do David, sem merge
+  automático): helpers cripto de PIN/segredo da instância/
+  bootstrap saem de `auth/localAuth.js` (602→552) para
+  `auth/cryptoHelpers.js` (72), verbatim, API pública
+  re-exportada igual, sem ciclo. A closure de sessões
+  (~520 linhas) fica intacta de propósito: extraí-la é
+  risco auth e exige revisão dedicada; o ficheiro continua
+  acima de 450 até essa decisão.
+
+- Red-zone (rascunho para revisão do David, sem merge
   automático): caminhos do Cofre e helpers de IO atómico
   (tmp+fsync+rename, geração .prev) saem de
   `services/vaultService.js` (585→527) para
