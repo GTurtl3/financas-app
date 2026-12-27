@@ -4,6 +4,7 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Refactor (ADR 006): apagar perfil com snapshot em auditoria/desfazer extraído de `personService.js` (521→434 linhas) para `services/person/deletion.js`; zero mudança de comportamento. `personService.js` fica abaixo de 450 linhas.
 - Refactor (ADR 006): relatório de limpeza só-leitura (deteção de duplicados/sobreposições) extraído de `cleanupService.js` (557→370 linhas) para `services/cleanup/report.js`; zero mudança de comportamento. `cleanupService.js` fica abaixo de 450 linhas.
 - Refactor (ADR 006): pares de transferência interna (preview/auto-link/undo) extraídos de `transactionService.js` (642→464 linhas) para `services/transaction/transfers.js`; zero mudança de comportamento.
 - Refactor (ADR 006): revisão de duplicados/recorrentes extraída de `organizationService.js` (582→394 linhas) para `services/organization/review.js`; zero mudança de comportamento. `organizationService.js` fica abaixo de 450 linhas.
