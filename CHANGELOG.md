@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Refactor (ADR 006): import profiles + statement preview (parsing, read-only) extracted from `importService.js` (848→698 lines) into `services/import/preview.js` (dependency-injected, same public API); zero behaviour change.
+
 - Refactor (ADR 006): triage queues + safe automation extracted from `organizationService.js` (981→837 lines) into `services/organization/triage.js` (dependency-injected, same public API); zero behaviour change.
 
 - Gemini layout/backlog audit follow-up: payment channels (PayPal/Revolut/CPR/MB Way/Curve) are badged as channel/counterparty and excluded from select-all/accept-suggestions; backlog shows Selected/Ready/No-category counters, dynamic apply label, aria-invalid highlight + focus on first incomplete group, and a pre-apply summary (groups/movements/€/rules); cleanup cards collapse to a one-line sticky command bar while scrolling; language switcher stays visible (compact PT/EN) in the collapsed sidebar.
