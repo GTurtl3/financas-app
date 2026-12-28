@@ -155,6 +155,19 @@ async function cleanupAction(fn, message) {
   } catch (error) { emit('error', error.message); }
   finally { cleanupBusy.value = false; }
 }
+async function mergeSimilarAccount(group) {
+  const targetId = mergeTargetByGroup.value[`acc-${group.target_id}`] || group.target_id;
+  const sourceIds = group.items.map((x) => x.id).filter((id) => id !== targetId);
+  const target = group.items.find((x) => x.id === targetId);
+  try {
+    const preview = await automationService.mergeAccounts(
+      { target_id: targetId, source_ids: sourceIds, preview: true });
+    if (!window.confirm(t('Fundir {0} conta(s) em {1}? Movimentos: {2}. Podes desfazer depois.',
+      [sourceIds.length, target?.name || group.name, preview.totals?.movements || 0]))) return;
+  } catch (error) { emit('error', error.message); return; }
+  return cleanupAction(() => automationService.mergeAccounts(
+    { target_id: targetId, source_ids: sourceIds }), t('Contas fundidas. Podes desfazer.'));
+}
 function mergeAccount(o) {
   if (!window.confirm(t('Fundir a conta {0} em {1}? Os movimentos passam para {1} e {0} é removida. Podes desfazer depois.', [o.source_name, o.target_name]))) return;
   return cleanupAction(() => automationService.mergeAccounts({
@@ -423,9 +436,18 @@ onMounted(async () => {
         </div>
         <div v-if="cleanup.similar_accounts?.length" class="mt-3">
           <h5 class="text-sm font-semibold text-ink">{{ t('Contas com nomes parecidos ({0})', [cleanup.similar_accounts.length]) }}</h5>
-          <ul class="mt-1 space-y-1 text-sm text-muted">
-            <li v-for="g in cleanup.similar_accounts.slice(0, 10)" :key="g.target_id">
-              {{ g.items.map((i) => i.name).join(' ≈ ') }} · {{ t('semelhança {0}%', [formatLocaleNumber(g.similarity * 100, 0)]) }}
+          <ul class="mt-2 space-y-2">
+            <li v-for="g in cleanup.similar_accounts.slice(0, 10)" :key="g.target_id" class="flex flex-wrap items-center gap-2 text-sm text-ink">
+              <span>{{ t('semelhança {0}%', [formatLocaleNumber(g.similarity * 100, 0)]) }}<template v-if="g.conflict"> · {{ t('conflito de moeda') }}</template></span>
+              <label v-for="item in g.items" :key="item.id" class="flex items-center gap-1">
+                <input type="radio" :name="`merge-account-${g.target_id}`"
+                  :checked="(mergeTargetByGroup[`acc-${g.target_id}`] || g.target_id) === item.id"
+                  @change="mergeTargetByGroup[`acc-${g.target_id}`] = item.id" />
+                {{ item.name }} ({{ item.transactions }})
+              </label>
+              <button type="button" class="btn-secondary" :disabled="cleanupBusy || g.conflict" @click="mergeSimilarAccount(g)">
+                {{ t('Unificar contas') }}
+              </button>
             </li>
           </ul>
         </div>

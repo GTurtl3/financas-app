@@ -46,47 +46,68 @@ function audit(db, action, entity, entityId, details) {
 
 // --- Fundir contas ---
 export function mergeAccounts(payload = {}) {
-  const sourceId = Number(payload.source_id);
   const targetId = Number(payload.target_id);
-  if (!sourceId || !targetId || sourceId === targetId) throw createHttpError(400, 'Escolhe duas contas diferentes.');
+  const sourceIds = [...new Set((Array.isArray(payload.source_ids)
+    ? payload.source_ids : [payload.source_id]).map(Number).filter(Boolean))]
+    .filter((id) => id !== targetId);
+  if (!targetId || !sourceIds.length) throw createHttpError(400, 'Escolhe a conta principal e pelo menos uma duplicada.');
   const db = getDatabase();
-  const source = db.prepare('SELECT * FROM accounts WHERE id = ?').get(sourceId);
   const target = db.prepare('SELECT * FROM accounts WHERE id = ?').get(targetId);
-  if (!source || !target) throw createHttpError(404, 'Conta não encontrada.');
-  if (source.currency !== target.currency) throw createHttpError(400, 'Só é possível fundir contas na mesma moeda.');
-  const moved = {};
-  for (const table of ACCOUNT_TABLES) moved[table] = idsIn(db, table, 'account_id', sourceId);
+  if (!target) throw createHttpError(404, 'Conta principal não encontrada.');
+  const sources = sourceIds.map((id) => db.prepare('SELECT * FROM accounts WHERE id = ?').get(id));
+  if (sources.some((x) => !x)) throw createHttpError(404, 'Conta duplicada não encontrada.');
+  if (sources.some((x) => x.currency !== target.currency)) {
+    throw createHttpError(400, 'Só é possível fundir contas na mesma moeda.');
+  }
+  const balanceOf = (acc) => (acc.initial_balance || 0)
+    + db.prepare('SELECT COALESCE(SUM(amount),0) AS s FROM transactions WHERE account_id = ?').get(acc.id).s;
+  const perSource = sources.map((source) => {
+    const moved = {};
+    for (const table of ACCOUNT_TABLES) moved[table] = idsIn(db, table, 'account_id', source.id);
+    return { source, moved };
+  });
+  const preview = {
+    target: { id: target.id, name: target.name, currency: target.currency, balance_cents: balanceOf(target) },
+    sources: perSource.map(({ source, moved }) => ({
+      id: source.id, name: source.name, movements: moved.transactions.length,
+      balance_cents: balanceOf(source), rules: moved.categorization_rules.length
+    }))
+  };
+  preview.totals = preview.sources.reduce((acc, x) => ({
+    movements: acc.movements + x.movements, balance_cents: acc.balance_cents + x.balance_cents
+  }), { movements: 0, balance_cents: 0 });
+  if (payload.preview === true) return { preview: true, ...preview };
   if (payload.expected_source_transactions !== undefined
-    && Number(payload.expected_source_transactions) !== moved.transactions.length) {
+    && Number(payload.expected_source_transactions) !== preview.totals.movements) {
     throw createHttpError(409, 'A conta mudou entretanto. Atualiza o relatório e tenta outra vez.');
   }
   const addBalance = payload.balance_mode === 'add';
-  // Com saldo de extrato numa das contas, o extrato do destino deixaria de
-  // corresponder ao conjunto fundido (perdia/duplicava movimentos da origem).
-  // Limpar o extrato faz o saldo cair para inicial+movimentos (verdadeiro);
-  // o snapshot no audit permite ao undo repor extrato de origem e destino.
   const targetStatement = {
     statement_balance: target.statement_balance ?? null,
     statement_balance_date: target.statement_balance_date ?? null,
     statement_balance_max_tx_id: target.statement_balance_max_tx_id ?? null
   };
-  const hadStatement = source.statement_balance != null || target.statement_balance != null;
+  const hadStatement = sources.some((x) => x.statement_balance != null) || target.statement_balance != null;
+  const balanceAdded = addBalance ? sources.reduce((n, x) => n + (x.initial_balance || 0), 0) : 0;
   return db.transaction(() => {
-    for (const table of ACCOUNT_TABLES) moveIds(db, table, 'account_id', moved[table], targetId);
+    for (const { moved } of perSource) {
+      for (const table of ACCOUNT_TABLES) moveIds(db, table, 'account_id', moved[table], targetId);
+    }
     if (hadStatement) {
       db.prepare(`UPDATE accounts SET statement_balance = NULL, statement_balance_date = NULL,
         statement_balance_max_tx_id = NULL WHERE id = ?`).run(targetId);
     }
-    if (addBalance && source.initial_balance) {
+    if (balanceAdded) {
       db.prepare('UPDATE accounts SET initial_balance = initial_balance + ? WHERE id = ?')
-        .run(source.initial_balance, targetId);
+        .run(balanceAdded, targetId);
     }
-    db.prepare('DELETE FROM accounts WHERE id = ?').run(sourceId);
+    for (const source of sources) db.prepare('DELETE FROM accounts WHERE id = ?').run(source.id);
     const batchId = audit(db, 'ACCOUNT_MERGE', 'account', targetId, {
-      source, target_id: targetId, moved, balance_added: addBalance ? source.initial_balance : 0,
-      target_statement: targetStatement
+      source: sources[0], sources, target_id: targetId,
+      moved: perSource[0].moved, moved_by_source: perSource.map((x) => x.moved),
+      balance_added: balanceAdded, target_statement: targetStatement
     });
-    return { merged: true, batch_id: batchId, moved_transactions: moved.transactions.length };
+    return { merged: true, batch_id: batchId, ...preview, moved_transactions: preview.totals.movements };
   })();
 }
 
@@ -306,15 +327,18 @@ export function undoCleanupAction(batchId) {
   const details = JSON.parse(entry.details || '{}');
   return db.transaction(() => {
     if (entry.action === 'ACCOUNT_MERGE') {
-      const s = details.source;
-      if (!db.prepare('SELECT id FROM accounts WHERE id = ?').get(s.id)) {
-        db.prepare(`INSERT INTO accounts (id, name, type, parser_type, initial_balance, currency, is_active, created_at,
-            statement_balance, statement_balance_date, statement_balance_max_tx_id)
-          VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), ?, ?, ?)`)
-          .run(s.id, s.name, s.type, s.parser_type, s.initial_balance, s.currency, s.is_active, s.created_at || null,
-            s.statement_balance ?? null, s.statement_balance_date ?? null, s.statement_balance_max_tx_id ?? null);
-      }
-      for (const table of ACCOUNT_TABLES) moveIds(db, table, 'account_id', details.moved?.[table] || [], s.id);
+      const sources = details.sources || [details.source];
+      sources.forEach((s, i) => {
+        if (!db.prepare('SELECT id FROM accounts WHERE id = ?').get(s.id)) {
+          db.prepare(`INSERT INTO accounts (id, name, type, parser_type, initial_balance, currency, is_active, created_at,
+              statement_balance, statement_balance_date, statement_balance_max_tx_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, datetime('now')), ?, ?, ?)`)
+            .run(s.id, s.name, s.type, s.parser_type, s.initial_balance, s.currency, s.is_active, s.created_at || null,
+              s.statement_balance ?? null, s.statement_balance_date ?? null, s.statement_balance_max_tx_id ?? null);
+        }
+        const moved = details.moved_by_source?.[i] || details.moved || {};
+        for (const table of ACCOUNT_TABLES) moveIds(db, table, 'account_id', moved[table] || [], s.id);
+      });
       if (details.balance_added) {
         db.prepare('UPDATE accounts SET initial_balance = initial_balance - ? WHERE id = ?')
           .run(details.balance_added, details.target_id);
