@@ -5,6 +5,7 @@ import * as ruleService from '../ruleService.js';
 import { matchPortugueseEntitySpec, resolveSemanticCategoryId } from '../automationService.js';
 import { normalizeText, merchantKey, descriptionKind } from '../../utils/merchant.js';
 import { nameSimilarity, nameTokens } from '../../utils/nameMatch.js';
+import { BRAND_CONFIDENCE, brandCategory, buildBrandHistory } from './brandHistory.js';
 
 // --- Text helpers ---
 
@@ -204,6 +205,16 @@ function suggestForTransaction(tx, ctx) {
     }
   }
 
+  // Último recurso: só quando nada mais disse nada sobre o movimento.
+  if (!categoryId && !reasons.length && !tx.is_locked) {
+    const brandId = brandCategory(ctx.brands, tx, key);
+    if (brandId && categoryFitsAmount(ctx.categories.get(brandId), tx)) {
+      categoryId = brandId;
+      confidence = BRAND_CONFIDENCE;
+      reasons.push('BRAND_HISTORY');
+    }
+  }
+
   if (tx.is_locked) categoryId = tx.category_id || null;
   const changed = categoryId !== tx.category_id || personId !== tx.person_id ||
     [...tagIds].some((id) => !(ctx.tagsByTx.get(tx.id) || []).includes(id));
@@ -284,6 +295,8 @@ export function computeAllSuggestions() {
     history: buildHistory(transactions, tagsByTx),
     fuzzyCache: new Map()
   };
+  // Depois de buildHistory: reutiliza tx.merchant_key.
+  ctx.brands = buildBrandHistory(transactions);
   ctx.peopleNameIndex = buildPeopleNameIndex(ctx.peopleWithKeywords);
   const allSuggestions = transactions
     .map((tx) => suggestForTransaction(tx, ctx)).filter(Boolean)

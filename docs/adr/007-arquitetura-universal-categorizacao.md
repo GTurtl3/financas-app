@@ -65,3 +65,14 @@ auto-classificados como despesa; canais opacos sem texto do banco
 ficam legitimamente em exceções por impacto €. Parar e perguntar
 ao David: schema novo para CAPITAL, pausa em massa de regras,
 qualquer dependência nova.
+
+## Adenda — histórico por marca (só revisão)
+
+A chave exata (até 3 palavras) não transferia aprendizagem entre lojas.
+`organization/brandHistory.js` usa a primeira palavra da chave como marca,
+apenas quando nada mais classificou o movimento. Confiança fixa 75: entra
+no lote >=70 (confirmação explícita), abaixo do aplicar-todas (80) e da
+auto-aplicação (>=90). No lote prevalece sobre o ML.
+
+Risco residual: negócios não relacionados com o mesmo nome próprio e
+categoria única no histórico (ver `brandHistoryBenchmark.test.js`).

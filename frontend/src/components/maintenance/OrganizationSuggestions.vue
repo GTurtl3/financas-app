@@ -42,6 +42,7 @@ function reasonLabel(reason) {
     RULE: t('Regra explícita'),
     HISTORY: t('Histórico semelhante'),
     KNOWN_ENTITY: t('Entidade conhecida'),
+    BRAND_HISTORY: t('Outras lojas da mesma marca'),
     PERSON_KEYWORD: t('Perfil detetado'),
     NAME_SIMILAR: t('Nome parecido'),
     NAME_PARTIAL: t('Nome parcial — confirmar'),

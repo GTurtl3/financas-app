@@ -1148,6 +1148,7 @@ export default {
   "Regra explícita": "Explicit rule",
   "Histórico semelhante": "Similar history",
   "Entidade conhecida": "Known entity",
+  "Outras lojas da mesma marca": "Other branches of the same brand",
   "Perfil detetado": "Detected profile",
   "Tag do histórico": "History tag",
   "Sem sugestões de organização de momento.": "No organization suggestions at the moment.",

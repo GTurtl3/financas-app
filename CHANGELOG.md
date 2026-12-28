@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Categorization: history now generalizes across branches of the same brand, for review only (confidence 75, never auto-applied): requires 2+ known branches, 3+ examples and a single category; abstains on generic words, common surnames, payment aggregators, transfers, cash and amounts from EUR 500.
+
 - Compact accessibility button: icon only at rest, name expands on hover or keyboard focus; page bottom padding now also clears the button and bottom bar between 640 and 1023px and on devices with a safe area.
 
 - Real-impact categorization: capital/bank-cheque movements separated from operational expense % (gross % kept in API), categorized-movements progress with movements remaining to 80%, guided giant/capital groups with suggested category (user confirms), assisted batch includes consistent history 60-69 in preview only and sorts groups by movement count, anonymized learning export with preview (hashed groups/tokens, aggregates only, step-up).

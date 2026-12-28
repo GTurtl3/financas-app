@@ -1148,6 +1148,7 @@ export default {
   "Regra explícita": "Regra explícita",
   "Histórico semelhante": "Histórico semelhante",
   "Entidade conhecida": "Entidade conhecida",
+  "Outras lojas da mesma marca": "Outras lojas da mesma marca",
   "Perfil detetado": "Perfil detetado",
   "Tag do histórico": "Tag do histórico",
   "Sem sugestões de organização de momento.": "Sem sugestões de organização de momento.",
