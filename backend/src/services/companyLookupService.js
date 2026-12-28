@@ -33,12 +33,28 @@ function suggestCategory(text, db) {
 }
 
 async function fetchJson(url, fetchImpl) {
+  // redirect:'error' fecha SSRF por redirecionamento da fonte fixa;
+  // corpo lido em stream com teto (nunca carregar resposta gigante).
   const res = await fetchImpl(url, {
     headers: { 'User-Agent': UA, Accept: 'application/json' },
+    redirect: 'error',
     signal: AbortSignal.timeout(10000)
   });
   if (!res.ok) throw createHttpError(502, `Fonte externa respondeu ${res.status}.`);
-  const text = (await res.text()).slice(0, 200000);
+  let text = '';
+  if (res.body?.getReader) {
+    const reader = res.body.getReader(); const decoder = new TextDecoder();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+      if (text.length > 200000) { try { await reader.cancel(); } catch { /* socket ja fechado */ } throw createHttpError(502, 'Fonte externa respondeu demasiado.'); }
+    }
+    text += decoder.decode();
+  } else {
+    text = await res.text();
+    if (text.length > 200000) throw createHttpError(502, 'Fonte externa respondeu demasiado.');
+  }
   return JSON.parse(text);
 }
 
@@ -66,7 +82,7 @@ export async function previewCompanyLookup(payload = {}, { fetchImpl = fetch } =
   }
   ensureCache(db);
   const queryKey = nipc ? `nipc:${nipc}` : `name:${name}`;
-  const cached = db.prepare('SELECT source, result_json FROM company_lookup_cache WHERE query_key = ?').get(queryKey);
+  const cached = db.prepare("SELECT source, result_json FROM company_lookup_cache WHERE query_key = ? AND created_at > datetime('now','-30 days')").get(queryKey);
   if (cached) return { ...JSON.parse(cached.result_json), cached: true, sent: null };
 
   let result;

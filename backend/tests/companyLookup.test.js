@@ -46,3 +46,12 @@ test('confirmar cria regra local', () => {
   const res = lookup.confirmCompanyLookup({ keyword: 'CONTINENTE LDA', category_id: cat.id });
   assert.ok(res.rule_id > 0);
 });
+
+test('fetch externo: redirect recusado e corpo gigante recusado', async () => {
+  initDatabase();
+  let opts;
+  const fetchImpl = async (u, o) => { opts = o; return { ok: true, text: async () => 'x'.repeat(200001) }; };
+  await assert.rejects(() => lookup.previewCompanyLookup(
+    { consent: true, name: 'Gigante LDA' }, { fetchImpl }), /demasiado/);
+  assert.equal(opts.redirect, 'error');
+});
