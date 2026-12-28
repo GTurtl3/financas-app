@@ -28,8 +28,8 @@ function hide() { open.value = false; }
     <span class="hidden xl:inline">{{ t('Ajuda') }}</span>
   </button>
 
-  <!-- Teleport: a barra sticky tem backdrop-blur, que prende position:fixed
-       ao header e cortava o painel no topo. No body fica no viewport. -->
+  <!-- Teleport: no body o painel fica sempre no viewport, sem ser cortado
+       por contentores com scroll/transform. -->
   <Teleport to="body">
   <div v-if="open" class="fixed inset-0 z-[70] flex items-end justify-center overflow-y-auto bg-overlay/60 p-3 sm:items-center" @click.self="hide">
     <section
