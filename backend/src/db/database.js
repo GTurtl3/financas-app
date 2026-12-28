@@ -312,10 +312,22 @@ export function validateDatabaseBuffer(buffer) {
       'trg_tx_confidence_range_insert', 'trg_tx_confidence_range_update',
       'trg_tx_links_allocated_cap_insert', 'trg_tx_links_allocated_cap_update'
     ]);
-    const unexpected = db.prepare(
-      "SELECT name FROM sqlite_master WHERE type IN ('trigger', 'view') AND name NOT LIKE 'sqlite_%'"
-    ).all().filter((r) => !allowedTriggers.has(r.name));
-    if (unexpected.length) throw new Error('A base de dados contém triggers/views inesperados.');
+    const triggerRows = db.prepare(
+      "SELECT name, sql FROM sqlite_master WHERE type IN ('trigger', 'view') AND name NOT LIKE 'sqlite_%'"
+    ).all();
+    const unexpected = triggerRows.filter((r) => !allowedTriggers.has(r.name));
+    // Nome permitido não basta: corpo tem de ser só o UPDATE de
+    // confiança ou o RAISE do teto de alocação (sem DML/DDL extra).
+    const maliciousBody = triggerRows.filter((r) => allowedTriggers.has(r.name)).some((r) => {
+      const sql = String(r.sql || '').toUpperCase().replace(/\s+/g, ' ');
+      const confidence = r.name.includes('confidence') && sql.includes('UPDATE TRANSACTIONS SET CONFIDENCE');
+      const cap = r.name.includes('allocated_cap') && sql.includes("SELECT RAISE(ABORT");
+      const body = sql.slice(sql.indexOf(' BEGIN ') + 7);
+      const forbidden = /\b(INSERT INTO|DELETE FROM|DROP|ALTER|REPLACE INTO|ATTACH|PRAGMA)\b/.test(body)
+        || (confidence && /UPDATE (?!TRANSACTIONS SET CONFIDENCE)/.test(body));
+      return !(confidence || cap) || forbidden;
+    });
+    if (unexpected.length || maliciousBody) throw new Error('A base de dados contém triggers/views inesperados.');
     const requiredColumns = {
       accounts: ['id', 'name', 'type'],
       transactions: ['id', 'account_id', 'date', 'amount', 'description', 'type']

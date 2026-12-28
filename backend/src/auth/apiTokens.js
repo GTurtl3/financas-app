@@ -20,7 +20,15 @@ const READ_AGGREGATES = [
   /^\/v1\/reports\/(monthly|annual|irs|subscriptions-cost)$/
 ];
 // write nunca toca nestas áreas, mesmo com POST/PUT/PATCH.
-const WRITE_FORBIDDEN = /^\/(v1\/)?(auth|vault|security|backup|imports)(\/|$)/;
+const WRITE_FORBIDDEN = /^\/(v1\/)?(auth|vault|security|backup|imports|audit)(\/|$)/;
+const WRITE_FORBIDDEN_SUFFIX = /\.csv$/i;
+// Campos detalhados removidos das respostas read (só agregados).
+const READ_PRIVATE_KEYS = new Set(['accounts','recent_transactions','people_breakdown','person_costs','top_expenses','items','subscriptions','description','person_name','account_name']);
+export function sanitizeReadAggregate(value){
+ if(Array.isArray(value)) return value.map(sanitizeReadAggregate);
+ if(!value||typeof value!=='object') return value;
+ return Object.fromEntries(Object.entries(value).filter(([k])=>!READ_PRIVATE_KEYS.has(k)).map(([k,v])=>[k,sanitizeReadAggregate(v)]));
+}
 
 export function authorizeApiAccess(access, method, reqPath) {
   if (!access) return true; // sessão humana / AUTH_DISABLED
@@ -30,7 +38,7 @@ export function authorizeApiAccess(access, method, reqPath) {
     return ['GET', 'HEAD'].includes(method) && READ_AGGREGATES.some((r) => r.test(reqPath));
   }
   if (scope === 'write') {
-    if (WRITE_FORBIDDEN.test(reqPath)) return false;
+    if (WRITE_FORBIDDEN.test(reqPath) || WRITE_FORBIDDEN_SUFFIX.test(reqPath)) return false;
     if (method === 'DELETE') return false;
     if (['GET', 'HEAD'].includes(method)) return true;
     return ['POST', 'PUT', 'PATCH'].includes(method);
@@ -117,10 +125,12 @@ export function createApiTokens({ databasePath, now = () => Date.now() } = {}) {
     res.on('finish', () => {
       if (!usagePath) return;
       try {
+        try { if (fs.statSync(usagePath).size > 5*1024*1024) fs.renameSync(usagePath, `${usagePath}.1`); } catch { /* ainda não existe */ }
         fs.appendFileSync(usagePath, `${JSON.stringify({ ts: new Date(now()).toISOString(), token_id: req.apiAccess.id, label: String(req.apiAccess.label).replace(/[^\w .@-]/g, ''), scope: req.apiAccess.scope, method: req.method, path: String(req.path).replace(/[^\w/.-]/g, ''), status: res.statusCode })}\n`, { mode: 0o600 });
         restrict(usagePath, 0o600);
       } catch { /* log best-effort */ }
     });
+    if (req.apiAccess.scope === 'read') { const originalJson=res.json.bind(res); res.json=(body)=>originalJson(sanitizeReadAggregate(body)); }
     if (!authorizeApiAccess(req.apiAccess, req.method, req.path)) {
       return res.status(403).json({
         error: `O âmbito "${req.apiAccess.scope}" não permite esta operação.`,
@@ -153,6 +163,7 @@ export function createApiTokens({ databasePath, now = () => Date.now() } = {}) {
       try { save(); } catch (e) { tokens.pop(); throw e; }
       return { ...publicView(entry), token }; // token só nesta resposta
     },
+    revokeAll() { tokens = []; save(); },
     revoke(id) {
       const before = tokens.length;
       tokens = tokens.filter((t) => t.id !== id);

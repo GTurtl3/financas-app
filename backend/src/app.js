@@ -174,6 +174,10 @@ function configureMiddleware(app, auth) {
     '/imports/quarantine/bulk-resolve',
     '/rules/apply',
     '/debts/settlements/bulk',
+    '/imports/upload','/imports/upload-batch','/investments/import-prices',
+    '/planning/reconcile/confirm','/automation/duplicates/dismiss',
+    '/automation/recurring-candidates/dismiss','/automation/recurring-candidates/create',
+    '/debts/split','/debts/settlements','/transactions/link',
     '/people/bulk'
   ]);
   const STEP_UP_PATTERNS = [
