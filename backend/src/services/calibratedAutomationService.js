@@ -31,8 +31,27 @@ export function scoreCandidates(candidates) {
 }
 
 // --- Naive Bayes local (tokens da chave comerciante, só is_locked) ---
-function tokensOf(description) {
-  return merchantKey(description).split(' ').filter((w) => w.length >= 3);
+// Features estruturais universais (tipo/sinal/canal/prefixo/faixa de
+// valor/bigramas) além dos tokens do comerciante: descrições bancárias
+// genéricas ganham contexto sem memorizar pessoas. Sem chave de
+// comerciante (opaco) continua null: tipo sozinho não é categoria.
+function tokensOf(row) {
+  const description = typeof row === 'string' ? row : row?.description;
+  const key = merchantKey(description);
+  const tokens = key.split(' ').filter((w) => w.length >= 3);
+  if (!tokens.length) return [];
+  const amount = typeof row === 'object' ? Number(row.amount) : NaN;
+  const features = [...tokens,
+    `KIND_${descriptionKind(description)}`,
+    `PREFIX_${normalizeText(description).split(' ')[0] || 'OUTRO'}`,
+    `CHAN_${isChannelKey(key) ? 'SIM' : 'NAO'}`];
+  if (Number.isFinite(amount) && amount !== 0) {
+    const abs = Math.abs(amount);
+    features.push(`SIGN_${amount < 0 ? 'OUT' : 'IN'}`,
+      `AMT_${abs < 1000 ? 'LT10' : abs < 5000 ? '10_50' : abs < 10000 ? '50_100' : abs < 50000 ? '100_500' : '500P'}`);
+  }
+  for (let i = 0; i < tokens.length - 1; i += 1) features.push(`${tokens[i]}_${tokens[i + 1]}`);
+  return [...new Set(features)];
 }
 
 export function trainNaiveBayes(rows) {
@@ -46,7 +65,7 @@ export function trainNaiveBayes(rows) {
     const cls = classes.get(row.category_id);
     const weight = row.weight || 1;
     cls.docs += weight;
-    for (const token of tokensOf(row.description)) {
+    for (const token of tokensOf(row)) {
       vocab.add(token);
       cls.tokens.set(token, (cls.tokens.get(token) || 0) + weight);
       cls.totalTokens += weight;
@@ -55,8 +74,8 @@ export function trainNaiveBayes(rows) {
   return { classes, vocabSize: Math.max(vocab.size, 1), totalDocs: rows.reduce((a, r) => a + (r.weight || 1), 0) };
 }
 
-export function predictNaiveBayes(model, description) {
-  const tokens = tokensOf(description);
+export function predictNaiveBayes(model, row) {
+  const tokens = tokensOf(row);
   if (!tokens.length || model.classes.size < 2) return null;
   const scored = [];
   for (const [categoryId, cls] of model.classes) {
@@ -163,7 +182,7 @@ export function backtestRows(rows) {
   let predicted = 0; let correct = 0; let falsePositiveCents = 0;
   const bands = {};
   for (const row of test) {
-    const pred = predictNaiveBayes(model, row.description);
+    const pred = predictNaiveBayes(model, row);
     if (!pred) continue;
     predicted += 1;
     const band = pred.confidence >= 80 ? '80-84' : pred.confidence >= 60 ? '60-79' : '<60';
@@ -314,7 +333,7 @@ export function runCalibratedAutomation(payload = {}) {
     let confidence = s ? calibratedConfidence(s) : 0;
     let mlOnly = false;
     if (!categoryId) {
-      const pred = predictNaiveBayes(model, tx.description);
+      const pred = predictNaiveBayes(model, tx);
       if (pred && !pred.ambiguous) {
         categoryId = pred.category_id;
         confidence = pred.confidence;
@@ -408,7 +427,7 @@ function collectBatchCandidates(db) {
     let source = 'GROUP';
     if (s?.ambiguous) continue;
     if (!categoryId || confidence < BATCH_MIN_CONFIDENCE) {
-      const pred = predictNaiveBayes(model, tx.description);
+      const pred = predictNaiveBayes(model, tx);
       if (pred && !pred.ambiguous && pred.confidence > confidence
         && categoryFitsAmount(categories.get(pred.category_id), tx)) {
         categoryId = pred.category_id;
