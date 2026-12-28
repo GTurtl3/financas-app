@@ -14,6 +14,7 @@ import UiCard from '../components/ui/UiCard.vue';
 import UiEmptyState from '../components/ui/UiEmptyState.vue';
 import UiErrorState from '../components/ui/UiErrorState.vue';
 import UiLoadingState from '../components/ui/UiLoadingState.vue';
+import UiSelect from '../components/ui/UiSelect.vue';
 import { createRequestSequencer } from '../utils/requestSequence.js';
 
 // --- Variables ---
@@ -88,10 +89,7 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
     >
       <template #actions>
         <span class="text-sm font-medium text-ink-2" aria-hidden="true">{{ t('Mês:') }}</span>
-        <select id="month-picker" v-model="selectedMonth" :aria-label="t('Mês:')"
-          class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-sm capitalize text-ink" @change="loadDashboard">
-          <option v-for="opt in monthOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-        </select>
+        <UiSelect id="month-picker" v-model="selectedMonth" :aria-label="t('Mês:')" :options="monthOptions" input-class="w-auto capitalize" @change="loadDashboard" />
       </template>
     </PageHeader>
 

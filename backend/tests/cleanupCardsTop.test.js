@@ -21,8 +21,8 @@ describe('cartões de ação no topo de Limpeza & Automação', () => {
 
   it('barra sticky compacta mantém-se e textos apontam para baixo', () => {
     assert.match(template, /v-if="compactBar" class="sticky/);
-    assert.equal((template.match(/sticky top-2/g) || []).length, 1, 'só barra compacta sticky');
-    assert.match(template, /sticky top-2/);
+    assert.equal((template.match(/sticky top-16/g) || []).length, 1, 'só barra compacta sticky');
+    assert.match(template, /sticky top-16/);
     assert.ok(!tab.includes('confirmares acima'));
     assert.ok(tab.includes('confirmares abaixo'));
   });
