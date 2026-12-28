@@ -202,3 +202,21 @@ describe('UiMetricCard e estados', () => {
     expect(w.emitted('retry')).toHaveLength(1);
   });
 });
+
+import PageHeader from '../src/components/layout/PageHeader.vue';
+describe('PageHeader breadcrumb', () => {
+  it('mostra Mais › página atual com aria-current', () => {
+    const w = mount(PageHeader, {
+      props: { title: 'Objetivos', parentLabel: 'Mais', parentTo: '/mais' },
+      global: { stubs: { RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } }
+    });
+    expect(w.get('nav').attributes('aria-label')).toBeTruthy();
+    expect(w.get('a').attributes('href')).toBe('/mais');
+    expect(w.get('[aria-current="page"]').text()).toBe('Objetivos');
+    expect(w.get('h1').text()).toBe('Objetivos');
+  });
+  it('sem pai não mostra breadcrumb', () => {
+    const w = mount(PageHeader, { props: { title: 'Início' } });
+    expect(w.find('nav').exists()).toBe(false);
+  });
+});

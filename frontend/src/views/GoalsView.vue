@@ -94,7 +94,7 @@ import ListControls from '../components/layout/ListControls.vue';
 </script>
 <template>
   <div class="space-y-6">
-    <PageHeader :title="t('Objetivos de poupança')" :description="t('Metas com prazo, contribuições, progresso e previsão ao ritmo atual.')" />
+    <PageHeader :parent-label="t('Mais')" parent-to="/mais" :title="t('Objetivos de poupança')" :description="t('Metas com prazo, contribuições, progresso e previsão ao ritmo atual.')" />
     <ErrorSummary :message="errorMessage" />
     <details class="rounded-xl border border-line bg-surface px-5 py-2" :open="formOpen" @toggle="formOpen = $event.target.open">
       <summary class="cursor-pointer py-2 font-semibold text-ink">{{ editingGoalId ? t('Editar objetivo') : t('Criar objetivo') }}</summary>

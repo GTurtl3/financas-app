@@ -521,6 +521,7 @@ export default {
   "N.º de Movimentos": "N.º de Movimentos",
   "Nada previsto neste horizonte. Adiciona recorrentes ou faturas nas outras secções.": "Nada previsto neste horizonte. Adiciona recorrentes ou faturas nas outras secções.",
   "Navegação principal": "Navegação principal",
+  "Navegação estrutural": "Navegação estrutural",
   "Nenhum ficheiro foi enviado.": "Nenhum ficheiro foi enviado.",
   "Nenhum movimento encontrado com estes filtros.": "Nenhum movimento encontrado com estes filtros.",
   "Nenhum movimento encontrado.": "Nenhum movimento encontrado.",

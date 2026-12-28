@@ -521,6 +521,7 @@ export default {
   "N.º de Movimentos": "No. of Transactions",
   "Nada previsto neste horizonte. Adiciona recorrentes ou faturas nas outras secções.": "Nothing scheduled in this horizon. Add recurring items or bills in the other sections.",
   "Navegação principal": "Main navigation",
+  "Navegação estrutural": "Breadcrumb",
   "Nenhum ficheiro foi enviado.": "No file was uploaded.",
   "Nenhum movimento encontrado com estes filtros.": "No transactions found with these filters.",
   "Nenhum movimento encontrado.": "No transaction found.",
