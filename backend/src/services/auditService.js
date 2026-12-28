@@ -16,6 +16,7 @@ export function logAudit(action, entity = null, entityId = null, details = null)
     getDatabase().prepare(
       'INSERT INTO audit_log (action, entity, entity_id, details) VALUES (?, ?, ?, ?)'
     ).run(action, entity, entityId, details ? JSON.stringify(details) : null);
+    getDatabase().prepare("DELETE FROM audit_log WHERE undone_at IS NOT NULL AND created_at < datetime('now','-180 days')").run();
   } catch {
     // Auditoria nunca deve bloquear a ação principal
   }
@@ -26,7 +27,7 @@ export function listAudit(limit = 50) {
     'SELECT * FROM audit_log ORDER BY id DESC LIMIT ?'
   ).all(Math.min(Math.max(limit, 1), 200)).map((row) => ({
     ...row,
-    details: row.details ? JSON.parse(row.details) : null,
+    details: (() => { try { return row.details ? JSON.parse(row.details) : null; } catch { return { corrupt: true }; } })(),
     undoable: ['TRANSACTION_DELETE', 'ORGANIZATION_BATCH', 'QUARANTINE_BULK', 'TRANSACTION_BULK', 'TRANSACTION_BULK_DELETE', 'PEOPLE_BULK', 'DUPLICATE_DELETE', 'DUPLICATE_DISMISSED', 'RECURRING_DISMISSED', 'RECURRING_CREATED', 'ACCOUNT_MERGE', 'PEOPLE_MERGE', 'RULE_CLEANUP', 'CATEGORY_MERGE', 'TAG_MERGE', 'PERSON_DELETE', 'TRANSFER_AUTO_LINK', 'RULES_APPLY'].includes(row.action) && !row.undone_at
   }));
 }

@@ -65,14 +65,19 @@ export async function previewCompanyLookup(payload = {}, { fetchImpl = fetch } =
   }
   const db = getDatabase();
   if (payload.person_id) {
-    const person = db.prepare('SELECT type FROM people WHERE id = ?').get(payload.person_id);
+    const person = db.prepare('SELECT name, type FROM people WHERE id = ?').get(payload.person_id);
     if (!person) throw createHttpError(404, 'Perfil não encontrado.');
     if (person.type !== 'ENTITY') {
       throw createHttpError(400, 'Descoberta online só para empresas/entidades, nunca pessoas.');
     }
   }
   const nipc = String(payload.nipc || '').replace(/\D/g, '');
-  const name = normalizeCompanyName(payload.name);
+  let name = normalizeCompanyName(payload.name);
+  if (payload.person_id) {
+    const profileName = normalizeCompanyName(db.prepare('SELECT name FROM people WHERE id = ?').get(payload.person_id).name);
+    if (name && name !== profileName) throw createHttpError(400, 'Nome não corresponde ao perfil Entidade escolhido.');
+    name = profileName;
+  }
   if (!nipc && name.length < 3) throw createHttpError(400, 'Indica nome da empresa ou NIPC.');
   if (nipc && !/^\d{9}$/.test(nipc)) throw createHttpError(400, 'NIPC deve ter 9 dígitos.');
   // Nome sem sufixo de empresa exige perfil ENTITY (person_id) — evita

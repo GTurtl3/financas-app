@@ -27,7 +27,7 @@ export function sensitivePaths(databasePath) {
         || name.startsWith(`${base}.restore-tmp-`)
         || name.startsWith(`${base}.vault.tmp-`)
         || name.startsWith(`${base}.vault.corrupt-`)
-        || name === 'database-deletions.log')
+        || name === 'database-deletions.log' || name === 'api-tokens.json' || name.startsWith('api-usage.log') || name.startsWith(`${base}.pre-v`) || name.includes('.delete-tmp-'))
       .map((name) => ({ name: `dynamic:${name}`, path: path.join(dir, name), expected: FILE_MODE }));
   } catch { /* pasta ainda não existe */ }
   return [

@@ -126,7 +126,9 @@ export function deleteDatabase(body = {}, auth = null) {
   const stagingLeftovers = (fs.existsSync(dataDir) ? fs.readdirSync(dataDir) : [])
     .filter((name) => name.startsWith(`${path.basename(dbPath)}.restore-tmp-`)
       || name.startsWith(`${path.basename(vaultPathFor(dbPath))}.tmp-`)
-      || name.startsWith(`${path.basename(vaultPathFor(dbPath))}.corrupt-`))
+      || name.startsWith(`${path.basename(vaultPathFor(dbPath))}.corrupt-`)
+      || name.startsWith(`${path.basename(dbPath)}.pre-v`)
+      || name.includes('.delete-tmp-'))
     .map((name) => path.join(dataDir, name));
   const candidates = [
     dbPath, `${dbPath}-wal`, `${dbPath}-shm`,
@@ -162,6 +164,8 @@ export function deleteDatabase(body = {}, auth = null) {
   for (const [, staged] of moved) unlinkIfExists(staged);
 
   const warnings = [];
+  try { auth?.apiTokens?.revokeAll?.(); } catch { warnings.push('api_tokens'); }
+  unlinkIfExists(path.join(dataDir, 'api-tokens.json'));
   let deletedBackups = 0;
   if (scope.delete_backups) {
     const dir = path.join(dataDir, 'backups');

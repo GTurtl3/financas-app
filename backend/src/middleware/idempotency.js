@@ -21,11 +21,12 @@ const DEFAULT_MAX_ENTRIES = 100;
 const MAX_KEY_LENGTH = 200;
 
 // --- Helpers ---
-function stableStringify(value) {
+function stableStringify(value, depth = 0) {
+  if (depth > 32) return '"[depth]"';
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  if (Array.isArray(value)) return `[${value.map((v) => stableStringify(v, depth + 1)).join(',')}]`;
   const keys = Object.keys(value).sort();
-  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(value[k])}`).join(',')}}`;
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(value[k], depth + 1)}`).join(',')}}`;
 }
 
 // Impressão do pedido: corpo JSON/form + ficheiros (nome, tamanho, hash).
@@ -59,6 +60,8 @@ export function createIdempotency({ ttlMs = DEFAULT_TTL_MS, maxEntries = DEFAULT
   function prune() {
     for (const [key, entry] of completed) if (entry.expiresAt <= now()) completed.delete(key);
     while (completed.size > maxEntries) completed.delete(completed.keys().next().value);
+    let bytes = 0; for (const e of completed.values()) bytes += Buffer.byteLength(String(e.body || ''));
+    while (bytes > 10 * 1024 * 1024 && completed.size) { const k = completed.keys().next().value; bytes -= Buffer.byteLength(String(completed.get(k).body || '')); completed.delete(k); }
   }
 
   function middleware(scope, { cache = true } = {}) {
@@ -73,7 +76,7 @@ export function createIdempotency({ ttlMs = DEFAULT_TTL_MS, maxEntries = DEFAULT
       }
       // A resposta guardada pertence à sessão que a produziu: outra sessão
       // com a mesma chave não recebe o replay de outrem.
-      const actor = req.session?.id || 'local';
+      const actor = req.session?.id || (req.apiAccess ? `token:${req.apiAccess.id}` : req.apiAccessInvalid ? 'invalid' : 'local');
       const cacheKey = key ? `${scope}\n${actor}\n${key}` : null;
       const fingerprint = key ? requestFingerprint(req) : null;
 
