@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Security/UI second pass (frontend): web ignores stored apiBase (same origin only; native shell keeps it), CSV downloads go through authenticated fetch/blob, WCAG contrast and aria-label fixes, secrets cleared from token panel, initial loading state, i18n single-pass, dead SummaryStatCard/EmptyState components removed.
+
 - Unify accounts like profiles: similar accounts now have principal choice, multi-source preview (balances/movements/rules), transactional merge and single undo, visible in Organization Suggestions.
 
 - Cold-start benchmark (synthetic PT, no rules/history, capital/transfers excluded): 79.4% of movements and 88.3% of EUR auto-categorized at >=92, +11.1% assisted at 75, 0 wrong. Uber/Bolt/Worten/IKEA/rent promoted to unambiguous lexicon (Uber Eats still restaurants via longest match).

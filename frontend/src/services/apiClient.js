@@ -171,3 +171,21 @@ export const apiClient = {
     }).then(handleResponse).then((data) => { notifyOrganizeUpdated(); return data; });
   }
 };
+
+// Download autenticado (reauth + token nativo) via blob: âncoras cruas
+// falham em shell nativa cross-origin e com sessão bloqueada.
+export async function downloadApiFile(path, filename) {
+  const response = await fetchWithReauth(apiUrl(path), { method: 'GET' });
+  if (!response.ok) await handleResponse(response);
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+export function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

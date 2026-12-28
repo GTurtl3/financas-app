@@ -412,6 +412,7 @@ export default {
   "Ficheiro do extrato": "Statement file",
   "Filtrar": "Filter",
   "Filtrar por categoria": "Filter by category",
+  "A carregar…": "Loading…",
   "Filtrar por conta": "Filter by account",
   "Filtrar por perfil": "Filter by profile",
   "Filtrar por tag": "Filter by tag",

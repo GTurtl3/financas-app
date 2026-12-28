@@ -60,7 +60,7 @@ async function handlePair() {
     await authService.pair(pairCode.value);
     pairCode.value = '';
     await checkStatus();
-  } catch (error) { errorMessage.value = error.message; } finally { pairing.value = false; }
+  } catch (error) { errorMessage.value = error.message; } finally { pairing.value = false; pairCode.value = ''; }
 }
 async function handleVaultUnlock() {
   if (vaultUnlocking.value) return;
@@ -77,7 +77,7 @@ async function handleVaultUnlock() {
     vaultPassphrase.value = '';
     vaultRecoveryKey.value = '';
     await checkStatus();
-  } catch (error) { errorMessage.value = error.message; } finally { vaultUnlocking.value = false; }
+  } catch (error) { errorMessage.value = error.message; } finally { vaultUnlocking.value = false; vaultPassphrase.value = ''; vaultRecoveryKey.value = ''; }
 }
 async function handleUnlock() {
   if (!pin.value || unlocking.value) return;
@@ -144,6 +144,7 @@ onUnmounted(() => {
   <AppLayout v-if="ready && authenticated && !locked && !vaultLocked">
     <RouterView />
   </AppLayout>
+  <main v-else-if="!ready" class="mx-auto flex min-h-screen max-w-md flex-col justify-center p-6" aria-busy="true"><p class="text-sm text-muted" role="status">{{ t('A carregar…') }}</p></main>
   <main v-else-if="ready" class="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-6">
     <div class="flex items-center justify-between gap-3"><h1 class="text-2xl font-bold text-ink">{{ t('Finanças Pessoais') }}</h1><LanguageSwitcher /></div>
     <div v-if="errorMessage" role="alert" aria-live="assertive" class="rounded-lg bg-negative-soft border border-negative-line p-3 text-sm text-negative">
@@ -155,7 +156,7 @@ onUnmounted(() => {
       <input id="vault-unlock-passphrase" v-model="vaultPassphrase" type="password" autocomplete="current-password"
         class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-ink" />
       <label class="block text-sm font-medium text-ink" for="vault-unlock-recovery">{{ t('Recovery Key (alternativa)') }}</label>
-      <input id="vault-unlock-recovery" v-model="vaultRecoveryKey" type="text" autocomplete="off" autocapitalize="characters"
+      <input id="vault-unlock-recovery" v-model="vaultRecoveryKey" type="password" autocomplete="off" autocapitalize="characters"
         class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-ink" />
       <button type="submit" :disabled="vaultUnlocking" class="min-h-[44px] w-full rounded-lg bg-inkbtn px-5 py-2.5 font-semibold text-inkbtn-ink">
         {{ vaultUnlocking ? t('A desbloquear…') : t('Desbloquear Cofre') }}

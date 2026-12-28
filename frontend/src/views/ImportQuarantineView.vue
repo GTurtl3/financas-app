@@ -235,7 +235,7 @@ onMounted(async () => {
 
           <select
             v-model="selectedAccountFilter"
-            class="min-h-11 w-full max-w-xs rounded-lg border border-line-strong bg-surface px-2.5 text-sm" :title="t('Todas as contas')"
+            class="min-h-11 w-full max-w-xs rounded-lg border border-line-strong bg-surface px-2.5 text-sm" :aria-label="t('Filtrar por conta')"
             @change="loadQuarantine"
           >
             <option value="">{{ t('Todas as contas') }}</option>

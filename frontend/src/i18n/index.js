@@ -75,9 +75,7 @@ export function t(key, params) {
   const dict = activeDictionary.value;
   let text = (dict && dict[key]) ?? key;
   if (params) {
-    params.forEach((value, i) => {
-      text = text.replaceAll(`{${i}}`, String(value));
-    });
+    text = text.replace(/\{(\d+)\}/g, (m, i) => (Number(i) < params.length ? String(params[Number(i)]) : m));
   }
   return text;
 }

@@ -28,10 +28,12 @@ export function normalizeApiBase(value) {
 export function getApiBase() {
   const configured = normalizeApiBase(import.meta.env?.VITE_API_BASE || '');
   if (configured) return configured;
+  if (!isNativeShell()) return ''; // web: mesma origem, nunca localStorage
   return normalizeApiBase(storage()?.getItem(API_BASE_KEY) || '') || '';
 }
 
 export function setApiBase(value) {
+  if (!isNativeShell()) return false;
   const normalized = normalizeApiBase(value);
   if (normalized === null) return false;
   if (normalized) storage()?.setItem(API_BASE_KEY, normalized);

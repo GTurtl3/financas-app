@@ -30,7 +30,7 @@ async function addPosition() {
   errorMessage.value = '';
   const avg = parseEurosToCents(form.avgCostEuros); const current = parseEurosToCents(form.currentPriceEuros);
   const quantity = parseLocaleDecimal(form.quantity);
-  if (quantity === null || quantity < 0 || avg === null || current === null) { errorMessage.value = t('Dados da posição inválidos.'); return; }
+  if (quantity === null || quantity <= 0 || avg === null || avg < 0 || current === null || current < 0) { errorMessage.value = t('Dados da posição inválidos.'); return; }
   await runBusy('position-create', async () => {
     try {
       await investmentService.create({ symbol: form.symbol.trim(), name: form.name.trim(), quantity, avg_cost_cents: avg, current_price_cents: current });

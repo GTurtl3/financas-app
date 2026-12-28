@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Segunda passagem segurança/UI (frontend): web ignora apiBase guardado (só mesma origem; shell nativa mantém), downloads CSV via fetch autenticado/blob, contraste WCAG e aria-label, segredos limpos no painel de tokens, loading inicial, i18n numa passagem, componentes mortos SummaryStatCard/EmptyState removidos.
+
 - Unificar contas como perfis: contas semelhantes com escolha de principal, preview multi-fonte (saldos/movimentos/regras), merge transacional e undo único, visível nas Sugestões de organização.
 
 - Benchmark cold-start (sintético PT, sem regras/histórico, capital/transferências excluídos): 79,4% dos movimentos e 88,3% dos € automáticos a >=92, +11,1% assistidos a 75, 0 erradas. Uber/Bolt/Worten/IKEA/renda promovidos a léxico inequívoco.

@@ -46,9 +46,9 @@ const hasInsights = computed(() => props.insights
         </ul>
       </div>
       <p class="mt-3 text-sm">
-        <a :href="insightsService.annualCsvUrl(selectedYear)" class="font-medium text-accent underline" download>
+        <button type="button" class="min-h-11 font-medium text-accent underline" @click="insightsService.exportAnnualCsv(selectedYear)">
           {{ t('Exportar CSV') }} {{ selectedYear }} {{ t('(para IRS/contabilidade)') }}
-        </a>
+        </button>
         <span class="text-muted"> {{ t('— exportação local genérica, não é documento fiscal oficial.') }}</span>
       </p>
     </UiCard>
