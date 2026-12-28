@@ -2,7 +2,7 @@
 // Não altera dados. Explica porque totais brutos podem parecer errados.
 import * as accountRepo from '../../repositories/accountRepository.js';
 import { BASE_CURRENCY, multiCurrencyWarning, normalizeCurrency } from '../../utils/currency.js';
-import { aggregateTotals, eurRows, rowsByCurrency } from './aggregates.js';
+import { aggregateTotals, eurRows } from './aggregates.js';
 import { calculateMovementEffect } from './effects.js';
 
 export function auditStats(allRowsInput, rowsInput, mode, internalExcluded, filtered = false, transferRowsInput = []) {
@@ -10,8 +10,13 @@ export function auditStats(allRowsInput, rowsInput, mode, internalExcluded, filt
   const allRows = eurRows(allRowsInput);
   const rows = eurRows(rowsInput);
   const transferRows = eurRows(transferRowsInput);
-  const countsByCurrency = Object.fromEntries(
-    Object.entries(rowsByCurrency(allRowsInput)).map(([c, list]) => [c, list.length]));
+  // Contagem direta (sem construir arrays por moeda só para o length);
+  // ordem de inserção = primeira ocorrência, como rowsByCurrency.
+  const countsByCurrency = {};
+  for (const tx of allRowsInput) {
+    const currency = normalizeCurrency(tx.account_currency);
+    countsByCurrency[currency] = (countsByCurrency[currency] || 0) + 1;
+  }
   const anomalies = [];
   const addAnomaly = (code, count, amount, extra = {}) => {
     if (count > 0) anomalies.push({ code, count, amount, ...extra });

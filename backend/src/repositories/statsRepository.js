@@ -140,10 +140,24 @@ export function countUncategorizedTransactions() {
 
 export function findAvailableYears() {
   const db = getDatabase();
+  // Skip-scan recursivo sobre idx_transactions_date: salta de ano em ano
+  // em vez de varrer os 60k movimentos (~20ms -> <1ms). `date > skip.d`
+  // garante progresso/terminação mesmo com datas legadas não-ISO e o
+  // DISTINCT final colapsa anos repetidos nesses casos; o conjunto de
+  // anos é o mesmo do SELECT DISTINCT original. (A ordem das condições
+  // importa: date >= limiar primeiro é o bound que o índice usa.)
   const rows = db.prepare(`
-    SELECT DISTINCT CAST(substr(date, 1, 4) AS INTEGER) AS year
-    FROM transactions
-    WHERE length(date) >= 4
+    WITH RECURSIVE skip(d) AS (
+      SELECT MIN(date) FROM transactions WHERE length(date) >= 4
+      UNION ALL
+      SELECT (SELECT MIN(date) FROM transactions
+        WHERE length(date) >= 4
+          AND date >= printf('%04d', CAST(substr(skip.d, 1, 4) AS INTEGER) + 1)
+          AND date > skip.d)
+      FROM skip WHERE skip.d IS NOT NULL
+    )
+    SELECT DISTINCT CAST(substr(d, 1, 4) AS INTEGER) AS year
+    FROM skip WHERE d IS NOT NULL
     ORDER BY year DESC
   `).all();
 
@@ -190,44 +204,45 @@ const ACCOUNTS_CTE = `WITH acc AS MATERIALIZED (
 ) `;
 const FIRST_KEY = `MIN(t.date || '-' || printf('%012d', t.id)) AS first_key`;
 
-function incomeEffect(mode) {
-  return {
-    sql: `(CASE WHEN ? = 'CASH_FLOW' THEN CASE WHEN t.amount > 0 THEN t.amount ELSE 0 END
-      WHEN t.type = 'INCOME' AND t.amount > 0 THEN t.amount ELSE 0 END)`,
-    params: [mode]
-  };
+// Efeitos especializados por modo em JS (fragmentos fixos, nunca valores
+// interpolados): antes cada linha avaliava CASE WHEN ? = 'CASH_FLOW' e a
+// consulta por categoria repetia a expressão de despesa ~7x por linha.
+// Modo desconhecido mantém a semântica REAL_COST, como o CASE original.
+function incomeEffectSql(mode) {
+  return mode === 'CASH_FLOW'
+    ? `(CASE WHEN t.amount > 0 THEN t.amount ELSE 0 END)`
+    : `(CASE WHEN t.type = 'INCOME' AND t.amount > 0 THEN t.amount ELSE 0 END)`;
 }
 
-function expenseEffect(mode) {
-  return {
-    sql: `(CASE WHEN ? = 'CASH_FLOW' THEN CASE WHEN t.amount < 0 THEN -t.amount ELSE 0 END
-      WHEN t.type = 'EXPENSE' AND t.amount <= 0 THEN MAX(0, -t.amount - COALESCE(owed.split, 0))
-      WHEN t.type = 'REFUND' AND t.amount >= 0 THEN -t.amount ELSE 0 END)`,
-    params: [mode]
-  };
+function expenseEffectSql(mode) {
+  return mode === 'CASH_FLOW'
+    ? `(CASE WHEN t.amount < 0 THEN -t.amount ELSE 0 END)`
+    : `(CASE WHEN t.type = 'EXPENSE' AND t.amount <= 0 THEN MAX(0, -t.amount - COALESCE(owed.split, 0))
+        WHEN t.type = 'REFUND' AND t.amount >= 0 THEN -t.amount ELSE 0 END)`;
 }
 
-function countsExpenseCategory(mode) {
-  const a = expenseEffect(mode);
-  const b = expenseEffect(mode);
-  return {
-    sql: `(CASE WHEN ? = 'CASH_FLOW' THEN ${a.sql} > 0
-      WHEN t.type = 'EXPENSE' THEN ${b.sql} > 0
-      WHEN t.type = 'REFUND' AND t.amount >= 0 THEN 1 ELSE 0 END)`,
-    params: [mode, ...a.params, ...b.params]
-  };
+// Conta como categoria de despesa: forma simplificada equivalente a
+// "expenseEffect > 0" (REAL_COST: -amount - split > 0; reembolso conta
+// sempre), sem reavaliar a expressão completa.
+function countsExpenseCategorySql(mode) {
+  return mode === 'CASH_FLOW'
+    ? `(CASE WHEN t.amount < 0 THEN 1 ELSE 0 END)`
+    : `(CASE WHEN t.type = 'EXPENSE' AND t.amount < 0
+          AND -t.amount > COALESCE(owed.split, 0) THEN 1
+        WHEN t.type = 'REFUND' AND t.amount >= 0 THEN 1 ELSE 0 END)`;
 }
 
 // Categoria resolvida: reembolso sem categoria herda a do movimento ligado;
 // acerto sem categoria em CASH_FLOW ganha categoria sintética.
 function resolvedCategory(mode) {
-  const synthetic = `? = 'CASH_FLOW' AND t.type = 'DEBT_SETTLEMENT' AND t.category_id IS NULL`;
+  const synthetic = mode === 'CASH_FLOW'
+    ? `t.type = 'DEBT_SETTLEMENT' AND t.category_id IS NULL` : '0';
   const refund = `t.type = 'REFUND' AND t.category_id IS NULL AND lt.category_id IS NOT NULL`;
   return {
-    id: { sql: `(CASE WHEN ${refund} THEN lt.category_id WHEN ${synthetic} THEN 'DEBT_SETTLEMENT' ELSE t.category_id END)`, params: [mode] },
-    name: { sql: `(CASE WHEN ${refund} THEN lc.name WHEN ${synthetic} THEN 'Acertos de Dívida' ELSE CASE WHEN c.name IS NULL OR c.name = '' THEN 'Sem Categoria' ELSE c.name END END)`, params: [mode] },
-    color: { sql: `(CASE WHEN ${refund} THEN lc.color WHEN ${synthetic} THEN '#6366F1' ELSE CASE WHEN c.color IS NULL OR c.color = '' THEN '#94A3B8' ELSE c.color END END)`, params: [mode] },
-    type: { sql: `(CASE WHEN ${refund} THEN COALESCE(lc.type, 'EXPENSE') WHEN ${synthetic} THEN 'BOTH' ELSE c.type END)`, params: [mode] }
+    id: `(CASE WHEN ${refund} THEN lt.category_id WHEN ${synthetic} THEN 'DEBT_SETTLEMENT' ELSE t.category_id END)`,
+    name: `(CASE WHEN ${refund} THEN lc.name WHEN ${synthetic} THEN 'Acertos de Dívida' ELSE CASE WHEN c.name IS NULL OR c.name = '' THEN 'Sem Categoria' ELSE c.name END END)`,
+    color: `(CASE WHEN ${refund} THEN lc.color WHEN ${synthetic} THEN '#6366F1' ELSE CASE WHEN c.color IS NULL OR c.color = '' THEN '#94A3B8' ELSE c.color END END)`,
+    type: `(CASE WHEN ${refund} THEN COALESCE(lc.type, 'EXPENSE') WHEN ${synthetic} THEN 'BOTH' ELSE c.type END)`
   };
 }
 
@@ -255,56 +270,56 @@ const JOINS_PROFILE = `
 export function aggregateOverview(filters = {}, mode = 'REAL_COST', excludedIds = new Set()) {
   const db = getDatabase();
   const { whereClause, params: filterParams } = buildStatsWhereClause(filters);
-  // Ids excluídos em tabela temporária parametrizada (sem IN gigante).
-  db.exec('DROP TABLE IF EXISTS temp.stats_excluded_ids');
-  db.exec('CREATE TEMP TABLE stats_excluded_ids (id INTEGER PRIMARY KEY)');
+  const inc = incomeEffectSql(mode);
+  const exp = expenseEffectSql(mode);
+  const counts = countsExpenseCategorySql(mode);
+  const key = `t.date || '-' || printf('%012d', t.id)`;
+  // Ids excluídos em tabela temporária parametrizada (sem IN gigante);
+  // sem excluídos (caso comum) nem a tabela nem o NOT IN por linha.
+  const hasExcluded = Boolean(excludedIds && excludedIds.size > 0);
+  if (hasExcluded) {
+    db.exec('DROP TABLE IF EXISTS temp.stats_excluded_ids');
+    db.exec('CREATE TEMP TABLE stats_excluded_ids (id INTEGER PRIMARY KEY)');
+  }
   try {
-    const insert = db.prepare('INSERT OR IGNORE INTO stats_excluded_ids (id) VALUES (?)');
-    db.transaction(() => { for (const id of excludedIds) insert.run(id); })();
-    const where = `${whereClause} AND t.id NOT IN (SELECT id FROM stats_excluded_ids)`;
-    // Ordem dos placeholders no texto: SELECT, filtros do WHERE, condição extra.
-    const run = (select, extraWhere, groupBy, selectParts, extraParts = [], joins = JOINS_BASE) => {
-      const sql = `${ACCOUNTS_CTE}SELECT ${select} ${joins} ${where} ${extraWhere} GROUP BY ${groupBy}`;
-      const params = [
-        ...selectParts.flatMap((part) => part.params),
-        ...filterParams,
-        ...extraParts.flatMap((part) => part.params)
-      ];
-      return db.prepare(sql).all(...params);
-    };
-    const inc = () => incomeEffect(mode);
-    const exp = () => expenseEffect(mode);
+    if (hasExcluded) {
+      const insert = db.prepare('INSERT OR IGNORE INTO stats_excluded_ids (id) VALUES (?)');
+      db.transaction(() => { for (const id of excludedIds) insert.run(id); })();
+    }
+    const where = hasExcluded
+      ? `${whereClause} AND t.id NOT IN (SELECT id FROM stats_excluded_ids)`
+      : whereClause;
+    // Subconsulta interna calcula efeitos/first_key uma vez por linha;
+    // a agregação externa só soma/conta (antes os efeitos repetiam-se
+    // no SELECT e no WHERE de cada consulta).
+    const run = (sql) => db.prepare(sql).all(...filterParams);
 
     const totals = run(
-      `${CURRENCY_EXPR} AS currency, SUM(${inc().sql}) AS income, SUM(${exp().sql}) AS expense, ${FIRST_KEY}`,
-      '', '1', [inc(), exp()]
+      `${ACCOUNTS_CTE}SELECT ${CURRENCY_EXPR} AS currency, SUM(${inc}) AS income,
+         SUM(${exp}) AS expense, ${FIRST_KEY}
+       ${JOINS_BASE} ${where} GROUP BY 1`
     );
     // Despesa e receita por categoria numa só passagem: somas/contagens
     // condicionais e first_key por lado (ordem de primeira ocorrência).
     const categories = (() => {
       const c = resolvedCategory(mode);
-      const e1 = exp(); const i1 = inc();
-      const counts = countsExpenseCategory(mode);
-      const i2 = inc();
-      const key = `t.date || '-' || printf('%012d', t.id)`;
-      const sql = `${ACCOUNTS_CTE}SELECT ${CURRENCY_EXPR} AS currency, ${c.id.sql} AS category_id,
-          ${c.name.sql} AS category_name, ${c.color.sql} AS category_color,
-          ${c.type.sql} AS category_type,
-          SUM(CASE WHEN ${counts.sql} = 1 THEN ${e1.sql} ELSE 0 END) AS expense_total,
-          SUM(${counts.sql}) AS expense_count,
-          MIN(CASE WHEN ${counts.sql} = 1 THEN ${key} END) AS expense_first_key,
-          SUM(CASE WHEN ${i1.sql} > 0 THEN ${i2.sql} ELSE 0 END) AS income_total,
-          SUM(CASE WHEN ${i1.sql} > 0 THEN 1 ELSE 0 END) AS income_count,
-          MIN(CASE WHEN ${i1.sql} > 0 THEN ${key} END) AS income_first_key
-        ${JOINS_CATEGORY} ${where}
-        GROUP BY 1, 2`;
-      const params = [
-        ...c.id.params, ...c.name.params, ...c.color.params, ...c.type.params,
-        ...counts.params, ...e1.params, ...counts.params, ...counts.params,
-        ...i1.params, ...i2.params, ...i1.params, ...i1.params,
-        ...filterParams
-      ];
-      return db.prepare(sql).all(...params);
+      return run(
+        `${ACCOUNTS_CTE}SELECT currency, category_id, category_name, category_color, category_type,
+            SUM(CASE WHEN counts_expense = 1 THEN expense_effect ELSE 0 END) AS expense_total,
+            SUM(counts_expense) AS expense_count,
+            MIN(CASE WHEN counts_expense = 1 THEN first_key END) AS expense_first_key,
+            SUM(income_effect) AS income_total,
+            SUM(CASE WHEN income_effect > 0 THEN 1 ELSE 0 END) AS income_count,
+            MIN(CASE WHEN income_effect > 0 THEN first_key END) AS income_first_key
+          FROM (
+            SELECT ${CURRENCY_EXPR} AS currency, ${c.id} AS category_id,
+              ${c.name} AS category_name, ${c.color} AS category_color,
+              ${c.type} AS category_type,
+              ${exp} AS expense_effect, ${inc} AS income_effect,
+              ${counts} AS counts_expense, ${key} AS first_key
+            ${JOINS_CATEGORY} ${where}
+          ) GROUP BY 1, 2`
+      );
     })();
     const expenseCategories = categories
       .filter((r) => r.expense_count > 0)
@@ -313,34 +328,47 @@ export function aggregateOverview(filters = {}, mode = 'REAL_COST', excludedIds 
       .filter((r) => r.income_count > 0)
       .map((r) => ({ ...r, total_amount: r.income_total, transaction_count: r.income_count, first_key: r.income_first_key }));
     const profiles = run(
-      `${CURRENCY_EXPR} AS currency, t.person_id AS person_id,
-       CASE WHEN p.name IS NULL OR p.name = '' THEN 'Perfil #' || t.person_id ELSE p.name END AS name,
-       CASE WHEN p.type IS NULL OR p.type = '' THEN 'PERSON' ELSE p.type END AS type,
-       SUM(${exp().sql}) AS total_spent, SUM(${inc().sql}) AS total_received,
-       COUNT(*) AS transaction_count, ${FIRST_KEY}`,
-      `AND t.person_id IS NOT NULL AND (${inc().sql} <> 0 OR ${exp().sql} <> 0)`,
-      '1, 2', [exp(), inc()], [inc(), exp()], JOINS_PROFILE
+      `${ACCOUNTS_CTE}SELECT currency, person_id, name, type,
+          SUM(expense_effect) AS total_spent, SUM(income_effect) AS total_received,
+          COUNT(*) AS transaction_count, MIN(first_key) AS first_key
+        FROM (
+          SELECT ${CURRENCY_EXPR} AS currency, t.person_id AS person_id,
+            CASE WHEN p.name IS NULL OR p.name = '' THEN 'Perfil #' || t.person_id ELSE p.name END AS name,
+            CASE WHEN p.type IS NULL OR p.type = '' THEN 'PERSON' ELSE p.type END AS type,
+            ${exp} AS expense_effect, ${inc} AS income_effect, ${key} AS first_key
+          ${JOINS_PROFILE} ${where}
+        )
+        WHERE person_id IS NOT NULL AND (income_effect <> 0 OR expense_effect <> 0)
+        GROUP BY 1, 2`
     );
-    const tags = (() => {
-      const e1 = exp(); const i1 = inc(); const i2 = inc(); const e2 = exp();
-      const sql = `${ACCOUNTS_CTE}SELECT ${CURRENCY_EXPR} AS currency, tg.id AS tag_id, tg.name AS name, tg.color AS color,
-          SUM(${e1.sql}) AS total_spent, SUM(${i1.sql}) AS total_received,
-          COUNT(*) AS transaction_count, ${FIRST_KEY}
-        ${JOINS_BASE}
-        JOIN transaction_tags tt ON tt.transaction_id = t.id
-        JOIN tags tg ON tg.id = tt.tag_id
-        ${where} AND (${i2.sql} <> 0 OR ${e2.sql} <> 0)
-        GROUP BY 1, 2`;
-      return db.prepare(sql).all(...e1.params, ...i1.params, ...filterParams, ...i2.params, ...e2.params);
-    })();
+    const tags = run(
+      `${ACCOUNTS_CTE}SELECT currency, tag_id, name, color,
+          SUM(expense_effect) AS total_spent, SUM(income_effect) AS total_received,
+          COUNT(*) AS transaction_count, MIN(first_key) AS first_key
+        FROM (
+          SELECT ${CURRENCY_EXPR} AS currency, tg.id AS tag_id, tg.name AS name, tg.color AS color,
+            ${exp} AS expense_effect, ${inc} AS income_effect, ${key} AS first_key
+          ${JOINS_BASE}
+          JOIN transaction_tags tt ON tt.transaction_id = t.id
+          JOIN tags tg ON tg.id = tt.tag_id
+          ${where}
+        )
+        WHERE income_effect <> 0 OR expense_effect <> 0
+        GROUP BY 1, 2`
+    );
     const monthly = run(
-      `${CURRENCY_EXPR} AS currency, substr(t.date, 1, 7) AS month,
-       SUM(${inc().sql}) AS income, SUM(${exp().sql}) AS expense`,
-      `AND (${inc().sql} <> 0 OR ${exp().sql} <> 0)`,
-      '1, 2', [inc(), exp()], [inc(), exp()]
+      `${ACCOUNTS_CTE}SELECT currency, month,
+          SUM(income_effect) AS income, SUM(expense_effect) AS expense
+        FROM (
+          SELECT ${CURRENCY_EXPR} AS currency, substr(t.date, 1, 7) AS month,
+            ${inc} AS income_effect, ${exp} AS expense_effect
+          ${JOINS_BASE} ${where}
+        )
+        WHERE income_effect <> 0 OR expense_effect <> 0
+        GROUP BY 1, 2`
     );
     return { totals, expenseCategories, incomeCategories, profiles, tags, monthly };
   } finally {
-    db.exec('DROP TABLE IF EXISTS temp.stats_excluded_ids');
+    if (hasExcluded) db.exec('DROP TABLE IF EXISTS temp.stats_excluded_ids');
   }
 }

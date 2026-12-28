@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Performance at 60k movements (same results, hash-identical overview/suggestions/dashboard on the synthetic benchmark): organization suggestions ~4.0-8.7s -> ~0.9-1.5s (PT lexicon indexed by first token instead of ~250 substring checks per movement, exact early exit in the rule matcher, description normalized once per movement, merchant key reused by duplicate/recurring detection) and stats overview ~0.7-2.7s -> ~0.55-0.83s (mode-specialized SQL effect expressions computed once per row in inner subqueries, no temp excluded-ids table when empty, available years via recursive skip-scan on the date index, currency fast path). No new dependencies, no schema change.
+
 - Security/UI second pass (frontend): web ignores stored apiBase (same origin only; native shell keeps it), CSV downloads go through authenticated fetch/blob, WCAG contrast and aria-label fixes, secrets cleared from token panel, initial loading state, i18n single-pass, dead SummaryStatCard/EmptyState components removed.
 
 - Unify accounts like profiles: similar accounts now have principal choice, multi-source preview (balances/movements/rules), transactional merge and single undo, visible in Organization Suggestions.

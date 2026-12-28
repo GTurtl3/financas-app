@@ -48,7 +48,9 @@ export function isFalseDuplicatePair({ days, exact, sameHash, routine }) {
 export function findDuplicates(transactions, dismissed = new Set()) {
   const groups = new Map();
   for (const tx of transactions) {
-    const merchant = merchantKey(tx.description);
+    // merchant_key vem pré-calculado do motor de sugestões (buildHistory);
+    // sem ele (chamadores diretos) calcula-se como antes.
+    const merchant = tx.merchant_key ?? merchantKey(tx.description);
     if (!merchant) continue;
     const key = `${tx.account_id}:${tx.amount}:${merchant}`;
     if (!groups.has(key)) groups.set(key, []);
@@ -109,7 +111,7 @@ export function findRecurringCandidates(db, transactions) {
     .map((r) => normalizeText(`${r.name} ${r.match_keywords || ''}`));
   const groups = new Map();
   for (const tx of transactions.filter((t) => t.amount < 0)) {
-    const key = merchantKey(tx.description);
+    const key = tx.merchant_key ?? merchantKey(tx.description);
     if (!key) continue;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(tx);
