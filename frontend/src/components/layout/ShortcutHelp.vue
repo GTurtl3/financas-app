@@ -28,14 +28,17 @@ function hide() { open.value = false; }
     <span class="hidden xl:inline">{{ t('Ajuda') }}</span>
   </button>
 
-  <div v-if="open" class="fixed inset-0 z-[70] flex items-end justify-center bg-overlay/60 p-3 sm:items-center" @click.self="hide">
+  <!-- Teleport: a barra sticky tem backdrop-blur, que prende position:fixed
+       ao header e cortava o painel no topo. No body fica no viewport. -->
+  <Teleport to="body">
+  <div v-if="open" class="fixed inset-0 z-[70] flex items-end justify-center overflow-y-auto bg-overlay/60 p-3 sm:items-center" @click.self="hide">
     <section
       ref="dialogRef"
       tabindex="-1"
       role="dialog"
       aria-modal="true"
       :aria-labelledby="titleId"
-      class="modal-panel max-w-lg text-ink"
+      class="modal-panel max-h-[calc(100dvh-1.5rem)] max-w-lg text-ink"
     >
       <div class="modal-header">
         <div>
@@ -69,4 +72,5 @@ function hide() { open.value = false; }
       </div>
     </section>
   </div>
+  </Teleport>
 </template>

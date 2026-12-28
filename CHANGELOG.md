@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Security audit: company-lookup confirm now truly requires reauthenticated session (step-up list), external fetch refuses redirects (SSRF) and streams with a 200k cap, lookup cache expires after 30 days, preview rate-limited 20/min.
+
 - Opt-in online company discovery (People & Entities): per-query consent, sends only normalized company name to Wikidata (CC0) or VAT/NIPC to EU VIES (free, no key), never people/amounts/dates/accounts, preview with suggested category, confirm creates a local rule, local cache. Lexicon: AT/Autoridade Tributária -> Taxes deterministically (92).
 
 - Automation coverage: local ML now also trains on movements categorized by explicit rules/group decisions/accepted suggestions (weight 0.5; locked/manual weight 1, cap 84 unchanged) so batch-categorized history no longer leaves ML blind; internal-transfer hints include PayPal/Curve/Wise/Bunq/N26/Monese/Skrill/Neteller and the modal explains pairs need 2 imported accounts.

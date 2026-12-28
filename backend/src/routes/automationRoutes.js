@@ -1,6 +1,7 @@
 // Imports
 import { Router } from 'express';
 import * as automationController from '../controllers/automationController.js';
+import { createRateLimiter } from '../middleware/rateLimit.js';
 
 // Variables
 const router = Router();
@@ -37,7 +38,7 @@ router.post('/rules/cleanup', automationController.cleanupRules);
 router.post('/duplicates/exact-resolve', automationController.resolveExactDuplicates);
 router.post('/cleanup/undo/:batchId', automationController.undoCleanupAction);
 
-router.post('/company-lookup/preview', automationController.previewCompanyLookup);
+router.post('/company-lookup/preview', createRateLimiter({ windowMs: 60 * 1000, max: 20 }), automationController.previewCompanyLookup);
 router.post('/company-lookup/confirm', automationController.confirmCompanyLookup);
 
 export default router;
