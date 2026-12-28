@@ -94,6 +94,7 @@ onMounted(async () => {
   await runSimulation();
 });
 import PageHeader from '../components/layout/PageHeader.vue';
+import UiButton from '../components/ui/UiButton.vue';
 import SortableTh from '../components/SortableTh.vue';
 import { useSortable } from '../composables/useSortable.js';
 import ErrorSummary from '../components/layout/ErrorSummary.vue';
@@ -107,8 +108,8 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
         <h2 id="relatorio-title" class="text-base font-semibold text-ink mr-auto">{{ t('Relatório') }}</h2>
         <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Ano') }} <input v-model.number="year" type="number" class="min-h-11 w-24 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
         <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Mês') }} <input v-model.number="month" type="number" min="1" max="12" class="min-h-11 w-20 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
-        <button type="button" :disabled="isBusy('report')" :aria-pressed="reportMode === 'MONTHLY'" class="min-h-11 rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink" @click="loadMonthly">{{ t('Mensal') }}</button>
-        <button type="button" :disabled="isBusy('report')" :aria-pressed="reportMode === 'ANNUAL'" class="min-h-11 rounded-lg border border-line-strong px-4 py-2 text-sm font-medium text-ink-2" @click="loadAnnual">{{ t('Anual + IRS') }}</button>
+        <UiButton type="button" :disabled="isBusy('report')" :aria-pressed="reportMode === 'MONTHLY'" variant="dark" @click="loadMonthly">{{ t('Mensal') }}</UiButton>
+        <UiButton type="button" :disabled="isBusy('report')" :aria-pressed="reportMode === 'ANNUAL'" variant="secondary" @click="loadAnnual">{{ t('Anual + IRS') }}</UiButton>
         <a :href="reportService.exportCsvUrl(year, reportMode === 'MONTHLY' ? month : null)" download class="inline-flex min-h-11 items-center rounded-lg border border-line-strong px-4 py-2 text-sm font-medium text-ink-2">{{ reportMode === 'MONTHLY' ? t('Exportar CSV do mês') : t('Exportar CSV do ano') }}</a>
       </div>
       <div v-if="report" class="space-y-3">
@@ -147,7 +148,7 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
         <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Poupança/mês (€)') }} <input v-model="sim.monthlyEuros" type="text" inputmode="decimal" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
         <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Taxa anual (%)') }} <input v-model="sim.ratePercent" type="text" inputmode="decimal" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
         <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Anos') }} <input v-model="sim.years" type="number" min="1" max="60" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
-        <button type="submit" :disabled="isBusy('simulation')" class="min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink">{{ isBusy('simulation') ? t('A simular…') : t('Simular') }}</button>
+        <UiButton type="submit" :disabled="isBusy('simulation')" variant="primary">{{ isBusy('simulation') ? t('A simular…') : t('Simular') }}</UiButton>
       </form>
       <p v-if="simResult" class="text-sm text-ink">
 {{ t('Final:') }} <strong>{{ formatCents(simResult.final_cents) }}</strong> {{ t('· contribuído') }} {{ formatCents(simResult.contributed_cents) }} {{ t('· juros') }} {{ formatCents(simResult.interest_cents) }} {{ t('em {0} meses.', [simResult.months]) }}

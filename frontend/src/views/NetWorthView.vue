@@ -99,6 +99,7 @@ async function snapshot() {
 
 onMounted(load);
 import PageHeader from '../components/layout/PageHeader.vue';
+import UiButton from '../components/ui/UiButton.vue';
 import SortableTh from '../components/SortableTh.vue';
 import { useSortable } from '../composables/useSortable.js';
 import ErrorSummary from '../components/layout/ErrorSummary.vue';
@@ -121,7 +122,7 @@ import ListControls from '../components/layout/ListControls.vue';
     <section class="rounded-xl border border-line bg-surface p-5 space-y-3" aria-labelledby="evolucao-title">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 id="evolucao-title" class="text-base font-semibold text-ink">{{ t('Evolução (snapshots)') }}</h2>
-        <button type="button" :disabled="isBusy('snapshot')" class="min-h-11 rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink" @click="snapshot">{{ isBusy('snapshot') ? t('A registar…') : t('Registar snapshot de hoje') }}</button>
+        <UiButton type="button" :disabled="isBusy('snapshot')" variant="dark" @click="snapshot">{{ isBusy('snapshot') ? t('A registar…') : t('Registar snapshot de hoje') }}</UiButton>
       </div>
       <svg v-if="chartPoints" viewBox="0 0 100 40" class="h-32 w-full" role="img" :aria-label="t('Gráfico de evolução do património líquido')">
         <polyline :points="chartPoints" fill="none" stroke="currentColor" stroke-width="1.5" class="text-primary" />
@@ -154,8 +155,8 @@ import ListControls from '../components/layout/ListControls.vue';
         <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Valor (€)') }} <input v-model="form.valueEuros" required type="text" inputmode="decimal" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </label>
         <span class="flex gap-2">
-          <button type="submit" :disabled="isBusy('item-save')" class="min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink">{{ isBusy('item-save') ? t('A guardar…') : editingItemId ? t('Guardar alterações') : t('Adicionar') }}</button>
-          <button v-if="editingItemId" type="button" class="min-h-11 rounded-lg border border-line-strong px-3 py-2 text-sm text-ink-2" @click="resetForm">{{ t('Cancelar') }}</button>
+          <UiButton type="submit" :disabled="isBusy('item-save')" variant="primary">{{ isBusy('item-save') ? t('A guardar…') : editingItemId ? t('Guardar alterações') : t('Adicionar') }}</UiButton>
+          <UiButton v-if="editingItemId" type="button" variant="secondary" class="px-3" @click="resetForm">{{ t('Cancelar') }}</UiButton>
         </span>
       </form>
       <ListControls
@@ -169,8 +170,8 @@ import ListControls from '../components/layout/ListControls.vue';
           <span class="text-ink">{{ item.name }} <span class="text-muted">({{ item.kind === 'ASSET' ? t('bem') : t('passivo') }})</span></span>
           <span class="flex items-center gap-3">
             <span class="tabular-nums font-medium text-ink">{{ formatCents(item.value_cents) }}</span>
-            <button type="button" class="min-h-11 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="t('Editar {0}', [item.name])" @click="startEditItem(item)">{{ t('Editar') }}</button>
-            <button type="button" :disabled="isBusy(`item-delete:${item.id}`)" class="min-h-11 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="t('Eliminar {0}', [item.name])" @click="removeItem(item)">{{ t('Eliminar') }}</button>
+            <UiButton type="button" variant="secondary" class="px-3 text-xs" :aria-label="t('Editar {0}', [item.name])" @click="startEditItem(item)">{{ t('Editar') }}</UiButton>
+            <UiButton type="button" :disabled="isBusy(`item-delete:${item.id}`)" variant="secondary" class="px-3 text-xs" :aria-label="t('Eliminar {0}', [item.name])" @click="removeItem(item)">{{ t('Eliminar') }}</UiButton>
           </span>
         </li>
       </ul>

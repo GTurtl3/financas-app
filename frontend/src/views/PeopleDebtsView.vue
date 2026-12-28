@@ -254,7 +254,7 @@ onUnmounted(() => clearTimeout(feedbackTimer));
       <div class="flex flex-wrap items-center gap-2">
         <UiButton
          
-          class="inline-flex items-center gap-1.5 rounded-lg border border-accent-line bg-accent-soft px-4 py-2 text-sm font-medium text-accent hover:bg-accent-soft"
+          class="gap-1.5 border border-accent-line bg-accent-soft text-accent"
           @click="showDiscoverModal = true"
         >
           <Sparkles class="w-4 h-4" />
@@ -262,7 +262,7 @@ onUnmounted(() => clearTimeout(feedbackTimer));
 
         <UiButton variant="primary"
          
-          class="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink hover:bg-primary-hover"
+          class="gap-1.5"
           @click="openCreatePerson"
         >
           <UserPlus class="w-4 h-4" />

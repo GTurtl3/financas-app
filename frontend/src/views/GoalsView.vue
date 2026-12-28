@@ -89,6 +89,7 @@ async function removeGoal(goal) {
 }
 onMounted(load);
 import PageHeader from '../components/layout/PageHeader.vue';
+import UiButton from '../components/ui/UiButton.vue';
 import ErrorSummary from '../components/layout/ErrorSummary.vue';
 import ListControls from '../components/layout/ListControls.vue';
 </script>
@@ -111,8 +112,8 @@ import ListControls from '../components/layout/ListControls.vue';
         </select>
       </label>
       <span class="flex gap-2">
-        <button type="submit" :disabled="isBusy('goal-save')" class="min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink">{{ isBusy('goal-save') ? t('A guardar…') : editingGoalId ? t('Guardar alterações') : t('Criar objetivo') }}</button>
-        <button v-if="editingGoalId" type="button" class="min-h-11 rounded-lg border border-line-strong px-3 py-2 text-sm text-ink-2" @click="resetForm">{{ t('Cancelar') }}</button>
+        <UiButton type="submit" :disabled="isBusy('goal-save')" variant="primary">{{ isBusy('goal-save') ? t('A guardar…') : editingGoalId ? t('Guardar alterações') : t('Criar objetivo') }}</UiButton>
+        <UiButton v-if="editingGoalId" type="button" variant="secondary" class="px-3" @click="resetForm">{{ t('Cancelar') }}</UiButton>
       </span>
     </form>
     </details>
@@ -130,8 +131,8 @@ import ListControls from '../components/layout/ListControls.vue';
           <p class="text-sm text-muted">{{ t('Ritmo (média mensal desde a primeira contribuição):') }} {{ formatCents(goal.monthly_pace_cents) }}{{ t('/mês') }}<span v-if="goal.forecast_date"> {{ t('· previsão:') }} {{ formatDatePt(goal.forecast_date) }}</span><span v-if="goal.required_monthly_cents"> {{ t('· necessário até ao prazo:') }} {{ formatCents(goal.required_monthly_cents) }}{{ t('/mês') }}</span></p>
         </div>
         <span class="flex gap-2">
-          <button type="button" class="min-h-11 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="t('Editar objetivo {0}', [goal.name])" @click="startEditGoal(goal)">{{ t('Editar') }}</button>
-          <button type="button" :disabled="isBusy(`goal-delete:${goal.id}`)" class="min-h-11 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="t('Eliminar objetivo {0}', [goal.name])" @click="removeGoal(goal)">{{ t('Eliminar') }}</button>
+          <UiButton type="button" variant="secondary" class="px-3 text-xs" :aria-label="t('Editar objetivo {0}', [goal.name])" @click="startEditGoal(goal)">{{ t('Editar') }}</UiButton>
+          <UiButton type="button" :disabled="isBusy(`goal-delete:${goal.id}`)" variant="secondary" class="px-3 text-xs" :aria-label="t('Eliminar objetivo {0}', [goal.name])" @click="removeGoal(goal)">{{ t('Eliminar') }}</UiButton>
         </span>
       </div>
       <div class="h-3 rounded-full bg-surface-2" role="progressbar" :aria-valuenow="goal.progress_percent" aria-valuemin="0" aria-valuemax="100" :aria-label="t('Progresso de {0}: {1}% da meta', [goal.name, goal.progress_percent])">
@@ -141,23 +142,23 @@ import ListControls from '../components/layout/ListControls.vue';
       <form class="flex flex-wrap gap-3 items-end" @submit.prevent="addContribution(goal)">
         <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Nova contribuição (€)') }} <input v-model="contribution[goal.id]" type="text" inputmode="decimal" :aria-label="t('Nova contribuição para {0} (€)', [goal.name])" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </label>
-        <button type="submit" :disabled="isBusy(`contribution:${goal.id}`)" class="min-h-11 rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink" :aria-label="t('Adicionar contribuição a {0}', [goal.name])">{{ isBusy(`contribution:${goal.id}`) ? t('A guardar…') : t('Adicionar') }}</button>
+        <UiButton type="submit" :disabled="isBusy(`contribution:${goal.id}`)" variant="dark" :aria-label="t('Adicionar contribuição a {0}', [goal.name])">{{ isBusy(`contribution:${goal.id}`) ? t('A guardar…') : t('Adicionar') }}</UiButton>
       </form>
       <div v-if="goal.contributions.length" class="space-y-1">
         <p class="text-xs font-medium text-muted">{{ t('Contribuições mais recentes primeiro ({0} no total, desde sempre)', [goal.contributions.length]) }}</p>
         <ul class="text-sm text-muted space-y-1">
           <li v-for="item in visibleContributions(goal)" :key="item.id" class="flex items-center justify-between gap-3">
             <span>{{ formatDatePt(item.date) }} · {{ formatCents(item.amount_cents) }}<span v-if="item.transaction_id"> {{ t('· movimento #') }}{{ item.transaction_id }}</span></span>
-            <button type="button" class="min-h-11 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="t('Eliminar contribuição de {0} em {1} para {2}', [formatCents(item.amount_cents), formatDatePt(item.date), goal.name])" @click="removeContribution(goal, item)">{{ t('Eliminar') }}</button>
+            <UiButton type="button" variant="secondary" class="px-3 text-xs" :aria-label="t('Eliminar contribuição de {0} em {1} para {2}', [formatCents(item.amount_cents), formatDatePt(item.date), goal.name])" @click="removeContribution(goal, item)">{{ t('Eliminar') }}</UiButton>
           </li>
         </ul>
-        <button
+        <UiButton
           v-if="goal.contributions.length > visibleContributions(goal).length"
           type="button"
-          class="min-h-11 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2"
+          variant="secondary" class="px-3 text-xs"
           :aria-label="t('Mostrar mais contribuições de {0}', [goal.name])"
           @click="contributionLimit[goal.id] = (contributionLimit[goal.id] || 10) + 10"
-        >{{ t('Mostrar mais') }}</button>
+        >{{ t('Mostrar mais') }}</UiButton>
       </div>
     </section>
     <p v-if="goals.length === 0" class="text-sm text-muted">{{ t('Sem objetivos ainda. Cria o primeiro acima.') }}</p>

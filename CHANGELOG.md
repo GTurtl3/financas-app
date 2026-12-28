@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Design review (front-end): secondary views (Goals/Investments/Loans/Net Worth/Reports) now use the shared UiButton variants instead of hand-rolled button classes; redundant variant-duplicating classes removed in People.
+
 - Design review (front-end): breadcrumbs (More › page) on secondary areas via the shared PageHeader, chart series colours now read design tokens (theme-aware, no hardcoded hex), main scroll-padding so keyboard focus is never hidden under the sticky compact bar (WCAG 2.2 SC 2.4.11), and modals become bottom sheets with more height on small screens.
 
 - Profiles: unify similar duplicates in one go — pick the main profile, preview movements/debts/aliases/rules, transactional multi-source merge (aliases included) with single Undo.
