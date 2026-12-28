@@ -145,7 +145,7 @@ export function previewClassifyGroup(payload = {}) {
   }
   let rulePreview = null;
   if (createRule) {
-    const keyword = group.entityKey;
+    const keyword = group.entityKey.replace(/^OPACO /, '');
     const existing = db.prepare(
       "SELECT id FROM categorization_rules WHERE match_type = 'CONTAINS' AND account_id IS NULL AND UPPER(keyword) = ?"
     ).get(keyword);
@@ -225,7 +225,7 @@ export function classifyUncategorizedGroup(payload = {}) {
     const learned = [];
     let ruleCreated = false;
     if (createRule) {
-      const keyword = group.entityKey;
+      const keyword = group.entityKey.replace(/^OPACO /, '');
       if (keyword.length < 3 || GENERIC_LEARN_KEYWORDS.has(keyword)) {
         throw createHttpError(400, 'Este grupo é genérico demais para virar regra.');
       }

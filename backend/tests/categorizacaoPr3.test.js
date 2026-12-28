@@ -163,3 +163,23 @@ test('Naive Bayes: features estruturais e opaco sem categoria', () => {
   assert.equal(engine.predictNaiveBayes(model,
     { description: 'COB REC 12345 678', amount: -2000 }), null);
 });
+
+test('grupo opaco por entidade é decidível e export aprendizagem removido', () => {
+  const db = initDatabase();
+  const acc = db.prepare("SELECT id FROM accounts LIMIT 1").get().id;
+  const catId = db.prepare("SELECT id FROM categories WHERE name = 'Casa e Serviços'").get().id;
+  const insert = db.prepare(`INSERT INTO transactions
+    (account_id, category_id, date, amount, description, type, is_locked)
+    VALUES (?, NULL, '2026-03-01', -3000, ?, 'EXPENSE', 0)`);
+  for (let i = 0; i < 3; i += 1) insert.run(acc, `COB REC 12345 ${100 + i}`);
+  const exc = engine.getExceptions({ limit: 50 }).exceptions
+    .find((g) => g.group_key === 'OPACO COB REC 12345');
+  assert.ok(exc);
+  assert.equal(exc.count, 3);
+  const decided = engine.groupDecision({
+    group_key: exc.group_key, category_id: catId, expected_count: 3 });
+  assert.equal(decided.applied, 3);
+  assert.ok(db.prepare(
+    "SELECT id FROM categorization_rules WHERE keyword = 'COB REC 12345'").get());
+  assert.equal(buildOpenApiSpec().paths['/automation/learning-export'], undefined);
+});

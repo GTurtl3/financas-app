@@ -79,6 +79,22 @@ export function merchantKey(description) {
   return '';
 }
 
+// Grupo opaco decidível: prefixo bancário + entidade numérica repetida
+// (ex.: cobrança recorrente/débito por entidade). Sem entidade numérica
+// continua opaco genérico e nunca é decidido em grupo às cegas.
+export function opaqueGroupKey(description) {
+  if (merchantKey(description)) return null;
+  const tokens = normalizeText(description).split(' ').filter(Boolean);
+  const prefix = [];
+  for (const token of tokens) {
+    if (!/^[A-Z]+$/.test(token) || prefix.length >= 2) break;
+    prefix.push(token);
+  }
+  const entity = tokens.find((token) => /^\d{3,}$/.test(token));
+  if (!prefix.length || !entity) return null;
+  return `OPACO ${prefix.join(' ')} ${entity}`;
+}
+
 export function isChannelKey(entityKey) {
   const first = normalizeText(entityKey).split(' ')[0];
   return CHANNEL_WORDS.has(first);

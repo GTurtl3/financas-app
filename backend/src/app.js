@@ -163,7 +163,7 @@ function configureMiddleware(app, auth) {
     '/automation/group-decision',
     '/automation/batch-review',
     '/automation/groups-bulk',
-    '/automation/company-lookup/confirm','/automation/learning-export',
+    '/automation/company-lookup/confirm',
     '/automation/duplicates/exact-resolve',
     '/automation/duplicates/resolve',
     '/automation/rules/cleanup',
