@@ -69,7 +69,7 @@ const ROUTES = [
   ['get', '/stats/periods', 'Estatísticas', 'Agregados por período (read)'],
   ['get', '/insights', 'Insights', 'Insights agregados (read)'],
   ['get', '/insights/annual', 'Insights', 'Insights anuais (read)'],
-  ['get', '/insights/annual.csv', 'Insights', 'Export CSV anual (sessão/write; nunca read)'],
+  ['get', '/insights/annual.csv', 'Insights', 'Export CSV anual (sessão/admin; nunca read/write)'],
   ['get', '/reports/monthly', 'Relatórios', 'Relatório mensal agregado (read)'],
   ['get', '/reports/annual', 'Relatórios', 'Relatório anual agregado (read)'],
   ['get', '/reports/irs', 'Relatórios', 'Resumo IRS agregado (read)'],
@@ -230,7 +230,11 @@ const STEP_UP = new Set([
   'post /automation/duplicates/undo/{batchId}', 'post /automation/cleanup/undo/{batchId}', 'post /automation/company-lookup/confirm',
   'delete /accounts/{id}', 'delete /categories/{id}', 'delete /tags/{id}',
   'delete /people/{id}', 'delete /goals/{id}', 'delete /investments/{id}',
-  'delete /loans/{id}'
+  'delete /loans/{id}', 'post /imports/upload', 'post /imports/upload-batch',
+  'post /investments/import-prices', 'post /planning/reconcile/confirm',
+  'post /automation/duplicates/dismiss', 'post /automation/recurring-candidates/dismiss',
+  'post /automation/recurring-candidates/create', 'post /debts/split',
+  'post /debts/settlements', 'post /transactions/link'
 ]);
 const SESSION_PREFIXES = ['/auth/', '/vault/', '/security/', '/backup/'];
 const MULTIPART = new Set([
@@ -261,7 +265,7 @@ export function requiredScope(method, path) {
   if (method === 'get' && READ_AGGREGATES.has(path)) return 'read';
   if (STEP_UP.has(`${method} ${path}`)) return 'session';
   if (SESSION_PREFIXES.some((prefix) => path.startsWith(prefix))) return 'session';
-  if (path.startsWith('/imports/')) return 'admin';
+  if (path.startsWith('/imports/') || path.startsWith('/audit') || path.endsWith('.csv')) return 'admin';
   if (method === 'delete') return 'admin';
   return 'write';
 }
