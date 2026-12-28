@@ -37,4 +37,7 @@ router.post('/rules/cleanup', automationController.cleanupRules);
 router.post('/duplicates/exact-resolve', automationController.resolveExactDuplicates);
 router.post('/cleanup/undo/:batchId', automationController.undoCleanupAction);
 
+router.post('/company-lookup/preview', automationController.previewCompanyLookup);
+router.post('/company-lookup/confirm', automationController.confirmCompanyLookup);
+
 export default router;

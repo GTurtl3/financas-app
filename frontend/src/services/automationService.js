@@ -32,5 +32,7 @@ export const automationService = {
   mergeTags(payload) { return apiClient.post('/automation/tags/merge', payload, { idempotencyKey: true }); },
   cleanupRules(payload) { return apiClient.post('/automation/rules/cleanup', payload, { idempotencyKey: true }); },
   resolveExactDuplicates(payload) { return apiClient.post('/automation/duplicates/exact-resolve', payload, { idempotencyKey: true }); },
+  previewCompanyLookup(payload) { return apiClient.post('/automation/company-lookup/preview', payload); },
+  confirmCompanyLookup(payload) { return apiClient.post('/automation/company-lookup/confirm', payload, { idempotencyKey: true }); },
   undoCleanupAction(batchId) { return apiClient.post(`/automation/cleanup/undo/${batchId}`, {}, { idempotencyKey: true }); }
 };

@@ -15,6 +15,7 @@ import AvulsaDebtModal from '../components/people/AvulsaDebtModal.vue';
 import SettlementFormModal from '../components/people/SettlementFormModal.vue';
 import PersonDetailPanel from '../components/people/PersonDetailPanel.vue';
 import DiscoverProfilesModal from '../components/people/DiscoverProfilesModal.vue';
+import CompanyLookupModal from '../components/people/CompanyLookupModal.vue';
 import LinkProfileTransactionsModal from '../components/people/LinkProfileTransactionsModal.vue';
 import TransactionFormModal from '../components/transactions/TransactionFormModal.vue';
 import { useModalSubmission } from '../composables/useModalSubmission.js';
@@ -47,6 +48,7 @@ const editingPerson = ref(null);
 const showDebtModal = ref(false);
 const showSettlementModal = ref(false);
 const showDiscoverModal = ref(false);
+const showCompanyLookup = ref(false);
 const showLinkTxModal = ref(false);
 const showEditTxModal = ref(false);
 const editingTx = ref(null);
@@ -261,6 +263,7 @@ onUnmounted(() => clearTimeout(feedbackTimer));
           <Sparkles class="w-4 h-4" />
 {{ t('Detetar nos Movimentos') }} </UiButton>
 
+        <UiButton class="gap-1.5" @click="showCompanyLookup = true">{{ t('Descobrir empresa online') }}</UiButton>
         <RouterLink to="/organizar?tab=CLEANUP#unificar-perfis"
           class="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink hover:bg-surface-2">
           {{ t('Unificar perfis') }}
@@ -397,6 +400,7 @@ onUnmounted(() => clearTimeout(feedbackTimer));
       @close="showDiscoverModal = false"
       @created="handleProfilesDiscovered"
     />
+    <CompanyLookupModal :open="showCompanyLookup" :categories="categories" @close="showCompanyLookup = false" @success="showTemporaryFeedback" @error="errorMessage = $event" />
 
     <LinkProfileTransactionsModal
       :open="showLinkTxModal"
