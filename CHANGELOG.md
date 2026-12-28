@@ -4,6 +4,10 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Profiles: unify similar duplicates in one go — pick the main profile, preview movements/debts/aliases/rules, transactional multi-source merge (aliases included) with single Undo.
+
+- UI: Organize action cards are now fully clickable with no repeated inner button (one primary action per context); duplicate-button audit across all tabs in `docs/ui-botoes-auditoria.md`.
+
 - Categories/guardrails: missing real categories added idempotently (Education and Training, Food and Groceries, Work and Business, Travel, Pets; Health already existed; seed 23) with PT lexicon mapping (ISLA/university -> education, supermarket/bakery -> food, vet -> pets, airlines/hotels -> travel); batch review lexicon (92) overrides ML so ISLA/supermarket never land in generic Shopping, and company suffixes (LDA/SA/...) or single-name self transfers never enter as Transfers Between People.
 
 - Fix: batch review >=70% preview no longer promises what apply refuses — ML/group candidates are filtered by category type vs movement sign (a positive refund never gets an expense category), channel groups without sub-merchant (PAYPAL EUROPE) never enter as Transfers Between People, mixed-sign groups are split by sign in the preview, and confirm is atomic with a summarized "nothing was changed" error instead of partial failure.

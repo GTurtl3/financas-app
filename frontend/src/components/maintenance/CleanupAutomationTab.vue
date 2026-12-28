@@ -73,86 +73,26 @@ function handleProfilesCreated(count) {
 
 <template>
   <div class="space-y-4"><div ref="sentinelEl" aria-hidden="true" class="h-px"></div><div v-if="compactBar" class="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-2xl bg-app/95 p-2 shadow-md backdrop-blur"><button type="button" class="min-h-11 rounded-lg bg-inkbtn px-3 text-sm font-semibold text-inkbtn-ink" :disabled="runningOrganize" @click="handleAutoOrganize">{{ t('Aplicar regras explícitas') }}</button><button type="button" class="min-h-11 rounded-lg border border-warning-line bg-warning-soft px-3 text-sm font-semibold text-warning-ink" @click="showGroupsModal = true">{{ t('Categorizar Backlog por Grupos') }}</button><button type="button" class="min-h-11 rounded-lg border border-accent-line bg-accent-soft px-3 text-sm font-semibold text-accent" @click="showTransfersModal = true">{{ t('Rever e Ligar Pares') }}</button><button type="button" class="min-h-11 rounded-lg border border-info-line bg-info-soft px-3 text-sm font-semibold text-info-ink" @click="showDiscoverModal = true">{{ t('Detetar Perfis nos Movimentos') }}</button><button type="button" class="min-h-11 rounded-lg px-3 text-sm font-semibold text-ink hover:bg-surface-2" @click="expandCards">{{ t('Expandir cartões') }}</button></div><div v-else class="grid grid-cols-1 gap-2 rounded-2xl bg-app/95 p-2 shadow-md backdrop-blur md:grid-cols-2 xl:grid-cols-4">
-    <div class="bg-surface rounded-xl border border-line p-3 shadow-xs flex flex-col justify-between gap-2">
-      <div class="flex items-start gap-3">
-        <div class="w-10 h-10 rounded-lg bg-inkbtn text-primary-bright flex items-center justify-center shrink-0">
-          <Sparkles class="w-5 h-5" />
-        </div>
-        <div>
-          <h3 class="text-sm font-bold text-ink">{{ t('Aplicar regras explícitas') }}</h3>
-          <p class="mt-1 hidden text-xs text-muted 2xl:block">
-{{ t('Aplica apenas regras explícitas criadas por ti. Heurísticas aparecem abaixo como sugestões para confirmares.') }} </p>
-        </div>
-      </div>
-      <button
-        type="button"
-        :disabled="runningOrganize"
-        class="w-full min-h-[44px] rounded-lg bg-inkbtn text-inkbtn-ink text-sm font-semibold hover:bg-inkbtn-hover"
-        @click="handleAutoOrganize"
-      >
-        {{ runningOrganize ? t('A executar...') : t('Aplicar regras explícitas') }}
-      </button>
-    </div>
-
-    <div class="bg-surface rounded-xl border border-line p-3 shadow-xs flex flex-col justify-between gap-2">
-      <div class="flex items-start gap-3">
-        <div class="w-10 h-10 rounded-lg bg-warning-soft text-warning-ink flex items-center justify-center shrink-0">
-          <Layers class="w-5 h-5" />
-        </div>
-        <div>
-          <h3 class="text-sm font-bold text-ink">{{ t('Categorizar Backlog por Grupos') }}</h3>
-          <p class="mt-1 hidden text-xs text-muted 2xl:block">
-{{ t('Agrupa movimentos sem categoria por entidade para limpar centenas de registos em poucos cliques com criação de regra e entidade.') }} </p>
-        </div>
-      </div>
-      <button
-        type="button"
-        class="w-full min-h-[44px] rounded-lg border border-warning-line bg-warning-soft text-warning-ink text-sm font-semibold hover:bg-warning-soft"
-        @click="showGroupsModal = true"
-      >
-{{ t('Abrir Categorização por Grupos') }} </button>
-    </div>
-
-    <div class="bg-surface rounded-xl border border-line p-3 shadow-xs flex flex-col justify-between gap-2">
-      <div class="flex items-start gap-3">
-        <div class="w-10 h-10 rounded-lg bg-accent-soft text-accent flex items-center justify-center shrink-0">
-          <Wand2 class="w-5 h-5" />
-        </div>
-        <div>
-          <h3 class="text-sm font-bold text-ink">{{ t('Auto-ligar Transferências Internas') }}</h3>
-          <p class="mt-1 hidden text-xs text-muted 2xl:block">
-{{ t('Procura movimentos em contas diferentes (Santander ↔ Revolut) com o mesmo valor, sinais opostos e ±2 dias de diferença.') }} </p>
-        </div>
-      </div>
-      <button
-        type="button"
-        
-        class="w-full min-h-[44px] rounded-lg border border-accent-line bg-accent-soft text-accent text-sm font-semibold hover:bg-accent-soft"
-        @click="showTransfersModal = true"
-      >
-        {{ t('Rever e Ligar Pares') }}
-      </button>
-    </div>
-
-    <div class="bg-surface rounded-xl border border-line p-3 shadow-xs flex flex-col justify-between gap-2">
-      <div class="flex items-start gap-3">
-        <div class="w-10 h-10 rounded-lg bg-info-soft text-info flex items-center justify-center shrink-0">
-          <UserSearch class="w-5 h-5" />
-        </div>
-        <div>
-          <h3 class="text-sm font-bold text-ink">{{ t('Detetar Perfis nos Movimentos') }}</h3>
-          <p class="mt-1 hidden text-xs text-muted 2xl:block">
-{{ t('Analisa descrições dos extratos para sugerir novas Pessoas e Entidades comerciais em lote.') }} </p>
-        </div>
-      </div>
-      <button
-        type="button"
-        class="w-full min-h-[44px] rounded-lg border border-info-line bg-info-soft text-info-ink text-sm font-semibold hover:bg-info-soft"
-        @click="showDiscoverModal = true"
-      >
-{{ t('Abrir Detetor de Perfis') }} </button>
-    </div>
-
+    <button type="button" :disabled="runningOrganize" class="bg-surface rounded-xl border border-line p-3 shadow-xs flex items-start gap-3 text-left cursor-pointer hover:border-accent-line focus-visible:outline-2 disabled:opacity-60" @click="handleAutoOrganize">
+      <span class="w-10 h-10 rounded-lg bg-inkbtn text-primary-bright flex items-center justify-center shrink-0"><Sparkles class="w-5 h-5" /></span>
+      <span><span class="block text-sm font-bold text-ink">{{ t('Aplicar regras explícitas') }}</span>
+      <span class="mt-1 hidden text-xs text-muted 2xl:block">{{ t('Aplica apenas regras explícitas criadas por ti. Heurísticas aparecem abaixo como sugestões para confirmares.') }}</span></span>
+    </button>
+    <button type="button"  class="bg-surface rounded-xl border border-line p-3 shadow-xs flex items-start gap-3 text-left cursor-pointer hover:border-accent-line focus-visible:outline-2 disabled:opacity-60" @click="showGroupsModal = true">
+      <span class="w-10 h-10 rounded-lg bg-warning-soft text-warning-ink flex items-center justify-center shrink-0"><Layers class="w-5 h-5" /></span>
+      <span><span class="block text-sm font-bold text-ink">{{ t('Categorizar Backlog por Grupos') }}</span>
+      <span class="mt-1 hidden text-xs text-muted 2xl:block">{{ t('Agrupa movimentos sem categoria por entidade para limpar centenas de registos em poucos cliques com criação de regra e entidade.') }}</span></span>
+    </button>
+    <button type="button"  class="bg-surface rounded-xl border border-line p-3 shadow-xs flex items-start gap-3 text-left cursor-pointer hover:border-accent-line focus-visible:outline-2 disabled:opacity-60" @click="showTransfersModal = true">
+      <span class="w-10 h-10 rounded-lg bg-accent-soft text-accent flex items-center justify-center shrink-0"><Wand2 class="w-5 h-5" /></span>
+      <span><span class="block text-sm font-bold text-ink">{{ t('Auto-ligar Transferências Internas') }}</span>
+      <span class="mt-1 hidden text-xs text-muted 2xl:block">{{ t('Procura movimentos em contas diferentes (Santander ↔ Revolut) com o mesmo valor, sinais opostos e ±2 dias de diferença.') }}</span></span>
+    </button>
+    <button type="button"  class="bg-surface rounded-xl border border-line p-3 shadow-xs flex items-start gap-3 text-left cursor-pointer hover:border-accent-line focus-visible:outline-2 disabled:opacity-60" @click="showDiscoverModal = true">
+      <span class="w-10 h-10 rounded-lg bg-info-soft text-info flex items-center justify-center shrink-0"><UserSearch class="w-5 h-5" /></span>
+      <span><span class="block text-sm font-bold text-ink">{{ t('Detetar Perfis nos Movimentos') }}</span>
+      <span class="mt-1 hidden text-xs text-muted 2xl:block">{{ t('Analisa descrições dos extratos para sugerir novas Pessoas e Entidades comerciais em lote.') }}</span></span>
+    </button>
     </div>
     <ExceptionsPanel :categories="categories" @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" /><TriageQueues :categories="categories" :accounts="accounts" @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" @navigate="emit('navigate', $event)" /><OrganizationSuggestions @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" />
     <UncategorizedGroupsModal

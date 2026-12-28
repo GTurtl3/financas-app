@@ -28,6 +28,7 @@ const openRecurring = ref(new Set());
 const cleanup = ref(null);
 const cleanupBusy = ref(false);
 const lastCleanupBatchId = ref(null);
+const mergeTargetByGroup = ref({});
 const {
   applying, selected, selectAllMode, excluded, selectedCount, applyAllCount,
   isSuggestionSelected, learn, lastBatchId, toggle, selectAllSuggestions,
@@ -181,9 +182,19 @@ function cleanUnusedRules() {
     return { ...result, message: t('{0} regras sem uso removidas. Podes desfazer.', [result.deleted]) };
   }, t('{0} regras sem uso removidas. Podes desfazer.', [n]));
 }
-function mergePerson(group, sourceId) {
-  if (!window.confirm(t('Fundir o perfil duplicado em {0}? Podes desfazer depois.', [group.name]))) return;
-  return cleanupAction(() => automationService.mergePeople({ source_id: sourceId, target_id: group.target_id }), t('Perfis fundidos. Podes desfazer.'));
+async function mergePerson(group) {
+  const targetId = mergeTargetByGroup.value[group.target_id] || group.target_id;
+  const sourceIds = group.people.map((x) => x.id).filter((id) => id !== targetId);
+  const target = group.people.find((x) => x.id === targetId);
+  try {
+    const preview = await automationService.mergePeople(
+      { target_id: targetId, source_ids: sourceIds, preview: true });
+    const tot = preview.totals || {};
+    if (!window.confirm(t('Fundir {0} perfil(is) em {1}? Movimentos: {2} · Dívidas: {3} · Aliases: {4} · Regras: {5}. Podes desfazer depois.',
+      [sourceIds.length, target?.name || group.name, tot.movements || 0, tot.debts || 0, tot.aliases || 0, tot.rules || 0]))) return;
+  } catch (error) { emit('error', error.message); return; }
+  return cleanupAction(() => automationService.mergePeople(
+    { target_id: targetId, source_ids: sourceIds }), t('Perfis fundidos. Podes desfazer.'));
 }
 function mergeNamed(kind, group, sourceId) {
   if (group.conflict) { emit('error', t('Conflito detetado: revê antes de fundir.')); return; }
@@ -374,9 +385,15 @@ onMounted(() => load());
           <h5 class="text-sm font-semibold text-ink">{{ t('Perfis duplicados ({0})', [cleanup.duplicate_people.length]) }}</h5>
           <ul class="mt-2 space-y-2">
             <li v-for="g in cleanup.duplicate_people.slice(0, 10)" :key="g.target_id" class="flex flex-wrap items-center gap-2 text-sm text-ink">
-              <span>{{ g.name }} × {{ g.people.length }} · {{ t('semelhança {0}%', [formatLocaleNumber((g.similarity || 1) * 100, 0)]) }}<template v-if="g.conflict"> · {{ t('conflito de tipos') }}</template></span>
-              <button v-for="sourceId in g.source_ids" :key="sourceId" type="button" class="btn-secondary" :disabled="cleanupBusy || g.conflict" @click="mergePerson(g, sourceId)">
-                {{ t('Fundir em {0}', [g.name]) }}
+              <span>{{ t('semelhança {0}%', [formatLocaleNumber((g.similarity || 1) * 100, 0)]) }}<template v-if="g.conflict"> · {{ t('conflito de tipos') }}</template></span>
+              <label v-for="person in g.people" :key="person.id" class="flex items-center gap-1">
+                <input type="radio" :name="`merge-target-${g.target_id}`"
+                  :checked="(mergeTargetByGroup[g.target_id] || g.target_id) === person.id"
+                  @change="mergeTargetByGroup[g.target_id] = person.id" />
+                {{ person.name }} ({{ person.transactions }})
+              </label>
+              <button type="button" class="btn-secondary" :disabled="cleanupBusy || g.conflict" @click="mergePerson(g)">
+                {{ t('Unificar perfis') }}
               </button>
             </li>
           </ul>

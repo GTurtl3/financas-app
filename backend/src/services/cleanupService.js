@@ -91,29 +91,61 @@ export function mergeAccounts(payload = {}) {
 }
 
 // --- Fundir pessoas/entidades ---
+// Multi-fonte (variantes Ana Rita/Ana R./A. Rita): escolher principal,
+// preview com movimentos/dívidas/aliases/regras, merge transacional e
+// undo único. preview=true não altera nada.
 export function mergePeople(payload = {}) {
-  const sourceId = Number(payload.source_id);
   const targetId = Number(payload.target_id);
-  if (!sourceId || !targetId || sourceId === targetId) throw createHttpError(400, 'Escolhe dois perfis diferentes.');
+  const sourceIds = [...new Set((Array.isArray(payload.source_ids)
+    ? payload.source_ids : [payload.source_id]).map(Number).filter(Boolean))]
+    .filter((id) => id !== targetId);
+  if (!targetId || !sourceIds.length) throw createHttpError(400, 'Escolhe o perfil principal e pelo menos um duplicado.');
   const db = getDatabase();
-  const source = db.prepare('SELECT * FROM people WHERE id = ?').get(sourceId);
   const target = db.prepare('SELECT * FROM people WHERE id = ?').get(targetId);
-  if (!source || !target) throw createHttpError(404, 'Perfil não encontrado.');
-  if (source.type !== target.type) {
+  if (!target) throw createHttpError(404, 'Perfil principal não encontrado.');
+  const sources = sourceIds.map((id) => db.prepare('SELECT * FROM people WHERE id = ?').get(id));
+  if (sources.some((x) => !x)) throw createHttpError(404, 'Perfil duplicado não encontrado.');
+  if (sources.some((x) => x.type !== target.type)) {
     throw createHttpError(400, 'Conflito: perfis de tipos diferentes (pessoa vs entidade). Revê antes de fundir.');
   }
-  const moved = {};
-  for (const table of PERSON_TABLES) moved[table] = idsIn(db, table, 'person_id', sourceId);
+  const perSource = sources.map((source) => {
+    const moved = {};
+    for (const table of PERSON_TABLES) moved[table] = idsIn(db, table, 'person_id', source.id);
+    moved.entity_aliases = idsIn(db, 'entity_aliases', 'person_id', source.id);
+    return { source, moved };
+  });
+  const preview = {
+    target: { id: target.id, name: target.name, type: target.type },
+    sources: perSource.map(({ source, moved }) => ({
+      id: source.id, name: source.name,
+      movements: moved.transactions.length,
+      debts: moved.debts.length + moved.debt_settlements.length,
+      aliases: moved.entity_aliases.length,
+      rules: moved.categorization_rules.length
+    }))
+  };
+  preview.totals = preview.sources.reduce((acc, x) => ({
+    movements: acc.movements + x.movements, debts: acc.debts + x.debts,
+    aliases: acc.aliases + x.aliases, rules: acc.rules + x.rules
+  }), { movements: 0, debts: 0, aliases: 0, rules: 0 });
+  if (payload.preview === true) return { preview: true, ...preview };
   return db.transaction(() => {
-    for (const table of PERSON_TABLES) moveIds(db, table, 'person_id', moved[table], targetId);
-    const keywords = [...new Set([target.match_keywords, source.match_keywords, source.name]
+    for (const { source, moved } of perSource) {
+      for (const table of PERSON_TABLES) moveIds(db, table, 'person_id', moved[table], targetId);
+      moveIds(db, 'entity_aliases', 'person_id', moved.entity_aliases, targetId);
+    }
+    const keywords = [...new Set([target.match_keywords,
+      ...sources.flatMap((x) => [x.match_keywords, x.name])]
       .flatMap((v) => String(v || '').split(',').map((k) => k.trim()).filter(Boolean)))].join(', ');
     db.prepare('UPDATE people SET match_keywords = ? WHERE id = ?').run(keywords || null, targetId);
-    db.prepare('DELETE FROM people WHERE id = ?').run(sourceId);
+    for (const source of sources) db.prepare('DELETE FROM people WHERE id = ?').run(source.id);
     const batchId = audit(db, 'PEOPLE_MERGE', 'person', targetId, {
-      source, target_id: targetId, target_keywords: target.match_keywords, moved
+      source: sources[0], sources, target_id: targetId,
+      target_keywords: target.match_keywords,
+      moved: perSource[0].moved, moved_by_source: perSource.map((x) => x.moved)
     });
-    return { merged: true, batch_id: batchId, moved_transactions: moved.transactions.length };
+    return { merged: true, batch_id: batchId, ...preview,
+      moved_transactions: preview.totals.movements };
   })();
 }
 
@@ -295,13 +327,17 @@ export function undoCleanupAction(batchId) {
             ts.statement_balance_max_tx_id ?? null, details.target_id);
       }
     } else if (entry.action === 'PEOPLE_MERGE') {
-      const s = details.source;
-      if (!db.prepare('SELECT id FROM people WHERE id = ?').get(s.id)) {
-        db.prepare(`INSERT INTO people (id, name, type, match_keywords, notes, created_at)
-          VALUES (?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`)
-          .run(s.id, s.name, s.type, s.match_keywords, s.notes, s.created_at || null);
-      }
-      for (const table of PERSON_TABLES) moveIds(db, table, 'person_id', details.moved?.[table] || [], s.id);
+      const sources = details.sources || [details.source];
+      sources.forEach((s, i) => {
+        if (!db.prepare('SELECT id FROM people WHERE id = ?').get(s.id)) {
+          db.prepare(`INSERT INTO people (id, name, type, match_keywords, notes, created_at)
+            VALUES (?, ?, ?, ?, ?, COALESCE(?, datetime('now')))`)
+            .run(s.id, s.name, s.type, s.match_keywords, s.notes, s.created_at || null);
+        }
+        const moved = details.moved_by_source?.[i] || details.moved || {};
+        for (const table of PERSON_TABLES) moveIds(db, table, 'person_id', moved[table] || [], s.id);
+        moveIds(db, 'entity_aliases', 'person_id', moved.entity_aliases || [], s.id);
+      });
       db.prepare('UPDATE people SET match_keywords = ? WHERE id = ?').run(details.target_keywords ?? null, details.target_id);
     } else if (entry.action === 'CATEGORY_MERGE' || entry.action === 'TAG_MERGE') {
       const isCategory = entry.action === 'CATEGORY_MERGE';
