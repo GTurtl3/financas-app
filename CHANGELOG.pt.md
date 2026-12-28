@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Fundação de motion premium: tokens de movimento centralizados (durações/easings/deslocamentos), animações só com transform/opacity, microinteração ao premir botões, `UiProgressBar` (scaleX) e `useAnimatedNumber` para KPIs principais, tudo a respeitar prefers-reduced-motion; Organizar passa a mostrar barra de progresso animada de movimentos categorizados. Sem dependências novas.
+
 - Bloquear/Ajuda no desktop flutuam só como botões sólidos, sem faixa de fundo a tapar o conteúdo que passa por baixo.
 
 - Categorização: o histórico passa a generalizar entre lojas da mesma marca, só para revisão (confiança 75, nunca auto-aplica): exige 2+ lojas conhecidas, 3+ exemplos e categoria única; abstém-se em palavras genéricas, apelidos comuns, agregadores de pagamento, transferências, levantamentos e montantes a partir de 500 €.

@@ -14,6 +14,12 @@ templates ainda sem uso atual: usar daqui em vez de recriar markup.
   `.modal-overlay|panel`, `.batch-toolbar|row`, `.data-table`.
 - Alvos ≥44px, foco visível, `prefers-reduced-motion`, densidade e
   tamanho de texto das preferências de acessibilidade.
+- Motion premium (luxo silencioso): tokens `--motion-instant|fast|base|slow|number`,
+  `--ease-enter|standard|exit`, `--motion-shift-sm|md` em `style.css`.
+  Animar só `transform`/`opacity` (60fps, sem reflow); proibido animar
+  width/height/top/left. `.rise-in` para entrada de vistas/cards,
+  microinteração `scale(0.98)` no `:active` dos botões.
+  `prefers-reduced-motion`/`data-motion=reduced` anulam durações.
 
 ## Componentes (`components/ui/index.js`)
 
@@ -31,6 +37,8 @@ templates ainda sem uso atual: usar daqui em vez de recriar markup.
 | `UiDataTable` | tabela uniforme, slots `head-<key>` (substitui o `<th>`, ex. `SortableTh`)/`cell-<key>`/`#empty`, `caption`, `row-class`, `row-click`, `plain`/`framed` |
 | `UiBatchToolbar` | selecionar todas/nenhuma/limiares + ações |
 | `UiBatchList` | lista em lote completa com estados |
+| `UiProgressBar` | progresso 0-100 só com `transform: scaleX()` + aria; nunca width |
+| `useAnimatedNumber` (composable) | KPI animado rAF/ease-out, salta ao final com reduced-motion; só 2-3 KPIs, nunca células/listas |
 
 ## Template de lote (tabelas/listas, todo o site)
 

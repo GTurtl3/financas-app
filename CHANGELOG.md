@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Premium motion foundation: centralized motion tokens (durations/easings/shifts), transform/opacity-only animations, button press microinteraction, `UiProgressBar` (scaleX) and `useAnimatedNumber` for headline KPIs, all honoring prefers-reduced-motion; Organize now shows an animated categorized-movements progress bar. No new dependencies.
+
 - Lock/Help on desktop now float as solid buttons only, with no background band covering the content scrolling underneath.
 
 - Categorization: history now generalizes across branches of the same brand, for review only (confidence 75, never auto-applied): requires 2+ known branches, 3+ examples and a single category; abstains on generic words, common surnames, payment aggregators, transfers, cash and amounts from EUR 500.

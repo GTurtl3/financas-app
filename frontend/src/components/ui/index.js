@@ -15,3 +15,4 @@ export { default as UiBatchList } from './UiBatchList.vue';
 export { default as UiDataTable } from './UiDataTable.vue';
 export { default as UiMetricCard } from './UiMetricCard.vue';
 export { default as UiSegmentedControl } from './UiSegmentedControl.vue';
+export { default as UiProgressBar } from './UiProgressBar.vue';

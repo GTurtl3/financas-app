@@ -91,6 +91,19 @@
 :root {
   color-scheme: light;
 
+  /* Motion tokens (luxo silencioso): só transform/opacity, 60fps.
+     prefers-reduced-motion e data-motion=reduced anulam durações abaixo. */
+  --motion-instant: 80ms;
+  --motion-fast: 150ms;
+  --motion-base: 220ms;
+  --motion-slow: 320ms;
+  --motion-number: 420ms;
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --motion-shift-sm: 6px;
+  --motion-shift-md: 16px;
+
   --rgb-app: 248 250 252;
   --rgb-surface: 255 255 255;
   --rgb-surface-2: 241 245 249;
@@ -618,3 +631,14 @@ label:has(> input[type='radio']) {
 @utility btn {
   @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed;
 }
+
+/* Motion premium: entrada suave de vistas/cards e microinteração de
+   botões. Só transform/opacity; reduced-motion global acima anula. */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(var(--motion-shift-sm)); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.rise-in { animation: rise-in var(--motion-base) var(--ease-enter) both; }
+.progress-fill { transition: transform var(--motion-slow) var(--ease-enter); }
+button:not(:disabled):active { transform: scale(0.98); }
+button { transition: transform var(--motion-instant) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard); }
