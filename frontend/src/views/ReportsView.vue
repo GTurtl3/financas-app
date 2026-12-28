@@ -63,6 +63,7 @@ async function loadAnnual() {
     } catch (e) { errorMessage.value = e.message; }
   });
 }
+async function exportCsv() { if (!validYearMonth()) return; await runBusy('export', async () => { try { await reportService.exportCsv(year.value, reportMode.value === 'MONTHLY' ? month.value : null); } catch (e) { errorMessage.value = e.message; } }); }
 async function runSimulation() {
   errorMessage.value = '';
   const initial = parseEurosToCents(sim.initialEuros);
@@ -110,7 +111,7 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
         <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Mês') }} <input v-model.number="month" type="number" min="1" max="12" class="min-h-11 w-20 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
         <UiButton type="button" :disabled="isBusy('report')" :aria-pressed="reportMode === 'MONTHLY'" variant="dark" @click="loadMonthly">{{ t('Mensal') }}</UiButton>
         <UiButton type="button" :disabled="isBusy('report')" :aria-pressed="reportMode === 'ANNUAL'" variant="secondary" @click="loadAnnual">{{ t('Anual + IRS') }}</UiButton>
-        <a :href="reportService.exportCsvUrl(year, reportMode === 'MONTHLY' ? month : null)" download class="inline-flex min-h-11 items-center rounded-lg border border-line-strong px-4 py-2 text-sm font-medium text-ink-2">{{ reportMode === 'MONTHLY' ? t('Exportar CSV do mês') : t('Exportar CSV do ano') }}</a>
+        <UiButton type="button" variant="secondary" :disabled="isBusy('export') || !Number.isInteger(year) || year < 1900 || year > 2100 || (reportMode === 'MONTHLY' && (!Number.isInteger(month) || month < 1 || month > 12))" @click="exportCsv">{{ reportMode === 'MONTHLY' ? t('Exportar CSV do mês') : t('Exportar CSV do ano') }}</UiButton>
       </div>
       <div v-if="report" class="space-y-3">
         <p class="text-sm text-ink">

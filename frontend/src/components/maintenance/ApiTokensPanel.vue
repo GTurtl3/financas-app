@@ -60,7 +60,7 @@ onMounted(load);
       <label class="text-sm">{{ t('Validade (dias)') }}
         <input v-model="expiresDays" type="number" min="1" max="365" class="mt-1 block min-h-11 w-28 rounded-lg border border-line bg-surface px-3" />
       </label>
-      <button type="submit" :disabled="busy" class="min-h-11 rounded-lg bg-accent px-4 font-semibold text-on-accent disabled:opacity-60">{{ t('Criar acesso') }}</button>
+      <button type="submit" :disabled="busy" class="min-h-11 rounded-lg bg-accent px-4 font-semibold text-accent-ink disabled:opacity-60">{{ t('Criar acesso') }}</button>
     </form>
     <div v-if="createdToken" class="mt-3 rounded-lg border border-line p-3" role="status">
       <p class="text-sm font-semibold">{{ t('Guarda este token agora — não volta a aparecer:') }}</p>

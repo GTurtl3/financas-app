@@ -412,6 +412,7 @@ export default {
   "Ficheiro do extrato": "Ficheiro do extrato",
   "Filtrar": "Filtrar",
   "Filtrar por categoria": "Filtrar por categoria",
+  "A carregar…": "A carregar…",
   "Filtrar por conta": "Filtrar por conta",
   "Filtrar por perfil": "Filtrar por perfil",
   "Filtrar por tag": "Filtrar por tag",
