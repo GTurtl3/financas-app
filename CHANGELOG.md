@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Compact accessibility button: icon only at rest, name expands on hover or keyboard focus; page bottom padding now also clears the button and bottom bar between 640 and 1023px and on devices with a safe area.
+
 - Real-impact categorization: capital/bank-cheque movements separated from operational expense % (gross % kept in API), categorized-movements progress with movements remaining to 80%, guided giant/capital groups with suggested category (user confirms), assisted batch includes consistent history 60-69 in preview only and sorts groups by movement count, anonymized learning export with preview (hashed groups/tokens, aggregates only, step-up).
 
 - Performance at 60k movements (same results, hash-identical overview/suggestions/dashboard on the synthetic benchmark): organization suggestions ~4.0-8.7s -> ~0.9-1.5s (PT lexicon indexed by first token instead of ~250 substring checks per movement, exact early exit in the rule matcher, description normalized once per movement, merchant key reused by duplicate/recurring detection) and stats overview ~0.7-2.7s -> ~0.55-0.83s (mode-specialized SQL effect expressions computed once per row in inner subqueries, no temp excluded-ids table when empty, available years via recursive skip-scan on the date index, currency fast path). No new dependencies, no schema change.

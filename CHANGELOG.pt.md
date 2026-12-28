@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Botão de acessibilidade compacto: só o símbolo em repouso, o nome expande em hover ou foco por teclado; a margem inferior da página passa a libertar o botão e a barra inferior também entre 640 e 1023px e em equipamentos com safe area.
+
 - Categorização com impacto real: capital/cheques bancários separados da % de despesas operacionais (% bruta mantida na API), progresso de movimentos categorizados com faltas para 80%, grupos gigantes/capital guiados com categoria sugerida (utilizador confirma), lote assistido inclui histórico consistente 60-69 só em preview e ordena grupos por movimentos, export de aprendizagem anonimizado com preview (grupos/tokens com hash, só agregados, step-up).
 
 - Performance a 60k movimentos (mesmos resultados, hash idêntico de overview/sugestões/dashboard no benchmark sintético): sugestões de organização ~4,0-8,7s -> ~0,9-1,5s (léxico PT indexado pelo primeiro token em vez de ~250 verificações de substring por movimento, saída antecipada exata no matcher de regras, descrição normalizada uma vez por movimento, merchant key reutilizada na deteção de duplicados/recorrentes) e overview de estatísticas ~0,7-2,7s -> ~0,55-0,83s (expressões SQL de efeito especializadas por modo calculadas uma vez por linha em subconsultas internas, sem tabela temporária de excluídos quando vazia, anos disponíveis via skip-scan recursivo no índice de data, via rápida de moeda). Sem dependências novas, sem alteração de schema.
