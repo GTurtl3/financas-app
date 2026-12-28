@@ -148,3 +148,18 @@ test('Naive Bayes: peso 0.5 de categorizados por regra também treina', () => {
   assert.equal(model.totalDocs, 10);
   assert.equal(engine.predictNaiveBayes(model, 'COMPRA GALP PORTO').category_id, 2);
 });
+
+test('Naive Bayes: features estruturais e opaco sem categoria', () => {
+  const rows = [];
+  for (let i = 0; i < 20; i += 1) {
+    rows.push({ description: 'COMPRA LOJA EXEMPLO', amount: -2000, category_id: 1 });
+    rows.push({ description: 'TRF LOJA EXEMPLO', amount: -2000, category_id: 2 });
+  }
+  const model = engine.trainNaiveBayes(rows);
+  assert.equal(engine.predictNaiveBayes(model,
+    { description: 'COMPRA LOJA EXEMPLO', amount: -2000 }).category_id, 1);
+  assert.equal(engine.predictNaiveBayes(model,
+    { description: 'TRF LOJA EXEMPLO', amount: -2000 }).category_id, 2);
+  assert.equal(engine.predictNaiveBayes(model,
+    { description: 'COB REC 12345 678', amount: -2000 }), null);
+});
