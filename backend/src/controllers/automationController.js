@@ -108,6 +108,9 @@ export function groupDecision(req, res, next) {
 export function getBacktest(req, res, next) {
   try { res.json(calibrated.getBacktest()); } catch (error) { next(error); }
 }
+export function learningExport(req, res, next) {
+  try { res.json(calibrated.learningExport(req.body || {})); } catch (error) { next(error); }
+}
 export function getMetrics(req, res, next) {
   try { res.json(calibrated.getAutomationMetrics()); } catch (error) { next(error); }
 }

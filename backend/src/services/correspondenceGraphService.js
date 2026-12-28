@@ -15,6 +15,11 @@ const FEE_RE = /\b(IMPOSTO( (DE|DO))? SELO|IMP\.? SELO|IS S\/|COMISSAO|JUROS|MAN
 const ATM_RE = /^(LEVANTAMENTO|LEV)\b/;
 const SALARY_RE = /\b(VENCIMENTO|SALARIO|ORDENADO)\b/;
 const DD_RE = /^(DEBITO DIRETO|COB REC)\b/;
+const CAPITAL_RE = /\b(FORMALIZACAO CAPITAL|CAPITAL SOCIAL|SUBSCRICAO CAPITAL|EMI CHQ|CHQ BANC|CHEQUE BANCARIO|EMISSAO CHEQUE)\b/;
+
+export function isCapitalLike(tx) {
+  return CAPITAL_RE.test(normalizeText(tx.description || ''));
+}
 
 function daysBetween(a, b) {
   return Math.abs((Date.parse(a) - Date.parse(b)) / 86400000);
@@ -143,16 +148,29 @@ export function economicBreakdown(rows, links = []) {
   }
   let grossIn = 0; let grossOut = 0; let realIn = 0; let realOut = 0;
   let categorizedOut = 0; let unconfirmed = 0;
+  let operationalOut = 0; let categorizedOperationalOut = 0;
+  let capitalCents = 0; let capitalUnconfirmed = 0;
+  let categorizedCount = 0;
   for (const tx of rows) {
     if (tx.type === 'TRANSFER') continue;
     const ded = deducted.get(tx.id) || 0;
     if (tx.amount > 0) { grossIn += tx.amount; realIn += tx.amount - ded; }
+    if (tx.category_id) categorizedCount += 1;
+    const capital = isCapitalLike(tx);
+    if (capital) capitalCents += Math.abs(tx.amount) - ded;
     if (tx.amount < 0) {
       grossOut += Math.abs(tx.amount);
       realOut += Math.abs(tx.amount) - ded;
       if (tx.category_id) categorizedOut += Math.abs(tx.amount) - ded;
+      if (!capital) {
+        operationalOut += Math.abs(tx.amount) - ded;
+        if (tx.category_id) categorizedOperationalOut += Math.abs(tx.amount) - ded;
+      }
     }
-    if (!tx.category_id && !ded) unconfirmed += Math.abs(tx.amount);
+    if (!tx.category_id && !ded) {
+      if (capital) capitalUnconfirmed += Math.abs(tx.amount);
+      else unconfirmed += Math.abs(tx.amount);
+    }
   }
   return {
     definition: 'real = bruto - links confirmados (uma só fonte de efeito por movimento)',
@@ -162,8 +180,18 @@ export function economicBreakdown(rows, links = []) {
     real_expense_cents: realOut,
     net_cents: realIn - realOut,
     deducted_by_link_type: byKind,
-    categorized_expense_pct: realOut > 0
+    categorized_expense_pct: operationalOut > 0
+      ? Number(((categorizedOperationalOut / operationalOut) * 100).toFixed(1)) : null,
+    categorized_expense_gross_pct: realOut > 0
       ? Number(((categorizedOut / realOut) * 100).toFixed(1)) : null,
+    operational_expense_cents: operationalOut,
+    capital_like_cents: capitalCents,
+    capital_unconfirmed_cents: capitalUnconfirmed,
+    categorized_count: categorizedCount,
+    total_count: rows.length,
+    categorized_movements_pct: rows.length
+      ? Number(((categorizedCount / rows.length) * 100).toFixed(1)) : null,
+    movements_to_80_pct: Math.max(0, Math.ceil(rows.length * 0.8) - categorizedCount),
     unconfirmed_cents: unconfirmed
   };
 }

@@ -83,3 +83,19 @@ test('volume 5435: grafo+séries+breakdown rápidos e reconciliados', () => {
   assert.equal(rows.reduce((n, t) => n + t.amount, 0),
     b.gross_income_cents - b.gross_expense_cents);
 });
+
+test('capital/cheque gigante não distorce despesas operacionais nem progresso', () => {
+  const rows = [
+    tx(1, '2026-01-01', -18000000, 'EMI CHQ BANC'),
+    tx(2, '2026-01-02', -17142472, 'FORMALIZACAO CAPITAL'),
+    tx(3, '2026-01-03', -10000, 'COMPRA CONTINENTE', { category_id: 7 }),
+    tx(4, '2026-01-04', -10000, 'COMPRA LOJA')
+  ];
+  const b = economicBreakdown(rows, []);
+  assert.equal(b.categorized_expense_pct, 50);
+  assert.ok(b.categorized_expense_gross_pct < 1);
+  assert.equal(b.capital_unconfirmed_cents, 35142472);
+  assert.equal(b.unconfirmed_cents, 10000);
+  assert.equal(b.categorized_movements_pct, 25);
+  assert.equal(b.movements_to_80_pct, 3);
+});
