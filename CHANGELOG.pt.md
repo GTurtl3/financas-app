@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Bloquear/Ajuda no desktop flutuam só como botões sólidos, sem faixa de fundo a tapar o conteúdo que passa por baixo.
+
 - Categorização: o histórico passa a generalizar entre lojas da mesma marca, só para revisão (confiança 75, nunca auto-aplica): exige 2+ lojas conhecidas, 3+ exemplos e categoria única; abstém-se em palavras genéricas, apelidos comuns, agregadores de pagamento, transferências, levantamentos e montantes a partir de 500 €.
 
 - Botão de acessibilidade compacto: só o símbolo em repouso, o nome expande em hover ou foco por teclado; a margem inferior da página passa a libertar o botão e a barra inferior também entre 640 e 1023px e em equipamentos com safe area.
