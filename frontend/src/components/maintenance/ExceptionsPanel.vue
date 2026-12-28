@@ -299,7 +299,7 @@ onMounted(load);
         <UiMetricCard
           :title="t('Por confirmar')"
           :value="formatCents(breakdown.unconfirmed_cents)"
-          :subtitle="t('{0} sem categoria em {1} movimentos',
+          :subtitle="t('Entradas+saídas sem categoria (valor absoluto, todos os anos) · {0} em {1} movimentos',
             [metrics.uncategorized, metrics.total_transactions])"
           tone="negative"
         />

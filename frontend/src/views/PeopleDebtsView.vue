@@ -3,6 +3,7 @@
 import { useI18n } from '../i18n/index.js';
 const { t } = useI18n();
 import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { RouterLink } from 'vue-router';
 import { UserPlus, Sparkles } from 'lucide-vue-next';
 import { personService } from '../services/personService.js';
 import { transactionService } from '../services/transactionService.js';
@@ -260,6 +261,10 @@ onUnmounted(() => clearTimeout(feedbackTimer));
           <Sparkles class="w-4 h-4" />
 {{ t('Detetar nos Movimentos') }} </UiButton>
 
+        <RouterLink to="/organizar?tab=CLEANUP#unificar-perfis"
+          class="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink hover:bg-surface-2">
+          {{ t('Unificar perfis') }}
+        </RouterLink>
         <UiButton variant="primary"
          
           class="gap-1.5"

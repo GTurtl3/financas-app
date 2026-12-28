@@ -70,7 +70,7 @@ describe('ExceptionsPanel', () => {
     const text = w.text();
     expect(text).toContain('Só exceções');
     expect(text).toContain('8,7%');
-    expect(text).toContain('4276 sem categoria em 5435 movimentos');
+    expect(text).toContain('4276 em 5435 movimentos');
     expect(text).toContain('Backtest local');
     expect(text).toContain('continente');
     expect(text).toContain('Confiança 92%');

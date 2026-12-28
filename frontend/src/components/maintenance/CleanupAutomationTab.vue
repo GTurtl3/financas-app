@@ -28,13 +28,20 @@ const showDiscoverModal = ref(false);
 const sentinelEl = ref(null);
 const compactBar = ref(false);
 const cardsExpanded = ref(false);
+const cardsWrapEl = ref(null);
+const reservedHeight = ref(0);
 let sentinelObserver = null;
 onMounted(() => {
   if (typeof IntersectionObserver === 'undefined' || !sentinelEl.value) return;
+  // Histerese + altura reservada: trocar cartões<->barra sem mudar a
+  // altura do bloco evita o loop sentinela entra/sai (piscar no topo).
   sentinelObserver = new IntersectionObserver(([entry]) => {
-    compactBar.value = !entry.isIntersecting;
-    if (!compactBar.value) cardsExpanded.value = false;
-  });
+    const next = !entry.isIntersecting;
+    if (next === compactBar.value) return;
+    if (next && cardsWrapEl.value) reservedHeight.value = cardsWrapEl.value.offsetHeight;
+    compactBar.value = next;
+    if (!next) { cardsExpanded.value = false; reservedHeight.value = 0; }
+  }, { rootMargin: '-96px 0px 0px 0px', threshold: 0 });
   sentinelObserver.observe(sentinelEl.value);
 });
 onBeforeUnmount(() => sentinelObserver?.disconnect());
@@ -72,7 +79,7 @@ function handleProfilesCreated(count) {
 </script>
 
 <template>
-  <div class="space-y-4"><div ref="sentinelEl" aria-hidden="true" class="h-px"></div><div v-if="compactBar" class="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-2xl bg-app/95 p-2 shadow-md backdrop-blur"><button type="button" class="min-h-11 rounded-lg bg-inkbtn px-3 text-sm font-semibold text-inkbtn-ink" :disabled="runningOrganize" @click="handleAutoOrganize">{{ t('Aplicar regras explícitas') }}</button><button type="button" class="min-h-11 rounded-lg border border-warning-line bg-warning-soft px-3 text-sm font-semibold text-warning-ink" @click="showGroupsModal = true">{{ t('Categorizar Backlog por Grupos') }}</button><button type="button" class="min-h-11 rounded-lg border border-accent-line bg-accent-soft px-3 text-sm font-semibold text-accent" @click="showTransfersModal = true">{{ t('Rever e Ligar Pares') }}</button><button type="button" class="min-h-11 rounded-lg border border-info-line bg-info-soft px-3 text-sm font-semibold text-info-ink" @click="showDiscoverModal = true">{{ t('Detetar Perfis nos Movimentos') }}</button><button type="button" class="min-h-11 rounded-lg px-3 text-sm font-semibold text-ink hover:bg-surface-2" @click="expandCards">{{ t('Expandir cartões') }}</button></div><div v-else class="grid grid-cols-1 gap-2 rounded-2xl bg-app/95 p-2 shadow-md backdrop-blur md:grid-cols-2 xl:grid-cols-4">
+  <div class="space-y-4"><div ref="sentinelEl" aria-hidden="true" class="h-px"></div><div :style="reservedHeight ? { minHeight: reservedHeight + 'px' } : undefined"><div v-if="compactBar" class="sticky top-16 z-20 flex flex-wrap items-center gap-2 rounded-2xl bg-app/95 p-2 shadow-md backdrop-blur"><button type="button" class="min-h-11 rounded-lg bg-inkbtn px-3 text-sm font-semibold text-inkbtn-ink" :disabled="runningOrganize" @click="handleAutoOrganize">{{ t('Aplicar regras explícitas') }}</button><button type="button" class="min-h-11 rounded-lg border border-warning-line bg-warning-soft px-3 text-sm font-semibold text-warning-ink" @click="showGroupsModal = true">{{ t('Categorizar Backlog por Grupos') }}</button><button type="button" class="min-h-11 rounded-lg border border-accent-line bg-accent-soft px-3 text-sm font-semibold text-accent" @click="showTransfersModal = true">{{ t('Rever e Ligar Pares') }}</button><button type="button" class="min-h-11 rounded-lg border border-info-line bg-info-soft px-3 text-sm font-semibold text-info-ink" @click="showDiscoverModal = true">{{ t('Detetar Perfis nos Movimentos') }}</button><button type="button" class="min-h-11 rounded-lg px-3 text-sm font-semibold text-ink hover:bg-surface-2" @click="expandCards">{{ t('Expandir cartões') }}</button></div><div v-else ref="cardsWrapEl" class="grid grid-cols-1 gap-2 rounded-2xl bg-app/95 p-2 shadow-md backdrop-blur md:grid-cols-2 xl:grid-cols-4">
     <button type="button" :disabled="runningOrganize" class="bg-surface rounded-xl border border-line p-3 shadow-xs flex items-start gap-3 text-left cursor-pointer hover:border-accent-line focus-visible:outline-2 disabled:opacity-60" @click="handleAutoOrganize">
       <span class="w-10 h-10 rounded-lg bg-inkbtn text-primary-bright flex items-center justify-center shrink-0"><Sparkles class="w-5 h-5" /></span>
       <span><span class="block text-sm font-bold text-ink">{{ t('Aplicar regras explícitas') }}</span>
@@ -93,7 +100,7 @@ function handleProfilesCreated(count) {
       <span><span class="block text-sm font-bold text-ink">{{ t('Detetar Perfis nos Movimentos') }}</span>
       <span class="mt-1 hidden text-xs text-muted 2xl:block">{{ t('Analisa descrições dos extratos para sugerir novas Pessoas e Entidades comerciais em lote.') }}</span></span>
     </button>
-    </div>
+    </div></div>
     <ExceptionsPanel :categories="categories" @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" /><TriageQueues :categories="categories" :accounts="accounts" @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" @navigate="emit('navigate', $event)" /><OrganizationSuggestions @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" />
     <UncategorizedGroupsModal
       :open="showGroupsModal"
