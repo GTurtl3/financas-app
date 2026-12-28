@@ -43,14 +43,15 @@ export function trainNaiveBayes(rows) {
       classes.set(row.category_id, { docs: 0, tokens: new Map(), totalTokens: 0 });
     }
     const cls = classes.get(row.category_id);
-    cls.docs += 1;
+    const weight = row.weight || 1;
+    cls.docs += weight;
     for (const token of tokensOf(row.description)) {
       vocab.add(token);
-      cls.tokens.set(token, (cls.tokens.get(token) || 0) + 1);
-      cls.totalTokens += 1;
+      cls.tokens.set(token, (cls.tokens.get(token) || 0) + weight);
+      cls.totalTokens += weight;
     }
   }
-  return { classes, vocabSize: Math.max(vocab.size, 1), totalDocs: rows.length };
+  return { classes, vocabSize: Math.max(vocab.size, 1), totalDocs: rows.reduce((a, r) => a + (r.weight || 1), 0) };
 }
 
 export function predictNaiveBayes(model, description) {
@@ -133,6 +134,18 @@ function calibratedConfidence(suggestion) {
 function loadLockedCategorized(db) {
   return db.prepare(`SELECT id, date, amount, description, category_id
     FROM transactions WHERE is_locked = 1 AND category_id IS NOT NULL
+    ORDER BY date, id`).all();
+}
+
+// Treino ML: bloqueados (peso 1) + categorizados confirmados por
+// regra/decisão de grupo/sugestão aceite (peso 0.5). Sem isto, quem
+// categorizou em lote (não locked) tinha ML cego e 1393 sem sugestão.
+// ML continua teto 84: nunca auto-aplica sozinho.
+function loadTrainingCategorized(db) {
+  return db.prepare(`SELECT id, date, amount, description, category_id,
+      CASE WHEN is_locked = 1 THEN 1 ELSE 0.5 END AS weight
+    FROM transactions WHERE category_id IS NOT NULL
+      AND (is_locked = 1 OR classification_source IN ('rule', 'suggestion', 'manual'))
     ORDER BY date, id`).all();
 }
 
@@ -273,7 +286,7 @@ export function runCalibratedAutomation(payload = {}) {
   autoPauseRules(db);
   const { transactions, allSuggestions } = computeAllSuggestionsForAutomation();
   const suggestionById = new Map(allSuggestions.map((s) => [s.transaction_id, s]));
-  const model = trainNaiveBayes(loadLockedCategorized(db));
+  const model = trainNaiveBayes(loadTrainingCategorized(db));
   const eligible = [];
   const exceptions = {
     below_threshold: 0, ambiguous: 0, large_amount: 0, locked: 0, ml_only: 0, no_suggestion: 0
@@ -367,7 +380,7 @@ const TRANSFER_SAFE_CATEGORIES = new Set([
 function collectBatchCandidates(db) {
   const { transactions, allSuggestions } = computeAllSuggestionsForAutomation();
   const suggestionById = new Map(allSuggestions.map((s) => [s.transaction_id, s]));
-  const model = trainNaiveBayes(loadLockedCategorized(db));
+  const model = trainNaiveBayes(loadTrainingCategorized(db));
   const categories = new Map(db.prepare('SELECT id, name, type FROM categories').all()
     .map((c) => [c.id, c]));
   const categoryName = new Map([...categories].map(([id, c]) => [id, c.name]));

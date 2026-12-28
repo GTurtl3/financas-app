@@ -88,6 +88,7 @@ onMounted(loadPairs);
   <UiModal open size="lg" :busy="linking" :title="t('Transferências internas')" @close="emit('close')">
     <p class="text-sm text-muted">
       {{ t('Pares prováveis entre contas tuas: mesmo valor, sinais opostos, ±2 dias e pista de transferência. Ligados, deixam de contar como entradas/despesas.') }}
+      {{ t('Precisa de movimentos importados em 2 contas tuas: um canal sozinho (PayPal/Revolut) não cria par.') }}
     </p>
     <UiAlert v-if="skippedAmbiguous" variant="warning" class="mt-3"
       :message="t('{0} movimento(s) ambíguos ficaram de fora para ligares manualmente.', [skippedAmbiguous])" />

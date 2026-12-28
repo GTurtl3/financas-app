@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Cobertura da automação: o ML local passa a treinar também em movimentos categorizados por regras explícitas/decisões de grupo/sugestões aceites (peso 0,5; bloqueados/manuais peso 1, teto 84 intacto) para o histórico categorizado em lote não deixar o ML cego; pistas de transferência interna incluem PayPal/Curve/Wise/Bunq/N26/Monese/Skrill/Neteller e o modal explica que pares precisam de 2 contas importadas.
+
 - Correção (prioridades UI): Bloquear/Ajuda sempre visíveis em barra superior sticky, botão de acessibilidade só ícone abaixo de 2xl para não tapar conteúdo, barra sticky de Limpeza & Automação já não pisca (altura reservada + sentinela com histerese), seletor de mês do Início localizado PT/EN com explicação de mês vazio e cartões lado a lado em xl, métrica "por confirmar" rotulada como entradas+saídas sem categoria em valor absoluto de todos os anos, quarentena com ignorar recomendados num clique com desfazer e botões de lote com zero escondidos.
 
 - Revisão de design (front-end): vistas secundárias (Objetivos/Investimentos/Créditos/Património/Relatórios) passam a usar as variantes partilhadas do UiButton em vez de classes de botão feitas à mão; classes redundantes que duplicavam a variante removidas em Pessoas.

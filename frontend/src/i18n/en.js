@@ -167,6 +167,7 @@ export default {
   "Trabalho e Negócio": "Work and Business",
   "Viagens": "Travel",
   "Animais": "Pets",
+  "Precisa de movimentos importados em 2 contas tuas: um canal sozinho (PayPal/Revolut) não cria par.": "Needs imported transactions in 2 of your accounts: a channel alone (PayPal/Revolut) does not create a pair.",
   "Unificar perfis": "Unify profiles",
   "Fundir {0} perfil(is) em {1}? Movimentos: {2} · Dívidas: {3} · Aliases: {4} · Regras: {5}. Podes desfazer depois.": "Merge {0} profile(s) into {1}? Movements: {2} · Debts: {3} · Aliases: {4} · Rules: {5}. You can undo afterwards.",
   "Categoria": "Category",

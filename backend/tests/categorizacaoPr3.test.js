@@ -137,3 +137,14 @@ test('OpenAPI PR3: rotas e scopes (run/group-decision sessão)', () => {
   assert.equal(requiredScope('post', '/automation/group-decision'), 'session');
   assert.equal(requiredScope('get', '/automation/backtest'), 'write');
 });
+
+test('Naive Bayes: peso 0.5 de categorizados por regra também treina', () => {
+  const rows = [];
+  for (let i = 0; i < 10; i += 1) {
+    rows.push({ description: 'COMPRA CONTINENTE', category_id: 1, weight: 0.5 });
+    rows.push({ description: 'COMPRA GALP', category_id: 2, weight: 0.5 });
+  }
+  const model = engine.trainNaiveBayes(rows);
+  assert.equal(model.totalDocs, 10);
+  assert.equal(engine.predictNaiveBayes(model, 'COMPRA GALP PORTO').category_id, 2);
+});

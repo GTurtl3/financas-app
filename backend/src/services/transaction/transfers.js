@@ -13,7 +13,7 @@ function getDaysDiffAbs(dateA, dateB) {
 
 // Pista de transferência: sem ela, valor igual em contas diferentes pode
 // ser coincidência (salário vs renda) e NÃO se liga automaticamente.
-const TRANSFER_HINT = /revolut|santander|top-up|topup|\btrf\b|transfer|mb\s*way|mbway/i;
+const TRANSFER_HINT = /revolut|santander|top-up|topup|\btrf\b|transfer|mb\s*way|mbway|paypal|curve|wise|bunq|n26|monese|skrill|neteller/i;
 
 function hasTransferHint(outTx, inTx) {
   return outTx.type === 'TRANSFER' || inTx.type === 'TRANSFER'
