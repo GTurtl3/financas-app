@@ -3,12 +3,13 @@
 // por classe/valor, circuit breaker, fila de exceções por impacto,
 // backtest temporal e auto-pause por correções. Zero dependências novas;
 // movimentos is_locked/categorizados nunca são tocados pela automação.
+import { createHash } from 'node:crypto';
 import { getDatabase } from '../db/database.js';
 import { descriptionKind, isChannelKey, merchantKey, normalizeText } from '../utils/merchant.js';
 import { categoryFitsAmount } from './organization/suggestions.js';
 import { matchPortugueseEntitySpec, resolveSemanticCategoryId } from './automationService.js';
 import { createHttpError } from '../utils/validation.js';
-import { classifyKind } from './correspondenceGraphService.js';
+import { classifyKind, isCapitalLike } from './correspondenceGraphService.js';
 import {
   applyOrganizationSuggestions, classifyUncategorizedGroup,
   computeAllSuggestionsForAutomation, undoOrganizationBatch
@@ -232,6 +233,9 @@ export function autoPauseRules(db = getDatabase()) {
 
 // --- Fila de exceções ordenada por impacto EUR (cursor) ---
 export function getExceptions({ cursor = null, limit = 50 } = {}) {
+  const db = getDatabase();
+  const capitalCategory = db.prepare(
+    "SELECT id FROM categories WHERE name IN ('Poupança e Investimento','Crédito e Dívidas') ORDER BY CASE name WHEN 'Poupança e Investimento' THEN 0 ELSE 1 END LIMIT 1").get();
   const { transactions, allSuggestions } = computeAllSuggestionsForAutomation();
   const suggestionById = new Map(allSuggestions.map((s) => [s.transaction_id, s]));
   const groups = new Map();
@@ -242,13 +246,22 @@ export function getExceptions({ cursor = null, limit = 50 } = {}) {
     if (!groups.has(key)) {
       groups.set(key, {
         group_key: key, count: 0, total_cents: 0, transaction_ids: [],
-        suggested_category_id: null, confidence: 0, reasons: []
+        suggested_category_id: null, confidence: 0, reasons: [], guidance: null
       });
     }
     const group = groups.get(key);
     group.count += 1;
     group.total_cents += Math.abs(tx.amount);
     if (group.transaction_ids.length < 20) group.transaction_ids.push(tx.id);
+    if (isCapitalLike(tx)) {
+      group.guidance = 'CAPITAL_LIKE';
+      if (capitalCategory && !group.suggested_category_id) {
+        group.suggested_category_id = capitalCategory.id;
+        group.reasons = ['CAPITAL_LIKE'];
+      }
+    } else if (Math.abs(tx.amount) >= 50000 && !group.guidance) {
+      group.guidance = 'LARGE_AMOUNT';
+    }
     const s = suggestionById.get(tx.id);
     if (s?.category_id && calibratedConfidence(s) > group.confidence) {
       group.suggested_category_id = s.category_id;
@@ -415,7 +428,10 @@ function collectBatchCandidates(db) {
         }
       }
     }
-    if (!categoryId || confidence < BATCH_MIN_CONFIDENCE) continue;
+    const assistedHistory = confidence >= 60 && s?.reasons.includes('HISTORY')
+      && s.history_count >= 2 && s.history_share >= 0.8;
+    if (!categoryId || (confidence < BATCH_MIN_CONFIDENCE && !assistedHistory)) continue;
+    if (assistedHistory && confidence < BATCH_MIN_CONFIDENCE) source = 'HISTORY';
     // Preview nunca promete o que o apply recusa: categoria tem de
     // combinar com sinal/tipo (reembolso positivo != categoria despesa).
     if (!categoryFitsAmount(categories.get(categoryId), tx)) continue;
@@ -465,7 +481,7 @@ function batchPreview(items) {
     g.min_confidence = Math.min(g.min_confidence, item.confidence);
   }
   const list = [...groups.values()]
-    .sort((a, b) => b.total_cents - a.total_cents || b.count - a.count);
+    .sort((a, b) => b.count - a.count || b.total_cents - a.total_cents);
   return {
     groups: list,
     total_groups: list.length,
@@ -605,5 +621,91 @@ export function getAutomationMetrics() {
     locked: totals.locked || 0,
     paused_rules: paused,
     last_run: lastRun
+  };
+}
+
+
+// Export de aprendizagem anonimizado: só agregados e padrões com hash.
+// Sem descrições brutas, nomes, datas, contas ou valores exatos.
+const GENERIC_PREFIXES = new Set(['COMPRA','DEBITO','PAG','TRF','CREDITO','DEPOSITO','ANULACAO','REEMBOLSO','IMPOSTO','JUROS','LEVANTAMENTO','COB']);
+const hashKey = (v) => createHash('sha256').update(String(v)).digest('hex').slice(0, 16);
+const amountBucket = (cents) => {
+  const eur = Math.abs(cents) / 100;
+  return eur < 10 ? '<10' : eur < 50 ? '10-50' : eur < 200 ? '50-200'
+    : eur < 1000 ? '200-1000' : eur < 10000 ? '1000-10000' : '>=10000';
+};
+export function learningExport(payload = {}) {
+  if (payload.sensitive_full === true) {
+    if (payload.confirm_sensitive !== true) {
+      throw createHttpError(400, 'Export sensível exige confirmação explícita.');
+    }
+    const db = getDatabase();
+    const { transactions, allSuggestions } = computeAllSuggestionsForAutomation();
+    const suggestionById = new Map(allSuggestions.map((x) => [x.transaction_id, x]));
+    const categories = new Map(db.prepare('SELECT id, name FROM categories').all().map((c) => [c.id, c.name]));
+    const people = new Map(db.prepare('SELECT id, name, type FROM people').all().map((x) => [x.id, x]));
+    return {
+      schema: 'financas-learning-export-sensitive-v1',
+      warning: 'SENSIVEL: contem descricoes e nomes. Uso local apenas; nunca commitar ou partilhar. Sem contas, IBAN ou segredos.',
+      metrics: getAutomationMetrics(), backtest: getBacktest(),
+      movements: transactions.map((tx) => {
+        const sug = suggestionById.get(tx.id);
+        return {
+          description: tx.description, merchant_key: merchantKey(tx.description),
+          year_month: String(tx.date || '').slice(0, 7), amount_cents: tx.amount,
+          category: tx.category_id ? categories.get(tx.category_id) || null : null,
+          person: tx.person_id ? people.get(tx.person_id)?.name || null : null,
+          person_type: tx.person_id ? people.get(tx.person_id)?.type || null : null,
+          suggested_category: sug ? categories.get(sug.category_id) || null : null,
+          confidence: sug ? calibratedConfidence(sug) : null,
+          reasons: sug?.reasons || [], locked: Boolean(tx.is_locked),
+          channel: isChannelKey(merchantKey(tx.description)), capital_like: isCapitalLike(tx)
+        };
+      }),
+      rules: db.prepare(`SELECT r.keyword, r.match_type, r.auto_apply_enabled,
+        c.name AS category FROM categorization_rules r
+        LEFT JOIN categories c ON c.id = r.category_id`).all(),
+      people: [...people.values()].map(({ name, type }) => ({ name, type }))
+    };
+  }
+  const db = getDatabase();
+  const { transactions, allSuggestions } = computeAllSuggestionsForAutomation();
+  const suggestionById = new Map(allSuggestions.map((x) => [x.transaction_id, x]));
+  const categories = new Map(db.prepare('SELECT id, name FROM categories').all().map((c) => [c.id, c.name]));
+  const groups = new Map(); const tokens = new Map();
+  for (const tx of transactions) {
+    const key = merchantKey(tx.description) || 'OPACO';
+    const prefix = normalizeText(tx.description).split(' ')[0] || '';
+    const s = suggestionById.get(tx.id);
+    const gk = [hashKey(key), GENERIC_PREFIXES.has(prefix) ? prefix : 'OUTRO',
+      isChannelKey(key) ? 'channel' : 'direct', isCapitalLike(tx) ? 'capital' : 'operational',
+      tx.amount < 0 ? 'out' : 'in', amountBucket(tx.amount),
+      tx.category_id ? categories.get(tx.category_id) || 'categoria' : 'sem_categoria',
+      s ? categories.get(s.category_id) || 'sugestao' : 'sem_sugestao',
+      s ? String(Math.floor(calibratedConfidence(s) / 10) * 10) : 'none',
+      (s?.reasons || []).join('+') || 'none'];
+    const gkJson = JSON.stringify(gk);
+    groups.set(gkJson, (groups.get(gkJson) || 0) + 1);
+    for (const token of new Set(key.split(' ').filter((w) => w.length >= 3 && !/^\d+$/.test(w)))) {
+      const tk = JSON.stringify([hashKey(token), tx.category_id ? categories.get(tx.category_id) || 'categoria' : 'sem_categoria']);
+      tokens.set(tk, (tokens.get(tk) || 0) + 1);
+    }
+  }
+  const expand = (map, fields) => [...map].map(([k, count]) => {
+    const parts = JSON.parse(k); const out = { count };
+    fields.forEach((f, i) => { out[f] = parts[i]; }); return out;
+  }).sort((a, b) => b.count - a.count);
+  return {
+    schema: 'financas-learning-export-v1',
+    privacy: 'agregados anonimizados; grupos/tokens com hash; sem descricoes, nomes, datas, contas ou valores exatos',
+    metrics: getAutomationMetrics(),
+    backtest: getBacktest(),
+    rules_by_type: db.prepare(`SELECT match_type, COUNT(*) AS count,
+      SUM(CASE WHEN auto_apply_enabled=1 THEN 1 ELSE 0 END) AS auto_apply
+      FROM categorization_rules GROUP BY match_type`).all(),
+    feedback_by_type: db.prepare(`SELECT feedback_type, COUNT(*) AS count
+      FROM classification_feedback GROUP BY feedback_type`).all(),
+    groups: expand(groups, ['group_hash','prefix','channel_kind','economic_kind','sign','amount_bucket_eur','category','suggested_category','confidence_band','reasons']),
+    tokens: expand(tokens, ['token_hash','category']).filter((t) => t.count >= 3)
   };
 }

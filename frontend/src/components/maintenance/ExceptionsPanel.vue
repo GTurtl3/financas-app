@@ -34,6 +34,8 @@ const lastResult = ref(null);
 const chosen = ref({});
 const batchPreview = ref(null);
 const batchExcluded = ref(new Set());
+const learningPreview = ref(null);
+const sensitiveConfirm = ref(false);
 
 const categoryOptions = computed(() => [
   { value: '', label: t('Escolhe a categoria…') },
@@ -184,6 +186,27 @@ async function decideGroup(group) {
   }
 }
 
+async function openLearningExport() {
+  if (busy.value) return;
+  busy.value = true;
+  try { learningPreview.value = await automationService.learningExport(); }
+  catch (error) { emit('error', error.message); } finally { busy.value = false; }
+}
+async function openSensitiveExport() {
+  if (busy.value || !sensitiveConfirm.value) return;
+  busy.value = true;
+  try {
+    learningPreview.value = await automationService.learningExport(
+      { sensitive_full: true, confirm_sensitive: true });
+  } catch (error) { emit('error', error.message); } finally { busy.value = false; }
+}
+function downloadLearningExport() {
+  const blob = new Blob([JSON.stringify(learningPreview.value, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = learningPreview.value?.schema?.includes('sensitive') ? 'financas-aprendizagem-SENSIVEL-local.json' : 'financas-aprendizagem-anonimizado.json'; a.click();
+  URL.revokeObjectURL(url);
+}
 onMounted(load);
 </script>
 
@@ -197,6 +220,9 @@ onMounted(load);
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
+        <UiButton variant="ghost" :loading="busy" @click="openLearningExport">
+          {{ t('Export aprendizagem anonimizado') }}
+        </UiButton>
         <UiButton variant="secondary" :loading="busy" @click="openBatchReview">
           {{ t('Rever lote de sugestões ≥70%') }}
         </UiButton>
@@ -245,6 +271,26 @@ onMounted(load);
           </div>
         </div>
       </UiModal>
+      <UiModal :open="Boolean(learningPreview)" :busy="busy" size="lg"
+        :title="t('Export aprendizagem anonimizado')" @close="learningPreview = null">
+        <div v-if="learningPreview" class="space-y-3 text-sm text-ink">
+          <p>{{ t('Só agregados e padrões com hash. Sem descrições, nomes, datas, contas ou valores exatos.') }}</p>
+          <p class="text-xs text-muted">{{ learningPreview.groups?.length || learningPreview.movements?.length || 0 }} {{ t('padrões de grupo') }} · {{ learningPreview.tokens?.length || 0 }} {{ t('tokens frequentes') }}</p>
+          <pre class="max-h-[40dvh] overflow-auto rounded-lg bg-surface-2 p-3 text-xs">{{ JSON.stringify(learningPreview, null, 2).slice(0, 4000) }}</pre>
+          <label v-if="!learningPreview.schema?.includes('sensitive')" class="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg bg-surface-2 p-3">
+            <input v-model="sensitiveConfirm" type="checkbox" class="mt-1 h-5 w-5 shrink-0" />
+            <span>{{ t('Export sensível completo (só esta vez): inclui descrições e nomes para aprendizagem local. Nunca commitar nem partilhar. Sem contas, IBAN ou segredos.') }}</span>
+          </label>
+          <div class="flex flex-wrap justify-end gap-2">
+            <UiButton variant="ghost" @click="learningPreview = null">{{ t('Cancelar') }}</UiButton>
+            <UiButton v-if="!learningPreview.schema?.includes('sensitive')" variant="secondary"
+              :disabled="!sensitiveConfirm" :loading="busy" @click="openSensitiveExport">
+              {{ t('Gerar export sensível') }}
+            </UiButton>
+            <UiButton variant="primary" @click="downloadLearningExport">{{ t('Descarregar JSON') }}</UiButton>
+          </div>
+        </div>
+      </UiModal>
       <UiModal :open="Boolean(pendingRun)" :busy="busy" size="sm"
         :title="t('Automatizar com motor calibrado')" @close="pendingRun = null">
         <div v-if="pendingRun" class="space-y-3 text-sm text-ink">
@@ -289,11 +335,17 @@ onMounted(load);
         <UiButton variant="secondary" :loading="busy" @click="undoLastRun">{{ t('Desfazer') }}</UiButton>
       </UiAlert>
 
-      <div v-if="metrics && breakdown" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div v-if="metrics && breakdown" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+        <UiMetricCard
+          :title="t('Movimentos categorizados')"
+          :value="pct(breakdown.categorized_movements_pct)"
+          :subtitle="t('{0} de {1} · faltam {2} para 80%', [breakdown.categorized_count, breakdown.total_count, breakdown.movements_to_80_pct])"
+          tone="accent"
+        />
         <UiMetricCard
           :title="t('Despesas categorizadas')"
           :value="pct(breakdown.categorized_expense_pct)"
-          :subtitle="t('Todos os anos · despesas reais (bruto menos ligações confirmadas)')"
+          :subtitle="t('Despesas operacionais · capital/cheques separados: {0}', [formatCents(breakdown.capital_like_cents || 0)])"
           tone="accent"
         />
         <UiMetricCard
@@ -371,6 +423,12 @@ onMounted(load);
               {{ t('Decisão única') }}
             </UiButton>
           </div>
+          <p v-if="group.guidance === 'CAPITAL_LIKE'" class="text-xs text-muted mt-2">
+            {{ t('Parece capital/cheque bancário, não despesa do dia a dia. Confirma a categoria sugerida ou escolhe outra — nada é aplicado sem a tua decisão.') }}
+          </p>
+          <p v-else-if="group.guidance === 'LARGE_AMOUNT'" class="text-xs text-muted mt-2">
+            {{ t('Valor grande: confirma com calma, nunca em lote às cegas.') }}
+          </p>
           <p v-if="group.group_key.startsWith('OPACO:')" class="text-xs text-muted mt-2">
             {{ t('Grupo opaco sem contraparte: revê movimento a movimento, nunca às cegas.') }}
           </p>
