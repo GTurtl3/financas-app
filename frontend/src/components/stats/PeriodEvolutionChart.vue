@@ -72,8 +72,8 @@ async function renderChart() {
           label: t('Poupança Líquida'),
           type: 'line',
           data: props.periods.map((p) => Number((p.net / 100).toFixed(2))),
-          borderColor: '#6366F1',
-          backgroundColor: '#6366F1',
+          borderColor: tokenColor('accent'),
+          backgroundColor: tokenColor('accent'),
           borderWidth: 2,
           tension: 0.25,
           pointRadius: 3,
@@ -82,14 +82,14 @@ async function renderChart() {
         {
           label: t('Entradas'),
           data: props.periods.map((p) => Number((p.income / 100).toFixed(2))),
-          backgroundColor: '#059669',
+          backgroundColor: tokenColor('positive'),
           borderRadius: 5,
           order: 1
         },
         {
           label: t('Despesas'),
           data: props.periods.map((p) => Number((p.expense / 100).toFixed(2))),
-          backgroundColor: '#E11D48',
+          backgroundColor: tokenColor('negative'),
           borderRadius: 5,
           order: 2
         }

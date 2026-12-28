@@ -48,13 +48,13 @@ async function renderChart() {
         {
           label: t('Entradas'),
           data: props.months.map((m) => Number((m.income / 100).toFixed(2))),
-          backgroundColor: '#059669',
+          backgroundColor: tokenColor('positive'),
           borderRadius: 6
         },
         {
           label: t('Despesas'),
           data: props.months.map((m) => Number((m.expense / 100).toFixed(2))),
-          backgroundColor: '#E11D48',
+          backgroundColor: tokenColor('negative'),
           borderRadius: 6
         }
       ]

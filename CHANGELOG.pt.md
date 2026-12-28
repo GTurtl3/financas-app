@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Revisão de design (front-end): breadcrumbs (Mais › página) nas áreas secundárias via PageHeader partilhado, cores das séries dos gráficos passam a ler tokens do design system (sensíveis ao tema, sem hex fixo), scroll-padding no conteúdo para o foco de teclado nunca ficar escondido atrás da barra sticky compacta (WCAG 2.2 SC 2.4.11) e modais em folha inferior com mais altura em ecrãs pequenos.
+
 - Perfis: unificar duplicados semelhantes de uma vez — escolher o principal, preview de movimentos/dívidas/aliases/regras, merge multi-fonte transacional (aliases incluídos) com um só Desfazer.
 
 - UI: cartões de ação de Organizar passam a ser clicáveis por inteiro, sem botão interno repetido (uma ação primária por contexto); auditoria de botões duplicados em todas as abas em `docs/ui-botoes-auditoria.md`.

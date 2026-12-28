@@ -100,7 +100,7 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
 </script>
 <template>
   <div class="space-y-6">
-    <PageHeader :title="t('Relatórios e simuladores')" :description="t('Relatório mensal/anual, export CSV, resumo tipo IRS e simulações locais.')" />
+    <PageHeader :parent-label="t('Mais')" parent-to="/mais" :title="t('Relatórios e simuladores')" :description="t('Relatório mensal/anual, export CSV, resumo tipo IRS e simulações locais.')" />
     <ErrorSummary :message="errorMessage" />
     <section class="rounded-xl border border-line bg-surface p-5 space-y-4" aria-labelledby="relatorio-title">
       <div class="flex flex-wrap gap-3 items-end">
