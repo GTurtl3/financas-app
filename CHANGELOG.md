@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Cold-start benchmark (synthetic PT, no rules/history, capital/transfers excluded): 79.4% of movements and 88.3% of EUR auto-categorized at >=92, +11.1% assisted at 75, 0 wrong. Uber/Bolt/Worten/IKEA/rent promoted to unambiguous lexicon (Uber Eats still restaurants via longest match).
+
 - Security audit: company-lookup confirm now truly requires reauthenticated session (step-up list), external fetch refuses redirects (SSRF) and streams with a 200k cap, lookup cache expires after 30 days, preview rate-limited 20/min.
 
 - Opt-in online company discovery (People & Entities): per-query consent, sends only normalized company name to Wikidata (CC0) or VAT/NIPC to EU VIES (free, no key), never people/amounts/dates/accounts, preview with suggested category, confirm creates a local rule, local cache. Lexicon: AT/Autoridade Tributária -> Taxes deterministically (92).
