@@ -3,9 +3,8 @@
 // por classe/valor, circuit breaker, fila de exceções por impacto,
 // backtest temporal e auto-pause por correções. Zero dependências novas;
 // movimentos is_locked/categorizados nunca são tocados pela automação.
-import { createHash } from 'node:crypto';
 import { getDatabase } from '../db/database.js';
-import { descriptionKind, isChannelKey, merchantKey, normalizeText } from '../utils/merchant.js';
+import { descriptionKind, isChannelKey, merchantKey, normalizeText, opaqueGroupKey } from '../utils/merchant.js';
 import { categoryFitsAmount } from './organization/suggestions.js';
 import { matchPortugueseEntitySpec, resolveSemanticCategoryId } from './automationService.js';
 import { createHttpError } from '../utils/validation.js';
@@ -261,7 +260,7 @@ export function getExceptions({ cursor = null, limit = 50 } = {}) {
   for (const tx of transactions) {
     if (tx.category_id || tx.is_locked) continue;
     if (['TRANSFER', 'REFUND', 'DEBT_SETTLEMENT'].includes(tx.type)) continue;
-    const key = merchantKey(tx.description) || `OPACO:${classifyKind(tx).kind || 'SEM_TIPO'}`;
+    const key = merchantKey(tx.description) || opaqueGroupKey(tx.description) || `OPACO:${classifyKind(tx).kind || 'SEM_TIPO'}`;
     if (!groups.has(key)) {
       groups.set(key, {
         group_key: key, count: 0, total_cents: 0, transaction_ids: [],
@@ -288,11 +287,13 @@ export function getExceptions({ cursor = null, limit = 50 } = {}) {
       group.reasons = s.reasons;
     }
   }
+  // Progresso para a meta de movimentos: mais movimentos por decisão
+  // primeiro; impacto EUR desempata. Opaco genérico continua no fim.
   const weighted = [...groups.values()].map((g) => ({
-    ...g,
-    impact_cents: Math.round(g.total_cents
-      * (g.group_key.startsWith('OPACO:') ? 2 : g.total_cents >= 25000 ? 1.5 : 1))
-  })).sort((a, b) => b.impact_cents - a.impact_cents
+    ...g, impact_cents: g.total_cents
+  })).sort((a, b) => Number(a.group_key.startsWith('OPACO:'))
+    - Number(b.group_key.startsWith('OPACO:'))
+    || b.count - a.count || b.impact_cents - a.impact_cents
     || a.group_key.localeCompare(b.group_key));
   let start = 0;
   if (cursor) {
@@ -564,8 +565,8 @@ export function groupsBulk(payload = {}) {
     for (const item of items) {
       const entityKey = normalizeText(item?.entity_key || '');
       try {
-        if (!entityKey || entityKey.startsWith('OPACO')) {
-          throw createHttpError(400, 'Grupo opaco não aceita decisão em lote.');
+        if (!entityKey || entityKey.startsWith('OPACO:') || entityKey.startsWith('OUTROS')) {
+          throw createHttpError(400, 'Grupo opaco genérico não aceita decisão em lote.');
         }
         const result = classifyUncategorizedGroup({
           entity_key: entityKey,
@@ -598,8 +599,8 @@ export function groupsBulk(payload = {}) {
 // Decisão única por grupo: aplica, bloqueia e aprende sem duplicar regras.
 export function groupDecision(payload = {}) {
   const entityKey = normalizeText(payload.entity_key || payload.group_key || '');
-  if (!entityKey || entityKey.startsWith('OPACO')) {
-    throw createHttpError(400, 'Grupo opaco não aceita decisão única; revê movimento a movimento.');
+  if (!entityKey || entityKey.startsWith('OPACO:') || entityKey.startsWith('OUTROS')) {
+    throw createHttpError(400, 'Grupo opaco genérico não aceita decisão única; revê movimento a movimento.');
   }
   return classifyUncategorizedGroup({
     entity_key: entityKey,
@@ -643,88 +644,3 @@ export function getAutomationMetrics() {
   };
 }
 
-
-// Export de aprendizagem anonimizado: só agregados e padrões com hash.
-// Sem descrições brutas, nomes, datas, contas ou valores exatos.
-const GENERIC_PREFIXES = new Set(['COMPRA','DEBITO','PAG','TRF','CREDITO','DEPOSITO','ANULACAO','REEMBOLSO','IMPOSTO','JUROS','LEVANTAMENTO','COB']);
-const hashKey = (v) => createHash('sha256').update(String(v)).digest('hex').slice(0, 16);
-const amountBucket = (cents) => {
-  const eur = Math.abs(cents) / 100;
-  return eur < 10 ? '<10' : eur < 50 ? '10-50' : eur < 200 ? '50-200'
-    : eur < 1000 ? '200-1000' : eur < 10000 ? '1000-10000' : '>=10000';
-};
-export function learningExport(payload = {}) {
-  if (payload.sensitive_full === true) {
-    if (payload.confirm_sensitive !== true) {
-      throw createHttpError(400, 'Export sensível exige confirmação explícita.');
-    }
-    const db = getDatabase();
-    const { transactions, allSuggestions } = computeAllSuggestionsForAutomation();
-    const suggestionById = new Map(allSuggestions.map((x) => [x.transaction_id, x]));
-    const categories = new Map(db.prepare('SELECT id, name FROM categories').all().map((c) => [c.id, c.name]));
-    const people = new Map(db.prepare('SELECT id, name, type FROM people').all().map((x) => [x.id, x]));
-    return {
-      schema: 'financas-learning-export-sensitive-v1',
-      warning: 'SENSIVEL: contem descricoes e nomes. Uso local apenas; nunca commitar ou partilhar. Sem contas, IBAN ou segredos.',
-      metrics: getAutomationMetrics(), backtest: getBacktest(),
-      movements: transactions.map((tx) => {
-        const sug = suggestionById.get(tx.id);
-        return {
-          description: tx.description, merchant_key: merchantKey(tx.description),
-          year_month: String(tx.date || '').slice(0, 7), amount_cents: tx.amount,
-          category: tx.category_id ? categories.get(tx.category_id) || null : null,
-          person: tx.person_id ? people.get(tx.person_id)?.name || null : null,
-          person_type: tx.person_id ? people.get(tx.person_id)?.type || null : null,
-          suggested_category: sug ? categories.get(sug.category_id) || null : null,
-          confidence: sug ? calibratedConfidence(sug) : null,
-          reasons: sug?.reasons || [], locked: Boolean(tx.is_locked),
-          channel: isChannelKey(merchantKey(tx.description)), capital_like: isCapitalLike(tx)
-        };
-      }),
-      rules: db.prepare(`SELECT r.keyword, r.match_type, r.auto_apply_enabled,
-        c.name AS category FROM categorization_rules r
-        LEFT JOIN categories c ON c.id = r.category_id`).all(),
-      people: [...people.values()].map(({ name, type }) => ({ name, type }))
-    };
-  }
-  const db = getDatabase();
-  const { transactions, allSuggestions } = computeAllSuggestionsForAutomation();
-  const suggestionById = new Map(allSuggestions.map((x) => [x.transaction_id, x]));
-  const categories = new Map(db.prepare('SELECT id, name FROM categories').all().map((c) => [c.id, c.name]));
-  const groups = new Map(); const tokens = new Map();
-  for (const tx of transactions) {
-    const key = merchantKey(tx.description) || 'OPACO';
-    const prefix = normalizeText(tx.description).split(' ')[0] || '';
-    const s = suggestionById.get(tx.id);
-    const gk = [hashKey(key), GENERIC_PREFIXES.has(prefix) ? prefix : 'OUTRO',
-      isChannelKey(key) ? 'channel' : 'direct', isCapitalLike(tx) ? 'capital' : 'operational',
-      tx.amount < 0 ? 'out' : 'in', amountBucket(tx.amount),
-      tx.category_id ? categories.get(tx.category_id) || 'categoria' : 'sem_categoria',
-      s ? categories.get(s.category_id) || 'sugestao' : 'sem_sugestao',
-      s ? String(Math.floor(calibratedConfidence(s) / 10) * 10) : 'none',
-      (s?.reasons || []).join('+') || 'none'];
-    const gkJson = JSON.stringify(gk);
-    groups.set(gkJson, (groups.get(gkJson) || 0) + 1);
-    for (const token of new Set(key.split(' ').filter((w) => w.length >= 3 && !/^\d+$/.test(w)))) {
-      const tk = JSON.stringify([hashKey(token), tx.category_id ? categories.get(tx.category_id) || 'categoria' : 'sem_categoria']);
-      tokens.set(tk, (tokens.get(tk) || 0) + 1);
-    }
-  }
-  const expand = (map, fields) => [...map].map(([k, count]) => {
-    const parts = JSON.parse(k); const out = { count };
-    fields.forEach((f, i) => { out[f] = parts[i]; }); return out;
-  }).sort((a, b) => b.count - a.count);
-  return {
-    schema: 'financas-learning-export-v1',
-    privacy: 'agregados anonimizados; grupos/tokens com hash; sem descricoes, nomes, datas, contas ou valores exatos',
-    metrics: getAutomationMetrics(),
-    backtest: getBacktest(),
-    rules_by_type: db.prepare(`SELECT match_type, COUNT(*) AS count,
-      SUM(CASE WHEN auto_apply_enabled=1 THEN 1 ELSE 0 END) AS auto_apply
-      FROM categorization_rules GROUP BY match_type`).all(),
-    feedback_by_type: db.prepare(`SELECT feedback_type, COUNT(*) AS count
-      FROM classification_feedback GROUP BY feedback_type`).all(),
-    groups: expand(groups, ['group_hash','prefix','channel_kind','economic_kind','sign','amount_bucket_eur','category','suggested_category','confidence_band','reasons']),
-    tokens: expand(tokens, ['token_hash','category']).filter((t) => t.count >= 3)
-  };
-}

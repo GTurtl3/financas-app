@@ -1887,7 +1887,6 @@ export default {
   "Despesas operacionais · capital/cheques separados: {0}": "Despesas operacionais · capital/cheques separados: {0}",
   "Parece capital/cheque bancário, não despesa do dia a dia. Confirma a categoria sugerida ou escolhe outra — nada é aplicado sem a tua decisão.": "Parece capital/cheque bancário, não despesa do dia a dia. Confirma a categoria sugerida ou escolhe outra — nada é aplicado sem a tua decisão.",
   "Valor grande: confirma com calma, nunca em lote às cegas.": "Valor grande: confirma com calma, nunca em lote às cegas.",
-  "Export aprendizagem anonimizado": "Export aprendizagem anonimizado",
   "Só agregados e padrões com hash. Sem descrições, nomes, datas, contas ou valores exatos.": "Só agregados e padrões com hash. Sem descrições, nomes, datas, contas ou valores exatos.",
   "padrões de grupo": "padrões de grupo",
   "tokens frequentes": "tokens frequentes",

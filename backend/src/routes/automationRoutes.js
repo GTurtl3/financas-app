@@ -16,7 +16,6 @@ router.post('/groups-bulk', automationController.groupsBulk);
 router.post('/group-decision', automationController.groupDecision);
 router.get('/backtest', automationController.getBacktest);
 router.get('/metrics', automationController.getMetrics);
-router.post('/learning-export', automationController.learningExport);
 router.post('/runs/:id/undo', automationController.undoRun);
 router.get('/suggestions', automationController.getSuggestions);
 router.get('/triage', automationController.getTriage);

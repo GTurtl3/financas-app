@@ -1887,7 +1887,6 @@ export default {
   "Despesas operacionais · capital/cheques separados: {0}": "Operational expenses · capital/cheques separate: {0}",
   "Parece capital/cheque bancário, não despesa do dia a dia. Confirma a categoria sugerida ou escolhe outra — nada é aplicado sem a tua decisão.": "Looks like capital/bank cheque, not everyday spending. Confirm the suggested category or choose another — nothing is applied without your decision.",
   "Valor grande: confirma com calma, nunca em lote às cegas.": "Large amount: confirm carefully, never in a blind batch.",
-  "Export aprendizagem anonimizado": "Anonymized learning export",
   "Só agregados e padrões com hash. Sem descrições, nomes, datas, contas ou valores exatos.": "Aggregates and hashed patterns only. No descriptions, names, dates, accounts or exact amounts.",
   "padrões de grupo": "group patterns",
   "tokens frequentes": "frequent tokens",

@@ -7,7 +7,7 @@ import * as tagRepo from '../repositories/tagRepository.js';
 import * as tagService from './tagService.js';
 import { logAudit } from './auditService.js';
 import { captureAfterState } from './auditSnapshot.js';
-import { descriptionKind, isChannelKey, merchantKey } from '../utils/merchant.js';
+import { descriptionKind, isChannelKey, merchantKey, opaqueGroupKey } from '../utils/merchant.js';
 import { restoreTransactionRefs, snapshotTransactionRefs } from '../utils/transactionRefs.js';
 import {
   createHttpError,
@@ -68,7 +68,7 @@ const OPAQUE_KIND_LABELS = {
   CASH_WITHDRAWAL: 'LEVANTAMENTO', OTHER: 'OUTRO'
 };
 function extractCleanEntityKey(description) {
-  return merchantKey(description)
+  return merchantKey(description) || opaqueGroupKey(description)
     || `OUTROS (${OPAQUE_KIND_LABELS[descriptionKind(description)] || 'OUTRO'})`;
 }
 
@@ -303,7 +303,7 @@ export function getUncategorizedGroups() {
         entityKey,
         // Opaco (OUTROS ...) nunca decidível em grupo; canal nunca
         // entra em lote automático (contraparte não é categoria).
-        decidable: !entityKey.startsWith('OUTROS'),
+        decidable: !entityKey.startsWith('OUTROS'), // OPACO com entidade é decidível
         isChannel: isChannelKey(entityKey),
         sampleDescription: tx.description,
         count: 0,

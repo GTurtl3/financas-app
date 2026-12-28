@@ -12,7 +12,6 @@ export const automationService = {
   groupDecision(payload) { return apiClient.post('/automation/group-decision', payload, { idempotencyKey: true }); },
   getBacktest() { return apiClient.get('/automation/backtest'); },
   getAutomationMetrics() { return apiClient.get('/automation/metrics'); },
-  learningExport(payload = {}) { return apiClient.post('/automation/learning-export', payload); },
   undoAutomationRun(runId) { return apiClient.post(`/automation/runs/${runId}/undo`, {}, { idempotencyKey: true }); },
   getSuggestions() { return apiClient.get('/automation/suggestions'); },
   getTriage() { return apiClient.get('/automation/triage'); },
