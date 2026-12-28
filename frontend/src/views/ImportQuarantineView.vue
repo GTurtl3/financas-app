@@ -87,6 +87,7 @@ function toggleSelect(id) {
     ? selectedIds.value.filter((x) => x !== id) : [...selectedIds.value, id];
 }
 function selectItems(items) { selectedIds.value = [...new Set([...selectedIds.value, ...items.map((i) => i.id)])]; }
+const recommendedIgnoreIds = computed(() => filteredItems.value.filter((i) => i.recommendation === 'IGNORE').map((i) => i.id));
 function selectRecommendedIgnore() { selectItems(filteredItems.value.filter((i) => i.recommendation === 'IGNORE')); }
 
 // Main Logic
@@ -234,7 +235,7 @@ onMounted(async () => {
 
           <select
             v-model="selectedAccountFilter"
-            class="rounded-lg border border-line-strong bg-surface px-2.5 py-1 text-xs"
+            class="min-h-11 w-full max-w-xs rounded-lg border border-line-strong bg-surface px-2.5 text-sm" :title="t('Todas as contas')"
             @change="loadQuarantine"
           >
             <option value="">{{ t('Todas as contas') }}</option>
@@ -243,11 +244,13 @@ onMounted(async () => {
         </div>
 
         <div v-if="quarantineItems.length > 0" class="flex flex-wrap items-center gap-2">
-          <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" @click="selectRecommendedIgnore">{{ t('Selecionar recomendados ignorar') }}</button>
+          <button v-if="recommendedIgnoreIds.length" type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" :disabled="isBusy('quarantine-bulk')" @click="handleBulkAction('IGNORE', recommendedIgnoreIds)">{{ t('Ignorar recomendados ({0})', [recommendedIgnoreIds.length]) }}</button>
           <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" @click="selectItems(filteredItems)">{{ t('Selecionar todos os filtrados ({0})', [filteredItems.length]) }}</button>
-          <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" :disabled="!selectedIds.length" @click="selectedIds = []">{{ t('Limpar seleção') }} ({{ selectedIds.length }})</button>
-          <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" :disabled="!selectedIds.length || isBusy('quarantine-bulk')" @click="handleBulkAction('IGNORE')">{{ t('Ignorar selecionados ({0})', [selectedIds.length]) }}</button>
-          <button type="button" class="min-h-11 rounded-lg bg-inkbtn px-3 text-xs font-medium text-inkbtn-ink" :disabled="!selectedIds.length || isBusy('quarantine-bulk')" @click="handleBulkAction('IMPORT')">{{ t('Importar selecionados ({0})', [selectedIds.length]) }}</button>
+          <template v-if="selectedIds.length">
+          <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" @click="selectedIds = []">{{ t('Limpar seleção') }} ({{ selectedIds.length }})</button>
+          <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" :disabled="isBusy('quarantine-bulk')" @click="handleBulkAction('IGNORE')">{{ t('Ignorar selecionados ({0})', [selectedIds.length]) }}</button>
+          <button type="button" class="min-h-11 rounded-lg bg-inkbtn px-3 text-xs font-medium text-inkbtn-ink" :disabled="isBusy('quarantine-bulk')" @click="handleBulkAction('IMPORT')">{{ t('Importar selecionados ({0})', [selectedIds.length]) }}</button>
+          </template>
           <button v-if="lastBatchId" type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-xs font-medium" :disabled="isBusy('quarantine-undo')" @click="undoLastBatch">{{ isBusy('quarantine-undo') ? t('A desfazer…') : t('Desfazer lote') }}</button>
         </div>
       </div>

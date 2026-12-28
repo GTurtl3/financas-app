@@ -13,8 +13,8 @@ import OnboardingSteps from '../components/dashboard/OnboardingSteps.vue';
 import UiCard from '../components/ui/UiCard.vue';
 import UiEmptyState from '../components/ui/UiEmptyState.vue';
 import UiErrorState from '../components/ui/UiErrorState.vue';
-import UiInput from '../components/ui/UiInput.vue';
 import UiLoadingState from '../components/ui/UiLoadingState.vue';
+import UiSelect from '../components/ui/UiSelect.vue';
 import { createRequestSequencer } from '../utils/requestSequence.js';
 
 // --- Variables ---
@@ -29,6 +29,17 @@ const selectedMonthLabel = computed(() => {
   return new Intl.DateTimeFormat(intlLocale.value, { month: 'long', year: 'numeric' })
     .format(new Date(y, m - 1, 1));
 });
+const monthOptions = computed(() => {
+  const [cy, cm] = getCurrentYearMonth().split('-').map(Number);
+  return Array.from({ length: 36 }, (_, i) => {
+    const d = new Date(cy, cm - 1 - i, 1);
+    const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    return { value, label: new Intl.DateTimeFormat(intlLocale.value, { month: 'long', year: 'numeric' }).format(d) };
+  });
+});
+const monthIsEmpty = computed(() => dashboard.value
+  && dashboard.value.current_month.income === 0
+  && dashboard.value.current_month.expense === 0);
 const needsAttention = computed(() => dashboard.value
   ? dashboard.value.quarantine_pending + dashboard.value.uncategorized_count
   : 0);
@@ -78,8 +89,7 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
     >
       <template #actions>
         <span class="text-sm font-medium text-ink-2" aria-hidden="true">{{ t('Mês:') }}</span>
-        <UiInput id="month-picker" v-model="selectedMonth" type="month"
-          :aria-label="t('Mês:')" input-class="w-auto px-3 py-1.5" @change="loadDashboard" />
+        <UiSelect id="month-picker" v-model="selectedMonth" :aria-label="t('Mês:')" :options="monthOptions" input-class="w-auto capitalize" @change="loadDashboard" />
       </template>
     </PageHeader>
 
@@ -134,6 +144,7 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
           </RouterLink>
         </section>
 
+        <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <UiCard as="section" aria-labelledby="quanto-tenho">
           <h2 id="quanto-tenho" class="text-sm font-medium text-muted">{{ t('Quanto tenho') }}</h2>
           <p class="mt-1 text-4xl font-bold tabular-nums tracking-tight text-ink">
@@ -182,12 +193,14 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
               </dd>
             </div>
           </dl>
+          <p v-if="monthIsEmpty" class="mt-4 border-t border-line pt-3 text-sm text-muted">{{ t('Sem movimentos em {0}. Escolhe outro mês ou importa um extrato.', [selectedMonthLabel]) }}</p>
           <p v-if="dashboard.people_summary.net_balance !== 0" class="mt-4 border-t border-line pt-3 text-sm text-muted">
             {{ t('Saldo atual com pessoas (todas)') }}:
             <strong class="tabular-nums text-ink">{{ formatCents(dashboard.people_summary.net_balance) }}</strong>
             · {{ t('Devem-te {0} · Deves {1}', [formatCents(dashboard.people_summary.total_owed_to_me), formatCents(dashboard.people_summary.total_i_owe)]) }}
           </p>
         </UiCard>
+        </div>
       </template>
     </template>
   </div>

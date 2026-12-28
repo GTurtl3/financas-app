@@ -204,7 +204,7 @@ watch([() => route.meta?.title, locale], ([title]) => { document.title = `${t(ti
           {{ quickError }}
         </div>
         <p class="sr-only" role="status" aria-live="polite">{{ t(pageTitle) }}</p>
-        <div class="mb-2 hidden items-center justify-end gap-2 lg:flex">
+        <div class="sticky top-0 z-30 -mx-2 mb-2 hidden items-center justify-end gap-2 bg-app/95 px-2 py-1 backdrop-blur lg:flex">
           <button type="button" class="flex min-h-11 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink hover:bg-surface-2" :disabled="locking" :title="pinSet ? t('Bloquear agora') : t('Define um PIN em Sistema para bloquear')" @click="lockNow">
             <Lock class="h-4 w-4" aria-hidden="true" />{{ t('Bloquear') }}
           </button>

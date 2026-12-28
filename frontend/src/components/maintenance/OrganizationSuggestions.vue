@@ -209,7 +209,14 @@ function undoCleanup() {
   return cleanupAction(() => automationService.undoCleanupAction(batchId), t('Ação desfeita.'));
 }
 
-onMounted(() => load());
+onMounted(async () => {
+  await load();
+  // Atalho de Pessoas & Entidades: abre direto na análise de duplicados.
+  if (window.location.hash === '#unificar-perfis') {
+    await loadCleanup();
+    document.getElementById('unificar-perfis')?.scrollIntoView({ block: 'start' });
+  }
+});
 </script>
 
 <template>
@@ -343,7 +350,7 @@ onMounted(() => load());
       </ul>
     </div>
 
-    <div class="mt-6 border-t border-line pt-5">
+    <div id="unificar-perfis" class="mt-6 scroll-mt-24 border-t border-line pt-5">
       <h4 class="text-sm font-bold text-ink">{{ t('Limpeza assistida') }}</h4>
       <p class="mt-1 text-sm text-muted">{{ t('Contas provavelmente duplicadas, regras/pessoas repetidas e duplicados exatos. Nada é apagado ou fundido sem confirmares; tudo pode ser desfeito.') }}</p>
       <div class="mt-2 flex flex-wrap gap-2">

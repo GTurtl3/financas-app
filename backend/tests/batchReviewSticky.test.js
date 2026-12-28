@@ -54,9 +54,9 @@ test('lote >=70%: preview não altera, confirma aplica, undo repõe', () => {
 test('só barra compacta é sticky; cartões expandidos em fluxo normal', () => {
   const tab = fs.readFileSync(new URL(
     '../../frontend/src/components/maintenance/CleanupAutomationTab.vue', import.meta.url), 'utf8');
-  assert.equal((tab.match(/sticky top-2/g) || []).length, 1);
+  assert.equal((tab.match(/sticky top-16/g) || []).length, 1);
   assert.match(tab, /v-if="compactBar" class="sticky/);
-  assert.match(tab, /v-else class="grid/);
+  assert.match(tab, /v-else ref="cardsWrapEl" class="grid/);
   assert.match(tab, /scrollIntoView/);
 });
 

@@ -97,11 +97,11 @@ const groups = [
       </fieldset>
       <button type="button" class="btn-secondary w-full" @click="reset">{{ t('Repor predefinições') }}</button>
     </section>
-    <button ref="toggleButton" type="button" class="ml-auto flex min-h-12 items-center gap-2 rounded-full bg-primary px-4 font-semibold text-primary-ink shadow-lg hover:bg-primary-hover"
+    <button ref="toggleButton" type="button" class="ml-auto flex min-h-12 items-center gap-2 rounded-full bg-primary px-3 font-semibold text-primary-ink shadow-lg hover:bg-primary-hover"
       :aria-expanded="open" aria-controls="accessibility-panel" :aria-label="t('Abrir opções de acessibilidade')"
       @click="togglePanel">
       <Accessibility class="h-6 w-6" aria-hidden="true" />
-      <span class="hidden sm:inline">{{ t('Acessibilidade') }}</span>
+      <span class="hidden 2xl:inline">{{ t('Acessibilidade') }}</span>
     </button>
   </div>
 </template>
