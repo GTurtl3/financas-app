@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Descoberta online opt-in de empresas (Pessoas & Entidades): consentimento por consulta, envia só nome normalizado para Wikidata (CC0) ou NIPC para o VIES da UE (gratuito, sem chave), nunca pessoas/valores/datas/contas, preview com categoria sugerida, confirmar cria regra local, cache local. Léxico: AT/Autoridade Tributária -> Impostos determinístico (92).
+
 - Cobertura da automação: o ML local passa a treinar também em movimentos categorizados por regras explícitas/decisões de grupo/sugestões aceites (peso 0,5; bloqueados/manuais peso 1, teto 84 intacto) para o histórico categorizado em lote não deixar o ML cego; pistas de transferência interna incluem PayPal/Curve/Wise/Bunq/N26/Monese/Skrill/Neteller e o modal explica que pares precisam de 2 contas importadas.
 
 - Correção (prioridades UI): Bloquear/Ajuda sempre visíveis em barra superior sticky, botão de acessibilidade só ícone abaixo de 2xl para não tapar conteúdo, barra sticky de Limpeza & Automação já não pisca (altura reservada + sentinela com histerese), seletor de mês do Início localizado PT/EN com explicação de mês vazio e cartões lado a lado em xl, métrica "por confirmar" rotulada como entradas+saídas sem categoria em valor absoluto de todos os anos, quarentena com ignorar recomendados num clique com desfazer e botões de lote com zero escondidos.

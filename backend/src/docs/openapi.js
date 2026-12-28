@@ -146,6 +146,8 @@ const ROUTES = [
   ['post', '/automation/tags/merge', 'Automação', 'Fundir tags (sessão reautenticada)'],
   ['post', '/automation/rules/cleanup', 'Automação', 'Limpar regras (sessão reautenticada)'],
   ['post', '/automation/cleanup/undo/{batchId}', 'Automação', 'Desfazer limpeza (sessão reautenticada)'],
+  ['post', '/automation/company-lookup/preview', 'Automação', 'Descoberta online opt-in só empresas: envia nome normalizado (Wikidata CC0) ou NIPC (VIES), preview sem aplicar'],
+  ['post', '/automation/company-lookup/confirm', 'Automação', 'Confirmar descoberta: cria regra local (sessão reautenticada)'],
   ['post', '/imports/upload', 'Importação', 'Importar extrato (multipart)'],
   ['post', '/imports/preview', 'Importação', 'Pré-visualizar extrato (multipart)'],
   ['post', '/imports/upload-batch', 'Importação', 'Importar extratos em lote (multipart)'],
@@ -225,7 +227,7 @@ const STEP_UP = new Set([
   'post /debts/settlements/bulk', 'post /people/bulk', 'post /people/bulk-undo',
   'post /people/delete-undo', 'post /people/{id}/link-transactions',
   'post /audit/{id}/undo', 'post /automation/undo/{batchId}',
-  'post /automation/duplicates/undo/{batchId}', 'post /automation/cleanup/undo/{batchId}',
+  'post /automation/duplicates/undo/{batchId}', 'post /automation/cleanup/undo/{batchId}', 'post /automation/company-lookup/confirm',
   'delete /accounts/{id}', 'delete /categories/{id}', 'delete /tags/{id}',
   'delete /people/{id}', 'delete /goals/{id}', 'delete /investments/{id}',
   'delete /loans/{id}'

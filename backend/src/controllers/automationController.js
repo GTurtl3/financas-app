@@ -3,6 +3,7 @@ import * as automationService from '../services/automationService.js';
 import * as organizationService from '../services/organizationService.js';
 import * as cleanupService from '../services/cleanupService.js';
 import * as calibrated from '../services/calibratedAutomationService.js';
+import * as companyLookup from '../services/companyLookupService.js';
 
 // Main Logic
 export function runAutoOrganize(req, res, next) {
@@ -112,4 +113,11 @@ export function getMetrics(req, res, next) {
 }
 export function undoRun(req, res, next) {
   try { res.json(calibrated.undoRun(Number(req.params.id), { force: req.body?.force === true })); } catch (error) { next(error); }
+}
+
+export async function previewCompanyLookup(req, res, next) {
+  try { res.json(await companyLookup.previewCompanyLookup(req.body || {})); } catch (error) { next(error); }
+}
+export function confirmCompanyLookup(req, res, next) {
+  try { res.json(companyLookup.confirmCompanyLookup(req.body || {})); } catch (error) { next(error); }
 }

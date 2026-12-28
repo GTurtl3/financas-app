@@ -27,6 +27,7 @@ const SEMANTIC_CATEGORY_NAMES = {
   TRAVEL: ['Viagens', 'Lazer e Viagens'],
   PETS: ['Animais'],
   WORK_BUSINESS: ['Trabalho e Negócio', 'Salário e Trabalho'],
+  TAXES: ['Impostos', 'Impostos e Taxas', 'Impostos e Taxas Bancárias'],
   BANK_FEES: ['Impostos e Taxas Bancárias', 'Taxas & Comissões', 'Comissões', 'Taxas'],
   CASH_ATM: ['Levantamentos e Dinheiro', 'Levantamentos', 'Levantamento', 'Dinheiro', 'ATM'],
   SALARY: ['Salário e Trabalho', 'Salário'],
@@ -54,6 +55,7 @@ const PT_LEXICON = [
   { semanticKey: 'HEALTH', mono: ['FARMACIA', 'PARAFARMACIA', 'WELLS', 'CLINICA', 'HOSPITAL', 'DENTISTA', 'OTICA', 'GINASIO', 'BASIC FIT', 'SOLINCA', 'FITNESS'] },
   { semanticKey: 'SHOPPING', mono: ['DECATHLON', 'TEMU', 'BRICOLAGE', 'FNAC', 'LIVRARIA', 'PAPELARIA', 'ZARA', 'BERSHKA', 'STRADIVARIUS', 'PRIMARK', 'LEFTIES', 'SPORT ZONE', 'NIKE', 'ADIDAS', 'PCDIGA', 'RADIO POPULAR', 'MEDIAMARKT', 'LEGO'], multi: ['WORTEN', 'AMAZON', 'EL CORTE INGLES', 'IKEA'] },
   { semanticKey: 'EDUCATION', mono: ['UDEMY', 'COURSERA', 'UNIVERSIDADE', 'FORMACAO', 'ISLA', 'INSTITUTO SUPERIOR', 'POLITECNICO', 'FACULDADE', 'CRECHE', 'EXPLICACOES', 'PROPINAS'], multi: ['ESCOLA', 'COLEGIO'] },
+  { semanticKey: 'TAXES', mono: ['AUTORIDADE TRIBUTARIA', 'AT AUTORIDADE', 'SERVICO DE FINANCAS', 'DIRECAO GERAL DOS IMPOSTOS', 'IRS', 'IUC'] },
   { semanticKey: 'BANK_FEES', mono: ['COMISSAO', 'ANUIDADE', 'IMPOSTO DO SELO', 'IMPOSTO DE SELO', 'IMP SELO', 'IMPOSTO SELO', 'JUROS ULTRAP', 'JUROS', 'MANUTENCAO DE CONTA'] }
 ];
 
