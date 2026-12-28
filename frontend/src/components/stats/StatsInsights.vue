@@ -7,6 +7,7 @@ import { useI18n } from '../../i18n/index.js';
 import { insightsService } from '../../services/insightsService.js';
 import { formatCents, formatLocaleNumber } from '../../utils/formatters.js';
 import UiCard from '../ui/UiCard.vue';
+import UiButton from '../ui/UiButton.vue';
 const { t } = useI18n();
 
 const props = defineProps({
@@ -46,9 +47,9 @@ const hasInsights = computed(() => props.insights
         </ul>
       </div>
       <p class="mt-3 text-sm">
-        <button type="button" class="min-h-11 font-medium text-accent underline" @click="insightsService.exportAnnualCsv(selectedYear)">
+        <UiButton variant="ghost" class="px-0 font-medium text-accent underline" @click="insightsService.exportAnnualCsv(selectedYear)">
           {{ t('Exportar CSV') }} {{ selectedYear }} {{ t('(para IRS/contabilidade)') }}
-        </button>
+        </UiButton>
         <span class="text-muted"> {{ t('— exportação local genérica, não é documento fiscal oficial.') }}</span>
       </p>
     </UiCard>
