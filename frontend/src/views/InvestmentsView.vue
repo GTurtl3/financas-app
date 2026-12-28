@@ -85,6 +85,7 @@ async function remove(position) {
 }
 onMounted(load);
 import PageHeader from '../components/layout/PageHeader.vue';
+import UiButton from '../components/ui/UiButton.vue';
 import ErrorSummary from '../components/layout/ErrorSummary.vue';
 import ListControls from '../components/layout/ListControls.vue';
 </script>
@@ -107,13 +108,13 @@ import ListControls from '../components/layout/ListControls.vue';
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Quantidade') }} <input v-model="form.quantity" required type="text" inputmode="decimal" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Custo médio (€)') }} <input v-model="form.avgCostEuros" required type="text" inputmode="decimal" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Preço atual (€)') }} <input v-model="form.currentPriceEuros" required type="text" inputmode="decimal" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
-      <button type="submit" :disabled="isBusy('position-create')" class="min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink">{{ isBusy('position-create') ? t('A guardar…') : t('Adicionar posição') }}</button>
+      <UiButton type="submit" :disabled="isBusy('position-create')" variant="primary">{{ isBusy('position-create') ? t('A guardar…') : t('Adicionar posição') }}</UiButton>
     </form>
     </details>
     <section class="rounded-xl border border-line bg-surface p-5 space-y-3" aria-labelledby="precos-title">
       <h2 id="precos-title" class="text-base font-semibold text-ink">{{ t('Importar preços (colar CSV)') }}</h2>
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Linhas SIMBOLO;preço') }} <textarea v-model="pricesCsv" rows="3" :placeholder="t('VWCE;125,40')" class="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
-      <button type="button" :disabled="isBusy('import-prices')" class="min-h-11 rounded-lg border border-line-strong px-4 py-2 text-sm font-medium text-ink-2" @click="importPrices">{{ isBusy('import-prices') ? t('A atualizar…') : t('Atualizar preços') }}</button>
+      <UiButton type="button" :disabled="isBusy('import-prices')" variant="secondary" @click="importPrices">{{ isBusy('import-prices') ? t('A atualizar…') : t('Atualizar preços') }}</UiButton>
     </section>
     <ListControls
       v-if="data.positions.length"
@@ -129,18 +130,18 @@ import ListControls from '../components/layout/ListControls.vue';
           <p class="text-sm text-ink">{{ t('Valor') }} {{ formatCents(position.value_cents) }} · {{ formatSignedCents(position.gain_cents) }} ({{ formatLocaleNumber(position.gain_percent, 1) }}{{ t('%) · dividendos') }} {{ formatCents(position.dividends_cents) }} {{ t('· retorno total') }} {{ formatLocaleNumber(position.total_return_percent, 1) }}%</p>
         </div>
         <div class="flex gap-2">
-          <button type="button" class="min-h-11 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="t('Atualizar preço de {0}', [position.symbol])" @click="startPriceEdit(position)">{{ t('Atualizar preço') }}</button>
-          <button type="button" :disabled="isBusy(`position-delete:${position.id}`)" class="min-h-11 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="t('Eliminar posição {0}', [position.symbol])" @click="remove(position)">{{ t('Eliminar') }}</button>
+          <UiButton type="button" variant="secondary" class="px-3 text-xs" :aria-label="t('Atualizar preço de {0}', [position.symbol])" @click="startPriceEdit(position)">{{ t('Atualizar preço') }}</UiButton>
+          <UiButton type="button" :disabled="isBusy(`position-delete:${position.id}`)" variant="secondary" class="px-3 text-xs" :aria-label="t('Eliminar posição {0}', [position.symbol])" @click="remove(position)">{{ t('Eliminar') }}</UiButton>
         </div>
       </div>
       <form v-if="priceEdit[position.id] !== undefined" class="flex flex-wrap gap-3 items-end" @submit.prevent="updatePrice(position)">
         <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Preço atual de {0} (€)', [position.symbol]) }} <input v-model="priceEdit[position.id]" type="text" inputmode="decimal" :aria-label="t('Preço atual de {0} (€)', [position.symbol])" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
-        <button type="submit" :disabled="isBusy(`price:${position.id}`)" class="min-h-11 rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink">{{ isBusy(`price:${position.id}`) ? t('A guardar…') : t('Guardar preço') }}</button>
-        <button type="button" class="min-h-11 rounded-lg border border-line-strong px-3 py-2 text-sm text-ink-2" @click="delete priceEdit[position.id]">{{ t('Cancelar') }}</button>
+        <UiButton type="submit" :disabled="isBusy(`price:${position.id}`)" variant="dark">{{ isBusy(`price:${position.id}`) ? t('A guardar…') : t('Guardar preço') }}</UiButton>
+        <UiButton type="button" variant="secondary" class="px-3" @click="delete priceEdit[position.id]">{{ t('Cancelar') }}</UiButton>
       </form>
       <form class="flex flex-wrap gap-3 items-end" @submit.prevent="addDividend(position)">
         <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Dividendo recebido (€)') }} <input v-model="dividend[position.id]" type="text" inputmode="decimal" :aria-label="t('Dividendo recebido de {0} (€)', [position.symbol])" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
-        <button type="submit" :disabled="isBusy(`dividend:${position.id}`)" class="min-h-11 rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink" :aria-label="t('Registar dividendo de {0}', [position.symbol])">{{ isBusy(`dividend:${position.id}`) ? t('A guardar…') : t('Registar dividendo') }}</button>
+        <UiButton type="submit" :disabled="isBusy(`dividend:${position.id}`)" variant="dark" :aria-label="t('Registar dividendo de {0}', [position.symbol])">{{ isBusy(`dividend:${position.id}`) ? t('A guardar…') : t('Registar dividendo') }}</UiButton>
       </form>
     </section>
     <p v-if="data.positions.length === 0" class="text-sm text-muted">{{ t('Sem posições ainda.') }}</p>

@@ -97,6 +97,7 @@ async function remove(loan) {
 }
 onMounted(load);
 import PageHeader from '../components/layout/PageHeader.vue';
+import UiButton from '../components/ui/UiButton.vue';
 import SortableTh from '../components/SortableTh.vue';
 import { useSortable } from '../composables/useSortable.js';
 import ErrorSummary from '../components/layout/ErrorSummary.vue';
@@ -115,8 +116,8 @@ import ListControls from '../components/layout/ListControls.vue';
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Prazo (meses)') }} <input v-model="form.termMonths" required type="number" min="1" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
       <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Início') }} <input v-model="form.startDate" required type="date" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
       <span class="flex gap-2">
-        <button type="submit" :disabled="isBusy('loan-save')" class="min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-ink">{{ isBusy('loan-save') ? t('A guardar…') : editingLoanId ? t('Guardar alterações') : t('Adicionar crédito') }}</button>
-        <button v-if="editingLoanId" type="button" class="min-h-11 rounded-lg border border-line-strong px-3 py-2 text-sm text-ink-2" @click="resetForm">{{ t('Cancelar') }}</button>
+        <UiButton type="submit" :disabled="isBusy('loan-save')" variant="primary">{{ isBusy('loan-save') ? t('A guardar…') : editingLoanId ? t('Guardar alterações') : t('Adicionar crédito') }}</UiButton>
+        <UiButton v-if="editingLoanId" type="button" variant="secondary" class="px-3" @click="resetForm">{{ t('Cancelar') }}</UiButton>
       </span>
     </form>
     </details>
@@ -134,9 +135,9 @@ import ListControls from '../components/layout/ListControls.vue';
           <p class="text-sm text-ink">{{ t('Prestação') }} {{ formatCents(loan.monthly_payment_cents) }}{{ t('/mês · custo total no prazo') }} {{ formatCents(loan.total_cost_cents) }} {{ t('· juros no prazo') }} {{ formatCents(loan.total_interest_cents) }} {{ t('· em dívida hoje') }} {{ formatCents(loan.outstanding_cents) }} {{ t('· pago até hoje') }} {{ formatCents(loan.paid_cents) }} ({{ loan.payments_count }} {{ t('pagamentos)') }}</p>
         </div>
         <div class="flex gap-2">
-          <button type="button" :disabled="isBusy(`pay:${loan.id}`)" class="min-h-11 rounded-lg bg-inkbtn px-3 py-1 text-xs font-medium text-inkbtn-ink" :aria-label="t('Registar prestação de {0} ({1})', [loan.name, formatCents(loan.monthly_payment_cents)])" @click="payNext(loan)">{{ isBusy(`pay:${loan.id}`) ? t('A registar…') : t('Registar prestação') }}</button>
-          <button type="button" class="min-h-11 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="t('Editar crédito {0}', [loan.name])" @click="startEditLoan(loan)">{{ t('Editar') }}</button>
-          <button type="button" :disabled="isBusy(`loan-delete:${loan.id}`)" class="min-h-11 rounded-lg border border-line-strong px-3 py-1 text-xs text-ink-2" :aria-label="t('Eliminar crédito {0}', [loan.name])" @click="remove(loan)">{{ t('Eliminar') }}</button>
+          <UiButton type="button" :disabled="isBusy(`pay:${loan.id}`)" variant="dark" class="px-3 text-xs" :aria-label="t('Registar prestação de {0} ({1})', [loan.name, formatCents(loan.monthly_payment_cents)])" @click="payNext(loan)">{{ isBusy(`pay:${loan.id}`) ? t('A registar…') : t('Registar prestação') }}</UiButton>
+          <UiButton type="button" variant="secondary" class="px-3 text-xs" :aria-label="t('Editar crédito {0}', [loan.name])" @click="startEditLoan(loan)">{{ t('Editar') }}</UiButton>
+          <UiButton type="button" :disabled="isBusy(`loan-delete:${loan.id}`)" variant="secondary" class="px-3 text-xs" :aria-label="t('Eliminar crédito {0}', [loan.name])" @click="remove(loan)">{{ t('Eliminar') }}</UiButton>
         </div>
       </div>
       <details>
