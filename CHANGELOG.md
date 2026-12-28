@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Automation coverage: local ML now also trains on movements categorized by explicit rules/group decisions/accepted suggestions (weight 0.5; locked/manual weight 1, cap 84 unchanged) so batch-categorized history no longer leaves ML blind; internal-transfer hints include PayPal/Curve/Wise/Bunq/N26/Monese/Skrill/Neteller and the modal explains pairs need 2 imported accounts.
+
 - Fix (UI priorities): Lock/Help always visible in a sticky top bar, accessibility button icon-only below 2xl so it stops covering content, Cleanup & Automation sticky bar no longer flickers (reserved height + hysteresis sentinel), dashboard month picker localized PT/EN with empty-month explanation and side-by-side cards on xl, "to confirm" metric labelled as uncategorized income+expenses absolute value all years, quarantine one-click ignore-recommended with undo and zero-count bulk buttons hidden.
 
 - Design review (front-end): secondary views (Goals/Investments/Loans/Net Worth/Reports) now use the shared UiButton variants instead of hand-rolled button classes; redundant variant-duplicating classes removed in People.

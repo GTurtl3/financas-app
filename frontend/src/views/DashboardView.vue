@@ -2,7 +2,7 @@
 // --- Imports ---
 import { useI18n } from '../i18n/index.js';
 const { t } = useI18n();
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { AlertTriangle, CheckCircle2, Tag, UploadCloud } from 'lucide-vue-next';
 import { statsService } from '../services/statsService.js';
@@ -31,7 +31,7 @@ const selectedMonthLabel = computed(() => {
 });
 const monthOptions = computed(() => {
   const [cy, cm] = getCurrentYearMonth().split('-').map(Number);
-  return Array.from({ length: 36 }, (_, i) => {
+  return Array.from({ length: 120 }, (_, i) => {
     const d = new Date(cy, cm - 1 - i, 1);
     const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     return { value, label: new Intl.DateTimeFormat(intlLocale.value, { month: 'long', year: 'numeric' }).format(d) };
@@ -74,6 +74,8 @@ async function loadDashboard() {
 }
 
 // --- Lifecycle ---
+// Trocar mês recarrega sempre (watch, sem depender do @change do select).
+watch(selectedMonth, () => loadDashboard());
 onMounted(() => {
   loadDashboard();
   window.addEventListener('transactions-updated', loadDashboard);
@@ -89,7 +91,7 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
     >
       <template #actions>
         <span class="text-sm font-medium text-ink-2" aria-hidden="true">{{ t('Mês:') }}</span>
-        <UiSelect id="month-picker" v-model="selectedMonth" :aria-label="t('Mês:')" :options="monthOptions" input-class="w-auto capitalize" @change="loadDashboard" />
+        <UiSelect id="month-picker" v-model="selectedMonth" :aria-label="t('Mês:')" :options="monthOptions" input-class="w-auto capitalize" />
       </template>
     </PageHeader>
 

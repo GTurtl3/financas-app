@@ -167,6 +167,7 @@ export default {
   "Trabalho e Negócio": "Trabalho e Negócio",
   "Alimentação e Supermercado": "Alimentação e Supermercado",
   "Educação e Formação": "Educação e Formação",
+  "Precisa de movimentos importados em 2 contas tuas: um canal sozinho (PayPal/Revolut) não cria par.": "Precisa de movimentos importados em 2 contas tuas: um canal sozinho (PayPal/Revolut) não cria par.",
   "Unificar perfis": "Unificar perfis",
   "Fundir {0} perfil(is) em {1}? Movimentos: {2} · Dívidas: {3} · Aliases: {4} · Regras: {5}. Podes desfazer depois.": "Fundir {0} perfil(is) em {1}? Movimentos: {2} · Dívidas: {3} · Aliases: {4} · Regras: {5}. Podes desfazer depois.",
   "Categoria": "Categoria",
