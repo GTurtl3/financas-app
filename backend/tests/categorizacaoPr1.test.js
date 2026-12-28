@@ -53,8 +53,8 @@ test('léxico PT: chaves semânticas, tetos 92/75, fronteira de palavra', () => 
     ['IMPOSTO DO SELO', 'BANK_FEES', 92],
     ['COMPRA AMAZON EU', 'SHOPPING', 75],
     ['COMPRA APPLE COM', 'TELECOM', 75],
-    ['COMPRA UBER TRIP', 'TRANSPORT', 75],
-    ['COMPRA WORTEN', 'SHOPPING', 75]
+    ['COMPRA UBER TRIP', 'TRANSPORT', 92],
+    ['COMPRA WORTEN', 'SHOPPING', 92]
   ];
   for (const [desc, key, confidence] of cases) {
     assert.deepEqual(matchPortugueseEntitySpec(desc), { semanticKey: key, confidence }, desc);
