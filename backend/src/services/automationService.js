@@ -95,13 +95,33 @@ export function resolveSemanticCategoryId(semanticKey, categories) {
   return null;
 }
 
-// Keywords pré-normalizadas uma vez (performance a 60k movimentos).
+// Keywords pré-normalizadas uma vez e indexadas pelo primeiro token
+// (performance a 60k movimentos): o match é por fronteira de palavra
+// (' KW '), logo só keywords cujo primeiro token aparece como token
+// inteiro na descrição podem casar — em vez de ~250 includes por
+// movimento, verificam-se só os candidatos dos tokens presentes.
+// `order` preserva o desempate original (primeiro do lexicon vence
+// entre keywords do mesmo comprimento).
+const LEXICON_BY_FIRST_TOKEN = new Map();
 for (const spec of PT_LEXICON) {
   spec.mono = (spec.mono || []).map(normalizeText);
   spec.multi = (spec.multi || []).map(normalizeText);
 }
-function keywordMatches(paddedText, keyword) {
-  return paddedText.includes(` ${keyword} `);
+{
+  let monoOrder = 0;
+  let multiOrder = 0;
+  const indexKeyword = (semanticKey, kw, mono) => {
+    if (!kw) return;
+    const firstToken = kw.split(' ')[0];
+    if (!LEXICON_BY_FIRST_TOKEN.has(firstToken)) LEXICON_BY_FIRST_TOKEN.set(firstToken, []);
+    LEXICON_BY_FIRST_TOKEN.get(firstToken).push({
+      semanticKey, kw, mono, order: mono ? monoOrder++ : multiOrder++
+    });
+  };
+  for (const spec of PT_LEXICON) {
+    for (const kw of spec.mono) indexKeyword(spec.semanticKey, kw, true);
+    for (const kw of spec.multi) indexKeyword(spec.semanticKey, kw, false);
+  }
 }
 
 // Devolve { semanticKey, confidence } ou null. Match por fronteira de
@@ -115,15 +135,13 @@ export function matchPortugueseEntitySpec(description) {
   // UBER EATS é restaurante (não UBER transporte).
   let bestMono = null;
   let bestMulti = null;
-  for (const spec of PT_LEXICON) {
-    for (const kw of spec.mono || []) {
-      if (keywordMatches(padded, kw) && (!bestMono || kw.length > bestMono.kw.length)) {
-        bestMono = { semanticKey: spec.semanticKey, kw };
-      }
-    }
-    for (const kw of spec.multi || []) {
-      if (keywordMatches(padded, kw) && (!bestMulti || kw.length > bestMulti.kw.length)) {
-        bestMulti = { semanticKey: spec.semanticKey, kw };
+  for (const token of new Set(text.split(' '))) {
+    for (const candidate of LEXICON_BY_FIRST_TOKEN.get(token) || []) {
+      if (!padded.includes(` ${candidate.kw} `)) continue;
+      const best = candidate.mono ? bestMono : bestMulti;
+      if (!best || candidate.kw.length > best.kw.length
+        || (candidate.kw.length === best.kw.length && candidate.order < best.order)) {
+        if (candidate.mono) bestMono = candidate; else bestMulti = candidate;
       }
     }
   }

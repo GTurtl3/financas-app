@@ -33,8 +33,10 @@ export function normalizeText(text) {
     .replace(/\s+/g, ' ').trim();
 }
 
-export function descriptionKind(description) {
-  const text = normalizeText(description);
+// `normalized` opcional: quem já normalizou a descrição (motor de
+// sugestões a 60k movimentos) não paga a normalização outra vez.
+export function descriptionKind(description, normalized) {
+  const text = normalized ?? normalizeText(description);
   if (/^(LEVANTAMENTO|ATM|MULTIBANCO)\b/.test(text)) return 'CASH_WITHDRAWAL';
   if (/^(TRF|TRANSFERENCIA)\b/.test(text) || text.includes('MB WAY') || text.includes('MBWAY')) return 'TRANSFER_TEXT';
   if (/^COMPRA\b/.test(text)) return 'PURCHASE';
@@ -53,9 +55,12 @@ function cleanToken(word) {
 }
 
 export function merchantKey(description) {
-  const kind = descriptionKind(description);
+  // Normalização única: antes descriptionKind + merchantKey normalizavam
+  // a mesma descrição duas vezes (×60k no motor de sugestões).
+  const normalized = normalizeText(description);
+  const kind = descriptionKind(description, normalized);
   if (kind === 'CASH_WITHDRAWAL') return 'LEVANTAMENTO';
-  const words = normalizeText(description).split(' ').map(cleanToken)
+  const words = normalized.split(' ').map(cleanToken)
     .filter((w) => (w.length >= 3 || KNOWN_SHORT_WORDS.has(w)) && !NOISE_WORDS.has(w));
   const withoutLocation = words.filter((w) => !LOCATION_WORDS.has(w));
   let tokens = withoutLocation.length ? withoutLocation : words;

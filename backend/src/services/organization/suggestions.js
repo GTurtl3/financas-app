@@ -89,6 +89,8 @@ function suggestForTransaction(tx, ctx) {
   }
 
   const key = tx.merchant_key ?? merchantKey(tx.description);
+  // Normalizada uma vez por movimento (antes: até 5× por sugestão).
+  const normalized = normalizeText(tx.description);
   const hist = ctx.history.get(key);
   let historyBest = null;
   let historyAmbiguous = false;
@@ -120,7 +122,6 @@ function suggestForTransaction(tx, ctx) {
   }
 
   if (tx.amount < 0 && tx.type === 'EXPENSE') {
-    const normalized = normalizeText(tx.description);
     const spec = matchPortugueseEntitySpec(tx.description);
     // BK+loja é inequívoco: vence histórico errado (ex.: Transportes).
     const burgerKing = /\bBK\d{3,}\b/.test(normalized);
@@ -143,7 +144,6 @@ function suggestForTransaction(tx, ctx) {
   }
 
   if (!personId) {
-    const normalized = normalizeText(tx.description);
     const person = ctx.peopleWithKeywords.find((p) => p.keywords.some((k) => normalized.includes(k)));
     if (person) { personId = person.id; confidence = Math.max(confidence, 0.85); reasons.push('PERSON_KEYWORD'); }
   }
@@ -161,7 +161,7 @@ function suggestForTransaction(tx, ctx) {
 
   // Salário explícito no extrato: determinístico, categoria de entrada.
   if (tx.amount > 0 && tx.type === 'INCOME'
-    && /\b(VENCIMENTO|SALARIO|ORDENADO)\b/.test(normalizeText(tx.description))) {
+    && /\b(VENCIMENTO|SALARIO|ORDENADO)\b/.test(normalized)) {
     const salaryId = resolveSemanticCategoryId('SALARY', ctx.categoryList);
     const category = salaryId ? ctx.categories.get(salaryId) : null;
     if (category && categoryFitsAmount(category, tx) && (!categoryId || category.id === categoryId)) {
@@ -171,7 +171,7 @@ function suggestForTransaction(tx, ctx) {
     }
   }
 
-  const kind = descriptionKind(tx.description);
+  const kind = descriptionKind(tx.description, normalized);
   if (kind === 'CASH_WITHDRAWAL' && !categoryId && tx.type === 'EXPENSE' && tx.amount < 0) {
     const cashId = resolveSemanticCategoryId('CASH_ATM', ctx.categoryList);
     const category = cashId ? ctx.categories.get(cashId) : null;
@@ -179,7 +179,7 @@ function suggestForTransaction(tx, ctx) {
   }
   if (kind === 'TRANSFER_TEXT' && personId) reasons.push('TRANSFER_TEXT');
 
-  if (normalizeText(tx.description).includes('MB WAY') || normalizeText(tx.description).includes('MBWAY')) {
+  if (normalized.includes('MB WAY') || normalized.includes('MBWAY')) {
     const mbway = ctx.mbwayTag;
     if (mbway && !tagIds.has(mbway.id)) { tagIds.add(mbway.id); confidence = Math.max(confidence, 0.9); reasons.push('MBWAY'); }
   }

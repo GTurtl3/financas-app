@@ -59,6 +59,17 @@ export function createRuleMatcher(activeRules = ruleRepo.findActive()) {
     ...rule,
     keyword_normalized: normalizeRuleText(rule.keyword)
   }));
+  // Saída antecipada exata (60k movimentos × centenas de regras): quando
+  // todos os campos que alguma regra pode preencher já estão preenchidos
+  // (e todas as tags possíveis recolhidas), as regras restantes não
+  // podem alterar o resultado. O conjunto "alcançável" ignora o filtro
+  // de conta — é um superconjunto, só atrasa a saída, nunca a antecipa.
+  const reachable = {
+    category: rules.some((rule) => rule.category_id),
+    person: rules.some((rule) => rule.person_id),
+    autoType: rules.some((rule) => rule.auto_type),
+    tagIds: new Set(rules.flatMap((rule) => (rule.tags || []).map((tag) => tag.id)))
+  };
   return (description, accountId) => {
     const text = normalizeRuleText(description);
     let categoryId = null;
@@ -72,6 +83,10 @@ export function createRuleMatcher(activeRules = ruleRepo.findActive()) {
       if (personId === null && rule.person_id) personId = rule.person_id;
       if (autoType === null && rule.auto_type) autoType = rule.auto_type;
       for (const tag of rule.tags || []) tagIdSet.add(tag.id);
+      if ((categoryId !== null || !reachable.category)
+        && (personId !== null || !reachable.person)
+        && (autoType !== null || !reachable.autoType)
+        && tagIdSet.size >= reachable.tagIds.size) break;
     }
     return { category_id: categoryId, person_id: personId, auto_type: autoType, tag_ids: Array.from(tagIdSet) };
   };
