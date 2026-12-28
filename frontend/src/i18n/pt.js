@@ -167,6 +167,8 @@ export default {
   "Trabalho e Negócio": "Trabalho e Negócio",
   "Alimentação e Supermercado": "Alimentação e Supermercado",
   "Educação e Formação": "Educação e Formação",
+  "Unificar perfis": "Unificar perfis",
+  "Fundir {0} perfil(is) em {1}? Movimentos: {2} · Dívidas: {3} · Aliases: {4} · Regras: {5}. Podes desfazer depois.": "Fundir {0} perfil(is) em {1}? Movimentos: {2} · Dívidas: {3} · Aliases: {4} · Regras: {5}. Podes desfazer depois.",
   "Categoria": "Categoria",
   "Categoria (opcional)": "Categoria (opcional)",
   "Categoria a aplicar em massa": "Categoria a aplicar em massa",

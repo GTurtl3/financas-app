@@ -4,6 +4,10 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Perfis: unificar duplicados semelhantes de uma vez — escolher o principal, preview de movimentos/dívidas/aliases/regras, merge multi-fonte transacional (aliases incluídos) com um só Desfazer.
+
+- UI: cartões de ação de Organizar passam a ser clicáveis por inteiro, sem botão interno repetido (uma ação primária por contexto); auditoria de botões duplicados em todas as abas em `docs/ui-botoes-auditoria.md`.
+
 - Categorias/guardrails: categorias reais em falta adicionadas de forma idempotente (Educação e Formação, Alimentação e Supermercado, Trabalho e Negócio, Viagens, Animais; Saúde já existia; seed 23) com mapeamento no léxico PT (ISLA/universidade -> educação, supermercado/padaria -> alimentação, veterinário -> animais, companhias aéreas/hotéis -> viagens); no lote o léxico (92) vence o ML para ISLA/supermercado nunca caírem em Compras genérico, e sufixos de empresa (LDA/SA/...) ou nome único tipo self nunca entram como Transferências entre Pessoas.
 
 - Correção: o preview do lote ≥70% já não promete o que a aplicação recusa — candidatos ML/grupo filtrados por tipo de categoria vs sinal do movimento (reembolso positivo nunca recebe categoria de despesa), canais sem sub-comerciante (PAYPAL EUROPE) nunca entram como Transferências entre Pessoas, grupos de sinais mistos separados por sinal no preview e confirmação atómica com erro resumido "nada foi alterado" em vez de falha parcial.

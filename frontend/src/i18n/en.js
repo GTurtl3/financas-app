@@ -167,6 +167,8 @@ export default {
   "Trabalho e Negócio": "Work and Business",
   "Viagens": "Travel",
   "Animais": "Pets",
+  "Unificar perfis": "Unify profiles",
+  "Fundir {0} perfil(is) em {1}? Movimentos: {2} · Dívidas: {3} · Aliases: {4} · Regras: {5}. Podes desfazer depois.": "Merge {0} profile(s) into {1}? Movements: {2} · Debts: {3} · Aliases: {4} · Rules: {5}. You can undo afterwards.",
   "Categoria": "Category",
   "Categoria (opcional)": "Category (optional)",
   "Categoria a aplicar em massa": "Category to apply in bulk",

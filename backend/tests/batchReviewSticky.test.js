@@ -82,3 +82,11 @@ test('backlog bulk: um pedido transacional, falha não aplica nada', () => {
   assert.equal(ok.applied_groups, 2);
   assert.equal(ok.applied_movements, 2);
 });
+
+test('cartões Organizar clicáveis sem botão interno repetido', () => {
+  const tab = fs.readFileSync(new URL(
+    '../../frontend/src/components/maintenance/CleanupAutomationTab.vue', import.meta.url), 'utf8');
+  assert.ok(!tab.includes('Abrir Categorização por Grupos'));
+  assert.ok(!tab.includes('Abrir Detetor de Perfis'));
+  assert.equal((tab.match(/hover:border-accent-line/g) || []).length, 4);
+});
