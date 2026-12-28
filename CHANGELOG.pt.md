@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Unificar contas como perfis: contas semelhantes com escolha de principal, preview multi-fonte (saldos/movimentos/regras), merge transacional e undo único, visível nas Sugestões de organização.
+
 - Benchmark cold-start (sintético PT, sem regras/histórico, capital/transferências excluídos): 79,4% dos movimentos e 88,3% dos € automáticos a >=92, +11,1% assistidos a 75, 0 erradas. Uber/Bolt/Worten/IKEA/renda promovidos a léxico inequívoco.
 
 - Auditoria de segurança: confirmar descoberta de empresa exige mesmo sessão reautenticada (step-up), fetch externo recusa redirecionamentos (SSRF) e lê em stream com teto 200k, cache expira em 30 dias, preview limitado a 20/min. Painel Ajuda via Teleport (já não fica cortado pela barra sticky).
