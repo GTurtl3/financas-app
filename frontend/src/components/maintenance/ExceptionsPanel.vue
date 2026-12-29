@@ -7,9 +7,10 @@ import { useI18n } from '../../i18n/index.js';
 import { automationService } from '../../services/automationService.js';
 import { statsService } from '../../services/statsService.js';
 import { formatCents } from '../../utils/formatters.js';
+import { useAnimatedNumber } from '../../composables/useAnimatedNumber.js';
 import {
   UiAlert, UiBadge, UiButton, UiCard, UiEmptyState, UiErrorState,
-  UiLoadingState, UiMetricCard, UiModal, UiSelect
+  UiLoadingState, UiMetricCard, UiModal, UiProgressBar, UiSelect
 } from '../ui/index.js';
 
 const { t } = useI18n();
@@ -39,6 +40,8 @@ const categoryOptions = computed(() => [
   { value: '', label: t('Escolhe a categoria…') },
   ...props.categories.map((c) => ({ value: c.id, label: c.name }))
 ]);
+const categorizedPct = computed(() => breakdown.value?.categorized_movements_pct ?? 0);
+const animatedPct = useAnimatedNumber(categorizedPct);
 const pct = (v) => (v === null || v === undefined ? '—' : `${String(v).replace('.', ',')}%`);
 const ratioPct = (v) => (v === null || v === undefined ? '—' : pct(Math.round(v * 1000) / 10));
 
@@ -288,6 +291,14 @@ onMounted(load);
         <span>{{ t('Última execução: {0} movimento(s) classificados.', [lastRun.applied || 0]) }}</span>
         <UiButton variant="secondary" :loading="busy" @click="undoLastRun">{{ t('Desfazer') }}</UiButton>
       </UiAlert>
+
+      <div v-if="breakdown" class="rise-in space-y-2">
+        <div class="flex items-baseline justify-between gap-3">
+          <p class="text-sm font-semibold text-ink">{{ t('Movimentos categorizados') }}</p>
+          <p class="text-2xl font-bold tabular-nums tracking-tight text-ink">{{ pct(Math.round(animatedPct * 10) / 10) }}</p>
+        </div>
+        <UiProgressBar :value="categorizedPct" :label="t('Movimentos categorizados')" />
+      </div>
 
       <div v-if="metrics && breakdown" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
         <UiMetricCard
