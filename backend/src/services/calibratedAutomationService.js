@@ -344,7 +344,8 @@ export function runCalibratedAutomation(payload = {}) {
     if (!categoryId) { exceptions.no_suggestion += 1; continue; }
     // Transferência/MB Way nunca auto como despesa: só regra explícita
     // do utilizador pode classificá-la sem revisão (capital/TRF).
-    if (descriptionKind(tx.description) === 'TRANSFER_TEXT'
+    if ((descriptionKind(tx.description) === 'TRANSFER_TEXT'
+      || isChannelKey(merchantKey(tx.description)))
       && !s?.reasons.includes('RULE')) {
       exceptions.below_threshold += 1; continue;
     }

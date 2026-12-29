@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Full-audit P1 fixes: restore only accepts the exact canonical trigger bodies (extra columns/subqueries/instructions rejected), payment channels without a sub-merchant no longer auto-categorize from history in either engine, auto-paused rules truly stop matching and generic/short rule keywords are rejected, and company-lookup preview (the external-send step) now requires the same PIN step-up as confirm.
+
 - Accessibility gate: axe-core 4.14.1 (dev-only, exact pin) now checks the five main pages (Home, Transactions, Organize, Analysis, More) in CI for critical/serious WCAG 2.x A/AA violations with synthetic data; jsdom cannot measure color-contrast, so that rule stays covered by the existing contrast tests and real-browser checks. More section ids no longer contain spaces, so their aria-labelledby references resolve.
 
 - Unencrypted CSV exports (Reports and Insights annual) now require a reauthenticated session/PIN (PIN_NOT_SET when no PIN is set, like backup/recovery kit/vault plain export), with the requirement stated before the click. New global Privacy toggle (mobile + desktop) blurs amounts and charts, persists only the on/off preference on this device and reverses in one click.

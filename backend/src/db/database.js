@@ -310,25 +310,45 @@ export function validateDatabaseBuffer(buffer) {
         throw new Error('A base de dados não tem a estrutura esperada da app.');
       }
     }
-    const allowedTriggers = new Set([
-      'trg_tx_confidence_range_insert', 'trg_tx_confidence_range_update',
-      'trg_tx_links_allocated_cap_insert', 'trg_tx_links_allocated_cap_update'
+    // Nome permitido não basta: o SQL normalizado tem de ser exatamente
+    // um dos corpos canónicos criados pelas migrações. Qualquer coluna,
+    // subquery ou instrução extra rejeita o restauro (fail-closed).
+    const normalizeTriggerSql = (sql) => String(sql || '')
+      .toUpperCase().replace(/\s+/g, ' ').replace(/;\s*$/, '').trim();
+    const allowedTriggers = new Map([
+      ['trg_tx_confidence_range_insert', normalizeTriggerSql(`CREATE TRIGGER trg_tx_confidence_range_insert
+        AFTER INSERT ON transactions WHEN NEW.confidence < 0 OR NEW.confidence > 100
+          OR (NEW.confidence > 0 AND NEW.confidence <= 1 AND typeof(NEW.confidence) = 'real')
+        BEGIN UPDATE transactions SET confidence = CASE
+          WHEN NEW.confidence < 0 THEN 0
+          WHEN NEW.confidence > 100 THEN 100
+          ELSE CAST(ROUND(NEW.confidence * 100) AS INTEGER) END WHERE id = NEW.id; END`)],
+      ['trg_tx_confidence_range_update', normalizeTriggerSql(`CREATE TRIGGER trg_tx_confidence_range_update
+        AFTER UPDATE OF confidence ON transactions WHEN NEW.confidence < 0 OR NEW.confidence > 100
+          OR (NEW.confidence > 0 AND NEW.confidence <= 1 AND typeof(NEW.confidence) = 'real')
+        BEGIN UPDATE transactions SET confidence = CASE
+          WHEN NEW.confidence < 0 THEN 0
+          WHEN NEW.confidence > 100 THEN 100
+          ELSE CAST(ROUND(NEW.confidence * 100) AS INTEGER) END WHERE id = NEW.id; END`)],
+      ['trg_tx_links_allocated_cap_insert', normalizeTriggerSql(`CREATE TRIGGER trg_tx_links_allocated_cap_insert
+        BEFORE INSERT ON transaction_links WHEN NEW.status <> 'REJECTED' AND (
+          SELECT COALESCE(SUM(allocated_cents), 0) FROM transaction_links
+          WHERE source_tx_id = NEW.source_tx_id AND status <> 'REJECTED')
+          + NEW.allocated_cents > (SELECT ABS(amount) FROM transactions WHERE id = NEW.source_tx_id)
+        BEGIN SELECT RAISE(ABORT, 'allocated_cents excede ABS(amount) da origem'); END`)],
+      ['trg_tx_links_allocated_cap_update', normalizeTriggerSql(`CREATE TRIGGER trg_tx_links_allocated_cap_update
+        BEFORE UPDATE ON transaction_links WHEN NEW.status <> 'REJECTED' AND (
+          SELECT COALESCE(SUM(allocated_cents), 0) FROM transaction_links
+          WHERE source_tx_id = NEW.source_tx_id AND status <> 'REJECTED' AND id <> NEW.id)
+          + NEW.allocated_cents > (SELECT ABS(amount) FROM transactions WHERE id = NEW.source_tx_id)
+        BEGIN SELECT RAISE(ABORT, 'allocated_cents excede ABS(amount) da origem'); END`)]
     ]);
     const triggerRows = db.prepare(
       "SELECT name, sql FROM sqlite_master WHERE type IN ('trigger', 'view') AND name NOT LIKE 'sqlite_%'"
     ).all();
     const unexpected = triggerRows.filter((r) => !allowedTriggers.has(r.name));
-    // Nome permitido não basta: corpo tem de ser só o UPDATE de
-    // confiança ou o RAISE do teto de alocação (sem DML/DDL extra).
-    const maliciousBody = triggerRows.filter((r) => allowedTriggers.has(r.name)).some((r) => {
-      const sql = String(r.sql || '').toUpperCase().replace(/\s+/g, ' ');
-      const confidence = r.name.includes('confidence') && sql.includes('UPDATE TRANSACTIONS SET CONFIDENCE');
-      const cap = r.name.includes('allocated_cap') && sql.includes("SELECT RAISE(ABORT");
-      const body = sql.slice(sql.indexOf(' BEGIN ') + 7);
-      const forbidden = /\b(INSERT INTO|DELETE FROM|DROP|ALTER|REPLACE INTO|ATTACH|PRAGMA)\b/.test(body)
-        || (confidence && /UPDATE (?!TRANSACTIONS SET CONFIDENCE)/.test(body));
-      return !(confidence || cap) || forbidden;
-    });
+    const maliciousBody = triggerRows.some((r) => allowedTriggers.has(r.name)
+      && normalizeTriggerSql(r.sql) !== allowedTriggers.get(r.name));
     if (unexpected.length || maliciousBody) throw new Error('A base de dados contém triggers/views inesperados.');
     const requiredColumns = {
       accounts: ['id', 'name', 'type'],

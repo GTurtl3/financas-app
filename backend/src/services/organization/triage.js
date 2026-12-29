@@ -2,6 +2,7 @@
 import * as transactionService from '../transactionService.js';
 import * as quarantineRepo from '../../repositories/quarantineRepository.js';
 import { isUncategorizedTransferLike } from '../../utils/transferLike.js';
+import { isChannelKey, merchantKey } from '../../utils/merchant.js';
 import { findDuplicates } from './detection.js';
 
 // Triagem (4 filas) e automatização segura (extraído de
@@ -126,7 +127,12 @@ export function createTriage({ computeAllSuggestions, loadTagsByTransaction, dis
     const exceptions = { below_threshold: 0, ambiguous: 0, large_amount: 0, locked: 0, deferred: 0 };
     for (const tx of uncategorized) {
       const s = suggestionById.get(tx.id);
-      const safe = !tx.is_locked && Math.abs(tx.amount) < SAFE_AUTOMATION_LARGE_CENTS
+      // Canal sem subcomerciante nunca herda categoria por histórico:
+      // só uma regra explícita do utilizador pode classificá-lo.
+      const channelWithoutRule = isChannelKey(merchantKey(tx.description))
+        && !s?.reasons.includes('RULE');
+      const safe = !channelWithoutRule && !tx.is_locked
+        && Math.abs(tx.amount) < SAFE_AUTOMATION_LARGE_CENTS
         && s?.category_id && s.confidence >= SAFE_AUTOMATION_THRESHOLD && !s.ambiguous
         && s.reasons.some((r) => ['RULE', 'HISTORY', 'KNOWN_ENTITY'].includes(r));
       if (safe && eligible.length < SAFE_AUTOMATION_MAX_BATCH) {
