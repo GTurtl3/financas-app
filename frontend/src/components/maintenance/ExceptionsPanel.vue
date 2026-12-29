@@ -2,7 +2,7 @@
 // Painel "só exceções" (categorização PR4): fila de grupos por impacto €
 // com decisão única, execução calibrada com circuit breaker + Desfazer,
 // métricas real vs. bruto e backtest local. Só componentes Ui*.
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from '../../i18n/index.js';
 import { automationService } from '../../services/automationService.js';
 import { statsService } from '../../services/statsService.js';
@@ -38,6 +38,12 @@ const batchExcluded = ref(new Set());
 const suspiciousRules = ref([]);
 const selectedRules = ref(new Set());
 const lastRulePause = ref(null);
+const guided = ref(null);
+const currentIndex = ref(0);
+const skipped = ref(new Set());
+const lastGuidedBatchIds = ref([]);
+const similarPreview = ref(null);
+const selectedSimilar = ref(new Set());
 
 const categoryOptions = computed(() => [
   { value: '', label: t('Escolhe a categoria…') },
@@ -64,6 +70,8 @@ async function load() {
     const exc = excR.value;
     exceptions.value = exc.exceptions || [];
     totalGroups.value = exc.total_groups || 0;
+    guided.value = exc.guided || null;
+    currentIndex.value = Math.min(currentIndex.value, Math.max(0, exceptions.value.length - 1));
     nextCursor.value = exc.next_cursor || null;
     chosen.value = Object.fromEntries(exceptions.value.map((g) => [
       g.group_key, g.confidence > 0 ? (g.suggested_category_id || '') : ''
@@ -190,14 +198,89 @@ async function decideGroup(group) {
       category_id: categoryId,
       expected_count: group.count, create_rule: false
     });
+    lastGuidedBatchIds.value = result.batch_id ? [result.batch_id] : [];
+    skipped.value = new Set([...skipped.value].filter((key) => key !== group.group_key));
     await load();
     emit('refresh');
-    emit('success', t('Grupo classificado: {0} movimento(s).', [result.applied ?? group.count]));
+    emit('success', t('Grupo classificado: {0} movimento(s). Podes desfazer.', [result.applied ?? group.count]));
   } catch (error) {
     emit('error', error.message);
   } finally {
     busy.value = false;
   }
+}
+
+function focusGroup(index) {
+  currentIndex.value = Math.max(0, Math.min(index, exceptions.value.length - 1));
+  document.querySelector(`[data-guided-index="${currentIndex.value}"]`)
+    ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function skipGroup(index = currentIndex.value) {
+  const group = exceptions.value[index];
+  if (group) skipped.value = new Set([...skipped.value, group.group_key]);
+  focusGroup(index + 1);
+}
+const similarGroups = (group) => {
+  const stop = new Set(['COMPRA', 'PAGAMENTO', 'TRANSFERENCIA', 'DEBITO', 'DIRETO', 'MBWAY']);
+  const tokens = new Set(group.group_key.split(/[^A-Z0-9]+/).filter((x) => x.length >= 4 && !stop.has(x)));
+  return exceptions.value.filter((other) => other.group_key !== group.group_key
+    && !other.group_key.startsWith('OPACO:')
+    && ((group.suggested_category_id && other.suggested_category_id === group.suggested_category_id)
+      || other.group_key.split(/[^A-Z0-9]+/).some((x) => tokens.has(x))));
+};
+function openSimilar(group) {
+  const categoryId = chosen.value[group.group_key];
+  if (!categoryId) return;
+  const groups = [group, ...similarGroups(group)];
+  similarPreview.value = { categoryId, groups };
+  selectedSimilar.value = new Set(groups.map((g) => g.group_key));
+}
+function toggleSimilar(key) {
+  const next = new Set(selectedSimilar.value);
+  if (next.has(key)) next.delete(key); else next.add(key);
+  selectedSimilar.value = next;
+}
+const similarSelected = computed(() => {
+  const groups = (similarPreview.value?.groups || []).filter((g) => selectedSimilar.value.has(g.group_key));
+  return { groups, movements: groups.reduce((n, g) => n + g.count, 0),
+    impact: groups.reduce((n, g) => n + (g.impact_cents || g.total_cents || 0), 0) };
+});
+async function confirmSimilar() {
+  if (busy.value || !similarSelected.value.movements) return;
+  busy.value = true;
+  try {
+    const result = await automationService.groupsBulk({ items: similarSelected.value.groups.map((g) => ({
+      entity_key: g.group_key, category_id: similarPreview.value.categoryId,
+      expected_count: g.count, create_rule: false
+    })) });
+    lastGuidedBatchIds.value = result.batch_ids || [];
+    similarPreview.value = null;
+    await load(); emit('refresh');
+    emit('success', t('Semelhantes aplicados: {0} movimento(s) em {1} grupo(s). Podes desfazer.',
+      [result.applied_movements, result.applied_groups]));
+  } catch (error) { emit('error', error.message); } finally { busy.value = false; }
+}
+async function undoGuided() {
+  if (busy.value || !lastGuidedBatchIds.value.length) return;
+  busy.value = true;
+  try {
+    for (const id of [...lastGuidedBatchIds.value].reverse()) await automationService.undoBatch(id);
+    lastGuidedBatchIds.value = [];
+    await load(); emit('refresh');
+    emit('success', t('Decisão guiada desfeita.'));
+  } catch (error) { emit('error', error.message); } finally { busy.value = false; }
+}
+function onGuidedKey(event) {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  if (/INPUT|SELECT|TEXTAREA/.test(event.target?.tagName || '') || event.target?.isContentEditable) return;
+  const key = event.key.toLowerCase();
+  if (key === 'j') focusGroup(currentIndex.value + 1);
+  else if (key === 'k') focusGroup(currentIndex.value - 1);
+  else if (key === 's') skipGroup();
+  else if (key === 'a' && exceptions.value[currentIndex.value]) decideGroup(exceptions.value[currentIndex.value]);
+  else if (key === 'u') undoGuided();
+  else return;
+  event.preventDefault();
 }
 
 function toggleRule(id) {
@@ -230,7 +313,8 @@ async function undoRulePause() {
   } catch (error) { emit('error', error.message); } finally { busy.value = false; }
 }
 
-onMounted(load);
+onMounted(() => { load(); window.addEventListener('keydown', onGuidedKey); });
+onBeforeUnmount(() => window.removeEventListener('keydown', onGuidedKey));
 // Ação única de Organizar encadeia motor + preview daqui.
 defineExpose({ runCalibrated, openBatchReview, load });
 </script>
@@ -329,6 +413,45 @@ defineExpose({ runCalibrated, openBatchReview, load });
         <UiButton variant="secondary" :loading="busy" @click="undoLastRun">{{ t('Desfazer') }}</UiButton>
       </UiAlert>
 
+      <UiCard v-if="guided && exceptions.length">
+        <h4 class="text-sm font-bold text-ink">{{ t('Caminho guiado para 100%') }}</h4>
+        <p class="mt-1 text-xs text-muted">
+          {{ t('{0} decisão(ões) restantes · {1} movimento(s) · {2} de impacto. As 5 maiores resolvem {3}; as 10 maiores, {4}.',
+            [guided.decisions_remaining, guided.total_movements, formatCents(guided.impact_cents),
+             guided.top_5_movements, guided.top_10_movements]) }}
+        </p>
+        <p class="mt-1 text-xs text-muted">
+          {{ t('Estimativa por grupos ordenados: {0} decisão(ões) para 80% destes movimentos, {1} para 90%, {2} para 100%. Nada é inventado sem a tua verificação.',
+            [guided.decisions_to_80_pct, guided.decisions_to_90_pct, guided.decisions_to_100_pct]) }}
+        </p>
+        <p class="mt-1 text-xs text-muted">{{ t('Atalhos: J/K navegar · A aplicar grupo atual · S saltar · U desfazer.') }}</p>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <UiButton variant="primary" :loading="busy" @click="openBatchReview">{{ t('Rever lote seguro ≥70%') }}</UiButton>
+          <UiButton variant="secondary" @click="focusGroup(0)">{{ t('Começar pelo maior grupo') }}</UiButton>
+          <UiButton v-if="lastGuidedBatchIds.length" variant="secondary" :loading="busy" @click="undoGuided">{{ t('Desfazer decisão guiada') }}</UiButton>
+        </div>
+      </UiCard>
+      <UiModal :open="Boolean(similarPreview)" :busy="busy" size="lg"
+        :title="t('Aplicar a grupos semelhantes')" @close="similarPreview = null">
+        <div v-if="similarPreview" class="space-y-3 text-sm text-ink">
+          <p>{{ t('Preview: {0} grupo(s), {1} movimento(s), {2} de impacto. Nada é aplicado sem confirmares.',
+            [similarSelected.groups.length, similarSelected.movements, formatCents(similarSelected.impact)]) }}</p>
+          <label v-for="g in similarPreview.groups" :key="g.group_key"
+            class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 hover:bg-surface-2">
+            <input type="checkbox" class="h-5 w-5" :checked="selectedSimilar.has(g.group_key)"
+              @change="toggleSimilar(g.group_key)">
+            <span class="min-w-0 flex-1 truncate font-semibold">{{ g.group_key }}</span>
+            <span class="text-xs text-muted">{{ t('{0} movimento(s) · {1}', [g.count, formatCents(g.impact_cents || g.total_cents)]) }}</span>
+          </label>
+          <div class="flex flex-wrap justify-end gap-2">
+            <UiButton variant="ghost" :disabled="busy" @click="similarPreview = null">{{ t('Cancelar') }}</UiButton>
+            <UiButton variant="primary" :loading="busy" :disabled="!similarSelected.movements" @click="confirmSimilar">
+              {{ t('Confirmar semelhantes') }}
+            </UiButton>
+          </div>
+        </div>
+      </UiModal>
+
       <div v-if="breakdown" class="rise-in space-y-2">
         <div class="flex items-baseline justify-between gap-3">
           <p class="text-sm font-semibold text-ink">{{ t('Movimentos categorizados') }}</p>
@@ -406,13 +529,21 @@ defineExpose({ runCalibrated, openBatchReview, load });
         <p class="text-xs text-muted">
           {{ t('{0} grupo(s) por decidir, mais movimentos primeiro (impacto € desempata).', [totalGroups]) }}
         </p>
-        <UiCard v-for="group in exceptions" :key="group.group_key">
+        <UiCard v-for="(group, index) in exceptions" :key="group.group_key"
+          :data-guided-index="index" tabindex="-1" @click="currentIndex = index"
+          :class="index === currentIndex ? 'ring-2 ring-accent-line' : ''">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
               <p class="text-sm font-bold text-ink break-words">{{ group.group_key }}</p>
               <p class="privacy-sensitive text-xs text-muted mt-1">
                 {{ t('{0} movimento(s) · {1} no total', [group.count, formatCents(group.total_cents)]) }}
                 <span v-if="group.agreement_count"> · {{ t('{0} concordam com a sugestão', [group.agreement_count]) }}</span>
+              </p>
+              <p v-if="group.decision_rank" class="text-xs text-muted">
+                {{ t('Decisão {0} · impacto desta decisão: {1} movimento(s) ({2}) · acumulado {3} ({4}%)',
+                  [group.decision_rank, group.count, formatCents(group.impact_cents || group.total_cents),
+                   group.cumulative_movements, String(group.cumulative_pct).replace('.', ',')]) }}
+                <span v-if="skipped.has(group.group_key)"> · {{ t('saltado por agora') }}</span>
               </p>
               <p v-for="sample in group.sample_descriptions || []" :key="sample" class="privacy-sensitive text-xs text-muted break-words">{{ sample }}</p>
             </div>
@@ -437,6 +568,9 @@ defineExpose({ runCalibrated, openBatchReview, load });
             >
               {{ t('Decisão única') }}
             </UiButton>
+            <UiButton variant="secondary" :disabled="busy || !chosen[group.group_key] || group.group_key.startsWith('OPACO:')"
+              @click="openSimilar(group)">{{ t('Aplicar a semelhantes') }}</UiButton>
+            <UiButton variant="ghost" :disabled="busy" @click="skipGroup(index)">{{ t('Saltar') }}</UiButton>
           </div>
           <p v-if="group.guidance === 'CAPITAL_LIKE'" class="text-xs text-muted mt-2">
             {{ t('Parece capital/cheque bancário, não despesa do dia a dia. Confirma a categoria sugerida ou escolhe outra — nada é aplicado sem a tua decisão.') }}

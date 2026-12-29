@@ -82,6 +82,25 @@ test('backlog bulk: um pedido transacional, falha não aplica nada', () => {
   ] });
   assert.equal(ok.applied_groups, 2);
   assert.equal(ok.applied_movements, 2);
+  assert.equal(ok.batch_ids.length, 2);
+});
+
+test('caminho guiado: resumo decisões/impacto cumulativo sem baixar limiares', () => {
+  const db = initDatabase();
+  const acc = db.prepare('SELECT id FROM accounts LIMIT 1').get().id;
+  const insert = db.prepare(`INSERT INTO transactions
+    (account_id, category_id, date, amount, description, type, is_locked)
+    VALUES (?, NULL, '2026-04-01', -1000, ?, 'EXPENSE', 0)`);
+  for (let i = 0; i < 6; i += 1) insert.run(acc, 'COMPRA GUIADO ALFA');
+  for (let i = 0; i < 3; i += 1) insert.run(acc, 'COMPRA GUIADO BETA');
+  insert.run(acc, 'COMPRA GUIADO GAMA');
+  const res = engine.getExceptions({ limit: 3 });
+  assert.ok(res.guided.total_movements >= 10);
+  assert.ok(res.guided.decisions_remaining >= 3);
+  assert.equal(res.exceptions[0].decision_rank, 1);
+  assert.ok(res.exceptions[0].cumulative_movements >= res.exceptions[0].count);
+  assert.ok(res.guided.top_5_movements >= res.exceptions[0].count);
+  assert.ok(res.guided.decisions_to_90_pct >= 1);
 });
 
 test('Organizar sem cartões clicáveis nem botões internos repetidos', () => {

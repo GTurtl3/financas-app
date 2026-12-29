@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   runCalibrated: vi.fn(),
   batchReview: vi.fn(),
   groupDecision: vi.fn(),
-  undoAutomationRun: vi.fn()
+  undoAutomationRun: vi.fn(), groupsBulk: vi.fn(), undoBatch: vi.fn()
 }));
 vi.mock('../src/services/automationService.js', () => ({
   automationService: {
@@ -22,7 +22,7 @@ vi.mock('../src/services/automationService.js', () => ({
     runCalibrated: mocks.runCalibrated,
     batchReview: mocks.batchReview,
     groupDecision: mocks.groupDecision,
-    undoAutomationRun: mocks.undoAutomationRun
+    undoAutomationRun: mocks.undoAutomationRun, groupsBulk: mocks.groupsBulk, undoBatch: mocks.undoBatch
   }
 }));
 vi.mock('../src/services/statsService.js', () => ({
@@ -36,10 +36,14 @@ beforeAll(async () => { await initI18n(); await setLocale('pt'); });
 function seedMocks() {
   mocks.getExceptions.mockResolvedValue({
     exceptions: [
-      { group_key: 'continente', count: 40, total_cents: 120000, impact_cents: 180000, suggested_category_id: 2, confidence: 92, reasons: ['KNOWN_ENTITY'] },
+      { group_key: 'continente', count: 40, total_cents: 120000, impact_cents: 180000, suggested_category_id: 2, confidence: 92, reasons: ['KNOWN_ENTITY'], decision_rank: 1, cumulative_movements: 40, cumulative_pct: 11.8 },
+      { group_key: 'continente express', count: 10, total_cents: 20000, impact_cents: 20000, suggested_category_id: 2, confidence: 88, reasons: [], decision_rank: 2, cumulative_movements: 50, cumulative_pct: 14.7 },
       { group_key: 'OPACO:TRANSFER', count: 300, total_cents: 900000, impact_cents: 1800000, suggested_category_id: null, confidence: 0, reasons: [] }
     ],
-    total_groups: 2, next_cursor: null
+    total_groups: 3, next_cursor: null,
+    guided: { decisions_remaining: 3, total_movements: 350, impact_cents: 2000000,
+      top_5_movements: 350, top_10_movements: 350,
+      decisions_to_80_pct: 3, decisions_to_90_pct: 3, decisions_to_100_pct: 3 }
   });
   mocks.getAutomationMetrics.mockResolvedValue({
     total_transactions: 5435, uncategorized: 4276, categorized_pct: 21.3, locked: 0, paused_rules: 0, last_run: null
@@ -78,9 +82,11 @@ describe('ExceptionsPanel', () => {
     expect(text).toContain('Confiança 92%');
     // Grupo opaco: decisão desativada, nunca às cegas.
     const buttons = w.findAll('button').filter((b) => b.text() === 'Decisão única');
-    expect(buttons).toHaveLength(2);
+    expect(buttons).toHaveLength(3);
     expect(buttons[0].attributes('disabled')).toBeUndefined();
-    expect(buttons[1].attributes('disabled')).toBeDefined();
+    expect(buttons[2].attributes('disabled')).toBeDefined();
+    expect(text).toContain('Caminho guiado para 100%');
+    expect(text).toContain('Atalhos: J/K');
   });
 
   it('decisão única envia grupo, categoria sugerida e expected_count', async () => {
@@ -93,6 +99,24 @@ describe('ExceptionsPanel', () => {
       group_key: 'continente', category_id: 2, expected_count: 40, create_rule: false
     });
     expect(w.emitted('refresh')).toBeTruthy();
+  });
+
+  it('semelhantes têm preview, confirmação em lote e undo', async () => {
+    mocks.groupsBulk.mockResolvedValue({ applied_groups: 2, applied_movements: 50, batch_ids: [11, 12] });
+    mocks.undoBatch.mockResolvedValue({ undone: 1 });
+    const w = await mountPanel();
+    await w.findAll('button').find((b) => b.text() === 'Aplicar a semelhantes').trigger('click');
+    await flushPromises();
+    expect(w.text()).toContain('Preview: 2 grupo(s), 50 movimento(s)');
+    await w.findAll('button').find((b) => b.text() === 'Confirmar semelhantes').trigger('click');
+    await flushPromises();
+    expect(mocks.groupsBulk).toHaveBeenCalledWith({ items: [
+      { entity_key: 'continente', category_id: 2, expected_count: 40, create_rule: false },
+      { entity_key: 'continente express', category_id: 2, expected_count: 10, create_rule: false }
+    ] });
+    await w.findAll('button').find((b) => b.text() === 'Desfazer decisão guiada').trigger('click');
+    await flushPromises();
+    expect(mocks.undoBatch.mock.calls.map((c) => c[0])).toEqual([12, 11]);
   });
 
   it('circuit breaker pede confirmação antes de aplicar lote grande', async () => {
