@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Transaction form: Direction only appears for Transfer/Debt settlement (Expense/Income/Refund already fix the sign), profile picker is searchable and renders at most 51 options while keeping the selected profile, and the date field follows the app language. Transactions now explains, with a cent-exact formula, why the all-history balance excluding transfers differs from the current account balance (opening balance, excluded transfers and statement adjustment; API summary gains `balance_context`).
+
 - Navigation state now lives in the URL (Analysis period/mode/account/drilldown, Transactions filters/sort/page, Planning and Organize structure tabs), so Back/refresh restore the same view; Profiles, Planning and System gain More breadcrumbs; Organize opens on categorization when that queue exists and its summary chips are actions; an empty Dashboard month offers a real Import CTA.
 
 - Security checklist pass: PIN/pairing limited to 5 failed attempts per 15 min (429 + Retry-After, successes do not count), explicit CSP (scripts same-origin only) + no-referrer, log redaction for IBANs/tokens/long references, session revalidated on bfcache restore (Back button).

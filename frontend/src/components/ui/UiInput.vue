@@ -16,6 +16,7 @@ const props = defineProps({
   placeholder: { type: String, default: '' },
   autocomplete: { type: String, default: '' },
   inputmode: { type: String, default: '' },
+  lang: { type: String, default: '' },
   min: { type: [String, Number], default: undefined },
   max: { type: [String, Number], default: undefined },
   step: { type: [String, Number], default: undefined },
@@ -45,7 +46,7 @@ function onChange(event) {
     <label v-if="label" class="label" :class="labelClass" :for="fieldId">{{ label }}<span v-if="required" aria-hidden="true"> *</span></label>
     <input ref="inputRef" :id="fieldId" class="input" :class="[error ? 'input-error' : '', inputClass]" :type="type"
       :name="name || undefined" :value="modelValue" :placeholder="placeholder" :disabled="disabled"
-      :required="required" :aria-required="required || undefined" :autocomplete="autocomplete || undefined" :inputmode="inputmode || undefined"
+      :required="required" :aria-required="required || undefined" :autocomplete="autocomplete || undefined" :inputmode="inputmode || undefined" :lang="lang || undefined"
       :min="min" :max="max" :step="step" :aria-label="!label && ariaLabel ? ariaLabel : undefined"
       :aria-invalid="error ? 'true' : undefined" :aria-describedby="describedBy"
       @input="onInput" @change="onChange" @blur="emit('blur', $event)" @focus="emit('focus', $event)" />

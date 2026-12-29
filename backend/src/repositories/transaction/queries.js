@@ -3,6 +3,7 @@
 // transactionRepository re-exporta findAll/findIdsByFilters/findById.
 import { getDatabase } from '../../db/database.js';
 import * as tagRepo from '../tagRepository.js';
+import * as accountRepo from '../accountRepository.js';
 
 // Variables
 // Whitelist de ordenação: a chave vem do cliente, a expressão SQL nunca.
@@ -121,7 +122,39 @@ export function findAll(filters = {}, { limit = 50, offset = 0, sortBy = 'date',
   const tagMap = tagRepo.findTagsForTransactions(items.map((tx) => tx.id));
   const hydratedItems = items.map((tx) => ({ ...tx, tags: tagMap.get(tx.id) || [] }));
 
-  return { items: hydratedItems, total: countRow.total, summary: { income: countRow.income, expense: countRow.expense, net: countRow.income - countRow.expense } };
+  // Contexto de saldo (todo o histórico, conta escolhida ou todas):
+  // saldo atual = saldo inicial + balanço sem transferências
+  // + transferências excluídas desse balanço + ajuste de extrato.
+  // A UI só apresenta a fórmula quando os filtros são comparáveis.
+  const accounts = filters.accountId
+    ? [accountRepo.findByIdWithBalance(filters.accountId)].filter(Boolean)
+    : accountRepo.findAllWithBalance();
+  const transferRow = filters.accountId
+    ? db.prepare(`SELECT COALESCE(SUM(amount), 0) AS net FROM transactions
+        WHERE type = 'TRANSFER' AND account_id = ?`).get(filters.accountId)
+    : db.prepare(`SELECT COALESCE(SUM(amount), 0) AS net FROM transactions
+        WHERE type = 'TRANSFER'`).get();
+  const initialBalance = accounts.reduce((sum, account) => sum + account.initial_balance, 0);
+  const computedBalance = accounts.reduce((sum, account) => sum + account.computed_balance, 0);
+  const currentBalance = accounts.reduce((sum, account) => sum + account.current_balance, 0);
+  const balanceContext = {
+    account_id: filters.accountId ? Number(filters.accountId) : null,
+    initial_balance: initialBalance,
+    transfer_net: transferRow.net,
+    statement_adjustment: currentBalance - computedBalance,
+    current_balance: currentBalance
+  };
+
+  return {
+    items: hydratedItems,
+    total: countRow.total,
+    summary: {
+      income: countRow.income,
+      expense: countRow.expense,
+      net: countRow.income - countRow.expense,
+      balance_context: balanceContext
+    }
+  };
 }
 
 export function findIdsByFilters(filters = {}) {
