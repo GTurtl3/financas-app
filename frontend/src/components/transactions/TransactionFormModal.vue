@@ -9,7 +9,7 @@ import UiButton from '../ui/UiButton.vue';
 import UiInput from '../ui/UiInput.vue';
 import UiModal from '../ui/UiModal.vue';
 import UiSelect from '../ui/UiSelect.vue';
-const { t } = useI18n();
+const { t, intlLocale } = useI18n();
 
 // Props & Emits
 const props = defineProps({
@@ -40,6 +40,21 @@ const directionOptions = computed(() => [
   { value: 'OUT', label: t('Saída (-)') },
   { value: 'IN', label: t('Entrada (+)') }
 ]);
+// Despesa/Entrada/Reembolso já dizem o sinal; só Transferência e
+// Acerto Dívida precisam de Sentido explícito.
+const needsDirection = computed(() => ['TRANSFER', 'DEBT_SETTLEMENT'].includes(form.type));
+const profileQuery = ref('');
+const filteredPeople = computed(() => {
+  const needle = profileQuery.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const matches = needle
+    ? props.people.filter((person) => person.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(needle))
+    : props.people;
+  const selected = props.people.find((person) => String(person.id) === String(form.person_id));
+  const visible = matches.slice(0, 50);
+  return selected && !visible.some((person) => person.id === selected.id)
+    ? [selected, ...visible]
+    : visible;
+});
 
 // Variables
 const errorMessage = ref('');
@@ -69,6 +84,7 @@ function toggleTagId(tagId) {
 
 function resetForm() {
   errorMessage.value = '';
+  profileQuery.value = '';
   if (props.transaction) {
     form.account_id = props.transaction.account_id;
     form.category_id = props.transaction.category_id ?? '';
@@ -170,13 +186,13 @@ watch(form, () => {
           <UiSelect v-model="form.account_id" required :error="fieldErrors.account_id" :label="t('Conta')" label-class="text-xs">
             <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
           </UiSelect>
-          <UiInput v-model="form.date" type="date" required :error="fieldErrors.date" :label="t('Data')" label-class="text-xs" />
+          <UiInput v-model="form.date" type="date" required :lang="intlLocale" :error="fieldErrors.date" :label="t('Data')" label-class="text-xs" />
         </div>
 
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid gap-3" :class="needsDirection ? 'grid-cols-3' : 'grid-cols-2'">
           <UiSelect v-model="form.type" required :label="t('Tipo')" label-class="text-xs"
             :options="typeOptions" @change="handleTypeChange" />
-          <UiSelect v-model="form.direction" required :label="t('Sentido')" label-class="text-xs"
+          <UiSelect v-if="needsDirection" v-model="form.direction" required :label="t('Sentido')" label-class="text-xs"
             :options="directionOptions" />
           <UiInput v-model="form.amountEuros" required :error="fieldErrors.amountEuros" inputmode="decimal"
             :label="t('Valor (€)')" label-class="text-xs" :placeholder="centsToEuroInput(0)" />
@@ -189,11 +205,17 @@ watch(form, () => {
           <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
         </UiSelect>
 
-        <UiSelect v-if="people.length > 0" v-model="form.person_id"
-          :label="t('Perfil (Pessoa / Entidade — opcional)')" label-class="text-xs text-muted">
-          <option value="">{{ t('Sem perfil associado') }}</option>
-          <option v-for="p in people" :key="p.id" :value="p.id">{{ p.name }}</option>
-        </UiSelect>
+        <div v-if="people.length > 0" class="space-y-2">
+          <UiInput v-model="profileQuery" type="search" autocomplete="off"
+            :label="t('Pesquisar perfil')" label-class="text-xs text-muted"
+            :placeholder="t('Escreve para filtrar perfis')" />
+          <UiSelect v-model="form.person_id"
+            :label="t('Perfil (Pessoa / Entidade — opcional)')" label-class="text-xs text-muted"
+            :hint="people.length > filteredPeople.length ? t('A mostrar {0} de {1} perfis. Pesquisa para encontrar outro.', [filteredPeople.length, people.length]) : ''">
+            <option value="">{{ t('Sem perfil associado') }}</option>
+            <option v-for="p in filteredPeople" :key="p.id" :value="p.id">{{ p.name }}</option>
+          </UiSelect>
+        </div>
 
         <div v-if="tags.length > 0">
           <span class="block text-xs font-medium text-muted mb-1.5">{{ t('Tags') }}</span>

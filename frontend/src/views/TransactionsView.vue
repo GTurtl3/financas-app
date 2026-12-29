@@ -9,7 +9,7 @@ import { accountService } from '../services/accountService.js';
 import { categoryService } from '../services/categoryService.js';
 import { personService } from '../services/personService.js';
 import { tagService } from '../services/tagService.js';
-import { formatCents } from '../utils/formatters.js';
+import { formatCents, formatSignedCents } from '../utils/formatters.js';
 import TransactionFiltersBar from '../components/transactions/TransactionFiltersBar.vue';
 import TransactionBulkBar from '../components/transactions/TransactionBulkBar.vue';
 import RuleSuggestionBanner from '../components/transactions/RuleSuggestionBanner.vue';
@@ -151,6 +151,10 @@ function onDateSortChange(dir) {
   setSort('date', dir);
   applyFilters();
 }
+const balanceContext = computed(() => filteredSummary.value.balance_context || null);
+const balanceComparable = computed(() => !filters.search && !filters.categoryId && !filters.type
+  && !filters.personId && !filters.tagId && !filters.startDate && !filters.endDate
+  && !filters.year && !filters.uncategorized);
 const totalsScope = computed(() => {
   const period = filters.year
     ? t('ano {0}', [filters.year])
@@ -280,6 +284,16 @@ onUnmounted(() => { window.removeEventListener('keydown', onEscapeClear); clearT
       <div><p class="text-xs text-muted">{{ t('Despesas') }}</p><p class="font-bold tabular-nums text-negative">{{ formatCents(filteredSummary.expense) }}</p></div>
       <div><p class="text-xs text-muted">{{ t('Balanço Líquido') }}</p><p class="font-bold tabular-nums" :class="filteredSummary.net >= 0 ? 'text-positive' : 'text-negative'">{{ formatCents(filteredSummary.net) }}</p></div>
     </UiCard>
+    <details v-if="balanceComparable && balanceContext" class="rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink-2">
+      <summary class="flex min-h-11 cursor-pointer items-center font-medium text-ink">{{ t('Porque é que o balanço difere do saldo atual?') }}</summary>
+      <p class="tabular-nums">{{ t('Saldo inicial {0} + balanço sem transferências {1} + transferências excluídas {2} + ajuste do extrato {3} = saldo atual {4}.', [
+        formatSignedCents(balanceContext.initial_balance),
+        formatSignedCents(filteredSummary.net),
+        formatSignedCents(balanceContext.transfer_net),
+        formatSignedCents(balanceContext.statement_adjustment),
+        formatSignedCents(balanceContext.current_balance)
+      ]) }}</p>
+    </details>
     <div class="flex flex-wrap items-center gap-2 text-sm">
       <div class="flex items-center gap-2">
         <span aria-hidden="true">{{ t('Por página') }}</span>

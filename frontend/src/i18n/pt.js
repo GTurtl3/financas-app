@@ -1936,4 +1936,9 @@ export default {
   "Desfazer limpeza": "Desfazer limpeza",
   "Limpar filtros": "Limpar filtros",
   "Remover {0} perfil(is)": "Remover {0} perfil(is)",
+  "Pesquisar perfil": "Pesquisar perfil",
+  "Escreve para filtrar perfis": "Escreve para filtrar perfis",
+  "A mostrar {0} de {1} perfis. Pesquisa para encontrar outro.": "A mostrar {0} de {1} perfis. Pesquisa para encontrar outro.",
+  "Porque é que o balanço difere do saldo atual?": "Porque é que o balanço difere do saldo atual?",
+  "Saldo inicial {0} + balanço sem transferências {1} + transferências excluídas {2} + ajuste do extrato {3} = saldo atual {4}.": "Saldo inicial {0} + balanço sem transferências {1} + transferências excluídas {2} + ajuste do extrato {3} = saldo atual {4}.",
 };

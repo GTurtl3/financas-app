@@ -1936,4 +1936,9 @@ export default {
   "Desfazer limpeza": "Undo cleanup",
   "Limpar filtros": "Clear filters",
   "Remover {0} perfil(is)": "Remove {0} profile(s)",
+  "Pesquisar perfil": "Search profile",
+  "Escreve para filtrar perfis": "Type to filter profiles",
+  "A mostrar {0} de {1} perfis. Pesquisa para encontrar outro.": "Showing {0} of {1} profiles. Search to find another.",
+  "Porque é que o balanço difere do saldo atual?": "Why does the balance differ from the current account balance?",
+  "Saldo inicial {0} + balanço sem transferências {1} + transferências excluídas {2} + ajuste do extrato {3} = saldo atual {4}.": "Opening balance {0} + balance excluding transfers {1} + excluded transfers {2} + statement adjustment {3} = current balance {4}.",
 };

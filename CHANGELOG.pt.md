@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Formulário de movimento: Sentido só aparece em Transferência/Acerto Dívida (Despesa/Entrada/Reembolso já fixam o sinal), perfil pesquisável com no máximo 51 opções renderizadas sem perder o selecionado e data no idioma da app. Movimentos explica, com fórmula ao cêntimo, porque o balanço de todo o histórico sem transferências difere do saldo atual (saldo inicial, transferências excluídas e ajuste do extrato; summary da API ganha `balance_context`).
+
 - Estado de navegação no URL (Análise, Movimentos, Planeamento e estrutura de Organizar), breadcrumbs Mais em Perfis/Planeamento/Sistema, Organizar abre na categorização quando há fila e chips acionáveis; mês vazio no Início com CTA real de importação.
 
 - Passagem checklist de segurança: PIN/emparelhamento limitados a 5 falhas por 15 min (429 + Retry-After, sucessos não contam), CSP explícita (scripts só same-origin) + no-referrer, redação de logs (IBANs/tokens/referências longas), sessão revalidada ao restaurar do bfcache (botão Voltar).
