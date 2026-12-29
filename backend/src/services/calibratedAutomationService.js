@@ -50,6 +50,13 @@ function tokensOf(row) {
       `AMT_${abs < 1000 ? 'LT10' : abs < 5000 ? '10_50' : abs < 10000 ? '50_100' : abs < 50000 ? '100_500' : '500P'}`);
   }
   for (let i = 0; i < tokens.length - 1; i += 1) features.push(`${tokens[i]}_${tokens[i + 1]}`);
+  // Char 4-grams (variantes truncadas) + dia do mês em bandas:
+  // evidência fraca, ML continua só sugestão com teto 84.
+  for (const token of tokens) {
+    if (token.length >= 6) features.push(`C4_${token.slice(0, 4)}`, `C4_${token.slice(-4)}`);
+  }
+  const day = Number(String(row?.date || '').slice(8, 10));
+  if (day >= 1 && day <= 31) features.push(`DOM_${day <= 10 ? '1_10' : day <= 20 ? '11_20' : '21_31'}`);
   return [...new Set(features)];
 }
 
