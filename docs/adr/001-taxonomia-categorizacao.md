@@ -46,3 +46,15 @@ criar categoria em falta automaticamente (polui a BD do utilizador).
 Quem quiser alinhar uma BD antiga com os 14 nomes renomeia/funde na UI,
 mantendo IDs e ligações. Sem rede, sem dependências novas, sem schema
 novo; dados continuam locais.
+
+
+## Adenda 2026-12-29 — categorias recomendadas verificáveis
+
+David autorizou inventar/recomendar categorias em falta, sem ativar sem
+verificação. O preview pode propor nome PT/EN, motivo e impacto a partir
+de grupos/entidades/recorrentes e mostrar categorias semelhantes. Só
+`confirm: true` em sessão reautenticada cria a categoria (ou usa uma
+semelhante escolhida) e, se pedido, aplica o lote recalculado no
+servidor; rejeitar é persistente e desfazer repõe movimentos e remove a
+categoria criada se ainda não tiver outras ligações. Automação continua
+fail-closed: recomendação nunca é ativação.

@@ -191,6 +191,7 @@ function configureMiddleware(app, auth) {
     '/automation/accounts/merge',
     '/automation/people/merge',
     '/automation/categories/merge',
+    '/automation/category-recommendations/confirm', '/automation/category-recommendations/dismiss',
     '/automation/tags/merge',
     '/imports/quarantine/bulk-resolve',
     '/rules/apply',

@@ -13,6 +13,7 @@ import OrganizationSuggestions from './OrganizationSuggestions.vue';
 import InternalTransfersModal from '../transactions/InternalTransfersModal.vue';
 import TriageQueues from './TriageQueues.vue';
 import ExceptionsPanel from './ExceptionsPanel.vue';
+import CategoryRecommendations from './CategoryRecommendations.vue';
 
 const { t } = useI18n();
 defineProps({
@@ -115,6 +116,7 @@ const phaseLabel = () => ({
       </details>
     </UiCard>
 
+    <CategoryRecommendations @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" />
     <ExceptionsPanel ref="exceptionsRef" :categories="categories"
       @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" />
     <details class="rounded-xl border border-line bg-surface p-4">

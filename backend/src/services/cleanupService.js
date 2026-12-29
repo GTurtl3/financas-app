@@ -321,7 +321,7 @@ export function resolveExactDuplicates(payload = {}) {
 export function undoCleanupAction(batchId) {
   const db = getDatabase();
   const entry = db.prepare('SELECT * FROM audit_log WHERE id = ?').get(Number(batchId));
-  if (!entry || entry.undone_at || !['ACCOUNT_MERGE', 'PEOPLE_MERGE', 'RULE_CLEANUP', 'CATEGORY_MERGE', 'TAG_MERGE', 'DUPLICATE_DELETE', 'RULE_AUDIT_PAUSE'].includes(entry.action)) {
+  if (!entry || entry.undone_at || !['ACCOUNT_MERGE', 'PEOPLE_MERGE', 'RULE_CLEANUP', 'CATEGORY_MERGE', 'TAG_MERGE', 'DUPLICATE_DELETE', 'RULE_AUDIT_PAUSE', 'CATEGORY_RECOMMENDATION_APPLY'].includes(entry.action)) {
     throw createHttpError(400, 'Esta ação não pode ser desfeita.');
   }
   const details = JSON.parse(entry.details || '{}');
@@ -410,6 +410,22 @@ export function undoCleanupAction(batchId) {
           db.prepare('INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) VALUES (?, ?)').run(item.id, tagId);
         }
         restoreTransactionRefs(db, item.refs);
+      }
+    } else if (entry.action === 'CATEGORY_RECOMMENDATION_APPLY') {
+      const categoryId = details.category?.id;
+      for (const tx of details.snapshot || []) {
+        db.prepare(`UPDATE transactions SET category_id = ?, classification_source = ?,
+          confidence = ?, review_status = ?, classification_reason = ?, updated_at = datetime('now')
+          WHERE id = ? AND category_id = ?`)
+          .run(tx.category_id, tx.classification_source, tx.confidence, tx.review_status,
+            tx.classification_reason, tx.id, categoryId);
+      }
+      if (details.created_category && categoryId) {
+        const refs = ['transactions', 'categorization_rules', 'recurring_payments', 'bills', 'budgets']
+          .reduce((n, table) => n + db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE category_id = ?`).get(categoryId).n, 0)
+          + db.prepare('SELECT COUNT(*) AS n FROM people WHERE default_category_id = ?').get(categoryId).n;
+        if (refs > 0) throw createHttpError(409, 'A categoria criada já tem outras ligações. Remove-as antes de desfazer.');
+        db.prepare('DELETE FROM categories WHERE id = ?').run(categoryId);
       }
     } else if (entry.action === 'RULE_AUDIT_PAUSE') {
       for (const rule of details.snapshot || []) {
