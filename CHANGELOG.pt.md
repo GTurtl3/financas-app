@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Organizar simplificado para uma ação principal: "Organizar automaticamente" encadeia regras/entidades, motor calibrado e preview do lote ≥70% (confirmação de lote grande continua primeiro, preview vazio nunca abre); os quatro cartões do pipeline e os botões duplicados motor/lote saíram, ferramentas internas vivem em Avançado.
+
 - Fundação de motion premium: tokens de movimento centralizados (durações/easings/deslocamentos), animações só com transform/opacity, microinteração ao premir botões, `UiProgressBar` (scaleX) e `useAnimatedNumber` para KPIs principais, tudo a respeitar prefers-reduced-motion; Organizar passa a mostrar barra de progresso animada de movimentos categorizados. Sem dependências novas.
 
 - Bloquear/Ajuda no desktop flutuam só como botões sólidos, sem faixa de fundo a tapar o conteúdo que passa por baixo.

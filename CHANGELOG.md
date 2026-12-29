@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Organize simplified to one primary action: "Organize automatically" chains rules/entities, the calibrated engine and the >=70% batch preview (large-batch confirmation still first, empty preview never opens); the four pipeline cards and duplicate engine/batch buttons are gone, internal tools live under Advanced.
+
 - Premium motion foundation: centralized motion tokens (durations/easings/shifts), transform/opacity-only animations, button press microinteraction, `UiProgressBar` (scaleX) and `useAnimatedNumber` for headline KPIs, all honoring prefers-reduced-motion; Organize now shows an animated categorized-movements progress bar. No new dependencies.
 
 - Lock/Help on desktop now float as solid buttons only, with no background band covering the content scrolling underneath.
