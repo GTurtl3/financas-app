@@ -75,6 +75,9 @@ watch(() => props.open, (open) => { if (open) load(); });
       {{ t('Canais, rótulos genéricos, códigos e variantes duplicadas. Nada é apagado sem confirmares; movimentos e categorias ficam intactos e podes desfazer.') }}
     </p>
     <UiAlert v-if="errorMessage" variant="error" class="mb-3 p-3 text-sm">{{ errorMessage }}</UiAlert>
+    <p v-if="!loading && candidates.length" class="mb-3 text-sm text-muted" role="status">
+      {{ t('{0} candidato(s) · {1} pré-selecionado(s) com 0 movimentos · {2} bloqueado(s) por dívidas/acertos. Revê antes de remover.', [candidates.length, selected.size, candidates.filter((c) => c.blocked).length]) }}
+    </p>
     <UiLoadingState v-if="loading" :label="t('A carregar...')" />
     <UiEmptyState v-else-if="!candidates.length" :title="t('Sem perfis lixo detetados.')" />
     <ul v-else class="max-h-[50vh] divide-y divide-line overflow-y-auto">

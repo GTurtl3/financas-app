@@ -126,7 +126,7 @@ function onGlobalShortcut(event) {
 
 // Título compacto só depois de o h1 sair de vista: sem duplicar no topo.
 function onMainScroll() {
-  showCompactTitle.value = (mainEl.value?.scrollTop ?? 0) > 72;
+  showCompactTitle.value = (mainEl.value?.scrollTop ?? 0) > 168;
 }
 
 async function lockNow() {
@@ -217,7 +217,7 @@ watch([() => route.meta?.title, locale], ([title]) => { document.title = `${t(ti
         <p class="sr-only" role="status" aria-live="polite">{{ t(pageTitle) }}</p>
         <!-- Sem faixa: contentor transparente e sem cliques; só os botões
              sólidos flutuam sobre o conteúdo que passa por baixo. -->
-        <div class="pointer-events-none sticky top-2 z-30 mb-2 hidden items-center justify-between gap-2 lg:flex">
+        <div class="pointer-events-none sticky top-0 z-40 -mx-2 mb-3 hidden items-center justify-between gap-2 bg-app/95 px-2 py-2 backdrop-blur lg:flex">
           <!-- Título da página sempre visível ao fazer scroll, como chip
                compacto na mesma linha das ações (altura já reservada). -->
           <span

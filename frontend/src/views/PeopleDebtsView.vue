@@ -97,6 +97,15 @@ function sidebarValueLabel(person) {
     : t('Saldo de dívidas, desde sempre');
 }
 
+function profileSecondaryLine(person) {
+  const count = person.linked_count || 0;
+  const keywords = String(person.match_keywords || '').trim();
+  const distinct = keywords && keywords.toLowerCase() !== String(person.name).trim().toLowerCase();
+  return distinct
+    ? t('{0} mov. associado(s) · {1}', [count, keywords])
+    : t('{0} mov. associado(s)', [count]);
+}
+
 function getSidebarSummaryValue(person) {
   if (person.type === 'ENTITY' && person.net_balance === 0) {
     return person.total_received - person.total_spent;
@@ -126,8 +135,12 @@ async function loadPeople(keepSelection = true) {
     const list = await personService.getAll();
     if (!peopleSeq.isCurrent(token)) return;
     people.value = list;
-    if (!keepSelection || !selectedPersonId.value) {
+    const selectionValid = selectedPersonId.value
+      && list.some((person) => person.id === selectedPersonId.value);
+    if (!keepSelection || !selectionValid) {
       selectedPersonId.value = filteredPeople.value[0]?.id || people.value[0]?.id || null;
+      selectedPersonDetail.value = null;
+      errorMessage.value = '';
     }
     if (selectedPersonId.value) {
       await loadPersonDetail(selectedPersonId.value);
@@ -144,6 +157,7 @@ async function loadPeople(keepSelection = true) {
 const detailSeq = createRequestSequencer();
 async function loadPersonDetail(personId) {
   selectedPersonId.value = personId;
+  if (selectedPersonDetail.value?.id !== personId) selectedPersonDetail.value = null;
   errorMessage.value = '';
   const token = detailSeq.next();
   try {
@@ -151,7 +165,14 @@ async function loadPersonDetail(personId) {
     if (!detailSeq.isCurrent(token)) return;
     selectedPersonDetail.value = detail;
   } catch (error) {
-    if (detailSeq.isCurrent(token)) errorMessage.value = error.message;
+    if (!detailSeq.isCurrent(token)) return;
+    // Seleção inválida/apagada: nunca manter detalhe antigo sob o erro.
+    selectedPersonDetail.value = null;
+    if (error.status === 404 || /não encontrad/i.test(error.message || '')) {
+      people.value = people.value.filter((person) => person.id !== personId);
+      selectedPersonId.value = null;
+    }
+    errorMessage.value = error.message;
   }
 }
 
@@ -329,7 +350,7 @@ onUnmounted(() => clearTimeout(feedbackTimer));
                 </UiBadge>
               </div>
               <p class="text-xs text-muted truncate mt-0.5">
-                {{ p.linked_count > 0 ? t('{0} mov. associado(s)', [p.linked_count]) : (p.match_keywords || t('Sem palavras-chave')) }}
+                {{ profileSecondaryLine(p) }}
               </p>
             </div>
             <span
@@ -338,7 +359,7 @@ onUnmounted(() => clearTimeout(feedbackTimer));
               class="privacy-sensitive tabular-nums text-xs font-bold whitespace-nowrap"
               :class="getSidebarSummaryValue(p) > 0 ? 'text-positive' : getSidebarSummaryValue(p) < 0 ? 'text-negative' : 'text-muted'"
             >
-              {{ formatCents(getSidebarSummaryValue(p)) }}
+              {{ getSidebarSummaryValue(p) === 0 ? '—' : formatCents(getSidebarSummaryValue(p)) }}
             </span>
           </UiButton>
         </div>

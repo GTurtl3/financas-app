@@ -4,6 +4,10 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Profile cleanup now also catches existing bank-abbreviation entities (Dep/Lev/Cpr and short code + numeric reference, including 0-transaction profiles) in the safe preview; only zero-linked candidates are pre-selected, debts/settlements stay blocked, and removal remains reversible.
+
+- Profiles/header overlap fix: desktop sticky actions now sit on an opaque bar and the compact title appears only after the page header, so nothing floats over titles/tabs; an invalid/deleted selected profile clears stale detail and error state, profile rows always show linked-transaction count (keywords only when different from the name) and zero balances render as an em dash.
+
 - Browser-audit UI fixes: privacy blur now covers transaction/profile/account amounts and metric subtitles (labelled visual-only), mobile header keeps title/lock/add on screen at 320px, Transactions filters/table fit 1432px, Profiles header wraps with visible selection, Organize loads 30 exception groups first with honest ordering (most transactions, € tie-break), no category pre-selected without confidence, partial panel failures no longer hide exceptions, error states always offer retry, Organize/Planning tabs use tab semantics and Back restores subtabs, new-transaction form never defaults to inactive/cash account, System PIN state shows loading instead of a false “no PIN”, account enums are human labels, normalized duplicate categories are rejected and rule learning never overwrites a different existing category.
 
 - Full-audit P1 fixes: restore only accepts the exact canonical trigger bodies (extra columns/subqueries/instructions rejected), payment channels without a sub-merchant no longer auto-categorize from history in either engine, auto-paused rules truly stop matching and generic/short rule keywords are rejected, and company-lookup preview (the external-send step) now requires the same PIN step-up as confirm.

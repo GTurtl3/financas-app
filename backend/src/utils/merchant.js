@@ -9,7 +9,7 @@ const NOISE_WORDS = new Set([
   'REEMBOLSO', 'DEPOSITO', 'JUROS', 'SEPA', 'INSTANT', 'INSTANTANEA',
   'ESTRANG', 'ESTRANGEIRO', 'DIRETO', 'COB', 'REC', 'SERV', 'ESTADO',
   'NUMERARIO', 'IMPOSTO', 'COMISSAO', 'COMISS', 'ENTIDADE', 'REFERENCIA',
-  'ONLINE', 'COM', 'WWW', 'HTTP', 'HTTPS', 'TPA', 'MBW'
+  'ONLINE', 'COM', 'WWW', 'HTTP', 'HTTPS', 'TPA', 'MBW', 'DEP', 'LEV', 'CPR'
 ]);
 
 // Canais de pagamento: não são categoria. Com sub-comerciante na
@@ -125,7 +125,7 @@ const GENERIC_ALIAS_WORDS = new Set([
   'DEPOSITO', 'COMISSAO', 'IMPOSTO', 'SALARIO', 'REEMBOLSO', 'ANULACAO',
   'CARTAO', 'CONTA', 'BANCO', 'ONLINE', 'LOJA', 'SERVICOS', 'GERAL',
   'ESTRANG', 'ESTRANGEIRO', 'DIRETO', 'COB', 'REC', 'SERV', 'BITO',
-  'NUMERARIO', 'ESTADO'
+  'NUMERARIO', 'ESTADO', 'DEP', 'LEV', 'CPR'
 ]);
 
 const GENERIC_KEYWORDS = new Set([

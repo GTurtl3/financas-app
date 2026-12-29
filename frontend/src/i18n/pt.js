@@ -1954,4 +1954,6 @@ export default {
   "Qualquer banco": "Qualquer banco",
   "A carregar estado de segurança…": "A carregar estado de segurança…",
   "Ocultar montantes (só visual; não bloqueia a sessão)": "Ocultar montantes (só visual; não bloqueia a sessão)",
+  "{0} mov. associado(s) · {1}": "{0} mov. associado(s) · {1}",
+  "{0} candidato(s) · {1} pré-selecionado(s) com 0 movimentos · {2} bloqueado(s) por dívidas/acertos. Revê antes de remover.": "{0} candidato(s) · {1} pré-selecionado(s) com 0 movimentos · {2} bloqueado(s) por dívidas/acertos. Revê antes de remover.",
 };
