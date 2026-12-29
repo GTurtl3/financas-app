@@ -166,6 +166,10 @@ function configureMiddleware(app, auth) {
   // há como reautenticar, por isso allowWhenPinNotSet — com PIN, a
   // janela de 5 min aplica-se como nas outras operações sensíveis.
   const bulkDeleteStepUp = auth.requireRecentAuth({ allowWhenPinNotSet: true });
+  // Exports não encriptados: sem PIN definido não há export (PIN_NOT_SET),
+  // como backup/kit/cofre. Token de máquina sozinho também não chega.
+  const exportStepUp = auth.requireRecentAuth();
+  const STEP_UP_GET_PATHS = new Set(['/reports/export.csv', '/insights/annual.csv']);
   // Critério: operações em massa, destrutivas com cascata, merges, undos
   // que apagam/repõem em lote e aplicações automáticas sobre muitos
   // movimentos. Token de máquina sozinho não chega para nenhuma.
@@ -207,6 +211,9 @@ function configureMiddleware(app, auth) {
   ];
   app.use('/api', (req, res, next) => {
     const pathOnly = req.path.replace(/^\/v1(?=\/)/, '');
+    if (req.method === 'GET' && STEP_UP_GET_PATHS.has(pathOnly)) {
+      return exportStepUp(req, res, next);
+    }
     const needsStepUp = (req.method === 'POST' && STEP_UP_POST_PATHS.has(pathOnly))
       || STEP_UP_PATTERNS.some(({ method, pattern }) => req.method === method && pattern.test(pathOnly));
     if (!needsStepUp) return next();

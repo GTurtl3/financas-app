@@ -11,6 +11,7 @@ import LanguageSwitcher from './LanguageSwitcher.vue';
 import MobileBottomNav from './MobileBottomNav.vue';
 import ShortcutHelp from './ShortcutHelp.vue';
 import AccessibilityPanel from './AccessibilityPanel.vue';
+import PrivacyToggle from './PrivacyToggle.vue';
 import { navItems } from './navItems.js';
 import TransactionFormModal from '../transactions/TransactionFormModal.vue';
 import { importService } from '../../services/importService.js';
@@ -177,6 +178,7 @@ watch([() => route.meta?.title, locale], ([title]) => { document.title = `${t(ti
 
       <div class="flex items-center">
       <LanguageSwitcher />
+      <PrivacyToggle />
       <ShortcutHelp />
       <button type="button" class="flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-medium text-ink hover:bg-surface-2" :disabled="locking" :title="pinSet ? t('Bloquear agora') : t('Define um PIN em Sistema para bloquear')" @click="lockNow">
         <Lock class="h-5 w-5" aria-hidden="true" /><span class="hidden sm:inline">{{ t('Bloquear') }}</span>
@@ -224,6 +226,9 @@ watch([() => route.meta?.title, locale], ([title]) => { document.title = `${t(ti
             :class="showCompactTitle ? 'translate-y-0 opacity-100' : '-translate-y-1 opacity-0'"
           >{{ t(pageTitle) }}</span>
           <div class="flex items-center gap-2">
+            <div class="pointer-events-auto rounded-lg border border-line-strong bg-surface text-ink shadow-sm">
+              <PrivacyToggle />
+            </div>
             <button type="button" class="pointer-events-auto flex min-h-11 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink shadow-sm hover:bg-surface-2" :disabled="locking" :title="pinSet ? t('Bloquear agora') : t('Define um PIN em Sistema para bloquear')" @click="lockNow">
               <Lock class="h-4 w-4" aria-hidden="true" />{{ t('Bloquear') }}
             </button>

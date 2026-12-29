@@ -1941,4 +1941,8 @@ export default {
   "A mostrar {0} de {1} perfis. Pesquisa para encontrar outro.": "A mostrar {0} de {1} perfis. Pesquisa para encontrar outro.",
   "Porque é que o balanço difere do saldo atual?": "Porque é que o balanço difere do saldo atual?",
   "Saldo inicial {0} + balanço sem transferências {1} + transferências excluídas {2} + ajuste do extrato {3} = saldo atual {4}.": "Saldo inicial {0} + balanço sem transferências {1} + transferências excluídas {2} + ajuste do extrato {3} = saldo atual {4}.",
+  "Mostrar montantes": "Mostrar montantes",
+  "Ocultar montantes": "Ocultar montantes",
+  "Privacidade": "Privacidade",
+  "Export CSV não encriptado: pede PIN.": "Export CSV não encriptado: pede PIN.",
 };

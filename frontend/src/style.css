@@ -656,3 +656,15 @@ label:has(> input[type='radio']) {
 .progress-fill { transition: transform var(--motion-slow) var(--ease-enter); }
 button:not(:disabled):active { transform: scale(0.98); }
 button { transition: transform var(--motion-instant) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard); }
+
+
+/* Privacy blur: montantes (tabular-nums), valores marcados e gráficos
+   desfocados sem mudar layout. Sem transição (reduced-motion safe). */
+html[data-privacy='blur'] .tabular-nums,
+html[data-privacy='blur'] .privacy-sensitive {
+  filter: blur(6px);
+  user-select: none;
+}
+html[data-privacy='blur'] canvas {
+  filter: blur(8px);
+}
