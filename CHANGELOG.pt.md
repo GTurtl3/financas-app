@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Estrutura mais simples: grupos de Mais fechados por defeito, Movimentos/Perfis com uma ação primária visível e secundárias em menu reutilizável, separadores Organizar Importar/Rever/Avançado. Sem remover rotas, dados ou funções (ADR 008).
+
 - Caminho guiado para 100%: grupos de exceção ordenados mostram decisões restantes, impacto top 5/10, decisões estimadas para 80/90/100%, progresso cumulativo por grupo, atalhos navegar/aplicar/saltar/desfazer, entrada para lote seguro, preview de grupos semelhantes com confirmação atómica e undo, e segunda vaga de categorias recomendadas após decisões. Nada é inventado nem aplicado sem verificação.
 
 - Estado vazio em Organizar: Categorias recomendadas passa a dizer claramente quando não há nenhuma por verificar (confirmadas/rejeitadas não voltam; limiares inalterados) e as secções Avançado continuam fechadas por defeito.

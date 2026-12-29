@@ -2012,4 +2012,6 @@ export default {
   "saltado por agora": "skipped for now",
   "Aplicar a semelhantes": "Apply to similar",
   "Saltar": "Skip",
+  "Mais ações": "More actions",
+  "Rever": "Review",
 };
