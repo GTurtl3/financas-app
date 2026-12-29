@@ -45,11 +45,11 @@ const groups = [
       :description="t('Áreas que usas menos vezes, agrupadas por tema.')"
     />
 
-    <section v-for="group in groups" :key="group.title" :aria-labelledby="`mais-${group.id}`">
-      <h2 :id="`mais-${group.id}`" class="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">
-        {{ t(group.title) }}
-      </h2>
-      <ul class="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+    <details v-for="group in groups" :key="group.title" class="group">
+      <summary :id="`mais-${group.id}`" class="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-xl border border-line bg-surface px-4 py-3 text-sm font-semibold uppercase tracking-wide text-muted hover:bg-surface-2">
+        {{ t(group.title) }}<ChevronRight class="h-4 w-4 transition-transform group-open:rotate-90" aria-hidden="true" />
+      </summary>
+      <ul class="mt-2 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
         <li v-for="item in group.items" :key="item.to">
           <RouterLink :to="item.to" class="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-surface-2">
             <component :is="item.icon" class="h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
@@ -61,6 +61,6 @@ const groups = [
           </RouterLink>
         </li>
       </ul>
-    </section>
+    </details>
   </div>
 </template>

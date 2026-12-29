@@ -129,7 +129,7 @@ watch(() => route.query.structure, (next) => {
         @click="selectMainTab('IMPORT')"
       >
         <UploadCloud class="w-4 h-4 shrink-0" />
-        <span>{{ t('Importar & Quarentena') }}</span>
+        <span>{{ t('Importar') }}</span>
       </button>
 
       <button
@@ -142,7 +142,7 @@ watch(() => route.query.structure, (next) => {
         @click="selectMainTab('CLEANUP')"
       >
         <Sparkles class="w-4 h-4 shrink-0" />
-        <span>{{ t('Limpeza & Automação') }}</span>
+        <span>{{ t('Rever') }}</span>
       </button>
 
       <button
@@ -155,7 +155,7 @@ watch(() => route.query.structure, (next) => {
         @click="selectMainTab('STRUCTURE')"
       >
         <Sliders class="w-4 h-4 shrink-0" />
-        <span>{{ t('Contas, categorias e regras') }}</span>
+        <span>{{ t('Avançado') }}</span>
       </button>
 
     </div>
@@ -184,7 +184,7 @@ watch(() => route.query.structure, (next) => {
 
     <!-- Tab 3: Contas, categorias e regras -->
     <div v-else-if="activeTab === 'STRUCTURE'" class="space-y-5">
-      <div class="flex flex-wrap gap-2 border-b border-line pb-3" role="tablist" :aria-label="t('Contas, categorias e regras')">
+      <div class="flex flex-wrap gap-2 border-b border-line pb-3" role="tablist" :aria-label="t('Avançado')">
         <button
           type="button"
           class="min-h-[44px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors"

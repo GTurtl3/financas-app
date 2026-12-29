@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Simpler structure: More groups start closed, Transactions/Profiles keep one visible primary action with secondary actions in a reusable menu, and Organize tabs use plain Import/Review/Advanced labels. No routes, data or features removed (ADR 008).
+
 - Guided path to 100%: ordered exception groups now show decisions remaining, top-5/10 impact, decisions estimated for 80/90/100%, per-group cumulative progress, keyboard navigation/apply/skip/undo, safe-batch entry, similar-group preview with atomic confirmation and undo, and a second wave of recommended categories after decisions. Nothing is invented or applied without verification.
 
 - Organize empty state: Recommended categories now clearly says when none await verification (confirmed/rejected ones do not return; thresholds unchanged), and Advanced sections remain closed by default.

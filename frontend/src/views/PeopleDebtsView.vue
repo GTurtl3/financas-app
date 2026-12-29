@@ -27,6 +27,7 @@ import { usePeopleDebtActions } from '../composables/usePeopleDebtActions.js';
 import ListControls from '../components/layout/ListControls.vue';
 import PageHeader from '../components/layout/PageHeader.vue';
 import UiButton from '../components/ui/UiButton.vue';
+import UiActionsMenu from '../components/ui/UiActionsMenu.vue';
 import UiAlert from '../components/ui/UiAlert.vue';
 import UiBadge from '../components/ui/UiBadge.vue';
 import UiCard from '../components/ui/UiCard.vue';
@@ -276,6 +277,7 @@ onUnmounted(() => clearTimeout(feedbackTimer));
       :description="t('Saldos, acertos de dívidas e movimentos associados diretamente')">
       <template #actions>
       <div class="flex max-w-full flex-wrap items-center gap-2">
+        <UiActionsMenu>
         <UiButton
          
           class="gap-1.5 border border-accent-line bg-accent-soft text-accent"
@@ -290,6 +292,7 @@ onUnmounted(() => clearTimeout(feedbackTimer));
           class="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink hover:bg-surface-2">
           {{ t('Unificar perfis') }}
         </RouterLink>
+        </UiActionsMenu>
         <UiButton variant="primary"
          
           class="gap-1.5"
