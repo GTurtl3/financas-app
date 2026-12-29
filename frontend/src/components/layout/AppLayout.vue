@@ -129,6 +129,8 @@ function onMainScroll() {
 }
 
 async function lockNow() {
+  // Estado fresco: PIN pode ter sido definido nesta sessão (Sistema).
+  try { pinSet.value = Boolean((await authService.status()).pin_set); } catch { /* mantém último */ }
   if (!pinSet.value) { router.push('/manutencao'); return; }
   if (locking.value) return;
   locking.value = true;
@@ -156,7 +158,7 @@ onUnmounted(() => {
   clearTimeout(quickToastTimer);
 });
 
-watch(() => route.fullPath, refreshOrganizeCount);
+watch(() => route.fullPath, () => { refreshOrganizeCount(); authService.status().then((s) => { pinSet.value = Boolean(s.pin_set); }).catch(() => {}); });
 // Nova área começa no topo e com foco no conteúdo (teclado/leitor de ecrã).
 watch(() => route.path, () => {
   showCompactTitle.value = false;

@@ -158,7 +158,7 @@ onMounted(loadStatus);
         <p class="break-all font-mono text-sm font-bold text-ink">{{ recoveryKeyShown }}</p>
         <div>
           <label for="vault-recovery-input" class="mb-1 block text-xs font-medium text-ink-2">{{ t('Reintroduz a Recovery Key para provar que a guardaste') }}</label>
-          <input id="vault-recovery-input" v-model="recoveryKeyInput" type="text" autocomplete="off" autocapitalize="characters" class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
+          <input id="vault-recovery-input" v-model="recoveryKeyInput" type="password" autocomplete="off" autocapitalize="characters" class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </div>
         <div>
           <label for="vault-enable-confirm" class="mb-1 block text-xs font-medium text-ink-2">{{ t('Escreve {0} para ativar', [enablePhrase()]) }}</label>
