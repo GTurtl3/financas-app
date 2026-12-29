@@ -40,6 +40,7 @@ import { isDatabaseWriteGateClosed, resolveDatabasePath } from './db/database.js
 import { modules, listModules, API_VERSION } from './modules/registry.js';
 import { buildOpenApiSpec } from './docs/openapi.js';
 import { env } from './config/env.js';
+import { redactSensitive } from './utils/redact.js';
 
 // Helper Methods
 function resolveStrictCorsOrigin() {
@@ -58,7 +59,23 @@ function configureMiddleware(app, auth) {
   }
   const origins = [...new Set([allowedOrigin, ...(extraOrigin ? [extraOrigin] : []), ...NATIVE_ORIGINS])];
   if (env.trustProxyLoopback()) app.set('trust proxy', 'loopback');
-  app.use(helmet());
+  app.use(helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        fontSrc: ["'self'", 'data:'],
+        connectSrc: ["'self'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+        frameAncestors: ["'none'"]
+      }
+    },
+    referrerPolicy: { policy: 'no-referrer' }
+  }));
   app.use(problemDetails());
   app.use((req, res, next) => {
     req.requestId = crypto.randomUUID();
@@ -274,7 +291,7 @@ function registerErrorHandlers(app) {
 
   app.use((err, req, res, next) => {
     const status = err.status || 500;
-    console.error(`[Erro API ${req.requestId || '-'}]:`, err.message);
+    console.error(`[Erro API ${req.requestId || '-'}]:`, redactSensitive(err.message));
     res.status(status).json({
       error: databaseErrorMessage(err) || (status < 500 ? err.message : 'Erro interno do servidor.'),
       request_id: req.requestId || null,

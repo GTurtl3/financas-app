@@ -101,6 +101,11 @@ function onSessionLocked() {
 function onVisible() {
   if (!document.hidden) checkStatus();
 }
+function onPageShow(event) {
+  // BFCache (botão Voltar): o DOM restaurado pode ter dados de antes do
+  // bloqueio — revalidar já; AppLayout desmonta se estiver bloqueado.
+  if (event.persisted) checkStatus();
+}
 // Atividade real (não polling): interação local sem pedidos à API —
 // ler, selecionar, scroll — também conta para o auto-lock.
 let lastActivityAt = 0;
@@ -130,12 +135,14 @@ onMounted(() => {
   for (const event of ACTIVITY_EVENTS) window.addEventListener(event, onUserActivity, { passive: true });
   window.addEventListener('financas:session-locked', onSessionLocked);
   document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('pageshow', onPageShow);
 });
 onUnmounted(() => {
   clearInterval(statusTimer);
   for (const event of ACTIVITY_EVENTS) window.removeEventListener(event, onUserActivity);
   window.removeEventListener('financas:session-locked', onSessionLocked);
   document.removeEventListener('visibilitychange', onVisible);
+  window.removeEventListener('pageshow', onPageShow);
 });
 </script>
 
