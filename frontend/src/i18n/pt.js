@@ -1956,4 +1956,11 @@ export default {
   "Ocultar montantes (só visual; não bloqueia a sessão)": "Ocultar montantes (só visual; não bloqueia a sessão)",
   "{0} mov. associado(s) · {1}": "{0} mov. associado(s) · {1}",
   "{0} candidato(s) · {1} pré-selecionado(s) com 0 movimentos · {2} bloqueado(s) por dívidas/acertos. Revê antes de remover.": "{0} candidato(s) · {1} pré-selecionado(s) com 0 movimentos · {2} bloqueado(s) por dívidas/acertos. Revê antes de remover.",
+  "Avançado: triagem e sugestões detalhadas": "Avançado: triagem e sugestões detalhadas",
+  "Filas detalhadas e enriquecimento opcional. Não duplicam a ação principal nem o contador do badge.": "Filas detalhadas e enriquecimento opcional. Não duplicam a ação principal nem o contador do badge.",
+  "Sem categoria (despesas/entradas, todos os anos)": "Sem categoria (despesas/entradas, todos os anos)",
+  "Âmbito avançado: movimentos distintos por categorizar (despesas/entradas), ligar transferências ou rever duplicados, mais quarentena. Pode exceder o badge (quarentena + sem categoria) porque inclui transferências/duplicados já categorizados. Enriquecimento não entra.": "Âmbito avançado: movimentos distintos por categorizar (despesas/entradas), ligar transferências ou rever duplicados, mais quarentena. Pode exceder o badge (quarentena + sem categoria) porque inclui transferências/duplicados já categorizados. Enriquecimento não entra.",
+  "{0} movimentos em {1} grupos · impacto bruto {2} (entradas+saídas em valor absoluto)": "{0} movimentos em {1} grupos · impacto bruto {2} (entradas+saídas em valor absoluto)",
+  "{0} pares prováveis + {1} TRF sem par · impacto {2} (par contado uma vez)": "{0} pares prováveis + {1} TRF sem par · impacto {2} (par contado uma vez)",
+  "contagens só de despesas no período/modo selecionado; Organizar conta despesas/entradas de todos os anos": "contagens só de despesas no período/modo selecionado; Organizar conta despesas/entradas de todos os anos",
 };

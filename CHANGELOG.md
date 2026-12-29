@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Organize simplified: detailed triage/enrichment/suggestions moved under a closed Advanced section (no duplicate queues under the single action); counter scopes labelled and reconciled (badge = quarantine + uncategorized expenses/income all years; advanced triage can exceed it with categorized transfers/duplicates; Analysis category counts are expenses in the selected period/mode; gross impact and transfer-pair impact defined).
+
 - Desktop Privacy/Lock/Help moved into the sidebar footer: no floating/sticky global bar can cover page actions (e.g. Associate Transactions) while scrolling. Profile cleanup also catches long numeric/alphanumeric code profiles.
 
 - Profile cleanup now also catches existing bank-abbreviation entities (Dep/Lev/Cpr and short code + numeric reference, including 0-transaction profiles) in the safe preview; only zero-linked candidates are pre-selected, debts/settlements stay blocked, and removal remains reversible.

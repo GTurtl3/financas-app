@@ -171,7 +171,7 @@ async function applyEnrichment() {
         <div>
           <h3 id="triage-title" class="text-base font-bold text-ink">{{ t('Triagem por organizar') }}</h3>
           <p class="mt-1 text-sm text-muted">
-            {{ t('Contador principal: movimentos distintos por categorizar, ligar ou rever duplicados, mais itens em quarentena. Enriquecimento pessoa/tag não entra.') }}
+            {{ t('Âmbito avançado: movimentos distintos por categorizar (despesas/entradas), ligar transferências ou rever duplicados, mais quarentena. Pode exceder o badge (quarentena + sem categoria) porque inclui transferências/duplicados já categorizados. Enriquecimento não entra.') }}
           </p>
         </div>
         <div class="flex items-center gap-2">
@@ -192,11 +192,11 @@ async function applyEnrichment() {
       <ul v-if="queues" class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4" :aria-label="t('Filas de triagem')">
         <li class="rounded-xl border border-line p-3">
           <p class="text-sm font-semibold text-ink">{{ t('1 · Por Categorizar') }}</p>
-          <p class="mt-1 text-sm text-muted">{{ t('{0} movimentos em {1} grupos · impacto {2}', [queues.uncategorized.count, queues.uncategorized.group_count, formatCents(queues.uncategorized.impact_cents)]) }}</p>
+          <p class="mt-1 text-sm text-muted">{{ t('{0} movimentos em {1} grupos · impacto bruto {2} (entradas+saídas em valor absoluto)', [queues.uncategorized.count, queues.uncategorized.group_count, formatCents(queues.uncategorized.impact_cents)]) }}</p>
         </li>
         <li class="rounded-xl border border-line p-3">
           <p class="text-sm font-semibold text-ink">{{ t('2 · Transferências por Ligar') }}</p>
-          <p class="mt-1 text-sm text-muted">{{ t('{0} pares prováveis + {1} TRF sem par · impacto {2}', [queues.transfers.pair_count, queues.transfers.unpaired_trf_count, formatCents(queues.transfers.impact_cents)]) }}</p>
+          <p class="mt-1 text-sm text-muted">{{ t('{0} pares prováveis + {1} TRF sem par · impacto {2} (par contado uma vez)', [queues.transfers.pair_count, queues.transfers.unpaired_trf_count, formatCents(queues.transfers.impact_cents)]) }}</p>
         </li>
         <li class="rounded-xl border border-line p-3">
           <p class="text-sm font-semibold text-ink">{{ t('3 · Quarentena & Duplicados') }}</p>

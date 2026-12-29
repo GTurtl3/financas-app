@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Organizar simplificado: triagem detalhada/enriquecimento/sugestões passam para secção Avançado fechada (sem filas duplicadas sob a ação única); âmbitos dos contadores rotulados e reconciliados (badge = quarentena + sem categoria despesas/entradas todos os anos; triagem avançada pode excedê-lo com transferências/duplicados categorizados; contagens de categorias na Análise são despesas no período/modo selecionado; impacto bruto e impacto de pares definidos).
+
 - Privacidade/Bloquear/Ajuda desktop passam para o rodapé da sidebar: nenhuma barra global flutuante/sticky tapa ações da página (ex.: Associar Movimentos) ao fazer scroll. A limpeza de perfis também apanha perfis de código longo numérico/alfanumérico.
 
 - A limpeza de perfis passa a apanhar também entidades existentes de abreviatura bancária (Dep/Lev/Cpr e código curto + referência numérica, incluindo perfis com 0 movimentos) no preview seguro; só candidatos sem movimentos são pré-selecionados, dívidas/acertos continuam bloqueados e a remoção mantém-se reversível.

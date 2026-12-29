@@ -112,7 +112,7 @@ watch(() => route.query.structure, (next) => {
       <p class="text-sm text-muted">{{ t('Importa extratos, revê duplicados e trata do que falta categorizar.') }}</p>
       <div v-if="organizeBreakdown" class="mt-3 flex flex-wrap gap-2 text-sm" :aria-label="t('Resumo por organizar')">
         <button type="button" class="min-h-11 rounded-full border border-line bg-surface px-3 py-1.5 hover:bg-surface-2" @click="selectMainTab('IMPORT')">{{ t('Quarentena') }}: <strong>{{ organizeBreakdown.pending }}</strong></button>
-        <button type="button" class="min-h-11 rounded-full border border-line bg-surface px-3 py-1.5 hover:bg-surface-2" @click="selectMainTab('CLEANUP')">{{ t('Sem categoria') }}: <strong>{{ organizeBreakdown.uncategorized }}</strong></button>
+        <button type="button" class="min-h-11 rounded-full border border-line bg-surface px-3 py-1.5 hover:bg-surface-2" @click="selectMainTab('CLEANUP')">{{ t('Sem categoria (despesas/entradas, todos os anos)') }}: <strong>{{ organizeBreakdown.uncategorized }}</strong></button>
         <button v-if="typeof organizeBreakdown.suggestions === 'number'" type="button" class="min-h-11 rounded-full border border-line bg-surface px-3 py-1.5 hover:bg-surface-2" @click="selectMainTab('CLEANUP')">{{ t('Sugestões') }}: <strong>{{ organizeBreakdown.suggestions }}</strong></button>
       </div>
     </div>

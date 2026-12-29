@@ -22,7 +22,7 @@ const emit = defineEmits(['clear-filter']);
     <div class="flex items-center justify-between gap-2">
       <div>
         <h2 class="text-base font-semibold text-ink">{{ t('Despesas por Categoria') }}</h2>
-        <p class="text-xs text-muted">{{ subtitle }}</p>
+        <p class="text-xs text-muted">{{ subtitle }} · {{ t('contagens só de despesas no período/modo selecionado; Organizar conta despesas/entradas de todos os anos') }}</p>
       </div>
       <UiButton v-if="drilldownPeriod" variant="ghost"
         class="px-2 py-1 text-xs font-medium text-accent hover:bg-transparent hover:underline"
