@@ -2014,5 +2014,4 @@ export default {
   "Saltar": "Skip",
   "Mais ações": "More actions",
   "Rever": "Review",
-  "Avançado": "Advanced",
 };
