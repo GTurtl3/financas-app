@@ -1,5 +1,5 @@
 // Imports
-import { normalizeText, merchantKey } from '../../utils/merchant.js';
+import { normalizeText, merchantKey, extractPaymentMethod, isChannelKey } from '../../utils/merchant.js';
 
 // Deteção de duplicados e recorrentes (extraído de organizationService,
 // ADR 006): funções puras sobre movimentos já carregados, sem HTTP/UI.
@@ -97,6 +97,17 @@ function median(values) {
   return sorted[Math.floor(sorted.length / 2)];
 }
 
+// Luz/água/gás: o valor muda, a cadência não. Só débito direto de um
+// comerciante identificado (canal sozinho não), 4+ cobranças abaixo de
+// 500 € e entre metade e o dobro do valor típico.
+function isVariableBill({ key, sorted, amounts, typical, periodicity, regularity }) {
+  return typical < 0 && sorted.length >= 4 && regularity >= 0.8
+    && (periodicity === 'MONTHLY' || periodicity === 'QUARTERLY')
+    && !isChannelKey(key)
+    && sorted.every((t) => extractPaymentMethod(t.description) === 'direct_debit')
+    && amounts.every((a) => a < 0 && -a < 50000 && a / typical >= 0.5 && a / typical <= 2);
+}
+
 function periodicityFor(days) {
   if (days >= 5 && days <= 9) return 'WEEKLY';
   if (days >= 25 && days <= 35) return 'MONTHLY';
@@ -130,11 +141,12 @@ export function findRecurringCandidates(db, transactions) {
     const amounts = sorted.map((t) => t.amount);
     const typical = median(amounts);
     const stable = amounts.filter((a) => Math.abs(a - typical) <= Math.max(100, Math.abs(typical) * 0.2)).length;
-    if (stable / amounts.length < 0.66) continue;
-const cadenceDays = median(intervals);
+    const cadenceDays = median(intervals);
     const regular = intervals.filter((d) => Math.abs(d - cadenceDays) <= Math.max(3, cadenceDays * 0.2)).length;
     const regularity = intervals.length ? regular / intervals.length : 0;
     if (regularity < 0.5) continue;
+    const variable = stable / amounts.length < 0.66;
+    if (variable && !isVariableBill({ key, sorted, amounts, typical, periodicity, regularity })) continue;
     const nextDate = new Date(Date.parse(sorted.at(-1).date) + cadenceDays * 86400000)
       .toISOString().slice(0, 10);
     const categoryCounts = new Map();
@@ -150,7 +162,10 @@ const cadenceDays = median(intervals);
       person_id: sorted.at(-1).person_id,
       transactions: sorted.slice(-12).reverse().map(duplicateView),
       is_subscription: SUBSCRIPTION_KEYWORDS.some((k) => key.includes(k)),
-      confidence: Math.round(Math.min(0.95, 0.6 + group.length * 0.05 + (stable / amounts.length) * 0.2) * 100) / 100
+      variable_amount: variable,
+      // Montante variável: confiança fixa e mais baixa, decide o utilizador.
+      confidence: variable ? 0.7
+        : Math.round(Math.min(0.95, 0.6 + group.length * 0.05 + (stable / amounts.length) * 0.2) * 100) / 100
     });
   }
   return candidates.sort((a, b) => b.confidence - a.confidence).slice(0, 50);

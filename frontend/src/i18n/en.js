@@ -1171,6 +1171,7 @@ export default {
   "Recorrentes e subscrições detetadas ({0})": "Detected recurring payments and subscriptions ({0})",
   "provável subscrição": "likely subscription",
   "provável recorrente": "likely recurring",
+  "valor variável entre {0} e {1}": "variable amount between {0} and {1}",
   "Aplicar regras explícitas": "Apply explicit rules",
   "Aplica apenas regras explícitas criadas por ti. Heurísticas aparecem abaixo como sugestões para confirmares.": "Applies only explicit rules created by you. Heuristics appear below as suggestions for you to confirm.",
   "A executar...": "Running...",

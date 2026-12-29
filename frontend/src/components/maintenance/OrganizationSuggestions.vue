@@ -347,6 +347,7 @@ onMounted(async () => {
             {{ periodicityLabel(r.periodicity) }} · {{ r.count }} {{ t('movimentos') }} ·
             {{ r.is_subscription ? t('provável subscrição') : t('provável recorrente') }} ·
             {{ t('Confiança {0}%', [formatLocaleNumber(r.confidence * 100, 0)]) }} · {{ t('último') }} {{ formatDatePt(r.last_date) }}
+            <template v-if="r.variable_amount"> · {{ t('valor variável entre {0} e {1}', [formatSignedCents(r.amount_max), formatSignedCents(r.amount_min)]) }}</template>
           </span>
           <div class="mt-2 flex flex-wrap gap-2">
             <button type="button" class="btn-primary" :disabled="dupBusy" @click="createRecurring(r)">{{ t('Criar recorrente') }}</button>

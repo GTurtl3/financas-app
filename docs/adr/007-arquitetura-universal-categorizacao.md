@@ -76,3 +76,11 @@ auto-aplicação (>=90). No lote prevalece sobre o ML.
 
 Risco residual: negócios não relacionados com o mesmo nome próprio e
 categoria única no histórico (ver `brandHistoryBenchmark.test.js`).
+
+## Adenda — pessoas e recorrentes variáveis
+
+- Keywords e aliases `includes` casam só palavras inteiras; ganha a keyword
+  mais longa e um empate entre pessoas não escolhe ninguém.
+- Recorrente de valor variável: só débito direto de comerciante identificado,
+  4+ cobranças mensais/trimestrais regulares, < 500 €, entre 0,5x e 2x o valor
+  típico. Confiança fixa 0,7; nunca é criado sem confirmação.
