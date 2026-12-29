@@ -1,6 +1,15 @@
 // PT-PT: mapa identidade (a chave é o texto-fonte). Gerado com en.js;
 // manter paridade de chaves (teste i18nParity).
 export default {
+  "Regras suspeitas para Transferências entre Pessoas": "Regras suspeitas para Transferências entre Pessoas",
+  "Preview: salário, seguro ou empresa não devia cair em transferências entre pessoas. Pausar não apaga regras nem recategoriza movimentos; podes desfazer.": "Preview: salário, seguro ou empresa não devia cair em transferências entre pessoas. Pausar não apaga regras nem recategoriza movimentos; podes desfazer.",
+  "{0} movimento(s) afetado(s)": "{0} movimento(s) afetado(s)",
+  "sugestão: {0}": "sugestão: {0}",
+  "Pausar selecionadas": "Pausar selecionadas",
+  "{0} regra(s) pausada(s). Podes desfazer.": "{0} regra(s) pausada(s). Podes desfazer.",
+  "Pausa de regras desfeita.": "Pausa de regras desfeita.",
+  "Desfazer pausa de regras": "Desfazer pausa de regras",
+  "{0} concordam com a sugestão": "{0} concordam com a sugestão",
   "% da meta": "% da meta",
   "% vs mediana anterior": "% vs mediana anterior",
   "% · restam": "% · restam",

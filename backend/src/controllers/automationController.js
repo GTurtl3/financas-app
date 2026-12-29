@@ -4,6 +4,7 @@ import * as organizationService from '../services/organizationService.js';
 import * as cleanupService from '../services/cleanupService.js';
 import * as calibrated from '../services/calibratedAutomationService.js';
 import * as companyLookup from '../services/companyLookupService.js';
+import * as rulesAudit from '../services/rulesAuditService.js';
 
 // Main Logic
 export function runAutoOrganize(req, res, next) {
@@ -120,4 +121,12 @@ export async function previewCompanyLookup(req, res, next) {
 }
 export function confirmCompanyLookup(req, res, next) {
   try { res.json(companyLookup.confirmCompanyLookup(req.body || {})); } catch (error) { next(error); }
+}
+
+export function auditRules(req, res, next) {
+  try { res.json(rulesAudit.auditSuspiciousRules()); } catch (error) { next(error); }
+}
+
+export function pauseAuditedRules(req, res, next) {
+  try { res.json(rulesAudit.pauseSuspiciousRules(req.body || {})); } catch (error) { next(error); }
 }

@@ -95,7 +95,7 @@ export function predictNaiveBayes(model, row) {
     confidence: Math.min(84, Math.round(100 * weights[i] / sum))
   }));
   const { top, margin, ambiguous } = scoreCandidates(candidates);
-  return { ...top, margin, ambiguous, reasons: ['ML_LOCAL'] };
+  return { ...top, margin, ambiguous, candidates, reasons: ['ML_LOCAL'] };
 }
 
 // --- Matriz risco/valor (substitui teto plano >=95%/<1000 EUR) ---
@@ -162,9 +162,12 @@ function loadLockedCategorized(db) {
 // ML continua teto 84: nunca auto-aplica sozinho.
 function loadTrainingCategorized(db) {
   return db.prepare(`SELECT id, date, amount, description, category_id,
-      CASE WHEN is_locked = 1 THEN 1 ELSE 0.5 END AS weight
+      CASE WHEN is_locked = 1 THEN 1
+        WHEN classification_source IN ('rule', 'suggestion', 'manual') THEN 0.5
+        ELSE 0.25 END AS weight
     FROM transactions WHERE category_id IS NOT NULL
-      AND (is_locked = 1 OR classification_source IN ('rule', 'suggestion', 'manual'))
+      AND (is_locked = 1 OR classification_source IN
+        ('rule', 'suggestion', 'manual', 'auto', 'import_heuristic'))
     ORDER BY date, id`).all();
 }
 
@@ -264,7 +267,8 @@ export function getExceptions({ cursor = null, limit = 50 } = {}) {
     if (!groups.has(key)) {
       groups.set(key, {
         group_key: key, count: 0, total_cents: 0, transaction_ids: [],
-        suggested_category_id: null, confidence: 0, reasons: [], guidance: null
+        suggested_category_id: null, confidence: 0, reasons: [], guidance: null,
+        sample_descriptions: [], votes: new Map()
       });
     }
     const group = groups.get(key);
@@ -275,17 +279,42 @@ export function getExceptions({ cursor = null, limit = 50 } = {}) {
       group.guidance = 'CAPITAL_LIKE';
       if (capitalCategory && !group.suggested_category_id) {
         group.suggested_category_id = capitalCategory.id;
+        group.confidence = Math.max(group.confidence, 75);
         group.reasons = ['CAPITAL_LIKE'];
       }
     } else if (Math.abs(tx.amount) >= 50000 && !group.guidance) {
       group.guidance = 'LARGE_AMOUNT';
     }
-    const s = suggestionById.get(tx.id);
-    if (s?.category_id && calibratedConfidence(s) > group.confidence) {
-      group.suggested_category_id = s.category_id;
-      group.confidence = calibratedConfidence(s);
-      group.reasons = s.reasons;
+    if (group.sample_descriptions.length < 3
+      && !group.sample_descriptions.includes(tx.description)) {
+      group.sample_descriptions.push(tx.description);
     }
+    const s = suggestionById.get(tx.id);
+    if (s?.category_id) {
+      const vote = group.votes.get(s.category_id)
+        || { count: 0, confidence: 0, reasons: s.reasons };
+      vote.count += 1;
+      vote.confidence = Math.max(vote.confidence, calibratedConfidence(s));
+      group.votes.set(s.category_id, vote);
+    }
+  }
+  for (const group of groups.values()) {
+    const ranked = [...group.votes.entries()]
+      .map(([id, v]) => ({ id, ...v })).sort((a, b) => b.count - a.count);
+    const [best, second] = ranked;
+    // Só sugere se a maioria dos movimentos do grupo concorda; um
+    // movimento confiante não decide um grupo heterogéneo.
+    if (best && best.count / group.count >= 0.6
+      && (!second || best.count > second.count)) {
+      group.suggested_category_id = best.id;
+      group.confidence = best.confidence;
+      group.reasons = best.reasons;
+      group.agreement_count = best.count;
+    } else if (!group.suggested_category_id) {
+      group.confidence = 0;
+      group.agreement_count = best?.count || 0;
+    }
+    delete group.votes;
   }
   // Progresso para a meta de movimentos: mais movimentos por decisão
   // primeiro; impacto EUR desempata. Opaco genérico continua no fim.
@@ -430,10 +459,11 @@ function collectBatchCandidates(db) {
     if (s?.ambiguous) continue;
     if (!categoryId || confidence < BATCH_MIN_CONFIDENCE) {
       const pred = predictNaiveBayes(model, tx);
-      if (pred && !pred.ambiguous && pred.confidence > confidence
-        && categoryFitsAmount(categories.get(pred.category_id), tx)) {
-        categoryId = pred.category_id;
-        confidence = pred.confidence;
+      const compatible = pred?.candidates?.find((c) =>
+        categoryFitsAmount(categories.get(c.category_id), tx));
+      if (pred && !pred.ambiguous && compatible && compatible.confidence > confidence) {
+        categoryId = compatible.category_id;
+        confidence = compatible.confidence;
         source = 'ML';
       }
     }

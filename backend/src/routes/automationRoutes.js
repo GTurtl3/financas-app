@@ -35,6 +35,8 @@ router.post('/people/merge', automationController.mergePeople);
 router.post('/categories/merge', automationController.mergeCategories);
 router.post('/tags/merge', automationController.mergeTags);
 router.post('/rules/cleanup', automationController.cleanupRules);
+router.get('/rules/audit', automationController.auditRules);
+router.post('/rules/audit/pause', automationController.pauseAuditedRules);
 router.post('/duplicates/exact-resolve', automationController.resolveExactDuplicates);
 router.post('/cleanup/undo/:batchId', automationController.undoCleanupAction);
 

@@ -90,7 +90,8 @@ export function opaqueGroupKey(description) {
     if (!/^[A-Z]+$/.test(token) || prefix.length >= 2) break;
     prefix.push(token);
   }
-  const entity = tokens.find((token) => /^\d{3,}$/.test(token));
+  const mb = normalizeText(description).match(/\bENT(?:IDADE)?\s*(\d{5})\b/);
+  const entity = mb ? mb[1] : tokens.find((token) => /^\d{3,}$/.test(token));
   if (!prefix.length || !entity) return null;
   return `OPACO ${prefix.join(' ')} ${entity}`;
 }
