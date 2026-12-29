@@ -2,7 +2,9 @@
 
 Alterações relevantes da FinançasApp. As versões seguem as releases do GitHub.
 
-## Por lançar Reconhecimento entidades/pessoas/recorrentes: formas jurídicas fora das chaves, subcomerciante de canal, aliases de entidade ligados às sugestões, variantes truncadas e recorrentes com regularidade de cadência, faixa de montante, próxima data, categoria maioritária e direção de entrada.
+## Por lançar
+
+- Reconhecimento entidades/pessoas/recorrentes: formas jurídicas fora das chaves, subcomerciante de canal, aliases de entidade ligados às sugestões, variantes truncadas e recorrentes com regularidade de cadência, faixa de montante, próxima data, categoria maioritária e direção de entrada.
 
 - O reconhecimento de pessoas usa palavras inteiras ("ANA" deixa de casar com "BANANA") e abstém-se quando duas pessoas empatam. Os recorrentes passam a incluir débitos diretos de valor variável (luz, água): 4+ cobranças mensais/trimestrais, comerciante identificado, abaixo de 500 €, com o intervalo visível; só são criados com confirmação, com anular.
 
