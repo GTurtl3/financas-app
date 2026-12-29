@@ -2,7 +2,7 @@
 
 All notable changes to FinançasApp. Versions follow the GitHub releases.
 
-## Unreleased
+## Unreleased Entity/person/recurring recognition: legal forms stripped from merchant keys, channel sub-merchant grouping, entity aliases wired into suggestions, truncated-token merchant variants, and recurring candidates with cadence regularity, amount range, next date, majority category and income direction.
 
 - Coverage toward 100%: consistent person history and merchant variants now suggest in review (never auto-apply), deterministic refund/pension/fees income patterns, transfer text no longer overwrites salary/known-entity/history, brand history works with person/MB Way tags, local ML also learns low-weight from auto/import classifications and picks the best sign-compatible category, opaque groups key on the Multibanco entity, exception groups suggest only on majority agreement with sample descriptions, and suspicious Transferências-entre-Pessoas rules (salary/insurance/company) get a preview with confirmed reversible pause.
 

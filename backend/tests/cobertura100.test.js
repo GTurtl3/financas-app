@@ -18,7 +18,7 @@ test('pessoa/variante/entradas sugerem sem auto-aplicar o incerto', () => {
     "INSERT INTO accounts (name, type, initial_balance) VALUES ('Conta', 'BANK', 0)").run().lastInsertRowid);
   const catId = (name) => db.prepare('SELECT id FROM categories WHERE name = ?').get(name).id;
   const person = Number(db.prepare(
-    "INSERT INTO people (name, type, match_keywords) VALUES ('Senhorio Exemplo', 'PERSON', 'SENHORIO EXEMPLO')").run().lastInsertRowid);
+    "INSERT INTO people (name, type, match_keywords) VALUES ('Senhorio Recorrente', 'PERSON', 'SENHORIO EXEMPLO')").run().lastInsertRowid);
   const insert = db.prepare(`INSERT INTO transactions
     (account_id, category_id, person_id, date, amount, description, type, is_locked)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
@@ -26,14 +26,14 @@ test('pessoa/variante/entradas sugerem sem auto-aplicar o incerto', () => {
   const date = () => new Date(Date.UTC(2025, 0, 1 + day++)).toISOString().slice(0, 10);
   // Renda consistente à mesma pessoa (3x Casa e Serviços).
   for (let i = 0; i < 3; i += 1) {
-    insert.run(acc, catId('Casa e Serviços'), person, date(), -65000, 'TRF SENHORIO EXEMPLO', 'EXPENSE', 1);
+    insert.run(acc, catId('Casa e Serviços'), person, date(), -65000, 'TRF SENHORIO RECORRENTE', 'EXPENSE', 1);
   }
   // Comerciante consistente; alvo é variante com token extra.
   for (let i = 0; i < 3; i += 1) {
     insert.run(acc, catId('Restaurantes e Cafés'), null, date(), -1200, 'COMPRA CANTINA DO RIO', 'EXPENSE', 1);
   }
   const targets = {
-    rent: Number(insert.run(acc, null, null, date(), -65000, 'TRF SENHORIO EXEMPLO', 'EXPENSE', 0).lastInsertRowid),
+    rent: Number(insert.run(acc, null, null, date(), -65000, 'TRF SENHORIO RECORRENTE', 'EXPENSE', 0).lastInsertRowid),
     variant: Number(insert.run(acc, null, null, date(), -1500, 'COMPRA CANTINA DO RIO NORTE', 'EXPENSE', 0).lastInsertRowid),
     pension: Number(insert.run(acc, null, null, date(), 90000, 'PENSAO SEGURANCA SOCIAL', 'INCOME', 0).lastInsertRowid),
     refund: Number(insert.run(acc, null, null, date(), 3000, 'ANULACAO COMPRA LOJA', 'INCOME', 0).lastInsertRowid),
@@ -75,4 +75,35 @@ test('auditoria de regras: preview salário/seguro, pausa confirmada e undo', as
   undoCleanupAction(paused.batch_id);
   assert.equal(db.prepare('SELECT auto_apply_enabled FROM categorization_rules WHERE id = ?')
     .get(salaryRule).auto_apply_enabled, 1);
+});
+
+test('entidades/pessoas/recorrentes: legal forms, alias, truncado, cadência', async () => {
+  const { merchantKey } = await import('../src/utils/merchant.js');
+  assert.equal(merchantKey('COMPRA CANTINA DO RIO LDA'), merchantKey('COMPRA CANTINA DO RIO'));
+  assert.equal(merchantKey('PAYPAL EUROPE SARL NETFLIX'), 'NETFLIX');
+  const db = initDatabase();
+  const acc = db.prepare('SELECT id FROM accounts LIMIT 1').get().id;
+  const cat = (name) => db.prepare('SELECT id FROM categories WHERE name = ?').get(name).id;
+  db.prepare("INSERT OR IGNORE INTO people (name) VALUES ('Senhorio Recorrente')").run();
+  const person = db.prepare("SELECT id FROM people WHERE name = 'Senhorio Recorrente'").get().id;
+  db.prepare("INSERT OR IGNORE INTO entity_aliases (person_id, normalized_pattern, match_type) VALUES (?, 'SENHORIO REC', 'STARTS_WITH')").run(person);
+  const insert = db.prepare(`INSERT INTO transactions
+    (account_id, category_id, person_id, date, amount, description, type, is_locked)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 0)`);
+  for (let i = 0; i < 3; i += 1) {
+    insert.run(acc, cat('Casa e Serviços'), person, `2026-0${i + 1}-05`, -60000, 'TRF SENHORIO RECORRENTE', 'EXPENSE');
+    insert.run(acc, cat('Telecomunicações e Subscrições'), null, `2026-0${i + 1}-10`, -1299 - i * 100, 'COMPRA STREAMING EXEMPLO', 'EXPENSE');
+  }
+  const target = Number(insert.run(acc, null, null, '2026-04-05', -60000, 'TRF MBWAY SENHORIO REC', 'EXPENSE').lastInsertRowid);
+  const { computeAllSuggestions } = await import('../src/services/organization/suggestions.js');
+  const suggestion = computeAllSuggestions().allSuggestions.find((s) => s.transaction_id === target);
+  assert.equal(suggestion?.person_id, person);
+  const { findRecurringCandidates } = await import('../src/services/organization/detection.js');
+  const txs = db.prepare('SELECT * FROM transactions').all();
+  const recurring = findRecurringCandidates(db, txs);
+  const streaming = recurring.find((r) => r.keyword.includes('STREAMING'));
+  assert.ok(streaming, 'recorrente com variação de montante detetado');
+  assert.equal(streaming.periodicity, 'MONTHLY');
+  assert.ok(streaming.next_date > streaming.last_date);
+  assert.ok(streaming.amount_min <= streaming.amount && streaming.amount <= streaming.amount_max);
 });

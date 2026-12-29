@@ -18,6 +18,7 @@ const NOISE_WORDS = new Set([
 const CHANNEL_WORDS = new Set(['PAYPAL', 'REVOLUT', 'CURVE', 'MOEY', 'WISE', 'BUNQ', 'CPR', 'N26', 'SKRILL', 'NETELLER', 'MONESE']);
 const CHANNEL_SUFFIXES = new Set(['EUROPE', 'EUROPA', 'PAYMENTS', 'LTD', 'INC', 'SARL', 'GMBH']);
 // Siglas curtas inequívocas que identificam entidade (BP, CP, BK...).
+const LEGAL_FORM_WORDS = new Set(['LDA','UNIPESSOAL','SGPS','CRL','LTD','LIMITED','GMBH','SARL','INC','COMPANHIA']);
 const KNOWN_SHORT_WORDS = new Set(['BP', 'CP', 'BK']);
 
 const LOCATION_WORDS = new Set([
@@ -61,7 +62,7 @@ export function merchantKey(description) {
   const kind = descriptionKind(description, normalized);
   if (kind === 'CASH_WITHDRAWAL') return 'LEVANTAMENTO';
   const words = normalized.split(' ').map(cleanToken)
-    .filter((w) => (w.length >= 3 || KNOWN_SHORT_WORDS.has(w)) && !NOISE_WORDS.has(w));
+    .filter((w) => (w.length >= 3 || KNOWN_SHORT_WORDS.has(w)) && !NOISE_WORDS.has(w) && !LEGAL_FORM_WORDS.has(w));
   const withoutLocation = words.filter((w) => !LOCATION_WORDS.has(w));
   let tokens = withoutLocation.length ? withoutLocation : words;
   // Canal com sub-comerciante em compra/pagamento: agrupa pelo

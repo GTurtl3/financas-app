@@ -158,6 +158,17 @@ function suggestForTransaction(tx, ctx) {
     }
   }
 
+  if (!personId && ctx.aliases?.length) {
+    const matches = ctx.aliases.filter((a) => a.match_type === 'STARTS_WITH'
+      ? normalized.startsWith(a.normalized_pattern)
+      : normalized.includes(a.normalized_pattern));
+    const owners = new Set(matches.map((m) => m.person_id));
+    if (owners.size === 1) {
+      personId = [...owners][0];
+      confidence = Math.max(confidence, 0.88);
+      reasons.push('ALIAS');
+    }
+  }
   if (!personId) {
     const person = ctx.peopleWithKeywords.find((p) => p.keywords.some((k) => normalized.includes(k)));
     if (person) { personId = person.id; confidence = Math.max(confidence, 0.85); reasons.push('PERSON_KEYWORD'); }
@@ -227,12 +238,17 @@ function suggestForTransaction(tx, ctx) {
     const candidateKeys = new Set();
     for (const token of keyTokens) {
       for (const histKey of ctx.historyByToken.get(token) || []) candidateKeys.add(histKey);
+      if (token.length >= 5) {
+        for (const histKey of ctx.historyByPrefix?.get(token.slice(0, 5)) || []) candidateKeys.add(histKey);
+      }
     }
     for (const histKey of candidateKeys) {
       const entry = ctx.history.get(histKey);
       if (histKey === key || entry.total < 3) continue;
       const histTokens = histKey.split(' ');
-      const overlap = histTokens.filter((w) => keyTokens.has(w)).length;
+      const overlap = histTokens.filter((w) => keyTokens.has(w)
+        || [...keyTokens].some((k) => Math.min(w.length, k.length) >= 5
+          && (w.startsWith(k) || k.startsWith(w)))).length;
       const containment = overlap / Math.min(histTokens.length, keyTokens.size);
       if (containment < 1 || overlap < 2) continue;
       const top = topEntry(entry.categories);
@@ -288,7 +304,7 @@ function suggestForTransaction(tx, ctx) {
 
   // Último recurso: só quando nada mais disse nada sobre o movimento.
   if (!categoryId && !tx.is_locked
-    && reasons.every((r) => ['MBWAY', 'PERSON_KEYWORD', 'NAME_SIMILAR', 'NAME_PARTIAL', 'TAG_HISTORY'].includes(r))) {
+    && reasons.every((r) => ['MBWAY', 'ALIAS', 'PERSON_KEYWORD', 'NAME_SIMILAR', 'NAME_PARTIAL', 'TAG_HISTORY'].includes(r))) {
     const brandId = brandCategory(ctx.brands, tx, key);
     if (brandId && categoryFitsAmount(ctx.categories.get(brandId), tx)) {
       categoryId = brandId;
@@ -384,6 +400,16 @@ export function computeAllSuggestions() {
     for (const token of histKey.split(' ')) {
       if (!ctx.historyByToken.has(token)) ctx.historyByToken.set(token, []);
       ctx.historyByToken.get(token).push(histKey);
+    }
+  }
+  try { ctx.aliases = db.prepare('SELECT * FROM entity_aliases').all(); } catch { ctx.aliases = []; }
+  ctx.historyByPrefix = new Map();
+  for (const histKey of ctx.history.keys()) {
+    for (const token of histKey.split(' ')) {
+      if (token.length < 5) continue;
+      const prefix = token.slice(0, 5);
+      if (!ctx.historyByPrefix.has(prefix)) ctx.historyByPrefix.set(prefix, []);
+      ctx.historyByPrefix.get(prefix).push(histKey);
     }
   }
   ctx.brands = buildBrandHistory(transactions);

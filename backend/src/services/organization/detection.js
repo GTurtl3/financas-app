@@ -53,8 +53,9 @@ export function findDuplicates(transactions, dismissed = new Set()) {
     const merchant = tx.merchant_key ?? merchantKey(tx.description);
     if (!merchant) continue;
     const key = `${tx.account_id}:${tx.amount}:${merchant}`;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(tx);
+    const groupKey = `${tx.amount < 0 ? '-' : '+'}:${key}`;
+    if (!groups.has(groupKey)) groups.set(groupKey, []);
+    groups.get(groupKey).push(tx);
   }
   const candidates = [];
   for (const group of groups.values()) {
@@ -110,14 +111,16 @@ export function findRecurringCandidates(db, transactions) {
   const existing = db.prepare('SELECT name, match_keywords FROM recurring_payments WHERE is_active = 1').all()
     .map((r) => normalizeText(`${r.name} ${r.match_keywords || ''}`));
   const groups = new Map();
-  for (const tx of transactions.filter((t) => t.amount < 0)) {
+  for (const tx of transactions.filter((t) => t.amount !== 0)) {
     const key = tx.merchant_key ?? merchantKey(tx.description);
     if (!key) continue;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(tx);
+    const groupKey = `${tx.amount < 0 ? '-' : '+'}:${key}`;
+    if (!groups.has(groupKey)) groups.set(groupKey, []);
+    groups.get(groupKey).push(tx);
   }
   const candidates = [];
-  for (const [key, group] of groups) {
+  for (const [groupKey, group] of groups) {
+    const key = groupKey.slice(2);
     if (group.length < 3 || dismissed.has(key) || existing.some((e) => e.includes(key))) continue;
     const sorted = [...group].sort((a, b) => a.date.localeCompare(b.date));
     const intervals = [];
@@ -128,10 +131,22 @@ export function findRecurringCandidates(db, transactions) {
     const typical = median(amounts);
     const stable = amounts.filter((a) => Math.abs(a - typical) <= Math.max(100, Math.abs(typical) * 0.2)).length;
     if (stable / amounts.length < 0.66) continue;
+const cadenceDays = median(intervals);
+    const regular = intervals.filter((d) => Math.abs(d - cadenceDays) <= Math.max(3, cadenceDays * 0.2)).length;
+    const regularity = intervals.length ? regular / intervals.length : 0;
+    if (regularity < 0.5) continue;
+    const nextDate = new Date(Date.parse(sorted.at(-1).date) + cadenceDays * 86400000)
+      .toISOString().slice(0, 10);
+    const categoryCounts = new Map();
+    for (const t of sorted) if (t.category_id) categoryCounts.set(t.category_id, (categoryCounts.get(t.category_id) || 0) + 1);
+    const majorityCategory = [...categoryCounts.entries()].sort((a, b) => b[1] - a[1])[0];
     candidates.push({
       keyword: key, description: sorted.at(-1).description, count: group.length,
-      amount: typical, periodicity, last_date: sorted.at(-1).date,
-      account_id: sorted.at(-1).account_id, category_id: sorted.at(-1).category_id,
+      amount: typical, amount_min: Math.min(...amounts), amount_max: Math.max(...amounts),
+      periodicity, cadence_days: Math.round(cadenceDays), regularity: Math.round(regularity * 100) / 100,
+      next_date: nextDate, direction: group[0].amount < 0 ? 'EXPENSE' : 'INCOME',
+      last_date: sorted.at(-1).date,
+      account_id: sorted.at(-1).account_id, category_id: majorityCategory?.[0] ?? sorted.at(-1).category_id,
       person_id: sorted.at(-1).person_id,
       transactions: sorted.slice(-12).reverse().map(duplicateView),
       is_subscription: SUBSCRIPTION_KEYWORDS.some((k) => key.includes(k)),
