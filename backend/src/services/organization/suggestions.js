@@ -46,6 +46,20 @@ export function loadTagsByTransaction(db) {
   return map;
 }
 
+// Histórico por pessoa ligada: mesma contraparte categorizada de forma
+// consistente sugere a categoria (faixa de revisão, nunca auto).
+function buildPersonHistory(transactions) {
+  const history = new Map();
+  for (const tx of transactions) {
+    if (!tx.person_id || !tx.category_id) continue;
+    if (!history.has(tx.person_id)) history.set(tx.person_id, { total: 0, categories: new Map() });
+    const entry = history.get(tx.person_id);
+    entry.total += 1;
+    entry.categories.set(tx.category_id, (entry.categories.get(tx.category_id) || 0) + 1);
+  }
+  return history;
+}
+
 function buildHistory(transactions, tagsByTx) {
   const history = new Map();
   for (const tx of transactions) {
@@ -144,6 +158,17 @@ function suggestForTransaction(tx, ctx) {
     }
   }
 
+  if (!personId && ctx.aliases?.length) {
+    const matches = ctx.aliases.filter((a) => a.match_type === 'STARTS_WITH'
+      ? normalized.startsWith(a.normalized_pattern)
+      : normalized.includes(a.normalized_pattern));
+    const owners = new Set(matches.map((m) => m.person_id));
+    if (owners.size === 1) {
+      personId = [...owners][0];
+      confidence = Math.max(confidence, 0.88);
+      reasons.push('ALIAS');
+    }
+  }
   if (!personId) {
     const person = ctx.peopleWithKeywords.find((p) => p.keywords.some((k) => normalized.includes(k)));
     if (person) { personId = person.id; confidence = Math.max(confidence, 0.85); reasons.push('PERSON_KEYWORD'); }
@@ -172,6 +197,73 @@ function suggestForTransaction(tx, ctx) {
     }
   }
 
+  // Entradas determinísticas além do salário: pensão/subsídio/bolsa/
+  // dividendos/juros credores e anulações/reembolsos explícitos.
+  if (tx.amount > 0 && !tx.category_id && !reasons.includes('RULE')) {
+    const incomeSpec = /\b(ANULACAO|REEMBOLSO|ESTORNO|DEVOLUCAO)\b/.test(normalized)
+      ? ['REFUNDS_SHARES', 0.92, 'REFUND_TEXT']
+      : /\b(HONORARIOS|RECIBOS VERDES)\b/.test(normalized)
+        ? ['WORK_BUSINESS', 0.9, 'WORK_INCOME']
+        : /\b(PENSAO|SUBSIDIO|BOLSA|DIVIDENDOS?|JUROS CREDORES|RENDIMENTO)\b/.test(normalized)
+          ? ['OTHER_INCOME', 0.9, 'OTHER_INCOME_TEXT'] : null;
+    if (incomeSpec) {
+      const id = resolveSemanticCategoryId(incomeSpec[0], ctx.categoryList);
+      const category = id ? ctx.categories.get(id) : null;
+      if (category && categoryFitsAmount(category, tx)) {
+        categoryId = category.id;
+        confidence = Math.max(confidence, incomeSpec[1]);
+        reasons.push(incomeSpec[2]);
+      }
+    }
+  }
+
+  // Pessoa conhecida com histórico consistente (>=3, >=80%): sugere
+  // em faixa de revisão (78), entra no lote confirmado, nunca auto.
+  if (!categoryId && personId && !tx.category_id) {
+    const entry = ctx.personHistory.get(personId);
+    const best = entry ? topEntry(entry.categories) : null;
+    if (best && entry.total >= 3 && best.count / entry.total >= 0.8
+      && categoryFitsAmount(ctx.categories.get(best.id), tx)) {
+      categoryId = best.id;
+      confidence = Math.max(confidence, 0.78);
+      reasons.push('PERSON_HISTORY');
+    }
+  }
+
+  // Variante de comerciante: chave contida/contém chave categorizada
+  // consistente (>=3, >=80%, categoria única). Faixa de revisão (78).
+  if (!categoryId && key && !tx.category_id && !reasons.includes('RULE')) {
+    const keyTokens = new Set(key.split(' '));
+    let best = null;
+    const candidateKeys = new Set();
+    for (const token of keyTokens) {
+      for (const histKey of ctx.historyByToken.get(token) || []) candidateKeys.add(histKey);
+      if (token.length >= 5) {
+        for (const histKey of ctx.historyByPrefix?.get(token.slice(0, 5)) || []) candidateKeys.add(histKey);
+      }
+    }
+    for (const histKey of candidateKeys) {
+      const entry = ctx.history.get(histKey);
+      if (histKey === key || entry.total < 3) continue;
+      const histTokens = histKey.split(' ');
+      const overlap = histTokens.filter((w) => keyTokens.has(w)
+        || [...keyTokens].some((k) => Math.min(w.length, k.length) >= 5
+          && (w.startsWith(k) || k.startsWith(w)))).length;
+      const containment = overlap / Math.min(histTokens.length, keyTokens.size);
+      if (containment < 1 || overlap < 2) continue;
+      const top = topEntry(entry.categories);
+      if (!top || top.count / entry.total < 0.8) continue;
+      if (!categoryFitsAmount(ctx.categories.get(top.id), tx)) continue;
+      if (best && best.categoryId !== top.id) { best = null; break; }
+      if (!best || entry.total > best.total) best = { categoryId: top.id, total: entry.total };
+    }
+    if (best) {
+      categoryId = best.categoryId;
+      confidence = Math.max(confidence, 0.78);
+      reasons.push('MERCHANT_VARIANT');
+    }
+  }
+
   const kind = descriptionKind(tx.description, normalized);
   if (kind === 'CASH_WITHDRAWAL' && !categoryId && tx.type === 'EXPENSE' && tx.amount < 0) {
     const cashId = resolveSemanticCategoryId('CASH_ATM', ctx.categoryList);
@@ -188,7 +280,12 @@ function suggestForTransaction(tx, ctx) {
   // TRF/MB Way entre pessoas nunca sugere Impostos/comerciante por
   // histórico/ML: sem regra explícita, a sugestão é Transferências
   // entre Pessoas (faixa de revisão, nunca auto-aplica no motor).
-  if (kind === 'TRANSFER_TEXT' && !reasons.includes('RULE') && !tx.category_id) {
+  const consistentHistory = Boolean(personId) && historyBest?.count >= 3
+    && historyBest.count / Math.max(hist?.total || 1, 1) >= 0.8;
+  const deterministic = reasons.some((r) => ['KNOWN_ENTITY', 'SALARY',
+    'REFUND_TEXT', 'WORK_INCOME', 'OTHER_INCOME_TEXT'].includes(r));
+  if (kind === 'TRANSFER_TEXT' && !reasons.includes('RULE') && !deterministic
+    && !reasons.includes('PERSON_HISTORY') && !consistentHistory && !tx.category_id) {
     const peopleId = resolveSemanticCategoryId('PEOPLE_TRANSFERS', ctx.categoryList);
     const category = peopleId ? ctx.categories.get(peopleId) : null;
     if (category && categoryFitsAmount(category, tx)) {
@@ -206,7 +303,8 @@ function suggestForTransaction(tx, ctx) {
   }
 
   // Último recurso: só quando nada mais disse nada sobre o movimento.
-  if (!categoryId && !reasons.length && !tx.is_locked) {
+  if (!categoryId && !tx.is_locked
+    && reasons.every((r) => ['MBWAY', 'ALIAS', 'PERSON_KEYWORD', 'NAME_SIMILAR', 'NAME_PARTIAL', 'TAG_HISTORY'].includes(r))) {
     const brandId = brandCategory(ctx.brands, tx, key);
     if (brandId && categoryFitsAmount(ctx.categories.get(brandId), tx)) {
       categoryId = brandId;
@@ -293,9 +391,27 @@ export function computeAllSuggestions() {
     peopleById: new Map(people.map((p) => [p.id, p])),
     tagsById: new Map(tags.map((t) => [t.id, t])),
     history: buildHistory(transactions, tagsByTx),
+    personHistory: buildPersonHistory(transactions),
     fuzzyCache: new Map()
   };
   // Depois de buildHistory: reutiliza tx.merchant_key.
+  ctx.historyByToken = new Map();
+  for (const histKey of ctx.history.keys()) {
+    for (const token of histKey.split(' ')) {
+      if (!ctx.historyByToken.has(token)) ctx.historyByToken.set(token, []);
+      ctx.historyByToken.get(token).push(histKey);
+    }
+  }
+  try { ctx.aliases = db.prepare('SELECT * FROM entity_aliases').all(); } catch { ctx.aliases = []; }
+  ctx.historyByPrefix = new Map();
+  for (const histKey of ctx.history.keys()) {
+    for (const token of histKey.split(' ')) {
+      if (token.length < 5) continue;
+      const prefix = token.slice(0, 5);
+      if (!ctx.historyByPrefix.has(prefix)) ctx.historyByPrefix.set(prefix, []);
+      ctx.historyByPrefix.get(prefix).push(histKey);
+    }
+  }
   ctx.brands = buildBrandHistory(transactions);
   ctx.peopleNameIndex = buildPeopleNameIndex(ctx.peopleWithKeywords);
   const allSuggestions = transactions

@@ -321,7 +321,7 @@ export function resolveExactDuplicates(payload = {}) {
 export function undoCleanupAction(batchId) {
   const db = getDatabase();
   const entry = db.prepare('SELECT * FROM audit_log WHERE id = ?').get(Number(batchId));
-  if (!entry || entry.undone_at || !['ACCOUNT_MERGE', 'PEOPLE_MERGE', 'RULE_CLEANUP', 'CATEGORY_MERGE', 'TAG_MERGE', 'DUPLICATE_DELETE'].includes(entry.action)) {
+  if (!entry || entry.undone_at || !['ACCOUNT_MERGE', 'PEOPLE_MERGE', 'RULE_CLEANUP', 'CATEGORY_MERGE', 'TAG_MERGE', 'DUPLICATE_DELETE', 'RULE_AUDIT_PAUSE'].includes(entry.action)) {
     throw createHttpError(400, 'Esta ação não pode ser desfeita.');
   }
   const details = JSON.parse(entry.details || '{}');
@@ -410,6 +410,11 @@ export function undoCleanupAction(batchId) {
           db.prepare('INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) VALUES (?, ?)').run(item.id, tagId);
         }
         restoreTransactionRefs(db, item.refs);
+      }
+    } else if (entry.action === 'RULE_AUDIT_PAUSE') {
+      for (const rule of details.snapshot || []) {
+        db.prepare('UPDATE categorization_rules SET auto_apply_enabled = ? WHERE id = ?')
+          .run(rule.auto_apply_enabled ?? 1, rule.id);
       }
     } else {
       for (const rule of details.snapshot || []) {

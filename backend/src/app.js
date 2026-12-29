@@ -187,7 +187,7 @@ function configureMiddleware(app, auth) {
     '/automation/company-lookup/preview', '/automation/company-lookup/confirm',
     '/automation/duplicates/exact-resolve',
     '/automation/duplicates/resolve',
-    '/automation/rules/cleanup',
+    '/automation/rules/cleanup', '/automation/rules/audit/pause',
     '/automation/accounts/merge',
     '/automation/people/merge',
     '/automation/categories/merge',

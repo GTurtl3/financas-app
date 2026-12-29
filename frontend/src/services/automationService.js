@@ -31,6 +31,8 @@ export const automationService = {
   mergeCategories(payload) { return apiClient.post('/automation/categories/merge', payload, { idempotencyKey: true }); },
   mergeTags(payload) { return apiClient.post('/automation/tags/merge', payload, { idempotencyKey: true }); },
   cleanupRules(payload) { return apiClient.post('/automation/rules/cleanup', payload, { idempotencyKey: true }); },
+  auditRules() { return apiClient.get('/automation/rules/audit'); },
+  pauseAuditedRules(payload) { return apiClient.post('/automation/rules/audit/pause', payload, { idempotencyKey: true }); },
   resolveExactDuplicates(payload) { return apiClient.post('/automation/duplicates/exact-resolve', payload, { idempotencyKey: true }); },
   previewCompanyLookup(payload) { return apiClient.post('/automation/company-lookup/preview', payload); },
   confirmCompanyLookup(payload) { return apiClient.post('/automation/company-lookup/confirm', payload, { idempotencyKey: true }); },

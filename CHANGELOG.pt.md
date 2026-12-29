@@ -2,7 +2,9 @@
 
 Alterações relevantes da FinançasApp. As versões seguem as releases do GitHub.
 
-## Por lançar
+## Por lançar Reconhecimento entidades/pessoas/recorrentes: formas jurídicas fora das chaves, subcomerciante de canal, aliases de entidade ligados às sugestões, variantes truncadas e recorrentes com regularidade de cadência, faixa de montante, próxima data, categoria maioritária e direção de entrada.
+
+- Cobertura perto de 100%: histórico consistente por pessoa e variantes de comerciante sugerem em revisão (nunca auto-aplicam), padrões determinísticos de reembolso/pensão/honorários, texto de transferência já não sobrescreve salário/entidade conhecida/histórico, marca funciona com pessoa/tag MB Way, ML local aprende também com peso baixo de auto/importação e escolhe a melhor categoria compatível com o sinal, opacos agrupam pela entidade Multibanco, exceções só sugerem com maioria concordante e descrições-amostra, e regras suspeitas de Transferências entre Pessoas (salário/seguro/empresa) têm preview com pausa confirmada reversível.
 
 - Organizar simplificado: triagem detalhada/enriquecimento/sugestões passam para secção Avançado fechada (sem filas duplicadas sob a ação única); âmbitos dos contadores rotulados e reconciliados (badge = quarentena + sem categoria despesas/entradas todos os anos; triagem avançada pode excedê-lo com transferências/duplicados categorizados; contagens de categorias na Análise são despesas no período/modo selecionado; impacto bruto e impacto de pares definidos).
 

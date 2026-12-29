@@ -35,6 +35,9 @@ const lastResult = ref(null);
 const chosen = ref({});
 const batchPreview = ref(null);
 const batchExcluded = ref(new Set());
+const suspiciousRules = ref([]);
+const selectedRules = ref(new Set());
+const lastRulePause = ref(null);
 
 const categoryOptions = computed(() => [
   { value: '', label: t('Escolhe a categoria…') },
@@ -50,11 +53,12 @@ async function load() {
   loading.value = true;
   loadError.value = '';
   try {
-    const [excR, metR, btR, overviewR] = await Promise.allSettled([
+    const [excR, metR, btR, overviewR, auditR] = await Promise.allSettled([
       automationService.getExceptions(),
       automationService.getAutomationMetrics(),
       automationService.getBacktest(),
-      statsService.getOverview({})
+      statsService.getOverview({}),
+      automationService.auditRules?.() ?? Promise.resolve({ rules: [] })
     ]);
     if (excR.status === 'rejected') throw excR.reason;
     const exc = excR.value;
@@ -66,6 +70,7 @@ async function load() {
     ]));
     metrics.value = metR.status === 'fulfilled' ? metR.value : null;
     backtest.value = btR.status === 'fulfilled' ? btR.value : null;
+    suspiciousRules.value = auditR.status === 'fulfilled' ? (auditR.value.rules || []) : [];
     breakdown.value = overviewR.status === 'fulfilled'
       ? (overviewR.value.economic_breakdown || null) : null;
   } catch (error) {
@@ -193,6 +198,36 @@ async function decideGroup(group) {
   } finally {
     busy.value = false;
   }
+}
+
+function toggleRule(id) {
+  const next = new Set(selectedRules.value);
+  if (next.has(id)) next.delete(id); else next.add(id);
+  selectedRules.value = next;
+}
+async function pauseRules() {
+  if (!selectedRules.value.size || busy.value) return;
+  busy.value = true;
+  try {
+    const result = await automationService.pauseAuditedRules({
+      confirm: true, rule_ids: [...selectedRules.value]
+    });
+    lastRulePause.value = result.batch_id;
+    selectedRules.value = new Set();
+    await load();
+    emit('refresh');
+    emit('success', t('{0} regra(s) pausada(s). Podes desfazer.', [result.paused]));
+  } catch (error) { emit('error', error.message); } finally { busy.value = false; }
+}
+async function undoRulePause() {
+  if (!lastRulePause.value || busy.value) return;
+  busy.value = true;
+  try {
+    await automationService.undoCleanupAction(lastRulePause.value);
+    lastRulePause.value = null;
+    await load();
+    emit('success', t('Pausa de regras desfeita.'));
+  } catch (error) { emit('error', error.message); } finally { busy.value = false; }
 }
 
 onMounted(load);
@@ -351,6 +386,17 @@ defineExpose({ runCalibrated, openBatchReview, load });
         </p>
       </UiCard>
 
+      <UiCard v-if="suspiciousRules.length">
+        <h4 class="text-sm font-bold text-ink">{{ t('Regras suspeitas para Transferências entre Pessoas') }}</h4>
+        <p class="text-xs text-muted mt-1">{{ t('Preview: salário, seguro ou empresa não devia cair em transferências entre pessoas. Pausar não apaga regras nem recategoriza movimentos; podes desfazer.') }}</p>
+        <label v-for="rule in suspiciousRules" :key="rule.rule_id" class="mt-2 flex items-start gap-2 text-sm text-ink">
+          <input type="checkbox" :checked="selectedRules.has(rule.rule_id)" @change="toggleRule(rule.rule_id)">
+          <span class="min-w-0 break-words">{{ rule.keyword }} · {{ t('{0} movimento(s) afetado(s)', [rule.affected_movements]) }}<span v-if="rule.suggested_category_name"> · {{ t('sugestão: {0}', [rule.suggested_category_name]) }}</span></span>
+        </label>
+        <UiButton class="mt-3" variant="primary" :loading="busy" :disabled="!selectedRules.size" @click="pauseRules">{{ t('Pausar selecionadas') }}</UiButton>
+      </UiCard>
+      <UiButton v-if="lastRulePause" variant="secondary" :loading="busy" @click="undoRulePause">{{ t('Desfazer pausa de regras') }}</UiButton>
+
       <UiEmptyState
         v-if="!exceptions.length"
         :title="t('Sem exceções por rever')"
@@ -366,7 +412,9 @@ defineExpose({ runCalibrated, openBatchReview, load });
               <p class="text-sm font-bold text-ink break-words">{{ group.group_key }}</p>
               <p class="privacy-sensitive text-xs text-muted mt-1">
                 {{ t('{0} movimento(s) · {1} no total', [group.count, formatCents(group.total_cents)]) }}
+                <span v-if="group.agreement_count"> · {{ t('{0} concordam com a sugestão', [group.agreement_count]) }}</span>
               </p>
+              <p v-for="sample in group.sample_descriptions || []" :key="sample" class="privacy-sensitive text-xs text-muted break-words">{{ sample }}</p>
             </div>
             <UiBadge v-if="group.confidence" :variant="group.confidence >= 90 ? 'positive' : 'warning'">
               {{ t('Confiança {0}%', [group.confidence]) }}

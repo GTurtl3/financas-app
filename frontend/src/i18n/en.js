@@ -1,6 +1,15 @@
 // English translations; keys are the PT-PT source strings.
 // Keep key parity with pt.js (i18nParity test).
 export default {
+  "Regras suspeitas para Transferências entre Pessoas": "Suspicious rules for Transfers between People",
+  "Preview: salário, seguro ou empresa não devia cair em transferências entre pessoas. Pausar não apaga regras nem recategoriza movimentos; podes desfazer.": "Preview: salary, insurance or a company should not fall into transfers between people. Pausing does not delete rules or recategorize transactions; you can undo.",
+  "{0} movimento(s) afetado(s)": "{0} affected transaction(s)",
+  "sugestão: {0}": "suggestion: {0}",
+  "Pausar selecionadas": "Pause selected",
+  "{0} regra(s) pausada(s). Podes desfazer.": "{0} rule(s) paused. You can undo.",
+  "Pausa de regras desfeita.": "Rule pause undone.",
+  "Desfazer pausa de regras": "Undo rule pause",
+  "{0} concordam com a sugestão": "{0} agree with the suggestion",
   "% da meta": "% of goal",
   "% vs mediana anterior": "% vs previous median",
   "% · restam": "% · remaining",
