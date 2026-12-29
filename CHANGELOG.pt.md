@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Formulário Novo/Editar movimento: obrigatórios marcados (*, aria-required), erros por campo com aria-invalid/describedby e foco no primeiro inválido, confirmação de draft por guardar em Escape/Cancelar/fechar; painel de acessibilidade limitado ao viewport visível (safe-area); loading inicial sem zeros/estados vazios transitórios.
+
 - Guardas responsive: sem overflow horizontal da página, botões fazem wrap em vez de ficarem cortados, coluna de ações das tabelas sempre visível (sticky), nomes longos encurtam com tooltip; “Sem Categoria” na Análise abre movimentos sem categoria; limpar filtros repõe também a ordenação; limpeza de perfis só pré-seleciona perfis com zero movimentos associados.
 - Canais de pagamento sem subcomerciante (ex.: PayPal Europe) deixam de poder ser categorizados como grupo inteiro ou virar regra/perfil; só clusters de montante exato repetido (3+, tipo subscrição) são decidíveis um a um. Pessoas & Entidades ganha limpeza reversível de perfis lixo com preview/desfazer (movimentos/categorias intactos, dívidas bloqueiam remoção).
 

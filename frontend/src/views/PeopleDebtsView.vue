@@ -40,7 +40,7 @@ const categories = ref([]);
 const typeFilter = ref('ALL'); // 'ALL' | 'PERSON' | 'ENTITY'
 const selectedPersonId = ref(null);
 const selectedPersonDetail = ref(null);
-const loadingList = ref(false);
+const loadingList = ref(true);
 const errorMessage = ref('');
 const feedbackMessage = ref('');
 

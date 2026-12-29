@@ -20,7 +20,7 @@ const categories = ref([]);
 const quarantineItems = ref([]);
 const selectedAccountFilter = ref('');
 const uploading = ref(false);
-const loadingQuarantine = ref(false);
+const loadingQuarantine = ref(true);
 const lastSummary = ref(null);
 const errorMessage = ref('');
 const ruleSuggestions = ref([]);
@@ -230,7 +230,7 @@ onMounted(async () => {
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div class="flex items-center gap-3">
           <h2 class="text-lg font-semibold text-ink">
-{{ t('Quarentena (') }}{{ quarantineItems.length }})
+{{ t('Quarentena (') }}{{ loadingQuarantine && quarantineItems.length === 0 ? '…' : quarantineItems.length }})
           </h2>
 
           <select
@@ -262,7 +262,7 @@ onMounted(async () => {
         <select v-model="recommendationFilter" class="min-h-11 rounded-lg border border-line-strong bg-surface px-2 text-sm" :aria-label="t('Recomendação')"><option value="">{{ t('Todas as recomendações') }}</option><option value="IGNORE">{{ t('Recomendado ignorar') }}</option><option value="REVIEW">{{ t('Rever manualmente') }}</option></select>
         <input v-model="searchFilter" type="search" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-sm lg:col-span-2" :placeholder="t('Pesquisar na quarentena')" :aria-label="t('Pesquisar na quarentena')" />
       </div>
-      <p class="text-xs text-muted" role="status">{{ filteredItems.length }} / {{ quarantineItems.length }} {{ t('movimentos') }}</p>
+      <p v-if="!loadingQuarantine || quarantineItems.length" class="text-xs text-muted" role="status">{{ filteredItems.length }} / {{ quarantineItems.length }} {{ t('movimentos') }}</p>
       <div v-if="loadingQuarantine" class="text-sm text-muted">{{ t('A carregar quarentena...') }}</div>
 
       <div

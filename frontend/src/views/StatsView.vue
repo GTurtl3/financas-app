@@ -30,7 +30,7 @@ const drilldownPeriod = ref(null);
 
 const periodsData = ref(null);
 const overviewData = ref(null);
-const loading = ref(false);
+const loading = ref(true);
 const insights = ref(null);
 const errorMessage = ref('');
 

@@ -42,10 +42,10 @@ function onChange(event) {
 </script>
 <template>
   <div>
-    <label v-if="label" class="label" :class="labelClass" :for="fieldId">{{ label }}</label>
+    <label v-if="label" class="label" :class="labelClass" :for="fieldId">{{ label }}<span v-if="required" aria-hidden="true"> *</span></label>
     <input ref="inputRef" :id="fieldId" class="input" :class="[error ? 'input-error' : '', inputClass]" :type="type"
       :name="name || undefined" :value="modelValue" :placeholder="placeholder" :disabled="disabled"
-      :required="required" :autocomplete="autocomplete || undefined" :inputmode="inputmode || undefined"
+      :required="required" :aria-required="required || undefined" :autocomplete="autocomplete || undefined" :inputmode="inputmode || undefined"
       :min="min" :max="max" :step="step" :aria-label="!label && ariaLabel ? ariaLabel : undefined"
       :aria-invalid="error ? 'true' : undefined" :aria-describedby="describedBy"
       @input="onInput" @change="onChange" @blur="emit('blur', $event)" @focus="emit('focus', $event)" />
