@@ -25,6 +25,7 @@ import { useActionBusy } from '../composables/useActionBusy.js';
 import { useListControls } from '../composables/useListControls.js';
 import { usePeopleDebtActions } from '../composables/usePeopleDebtActions.js';
 import ListControls from '../components/layout/ListControls.vue';
+import PageHeader from '../components/layout/PageHeader.vue';
 import UiButton from '../components/ui/UiButton.vue';
 import UiAlert from '../components/ui/UiAlert.vue';
 import UiBadge from '../components/ui/UiBadge.vue';
@@ -250,12 +251,9 @@ onUnmounted(() => clearTimeout(feedbackTimer));
 
 <template>
   <div class="space-y-6">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-      <div>
-        <h1 class="text-2xl font-bold text-ink">{{ t('Pessoas & Entidades') }}</h1>
-        <p class="text-sm text-muted">{{ t('Saldos, acertos de dívidas e movimentos associados diretamente') }}</p>
-      </div>
-
+    <PageHeader :parent-label="t('Mais')" parent-to="/mais" :title="t('Pessoas & Entidades')"
+      :description="t('Saldos, acertos de dívidas e movimentos associados diretamente')">
+      <template #actions>
       <div class="flex flex-wrap items-center gap-2">
         <UiButton
          
@@ -279,7 +277,8 @@ onUnmounted(() => clearTimeout(feedbackTimer));
           <UserPlus class="w-4 h-4" />
 {{ t('Novo Perfil') }} </UiButton>
       </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <UiAlert variant="success" v-if="feedbackMessage" class="p-3 text-sm">
       {{ feedbackMessage }}

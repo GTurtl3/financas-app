@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Estado de navegação no URL (Análise, Movimentos, Planeamento e estrutura de Organizar), breadcrumbs Mais em Perfis/Planeamento/Sistema, Organizar abre na categorização quando há fila e chips acionáveis; mês vazio no Início com CTA real de importação.
+
 - Passagem checklist de segurança: PIN/emparelhamento limitados a 5 falhas por 15 min (429 + Retry-After, sucessos não contam), CSP explícita (scripts só same-origin) + no-referrer, redação de logs (IBANs/tokens/referências longas), sessão revalidada ao restaurar do bfcache (botão Voltar).
 - Formulário Novo/Editar movimento: obrigatórios marcados (*, aria-required), erros por campo com aria-invalid/describedby e foco no primeiro inválido, confirmação de draft por guardar em Escape/Cancelar/fechar; painel de acessibilidade limitado ao viewport visível (safe-area); loading inicial sem zeros/estados vazios transitórios.
 

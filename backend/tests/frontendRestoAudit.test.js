@@ -59,7 +59,7 @@ test('listas acionáveis: insights, forecast, orçamentos, contribuições', () 
     'contribuição eliminável');
   // Links de insights/orçamentos têm destino real: filtros por query.
   const transactions = read('frontend/src/views/TransactionsView.vue');
-  assert.ok(transactions.includes('route.query.search') && transactions.includes('route.query.categoryId'));
+  assert.ok(transactions.includes('parseTransactionsQuery(route.query)') && transactions.includes('transactionsQuery'));
 });
 
 test('auto-organizar/auto-ligar só com confirmação prévia', () => {
