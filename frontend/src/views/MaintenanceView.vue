@@ -18,6 +18,8 @@ import CategoriesSettingsTab from '../components/settings/CategoriesSettingsTab.
 import TagsSettingsTab from '../components/settings/TagsSettingsTab.vue';
 import AccountsSettingsTab from '../components/settings/AccountsSettingsTab.vue';
 import { importService } from '../services/importService.js';
+import PageHeader from '../components/layout/PageHeader.vue';
+import { defaultOrganizeTab } from '../utils/queryState.js';
 
 // --- Public API ---
 const props = defineProps({
@@ -28,8 +30,9 @@ const props = defineProps({
 const route = useRoute();
 const router = useRouter();
 const ALLOWED_TABS = computed(() => props.section === 'organize' ? ['IMPORT', 'CLEANUP', 'STRUCTURE'] : ['BACKUP']);
-const activeTab = ref(ALLOWED_TABS.value.includes(route.query.tab) ? route.query.tab : ALLOWED_TABS.value[0]);
-const structureSubTab = ref('RULES'); // 'RULES' | 'TAGS' | 'CATEGORIES' | 'ACCOUNTS'
+const activeTab = ref(ALLOWED_TABS.value.includes(route.query.tab) ? route.query.tab : (props.section === 'organize' ? 'CLEANUP' : 'BACKUP'));
+const tabChosenByUser = ref(ALLOWED_TABS.value.includes(route.query.tab));
+const structureSubTab = ref(['RULES','TAGS','CATEGORIES','ACCOUNTS'].includes(route.query.structure) ? route.query.structure : 'RULES');
 
 const accounts = ref([]);
 const categories = ref([]);
@@ -42,8 +45,9 @@ const successMessage = ref('');
 
 // Helper Methods
 function selectMainTab(tab) {
+  tabChosenByUser.value = true;
   activeTab.value = tab;
-  router.replace({ query: { tab } });
+  router.replace({ query: tab === 'STRUCTURE' ? { tab, structure: structureSubTab.value } : { tab } });
 }
 
 let successTimer = null;
@@ -78,6 +82,9 @@ async function loadStructureData() {
 async function loadOrganizeBreakdown() {
   try {
     organizeBreakdown.value = await importService.getQuarantineCount();
+    if (props.section === 'organize' && !tabChosenByUser.value) {
+      activeTab.value = defaultOrganizeTab(organizeBreakdown.value);
+    }
   } catch (error) {
     // Manter último valor, mas a falha fica visível (não catch vazio).
     showError(t('Não foi possível atualizar o resumo por organizar: {0}', [error.message]));
@@ -97,14 +104,16 @@ watch(() => route.query.tab, (nextTab) => {
 
 <template>
   <div class="space-y-6">
-    <div>
-      <h1 class="text-2xl font-bold text-ink">{{ props.section === 'organize' ? t('Organizar') : t('Sistema') }}</h1>
-      <p class="text-sm text-muted">{{ props.section === 'organize' ? t('Importa extratos, revê duplicados e trata do que falta categorizar.') : t('Backup, segurança, sessões e recuperação da base de dados local.') }}</p>
-      <ul v-if="props.section === 'organize' && organizeBreakdown" class="mt-3 flex flex-wrap gap-2 text-sm" :aria-label="t('Resumo por organizar')">
-        <li class="rounded-full border border-line bg-surface px-3 py-1.5">{{ t('Quarentena') }}: <strong>{{ organizeBreakdown.pending }}</strong></li>
-        <li class="rounded-full border border-line bg-surface px-3 py-1.5">{{ t('Sem categoria') }}: <strong>{{ organizeBreakdown.uncategorized }}</strong></li>
-        <li v-if="typeof organizeBreakdown.suggestions === 'number'" class="rounded-full border border-line bg-surface px-3 py-1.5">{{ t('Sugestões') }}: <strong>{{ organizeBreakdown.suggestions }}</strong></li>
-      </ul>
+    <PageHeader v-if="props.section !== 'organize'" :parent-label="t('Mais')" parent-to="/mais"
+      :title="t('Sistema')" :description="t('Backup, segurança, sessões e recuperação da base de dados local.')" />
+    <div v-else>
+      <h1 class="text-2xl font-bold text-ink">{{ t('Organizar') }}</h1>
+      <p class="text-sm text-muted">{{ t('Importa extratos, revê duplicados e trata do que falta categorizar.') }}</p>
+      <div v-if="organizeBreakdown" class="mt-3 flex flex-wrap gap-2 text-sm" :aria-label="t('Resumo por organizar')">
+        <button type="button" class="min-h-11 rounded-full border border-line bg-surface px-3 py-1.5 hover:bg-surface-2" @click="selectMainTab('IMPORT')">{{ t('Quarentena') }}: <strong>{{ organizeBreakdown.pending }}</strong></button>
+        <button type="button" class="min-h-11 rounded-full border border-line bg-surface px-3 py-1.5 hover:bg-surface-2" @click="selectMainTab('CLEANUP')">{{ t('Sem categoria') }}: <strong>{{ organizeBreakdown.uncategorized }}</strong></button>
+        <button v-if="typeof organizeBreakdown.suggestions === 'number'" type="button" class="min-h-11 rounded-full border border-line bg-surface px-3 py-1.5 hover:bg-surface-2" @click="selectMainTab('CLEANUP')">{{ t('Sugestões') }}: <strong>{{ organizeBreakdown.suggestions }}</strong></button>
+      </div>
     </div>
 
     <!-- Separadores de Organizar (backup vive em Mais → Sistema) -->
@@ -180,7 +189,7 @@ watch(() => route.query.tab, (nextTab) => {
           class="min-h-[44px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors"
           :class="structureSubTab === 'RULES' ? 'bg-primary text-primary-ink' : 'bg-surface border border-line text-ink-2'"
           :aria-pressed="structureSubTab === 'RULES'"
-          @click="structureSubTab = 'RULES'"
+          @click="structureSubTab = 'RULES'; router.replace({ query: { tab: 'STRUCTURE', structure: 'RULES' } })"
         >
 {{ t('Regras (') }}{{ rules.length }})
         </button>
@@ -189,7 +198,7 @@ watch(() => route.query.tab, (nextTab) => {
           class="min-h-[44px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors"
           :class="structureSubTab === 'TAGS' ? 'bg-primary text-primary-ink' : 'bg-surface border border-line text-ink-2'"
           :aria-pressed="structureSubTab === 'TAGS'"
-          @click="structureSubTab = 'TAGS'"
+          @click="structureSubTab = 'TAGS'; router.replace({ query: { tab: 'STRUCTURE', structure: 'TAGS' } })"
         >
 {{ t('Tags (') }}{{ tags.length }})
         </button>
@@ -198,7 +207,7 @@ watch(() => route.query.tab, (nextTab) => {
           class="min-h-[44px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors"
           :class="structureSubTab === 'CATEGORIES' ? 'bg-primary text-primary-ink' : 'bg-surface border border-line text-ink-2'"
           :aria-pressed="structureSubTab === 'CATEGORIES'"
-          @click="structureSubTab = 'CATEGORIES'"
+          @click="structureSubTab = 'CATEGORIES'; router.replace({ query: { tab: 'STRUCTURE', structure: 'CATEGORIES' } })"
         >
 {{ t('Categorias (') }}{{ categories.length }})
         </button>
@@ -207,7 +216,7 @@ watch(() => route.query.tab, (nextTab) => {
           class="min-h-[44px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors"
           :class="structureSubTab === 'ACCOUNTS' ? 'bg-primary text-primary-ink' : 'bg-surface border border-line text-ink-2'"
           :aria-pressed="structureSubTab === 'ACCOUNTS'"
-          @click="structureSubTab = 'ACCOUNTS'"
+          @click="structureSubTab = 'ACCOUNTS'; router.replace({ query: { tab: 'STRUCTURE', structure: 'ACCOUNTS' } })"
         >
 {{ t('Contas (') }}{{ accounts.length }})
         </button>

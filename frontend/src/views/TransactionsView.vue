@@ -2,8 +2,8 @@
 // Imports
 import { useI18n } from '../i18n/index.js';
 const { t } = useI18n();
-import { onMounted, onUnmounted, reactive, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { transactionService } from '../services/transactionService.js';
 import { accountService } from '../services/accountService.js';
 import { categoryService } from '../services/categoryService.js';
@@ -32,6 +32,7 @@ import { useTransactionSelection } from '../composables/useTransactionSelection.
 import TransactionsTable from '../components/transactions/TransactionsTable.vue';
 import TransactionsActionsHeader from '../components/transactions/TransactionsActionsHeader.vue';
 import { createRequestSequencer } from '../utils/requestSequence.js';
+import { parseTransactionsQuery, transactionsQuery } from '../utils/queryState.js';
 import { useActionBusy } from '../composables/useActionBusy.js';
 import { useTransactionBulkActions } from '../composables/useTransactionBulkActions.js';
 import { useTransactionModals } from '../composables/useTransactionModals.js';
@@ -39,6 +40,8 @@ import { useTransactionQuickActions } from '../composables/useTransactionQuickAc
 
 // Variables
 const route = useRoute();
+const router = useRouter();
+const initialState = parseTransactionsQuery(route.query);
 const transactions = ref([]);
 const totalCount = ref(0);
 const filteredSummary = ref({ income: 0, expense: 0, net: 0 });
@@ -50,7 +53,7 @@ const loading = ref(true);
 const feedbackMessage = ref('');
 const errorMessage = ref('');
 
-const pagination = reactive({ limit: 40, offset: 0 });
+const pagination = reactive({ limit: initialState.limit, offset: initialState.offset });
 const { sortKey: sortBy, sortDir, toggleSort, setSort } = useSortable({
   key: 'transactions',
   columns: {
@@ -58,22 +61,11 @@ const { sortKey: sortBy, sortDir, toggleSort, setSort } = useSortable({
     category: {}, type: {}, amount: { defaultDir: 'desc' }
   },
   defaultSort: { key: 'date', dir: 'desc' },
-  onChange: () => { pagination.offset = 0; loadTransactions(true); }
+  onChange: () => { pagination.offset = 0; syncQuery(); loadTransactions(true); }
 });
 
-// Filtros iniciais vindos de links (insights/orçamentos): ?search=&categoryId=&tagId=&startDate=&endDate=
-const filters = reactive({
-  search: typeof route.query.search === 'string' ? route.query.search : '',
-  accountId: '',
-  categoryId: typeof route.query.categoryId === 'string' ? route.query.categoryId : '',
-  type: '',
-  personId: '',
-  tagId: typeof route.query.tagId === 'string' ? route.query.tagId : '',
-  startDate: typeof route.query.startDate === 'string' ? route.query.startDate : '',
-  endDate: typeof route.query.endDate === 'string' ? route.query.endDate : '',
-  uncategorized: route.query.uncategorized === 'true',
-  year: ''
-});
+setSort(initialState.sortBy, initialState.sortDir);
+const filters = reactive(initialState.filters);
 
 
 const {
@@ -83,6 +75,11 @@ const {
 } = useTransactionSelection(transactions, totalCount);
 
 // Helper Methods
+function syncQuery() {
+  const query = transactionsQuery({ filters, sortBy: sortBy.value, sortDir: sortDir.value, limit: pagination.limit, offset: pagination.offset });
+  if (JSON.stringify(query) !== JSON.stringify(route.query)) router.replace({ query });
+}
+
 function buildApiFilters() {
   const { year, ...rest } = filters;
   return {
@@ -165,6 +162,7 @@ const totalsScope = computed(() => {
 
 function applyFilters() {
   pagination.offset = 0;
+  syncQuery();
   loadTransactions(true);
 }
 
@@ -186,6 +184,7 @@ function resetFilters() {
 function nextPage() {
   if (pagination.offset + pagination.limit < totalCount.value) {
     pagination.offset += pagination.limit;
+    syncQuery();
     loadTransactions();
   }
 }
@@ -193,6 +192,7 @@ function nextPage() {
 function prevPage() {
   if (pagination.offset > 0) {
     pagination.offset = Math.max(0, pagination.offset - pagination.limit);
+    syncQuery();
     loadTransactions();
   }
 }
@@ -224,6 +224,17 @@ const {
 } = useTransactionQuickActions({
   categories, errorMessage, runBusy, loadTransactions, loadReferenceData,
   showTemporaryFeedback, removeFromSelection
+});
+
+watch(() => route.query, (query) => {
+  const next = parseTransactionsQuery(query);
+  const current = { filters: { ...filters }, sortBy: sortBy.value, sortDir: sortDir.value, limit: pagination.limit, offset: pagination.offset };
+  if (JSON.stringify(next) === JSON.stringify(current)) return;
+  Object.assign(filters, next.filters);
+  setSort(next.sortBy, next.sortDir);
+  pagination.limit = next.limit;
+  pagination.offset = next.offset;
+  loadTransactions(true);
 });
 
 // Lifecycle

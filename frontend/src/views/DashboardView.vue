@@ -124,7 +124,7 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
           </p>
           <RouterLink
             v-if="dashboard.quarantine_pending > 0"
-            to="/organizar"
+            to="/organizar?tab=IMPORT"
             class="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-ink"
           >
             <span class="flex items-center gap-2 font-medium">
@@ -195,7 +195,10 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
               </dd>
             </div>
           </dl>
-          <p v-if="monthIsEmpty" class="mt-4 border-t border-line pt-3 text-sm text-muted">{{ t('Sem movimentos em {0}. Escolhe outro mês ou importa um extrato.', [selectedMonthLabel]) }}</p>
+          <div v-if="monthIsEmpty" class="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-3">
+            <p class="text-sm text-muted">{{ t('Sem movimentos em {0}. Escolhe outro mês ou importa um extrato.', [selectedMonthLabel]) }}</p>
+            <RouterLink to="/importar" class="btn-primary">{{ t('Importar extrato') }}</RouterLink>
+          </div>
           <p v-if="dashboard.people_summary.net_balance !== 0" class="mt-4 border-t border-line pt-3 text-sm text-muted">
             {{ t('Saldo atual com pessoas (todas)') }}:
             <strong class="tabular-nums text-ink">{{ formatCents(dashboard.people_summary.net_balance) }}</strong>

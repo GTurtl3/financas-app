@@ -3,7 +3,7 @@
 import { useI18n } from '../i18n/index.js';
 const { t } = useI18n();
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { planningService } from '../services/planningService.js';
 import PlanningForecastPanel from '../components/planning/PlanningForecastPanel.vue';
 import PlanningReconcilePanel from '../components/planning/PlanningReconcilePanel.vue';
@@ -21,9 +21,11 @@ import { useListControls } from '../composables/useListControls.js';
 import { usePlanningForms } from '../composables/usePlanningForms.js';
 import UiButton from '../components/ui/UiButton.vue';
 import UiAlert from '../components/ui/UiAlert.vue';
+import PageHeader from '../components/layout/PageHeader.vue';
 
 // Variables
 const route = useRoute();
+const router = useRouter();
 const initialTab = ['FORECAST', 'BUDGETS', 'RECURRING', 'BILLS', 'RECONCILE'].includes(route.query.tab)
   ? route.query.tab : 'FORECAST';
 const activeTab = ref(initialTab);
@@ -158,11 +160,8 @@ onUnmounted(() => clearTimeout(successTimer));
 
 <template>
   <div class="space-y-6">
-    <div>
-      <h1 class="text-2xl font-bold text-ink">{{ t('Planeamento') }}</h1>
-      <p class="text-sm text-muted">
-{{ t('Subscrições e pagamentos recorrentes, faturas por pagar e previsão de tesouraria') }} </p>
-    </div>
+    <PageHeader :parent-label="t('Mais')" parent-to="/mais" :title="t('Planeamento')"
+      :description="t('Subscrições e pagamentos recorrentes, faturas por pagar e previsão de tesouraria')" />
 
     <div class="flex flex-wrap gap-2" role="group" :aria-label="t('Secções do planeamento')">
       <UiButton variant="ghost"
@@ -174,7 +173,7 @@ onUnmounted(() => clearTimeout(successTimer));
         :class="activeTab === tab.id
           ? 'bg-primary text-primary-ink'
           : 'bg-surface border border-line text-ink-2 hover:bg-surface-2'"
-        @click="activeTab = tab.id"
+        @click="activeTab = tab.id; router.replace({ query: { tab: tab.id } })"
       >
         {{ t(tab.label) }}
         <span v-if="tab.id === 'BILLS' && pendingBills.length" class="ml-1">({{ pendingBills.length }})</span>

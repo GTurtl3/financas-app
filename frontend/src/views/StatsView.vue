@@ -2,12 +2,14 @@
 // Imports
 import { useI18n } from '../i18n/index.js';
 const { t } = useI18n();
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { statsService } from '../services/statsService.js';
 import { insightsService } from '../services/insightsService.js';
 import { accountService } from '../services/accountService.js';
 import { formatCents, formatLocaleNumber } from '../utils/formatters.js';
 import { createRequestSequencer } from '../utils/requestSequence.js';
+import { parseStatsQuery, statsQuery } from '../utils/queryState.js';
 import MonthlyEvolutionBarChart from '../components/stats/MonthlyEvolutionBarChart.vue';
 import PeriodEvolutionChart from '../components/stats/PeriodEvolutionChart.vue';
 import PeriodComparisonTable from '../components/stats/PeriodComparisonTable.vue';
@@ -22,11 +24,14 @@ import UiLoadingState from '../components/ui/UiLoadingState.vue';
 import UiMetricCard from '../components/ui/UiMetricCard.vue';
 
 // Variables
+const route = useRoute();
+const router = useRouter();
+const initialState = parseStatsQuery(route.query);
 const accounts = ref([]);
-const viewMode = ref('MONTH'); // 'MONTH' | 'YEAR' | 'CUSTOM'
-const selectedYear = ref(new Date().getFullYear());
+const viewMode = ref(initialState.viewMode);
+const selectedYear = ref(initialState.selectedYear);
 const availableYears = ref([]);
-const drilldownPeriod = ref(null);
+const drilldownPeriod = ref(initialState.drilldownPeriod);
 
 const periodsData = ref(null);
 const overviewData = ref(null);
@@ -34,12 +39,7 @@ const loading = ref(true);
 const insights = ref(null);
 const errorMessage = ref('');
 
-const filters = reactive({
-  mode: 'REAL_COST',
-  startDate: '',
-  endDate: '',
-  accountId: ''
-});
+const filters = reactive(initialState.filters);
 
 const anomalyLabel = (code) => ({
   CATEGORY_TYPE_MISMATCH: t('Categoria incompatível com o tipo do movimento'),
@@ -129,6 +129,11 @@ function applyQuickPreset(preset) {
 // Main Logic
 const statsSeq = createRequestSequencer();
 
+function syncQuery() {
+  const query = statsQuery({ viewMode: viewMode.value, selectedYear: selectedYear.value, drilldownPeriod: drilldownPeriod.value, filters });
+  if (JSON.stringify(query) !== JSON.stringify(route.query)) router.replace({ query });
+}
+
 async function loadOverviewOnly(token = statsSeq.next()) {
   const range = getOverviewDateRange();
   const data = await statsService.getOverview({
@@ -143,6 +148,7 @@ async function loadOverviewOnly(token = statsSeq.next()) {
 
 async function loadAllStats(resetDrilldown = false) {
   if (resetDrilldown) drilldownPeriod.value = null;
+  syncQuery();
   if (viewMode.value === 'CUSTOM' && filters.startDate && filters.endDate && filters.startDate > filters.endDate) {
     errorMessage.value = t('A data de início é posterior à data de fim. Corrige o intervalo.');
     return;
@@ -190,6 +196,7 @@ function setViewMode(nextView) {
 
 async function handleSelectPeriod(period) {
   drilldownPeriod.value = drilldownPeriod.value === period ? null : period;
+  syncQuery();
   errorMessage.value = '';
   const token = statsSeq.next();
   try {
@@ -209,6 +216,17 @@ function categoryMovementsLink(cat) {
   if (range.endDate) query.endDate = range.endDate;
   return { path: '/movimentos', query };
 }
+
+watch(() => route.query, (query) => {
+  const next = parseStatsQuery(query);
+  const current = { viewMode: viewMode.value, selectedYear: selectedYear.value, drilldownPeriod: drilldownPeriod.value, filters: { ...filters } };
+  if (JSON.stringify(next) === JSON.stringify(current)) return;
+  viewMode.value = next.viewMode;
+  selectedYear.value = next.selectedYear;
+  drilldownPeriod.value = next.drilldownPeriod;
+  Object.assign(filters, next.filters);
+  loadAllStats(false);
+});
 
 // Lifecycle
 const secondaryError = ref('');

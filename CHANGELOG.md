@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Navigation state now lives in the URL (Analysis period/mode/account/drilldown, Transactions filters/sort/page, Planning and Organize structure tabs), so Back/refresh restore the same view; Profiles, Planning and System gain More breadcrumbs; Organize opens on categorization when that queue exists and its summary chips are actions; an empty Dashboard month offers a real Import CTA.
+
 - Security checklist pass: PIN/pairing limited to 5 failed attempts per 15 min (429 + Retry-After, successes do not count), explicit CSP (scripts same-origin only) + no-referrer, log redaction for IBANs/tokens/long references, session revalidated on bfcache restore (Back button).
 - New/Edit transaction form: required fields marked (*, aria-required), per-field errors with aria-invalid/describedby and focus to first invalid, unsaved-draft confirmation on Escape/Cancel/close; accessibility panel capped to the visible viewport (safe-area); initial loading no longer flashes zero counts/empty states.
 
