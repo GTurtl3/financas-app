@@ -31,6 +31,12 @@ function junkReason(person, all) {
   if (/^[A-Z]{2,4}\s+\d{3,}(\s+\d+)*$/.test(normalizeText(person.name))) {
     return 'código de entidade/operação, sem nome';
   }
+  const compact = normalizeText(person.name).replace(/ /g, '');
+  if (compact.length >= 8 && /\d/.test(compact)
+    && (compact.replace(/\d/g, '').length <= 3
+      || (compact.match(/\d/g) || []).length / compact.length >= 0.5)) {
+    return 'código longo, sem nome de entidade';
+  }
   const twin = all.find((other) => other.id !== person.id && other.type === person.type
     && Math.min(other.name.split(' ').length, person.name.split(' ').length) >= 2
     && isNameVariant(other.name, person.name)

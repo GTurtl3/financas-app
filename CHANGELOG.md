@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Desktop Privacy/Lock/Help moved into the sidebar footer: no floating/sticky global bar can cover page actions (e.g. Associate Transactions) while scrolling. Profile cleanup also catches long numeric/alphanumeric code profiles.
+
 - Profile cleanup now also catches existing bank-abbreviation entities (Dep/Lev/Cpr and short code + numeric reference, including 0-transaction profiles) in the safe preview; only zero-linked candidates are pre-selected, debts/settlements stay blocked, and removal remains reversible.
 
 - Profiles/header overlap fix: desktop sticky actions now sit on an opaque bar and the compact title appears only after the page header, so nothing floats over titles/tabs; an invalid/deleted selected profile clears stale detail and error state, profile rows always show linked-transaction count (keywords only when different from the name) and zero balances render as an em dash.

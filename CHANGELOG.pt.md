@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Privacidade/Bloquear/Ajuda desktop passam para o rodapé da sidebar: nenhuma barra global flutuante/sticky tapa ações da página (ex.: Associar Movimentos) ao fazer scroll. A limpeza de perfis também apanha perfis de código longo numérico/alfanumérico.
+
 - A limpeza de perfis passa a apanhar também entidades existentes de abreviatura bancária (Dep/Lev/Cpr e código curto + referência numérica, incluindo perfis com 0 movimentos) no preview seguro; só candidatos sem movimentos são pré-selecionados, dívidas/acertos continuam bloqueados e a remoção mantém-se reversível.
 
 - Correção de sobreposição Perfis/cabeçalho: ações sticky desktop assentam numa barra opaca e o título compacto surge só depois do cabeçalho da página, sem flutuar sobre títulos/separadores; perfil selecionado inválido/apagado limpa detalhe antigo e erro, linhas de perfil mostram sempre a contagem de movimentos associados (palavras-chave só quando diferentes do nome) e saldos zero surgem como travessão.

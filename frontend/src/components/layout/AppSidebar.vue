@@ -8,10 +8,13 @@ import { Home, PanelLeftClose, PanelLeftOpen, Plus } from 'lucide-vue-next';
 import { navItems, morePaths } from './navItems.js';
 import { formatCompactCount } from '../../utils/formatters.js';
 import LanguageSwitcher from './LanguageSwitcher.vue';
+import PrivacyToggle from './PrivacyToggle.vue';
+import ShortcutHelp from './ShortcutHelp.vue';
+import { Lock } from 'lucide-vue-next';
 
 // --- Public API ---
-defineProps({ organizeCount: { type: Number, default: 0 }, organizeBreakdown: { type: Object, default: null } });
-const emit = defineEmits(['quick-add']);
+defineProps({ organizeCount: { type: Number, default: 0 }, organizeBreakdown: { type: Object, default: null }, pinSet: { type: Boolean, default: false }, locking: { type: Boolean, default: false } });
+const emit = defineEmits(['quick-add', 'lock']);
 
 // --- Variables ---
 const route = useRoute();
@@ -104,6 +107,13 @@ function toggleCollapsed() {
 
     <div class="space-y-3 overflow-hidden border-t border-sidebar-line px-3 py-4">
       <p v-if="!collapsed" class="whitespace-nowrap px-3 text-xs text-sidebar-muted">{{ t('Base de dados local · EUR') }}</p>
+      <div class="flex flex-wrap items-center gap-1" :class="collapsed ? 'flex-col' : ''">
+        <PrivacyToggle />
+        <button type="button" class="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium hover:bg-sidebar-hover" :disabled="locking" :title="pinSet ? t('Bloquear agora') : t('Define um PIN em Sistema para bloquear')" :aria-label="t('Bloquear')" @click="emit('lock')">
+          <Lock class="h-5 w-5" aria-hidden="true" /><span v-if="!collapsed">{{ t('Bloquear') }}</span>
+        </button>
+        <ShortcutHelp />
+      </div>
       <LanguageSwitcher :compact="collapsed" />
     </div>
   </aside>
