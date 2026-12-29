@@ -7,6 +7,7 @@ import path from 'node:path';
 import { createApp } from '../src/app.js';
 import { ensureInstanceSecret, createBootstrapCode } from '../src/auth/localAuth.js';
 import { requiredScope } from '../src/docs/openapi.js';
+import { closeDatabase } from '../src/db/database.js';
 
 test('exports CSV: PIN_NOT_SET sem PIN, REAUTH_REQUIRED stale, 200 após reauth', async (t) => {
   let clock = Date.now();
@@ -23,6 +24,7 @@ test('exports CSV: PIN_NOT_SET sem PIN, REAUTH_REQUIRED stale, 200 após reauth'
     // senão o rmSync pode falhar com EBUSY/EPERM.
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
+    closeDatabase();
     if (previousDbPath === undefined) delete process.env.DB_PATH;
     else process.env.DB_PATH = previousDbPath;
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
