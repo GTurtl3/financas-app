@@ -80,7 +80,7 @@ onMounted(load);
 </script>
 
 <template>
-  <UiCard v-if="loading || items.length || lastBatch" class="rise-in">
+  <UiCard class="rise-in">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0">
         <h3 class="flex items-center gap-2 text-base font-bold text-ink">
@@ -95,6 +95,10 @@ onMounted(load);
       </UiButton>
     </div>
     <p v-if="loading" class="mt-3 text-sm text-muted">{{ t('A carregar…') }}</p>
+    <div v-else-if="!items.length" class="mt-4 rounded-xl border border-dashed border-line p-4" role="status">
+      <p class="text-sm font-semibold text-ink">{{ t('Sem categorias recomendadas por verificar.') }}</p>
+      <p class="mt-1 text-xs text-muted">{{ t('As já confirmadas ou rejeitadas não voltam. Novas surgem quando houver grupos, entidades ou recorrentes com evidência suficiente.') }}</p>
+    </div>
     <div v-else class="mt-4 grid gap-3 lg:grid-cols-2">
       <article v-for="item in items" :key="item.semantic_key" class="rounded-xl border border-line p-4">
         <div class="flex flex-wrap items-baseline justify-between gap-2">

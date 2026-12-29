@@ -96,7 +96,7 @@ const phaseLabel = () => ({
         </UiButton>
       </div>
       <details class="mt-4 border-t border-line pt-3">
-        <summary class="flex min-h-11 items-center gap-2 text-sm font-semibold text-ink">
+        <summary class="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-ink">
           <Settings2 class="h-4 w-4" /> {{ t('Avançado') }}
         </summary>
         <div class="mt-2 flex flex-wrap gap-2">

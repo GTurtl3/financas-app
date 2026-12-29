@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Estado vazio em Organizar: Categorias recomendadas passa a dizer claramente quando não há nenhuma por verificar (confirmadas/rejeitadas não voltam; limiares inalterados) e as secções Avançado continuam fechadas por defeito.
+
 - Categorias recomendadas: Organizar pode inventar nomes de categorias em falta (PT/EN) a partir de grupos/entidades/recorrentes sem categoria, com motivo, impacto em movimentos/€ e categorias semelhantes existentes. Só preview — nada é criado nem aplicado até o utilizador verificar, renomear ou escolher uma semelhante; a confirmação pode aplicar o lote do preview e desfazer repõe tudo.
 
 - Reconhecimento entidades/pessoas/recorrentes: formas jurídicas fora das chaves, subcomerciante de canal, aliases de entidade ligados às sugestões, variantes truncadas e recorrentes com regularidade de cadência, faixa de montante, próxima data, categoria maioritária e direção de entrada.

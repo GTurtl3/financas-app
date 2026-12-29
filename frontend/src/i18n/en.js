@@ -1993,4 +1993,6 @@ export default {
   "Aplicar aos movimentos deste preview": "Apply to the transactions in this preview",
   "Verifiquei: confirmar": "Verified: confirm",
   "Rejeitar": "Reject",
+  "Sem categorias recomendadas por verificar.": "No recommended categories awaiting verification.",
+  "As já confirmadas ou rejeitadas não voltam. Novas surgem quando houver grupos, entidades ou recorrentes com evidência suficiente.": "Confirmed or rejected ones do not come back. New ones appear when groups, entities or recurring items have enough evidence.",
 };

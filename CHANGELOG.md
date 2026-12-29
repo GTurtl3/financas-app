@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Organize empty state: Recommended categories now clearly says when none await verification (confirmed/rejected ones do not return; thresholds unchanged), and Advanced sections remain closed by default.
+
 - Recommended categories: Organize can now invent missing category names (PT/EN) from uncategorized groups/entities/recurring items with reason, transaction/€ impact and similar existing categories. Preview only — nothing is created or applied until the user verifies, renames or picks a similar category; confirmation can apply the preview batch and undo removes it.
 
 - Entity/person/recurring recognition: legal forms stripped from merchant keys, channel sub-merchant grouping, entity aliases wired into suggestions, truncated-token merchant variants, and recurring candidates with cadence regularity, amount range, next date, majority category and income direction.

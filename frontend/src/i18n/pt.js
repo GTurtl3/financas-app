@@ -1993,4 +1993,6 @@ export default {
   "Aplicar aos movimentos deste preview": "Aplicar aos movimentos deste preview",
   "Verifiquei: confirmar": "Verifiquei: confirmar",
   "Rejeitar": "Rejeitar",
+  "Sem categorias recomendadas por verificar.": "Sem categorias recomendadas por verificar.",
+  "As já confirmadas ou rejeitadas não voltam. Novas surgem quando houver grupos, entidades ou recorrentes com evidência suficiente.": "As já confirmadas ou rejeitadas não voltam. Novas surgem quando houver grupos, entidades ou recorrentes com evidência suficiente.",
 };
