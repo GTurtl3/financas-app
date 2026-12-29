@@ -77,7 +77,7 @@ const groups = [
 <template>
   <div class="pointer-events-none fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-40 lg:bottom-6" @focusout="onFocusOut">
     <section v-if="open" id="accessibility-panel" ref="panelRef" :aria-labelledby="titleId"
-      class="pointer-events-auto mb-3 max-h-[75dvh] w-[min(92vw,22rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-4 text-ink shadow-xl">
+      class="pointer-events-auto mb-3 max-h-[calc(100dvh-10rem-env(safe-area-inset-bottom))] w-[min(22rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain lg:max-h-[calc(100dvh-8rem-env(safe-area-inset-bottom))] rounded-2xl border border-line bg-surface p-4 text-ink shadow-xl">
       <div class="mb-3 flex items-center justify-between gap-3">
         <h2 :id="titleId" class="text-base font-bold">{{ t('Aparência e acessibilidade') }}</h2>
         <button type="button" class="btn-icon" :aria-label="t('Fechar')" @click="closePanel()">

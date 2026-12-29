@@ -46,7 +46,7 @@ const accounts = ref([]);
 const categories = ref([]);
 const people = ref([]);
 const tags = ref([]);
-const loading = ref(false);
+const loading = ref(true);
 const feedbackMessage = ref('');
 const errorMessage = ref('');
 

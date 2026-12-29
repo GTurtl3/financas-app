@@ -1,6 +1,6 @@
 <script setup>
 // Formulário de movimento em UiModal (Ui* do design system).
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { useI18n } from '../../i18n/index.js';
 import { localTodayISO } from '../../utils/localDate.js';
 import { centsToEuroInput, getCurrentYearMonth, parseEurosToCents } from '../../utils/formatters.js';
@@ -24,7 +24,10 @@ const props = defineProps({
 });
 const emit = defineEmits(['close', 'save']);
 function requestClose() {
-  if (!props.busy) emit('close');
+  if (props.busy) return;
+  // Draft por guardar: Escape/Cancelar/✕ não descartam em silêncio.
+  if (isDirty() && !window.confirm(t('Descartar as alterações por guardar?'))) return;
+  emit('close');
 }
 const typeOptions = computed(() => [
   { value: 'EXPENSE', label: t('Despesa') },
@@ -40,6 +43,8 @@ const directionOptions = computed(() => [
 
 // Variables
 const errorMessage = ref('');
+const fieldErrors = reactive({});
+let initialSnapshot = '';
 const form = reactive({
   account_id: '',
   category_id: '',
@@ -87,8 +92,12 @@ function resetForm() {
     form.type = 'EXPENSE';
     form.notes = '';
   }
+  Object.keys(fieldErrors).forEach((key) => delete fieldErrors[key]);
+  initialSnapshot = JSON.stringify(form);
 }
-
+function isDirty() {
+  return initialSnapshot !== '' && JSON.stringify(form) !== initialSnapshot;
+}
 function handleTypeChange() {
   if (form.type === 'EXPENSE') form.direction = 'OUT';
   if (form.type === 'INCOME' || form.type === 'REFUND') form.direction = 'IN';
@@ -98,9 +107,17 @@ function handleTypeChange() {
 function handleSubmit() {
   if (props.busy) return;
   errorMessage.value = '';
+  Object.keys(fieldErrors).forEach((key) => delete fieldErrors[key]);
   const cents = parseEurosToCents(form.amountEuros);
-  if (!cents || cents <= 0) {
-    errorMessage.value = t('Indica um valor positivo em euros (ex.: 12.50).');
+  if (!form.account_id) fieldErrors.account_id = t('Escolhe uma conta.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(form.date) || Number.isNaN(Date.parse(form.date))) {
+    fieldErrors.date = t('Indica uma data válida.');
+  }
+  if (!cents || cents <= 0) fieldErrors.amountEuros = t('Indica um valor positivo em euros (ex.: 12.50).');
+  if (!form.description.trim()) fieldErrors.description = t('Indica uma descrição.');
+  if (Object.keys(fieldErrors).length) {
+    errorMessage.value = t('Corrige os campos assinalados.');
+    nextTick(() => document.querySelector('[aria-invalid="true"]')?.focus({ preventScroll: false }));
     return;
   }
 
@@ -131,35 +148,41 @@ function handleSubmit() {
 // Lifecycle
 watch(() => props.open, (isOpen) => {
   if (isOpen) resetForm();
+}, { immediate: true });
+watch(form, () => {
+  for (const key of Object.keys(fieldErrors)) {
+    if (key === 'amountEuros' ? parseEurosToCents(form.amountEuros) > 0 : String(form[key] ?? '').trim()) {
+      delete fieldErrors[key];
+    }
+  }
 });
 </script>
 
 <template>
   <UiModal :open="open" :busy="busy" :title="transaction ? t('Editar Movimento') : t('Novo Movimento')"
     @close="requestClose">
-    <UiAlert v-if="errorMessage || submitError" variant="error" class="mb-4 rounded-lg p-3 text-xs">
-      {{ errorMessage || submitError }}
-    </UiAlert>
+    <UiAlert v-if="errorMessage || submitError" variant="error" :message="errorMessage || submitError" class="mb-4 rounded-lg p-3 text-xs" />
 
-    <form @submit.prevent="handleSubmit">
+    <form novalidate @submit.prevent="handleSubmit">
+      <p class="mb-3 text-xs text-muted">{{ t('Campos com * são obrigatórios.') }}</p>
       <fieldset :disabled="busy" class="min-w-0 space-y-3">
         <div class="grid grid-cols-2 gap-3">
-          <UiSelect v-model="form.account_id" required :label="t('Conta')" label-class="text-xs">
+          <UiSelect v-model="form.account_id" required :error="fieldErrors.account_id" :label="t('Conta')" label-class="text-xs">
             <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
           </UiSelect>
-          <UiInput v-model="form.date" type="date" required :label="t('Data')" label-class="text-xs" />
+          <UiInput v-model="form.date" type="date" required :error="fieldErrors.date" :label="t('Data')" label-class="text-xs" />
         </div>
 
         <div class="grid grid-cols-3 gap-3">
-          <UiSelect v-model="form.type" :label="t('Tipo')" label-class="text-xs"
+          <UiSelect v-model="form.type" required :label="t('Tipo')" label-class="text-xs"
             :options="typeOptions" @change="handleTypeChange" />
-          <UiSelect v-model="form.direction" :label="t('Sentido')" label-class="text-xs"
+          <UiSelect v-model="form.direction" required :label="t('Sentido')" label-class="text-xs"
             :options="directionOptions" />
-          <UiInput v-model="form.amountEuros" required inputmode="decimal"
+          <UiInput v-model="form.amountEuros" required :error="fieldErrors.amountEuros" inputmode="decimal"
             :label="t('Valor (€)')" label-class="text-xs" :placeholder="centsToEuroInput(0)" />
         </div>
 
-        <UiInput v-model="form.description" required :label="t('Descrição')" label-class="text-xs" />
+        <UiInput v-model="form.description" required :error="fieldErrors.description" :label="t('Descrição')" label-class="text-xs" />
 
         <UiSelect v-model="form.category_id" :label="t('Categoria (opcional)')" label-class="text-xs">
           <option value="">{{ t('Sem categoria (aplicar regras automáticas ao criar)') }}</option>

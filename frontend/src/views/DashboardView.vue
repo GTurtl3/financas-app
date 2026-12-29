@@ -19,7 +19,7 @@ import { createRequestSequencer } from '../utils/requestSequence.js';
 
 // --- Variables ---
 const selectedMonth = ref(getCurrentYearMonth());
-const loading = ref(false);
+const loading = ref(true);
 const errorMessage = ref('');
 const dashboard = ref(null);
 

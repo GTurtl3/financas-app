@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- New/Edit transaction form: required fields marked (*, aria-required), per-field errors with aria-invalid/describedby and focus to first invalid, unsaved-draft confirmation on Escape/Cancel/close; accessibility panel capped to the visible viewport (safe-area); initial loading no longer flashes zero counts/empty states.
+
 - Responsive guardrails: no horizontal page overflow, buttons wrap instead of being cut, table actions column stays visible (sticky), long names truncate with tooltip; Analysis “No category” now opens uncategorized transactions; clearing filters also resets sorting; junk-profile cleanup only pre-selects profiles with zero linked transactions.
 - Payment channels without a sub-merchant (e.g. PayPal Europe) can no longer be categorized as one whole group or turned into a rule/profile; only repeated exact-amount clusters (3+, subscription-like) are decidable one by one. People & Entities gains reversible junk-profile cleanup with preview/undo (transactions/categories untouched, debts block removal).
 
