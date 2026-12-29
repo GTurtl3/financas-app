@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Caminho guiado para 100%: grupos de exceção ordenados mostram decisões restantes, impacto top 5/10, decisões estimadas para 80/90/100%, progresso cumulativo por grupo, atalhos navegar/aplicar/saltar/desfazer, entrada para lote seguro, preview de grupos semelhantes com confirmação atómica e undo, e segunda vaga de categorias recomendadas após decisões. Nada é inventado nem aplicado sem verificação.
+
 - Estado vazio em Organizar: Categorias recomendadas passa a dizer claramente quando não há nenhuma por verificar (confirmadas/rejeitadas não voltam; limiares inalterados) e as secções Avançado continuam fechadas por defeito.
 
 - Categorias recomendadas: Organizar pode inventar nomes de categorias em falta (PT/EN) a partir de grupos/entidades/recorrentes sem categoria, com motivo, impacto em movimentos/€ e categorias semelhantes existentes. Só preview — nada é criado nem aplicado até o utilizador verificar, renomear ou escolher uma semelhante; a confirmação pode aplicar o lote do preview e desfazer repõe tudo.

@@ -338,12 +338,34 @@ export function getExceptions({ cursor = null, limit = 50 } = {}) {
     if (idx < 0) throw createHttpError(400, 'Cursor de exceções inválido.');
     start = idx + 1;
   }
+  const totalMovements = weighted.reduce((n, g) => n + g.count, 0);
+  let cumulative = 0;
+  weighted.forEach((g, index) => {
+    cumulative += g.count;
+    g.decision_rank = index + 1;
+    g.cumulative_movements = cumulative;
+    g.cumulative_pct = totalMovements ? Math.round((cumulative / totalMovements) * 1000) / 10 : 100;
+  });
+  const decisionsTo = (pct) => {
+    const target = totalMovements * pct;
+    return weighted.findIndex((g) => g.cumulative_movements >= target) + 1 || weighted.length;
+  };
   const pageSize = Math.min(Math.max(Number(limit) || 50, 1), 200);
   const page = weighted.slice(start, start + pageSize);
   const hasMore = start + pageSize < weighted.length;
   return {
     exceptions: page,
     total_groups: weighted.length,
+    guided: {
+      decisions_remaining: weighted.length,
+      total_movements: totalMovements,
+      impact_cents: weighted.reduce((n, g) => n + g.impact_cents, 0),
+      top_5_movements: weighted.slice(0, 5).reduce((n, g) => n + g.count, 0),
+      top_10_movements: weighted.slice(0, 10).reduce((n, g) => n + g.count, 0),
+      decisions_to_80_pct: decisionsTo(0.8),
+      decisions_to_90_pct: decisionsTo(0.9),
+      decisions_to_100_pct: weighted.length
+    },
     next_cursor: hasMore
       ? Buffer.from(page[page.length - 1].group_key).toString('base64url') : null
   };
@@ -600,6 +622,7 @@ export function groupsBulk(payload = {}) {
   return db.transaction(() => {
     let appliedGroups = 0;
     let appliedMovements = 0;
+    const batchIds = [];
     for (const item of items) {
       const entityKey = normalizeText(item?.entity_key || '');
       try {
@@ -620,6 +643,7 @@ export function groupsBulk(payload = {}) {
         }
         appliedGroups += 1;
         appliedMovements += result.applied ?? item.expected_count ?? 0;
+        if (result.batch_id) batchIds.push(result.batch_id);
       } catch (error) {
         throw createHttpError(error.status || 400,
           `Lote não aplicado (nada foi alterado): grupo "${entityKey || '?'}": ${error.message}`);
@@ -628,6 +652,7 @@ export function groupsBulk(payload = {}) {
     return {
       applied_groups: appliedGroups,
       applied_movements: appliedMovements,
+      batch_ids: batchIds,
       remaining_uncategorized: db.prepare(
         'SELECT COUNT(*) AS n FROM transactions WHERE category_id IS NULL').get().n
     };

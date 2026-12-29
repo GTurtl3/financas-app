@@ -77,6 +77,7 @@ async function undo() {
 }
 
 onMounted(load);
+defineExpose({ load });
 </script>
 
 <template>
