@@ -107,3 +107,15 @@ test('entidades/pessoas/recorrentes: legal forms, alias, truncado, cadência', a
   assert.ok(streaming.next_date > streaming.last_date);
   assert.ok(streaming.amount_min <= streaming.amount && streaming.amount <= streaming.amount_max);
 });
+
+test('group-decision sem create_rule não cria nem sobrescreve regra', async () => {
+  const db = initDatabase();
+  const acc = db.prepare('SELECT id FROM accounts LIMIT 1').get().id;
+  const cat = (name) => db.prepare('SELECT id FROM categories WHERE name = ?').get(name).id;
+  db.prepare(`INSERT INTO transactions (account_id, date, amount, description, type, is_locked)
+    VALUES (?, '2026-05-01', -1000, 'COMPRA LOJA DECISAO', 'EXPENSE', 0)`).run(acc);
+  const { groupDecision } = await import('../src/services/calibratedAutomationService.js');
+  groupDecision({ group_key: 'LOJA DECISAO', category_id: cat('Compras e Vestuário'), expected_count: 1 });
+  const rule = db.prepare("SELECT * FROM categorization_rules WHERE keyword LIKE '%DECISAO%'").get();
+  assert.equal(rule, undefined);
+});

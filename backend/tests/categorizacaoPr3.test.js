@@ -177,7 +177,7 @@ test('grupo opaco por entidade é decidível e export aprendizagem removido', ()
   assert.ok(exc);
   assert.equal(exc.count, 3);
   const decided = engine.groupDecision({
-    group_key: exc.group_key, category_id: catId, expected_count: 3 });
+    group_key: exc.group_key, category_id: catId, expected_count: 3, create_rule: true });
   assert.equal(decided.applied, 3);
   assert.ok(db.prepare(
     "SELECT id FROM categorization_rules WHERE keyword = 'COB REC 12345'").get());

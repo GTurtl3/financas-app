@@ -637,7 +637,7 @@ export function groupDecision(payload = {}) {
     entity_key: entityKey,
     category_id: payload.category_id,
     expected_count: payload.expected_count,
-    create_rule: payload.create_rule !== false
+    create_rule: payload.create_rule === true
   });
 }
 

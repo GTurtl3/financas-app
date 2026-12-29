@@ -188,7 +188,7 @@ async function decideGroup(group) {
     const result = await automationService.groupDecision({
       group_key: group.group_key,
       category_id: categoryId,
-      expected_count: group.count
+      expected_count: group.count, create_rule: false
     });
     await load();
     emit('refresh');
