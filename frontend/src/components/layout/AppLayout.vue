@@ -173,11 +173,11 @@ watch([() => route.meta?.title, locale], ([title]) => { document.title = `${t(ti
     <a href="#conteudo" class="skip-link">{{ t('Saltar para o conteúdo') }}</a>
 
     <!-- Cabeçalho compacto em ecrãs pequenos -->
-    <header class="z-30 flex h-14 shrink-0 items-center justify-between border-b border-line bg-surface px-4 lg:hidden">
-      <RouterLink to="/" class="flex min-h-11 items-center text-base font-bold text-ink" :aria-label="t('Início')">{{ t(pageTitle) }}</RouterLink>
+    <header class="z-30 flex h-14 min-w-0 shrink-0 items-center justify-between gap-1 overflow-hidden border-b border-line bg-surface px-2 sm:px-4 lg:hidden">
+      <RouterLink to="/" class="flex min-h-11 min-w-0 flex-1 items-center truncate text-base font-bold text-ink" :title="t(pageTitle)" :aria-label="t('Início')"><span class="truncate">{{ t(pageTitle) }}</span></RouterLink>
 
-      <div class="flex items-center">
-      <LanguageSwitcher />
+      <div class="flex shrink-0 items-center">
+      <LanguageSwitcher compact />
       <PrivacyToggle />
       <ShortcutHelp />
       <button type="button" class="flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-medium text-ink hover:bg-surface-2" :disabled="locking" :title="pinSet ? t('Bloquear agora') : t('Define um PIN em Sistema para bloquear')" @click="lockNow">

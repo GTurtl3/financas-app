@@ -50,20 +50,24 @@ async function load() {
   loading.value = true;
   loadError.value = '';
   try {
-    const [exc, met, bt, overview] = await Promise.all([
+    const [excR, metR, btR, overviewR] = await Promise.allSettled([
       automationService.getExceptions(),
       automationService.getAutomationMetrics(),
       automationService.getBacktest(),
       statsService.getOverview({})
     ]);
+    if (excR.status === 'rejected') throw excR.reason;
+    const exc = excR.value;
     exceptions.value = exc.exceptions || [];
     totalGroups.value = exc.total_groups || 0;
     nextCursor.value = exc.next_cursor || null;
-    chosen.value = Object.fromEntries(
-      exceptions.value.map((g) => [g.group_key, g.suggested_category_id || '']));
-    metrics.value = met;
-    backtest.value = bt;
-    breakdown.value = overview.economic_breakdown || null;
+    chosen.value = Object.fromEntries(exceptions.value.map((g) => [
+      g.group_key, g.confidence > 0 ? (g.suggested_category_id || '') : ''
+    ]));
+    metrics.value = metR.status === 'fulfilled' ? metR.value : null;
+    backtest.value = btR.status === 'fulfilled' ? btR.value : null;
+    breakdown.value = overviewR.status === 'fulfilled'
+      ? (overviewR.value.economic_breakdown || null) : null;
   } catch (error) {
     loadError.value = error.message;
   } finally {
@@ -78,7 +82,7 @@ async function loadMore() {
     const exc = await automationService.getExceptions(nextCursor.value);
     exceptions.value = [...exceptions.value, ...(exc.exceptions || [])];
     for (const g of exc.exceptions || []) {
-      if (!(g.group_key in chosen.value)) chosen.value[g.group_key] = g.suggested_category_id || '';
+      if (!(g.group_key in chosen.value)) chosen.value[g.group_key] = g.confidence > 0 ? (g.suggested_category_id || '') : '';
     }
     nextCursor.value = exc.next_cursor || null;
   } catch (error) {
@@ -202,7 +206,7 @@ defineExpose({ runCalibrated, openBatchReview, load });
       <div>
         <h3 class="text-base font-bold text-ink">{{ t('Só exceções') }}</h3>
         <p class="text-xs text-muted mt-1">
-          {{ t('A automação trata do resto. Aqui decides uma vez por grupo, por ordem de impacto.') }}
+          {{ t('A automação trata do resto. Aqui decides uma vez por grupo: mais movimentos primeiro, impacto € a desempatar.') }}
         </p>
       </div>
     </div>
@@ -354,13 +358,13 @@ defineExpose({ runCalibrated, openBatchReview, load });
       />
       <template v-else>
         <p class="text-xs text-muted">
-          {{ t('{0} grupo(s) por decidir, maior impacto primeiro.', [totalGroups]) }}
+          {{ t('{0} grupo(s) por decidir, mais movimentos primeiro (impacto € desempata).', [totalGroups]) }}
         </p>
         <UiCard v-for="group in exceptions" :key="group.group_key">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
               <p class="text-sm font-bold text-ink break-words">{{ group.group_key }}</p>
-              <p class="text-xs text-muted mt-1">
+              <p class="privacy-sensitive text-xs text-muted mt-1">
                 {{ t('{0} movimento(s) · {1} no total', [group.count, formatCents(group.total_cents)]) }}
               </p>
             </div>

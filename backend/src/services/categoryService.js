@@ -42,8 +42,18 @@ export function listCategories(typeFilter) {
   return categoryRepo.findAll(typeFilter);
 }
 
+const normalizeCategoryName = (name) => String(name).normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function assertNoNormalizedDuplicate(name, excludeId = null) {
+  const key = normalizeCategoryName(name);
+  const duplicate = categoryRepo.findAll().find((c) => c.id !== excludeId
+    && normalizeCategoryName(c.name) === key);
+  if (duplicate) throw createHttpError(409, 'Já existe uma categoria com esse nome.');
+}
+
 export function createCategory(payload) {
   const validData = validateCreatePayload(payload);
+  assertNoNormalizedDuplicate(validData.name);
   try {
     return categoryRepo.create(validData);
   } catch (error) {
@@ -61,6 +71,7 @@ export function updateCategory(id, payload) {
   }
 
   const validData = validateUpdatePayload(existing, payload);
+  assertNoNormalizedDuplicate(validData.name, existing.id);
   try {
     return categoryRepo.update(id, validData);
   } catch (error) {

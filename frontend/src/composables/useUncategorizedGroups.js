@@ -90,7 +90,7 @@ export function useUncategorizedGroups({ onApplied }) {
       try {
         let cursor = null;
         for (let page = 0; page < 10; page += 1) {
-          const exc = await automationService.getExceptions(cursor, 200);
+          const exc = await automationService.getExceptions(cursor, 30);
           for (const g of exc.exceptions || []) {
             if (g.suggested_category_id) suggested.set(g.group_key, { categoryId: g.suggested_category_id, confidence: g.confidence || 0 });
           }

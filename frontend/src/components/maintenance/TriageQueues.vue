@@ -42,10 +42,10 @@ const categoryOptions = computed(() => [
   { value: '', label: t('Escolher categoria…') },
   ...props.categories.map((c) => ({ value: String(c.id), label: c.name }))
 ]);
-const groups = computed(() => queues.value?.uncategorized.groups || []);
-const pairs = computed(() => queues.value?.transfers.pairs || []);
-const duplicates = computed(() => queues.value?.quarantine_duplicates.duplicates || []);
-const enrichment = computed(() => queues.value?.enrichment.suggestions || []);
+const groups = computed(() => queues.value?.uncategorized?.groups || []);
+const pairs = computed(() => queues.value?.transfers?.pairs || []);
+const duplicates = computed(() => queues.value?.quarantine_duplicates?.duplicates || []);
+const enrichment = computed(() => queues.value?.enrichment?.suggestions || []);
 const groupSel = useBatchSelection(() => groups.value, (g) => g.entity_key);
 const pairSel = useBatchSelection(() => pairs.value, (p) => `${p.out_transaction.id}:${p.in_transaction.id}`);
 const dupSel = useBatchSelection(() => duplicates.value, (d) => d.transaction_ids.join(':'));

@@ -173,7 +173,7 @@ onUnmounted(() => clearTimeout(successTimer));
         :class="activeTab === tab.id
           ? 'bg-primary text-primary-ink'
           : 'bg-surface border border-line text-ink-2 hover:bg-surface-2'"
-        @click="activeTab = tab.id; router.replace({ query: { tab: tab.id } })"
+        @click="activeTab = tab.id; router.push({ query: { tab: tab.id } })"
       >
         {{ t(tab.label) }}
         <span v-if="tab.id === 'BILLS' && pendingBills.length" class="ml-1">({{ pendingBills.length }})</span>

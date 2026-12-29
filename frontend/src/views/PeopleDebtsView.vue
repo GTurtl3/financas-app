@@ -254,7 +254,7 @@ onUnmounted(() => clearTimeout(feedbackTimer));
     <PageHeader :parent-label="t('Mais')" parent-to="/mais" :title="t('Pessoas & Entidades')"
       :description="t('Saldos, acertos de dívidas e movimentos associados diretamente')">
       <template #actions>
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex max-w-full flex-wrap items-center gap-2">
         <UiButton
          
           class="gap-1.5 border border-accent-line bg-accent-soft text-accent"
@@ -318,7 +318,7 @@ onUnmounted(() => clearTimeout(feedbackTimer));
             :key="p.id"
            
             class="w-full px-4 py-3 text-left flex items-center justify-between gap-2 transition-colors"
-            :class="selectedPersonId === p.id ? 'bg-positive-soft hover:bg-positive-soft' : 'hover:bg-surface-2'"
+            :class="selectedPersonId === p.id ? 'bg-positive-soft hover:bg-positive-soft ring-1 ring-inset ring-primary' : 'hover:bg-surface-2'" :aria-current="selectedPersonId === p.id ? 'true' : undefined"
             @click="loadPersonDetail(p.id)"
           >
             <div class="min-w-0">
@@ -335,7 +335,7 @@ onUnmounted(() => clearTimeout(feedbackTimer));
             <span
               :title="sidebarValueLabel(p)"
               :aria-label="t('{0}: {1}', [sidebarValueLabel(p), formatCents(getSidebarSummaryValue(p))])"
-              class="text-xs font-bold whitespace-nowrap"
+              class="privacy-sensitive tabular-nums text-xs font-bold whitespace-nowrap"
               :class="getSidebarSummaryValue(p) > 0 ? 'text-positive' : getSidebarSummaryValue(p) < 0 ? 'text-negative' : 'text-muted'"
             >
               {{ formatCents(getSidebarSummaryValue(p)) }}

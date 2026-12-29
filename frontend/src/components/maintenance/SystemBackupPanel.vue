@@ -315,7 +315,7 @@ onMounted(() => { loadBackupTab(); loadAuthTab(); });
       <div class="mt-3 flex flex-wrap items-center gap-3">
         <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" :disabled="isBusy('pairing-code')" @click="generatePairingCode">{{ t('Gerar código de emparelhamento') }}</button>
         <span v-if="pairingCode" class="flex flex-wrap items-center gap-2">
-          <strong class="text-lg tracking-widest text-ink">{{ pairingCode }}</strong>
+          <strong class="privacy-sensitive text-lg tracking-widest text-ink" :aria-label="t('Código de emparelhamento')">{{ pairingCode }}</strong>
           <span class="text-sm text-muted" role="status">{{ t('Expira em {0} s', [pairingSecondsLeft]) }}</span>
           <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink" @click="copyPairingCode">{{ t('Copiar código') }}</button>
         </span>
@@ -327,7 +327,7 @@ onMounted(() => { loadBackupTab(); loadAuthTab(); });
         </li>
       </ul>
       <p class="mt-4 text-sm text-muted" role="status">
-        {{ pinSet
+        {{ pinSet === null ? t('A carregar estado de segurança…') : pinSet
           ? (savedAutoLockMinutes > 0
             ? t('PIN definido. A sessão bloqueia após {0} minutos sem atividade na app.', [savedAutoLockMinutes])
             : t('PIN definido. O bloqueio automático está desligado (0 minutos).'))
@@ -349,9 +349,9 @@ onMounted(() => { loadBackupTab(); loadAuthTab(); });
           <label for="auto-lock" class="mb-1 block text-xs font-medium text-ink-2">{{ t('Bloquear após (minutos, 0 = nunca)') }}</label>
           <input id="auto-lock" v-model.number="autoLockMinutes" type="number" min="0" max="1440" class="min-h-[44px] w-28 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </div>
-        <button type="button" :disabled="!pinSet || isBusy('auto-lock-save')" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="saveAutoLock">{{ t('Guardar tempo de bloqueio') }}</button>
-        <button type="button" :disabled="(!pinSet && !newPin) || isBusy('pin-save')" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="savePin">{{ t('Guardar PIN') }}</button>
-        <button type="button" :disabled="!pinSet || isBusy('pin-remove')" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="removePin">{{ t('Remover PIN') }}</button>
+        <button type="button" :disabled="pinSet !== true || isBusy('auto-lock-save')" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="saveAutoLock">{{ t('Guardar tempo de bloqueio') }}</button>
+        <button type="button" :disabled="pinSet === null || (!pinSet && !newPin) || isBusy('pin-save')" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="savePin">{{ t('Guardar PIN') }}</button>
+        <button type="button" :disabled="pinSet !== true || isBusy('pin-remove')" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="removePin">{{ t('Remover PIN') }}</button>
       </div>
       <p v-if="pinSet" class="mt-2 text-xs text-muted">{{ t('Para mudar só os minutos, deixa o PIN vazio e guarda. Para trocar o PIN, escreve o novo.') }}</p>
       <p class="mt-2 text-xs text-muted">{{ t('O PIN bloqueia a sessão e a API neste dispositivo; não encripta a base de dados. Para encriptar os dados em disco, ativa o Cofre abaixo. Um PIN de 6 a 8 dígitos é mais seguro.') }}</p>

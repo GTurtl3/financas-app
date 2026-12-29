@@ -22,7 +22,7 @@ const TONES = {
   <UiCard :padded="padded">
     <p class="text-xs font-medium uppercase tracking-wider text-muted" :class="titleClass">{{ title }}</p>
     <p class="mt-2 text-2xl font-bold tabular-nums tracking-tight" :class="[TONES[tone] || TONES.neutral, valueClass]">{{ value }}</p>
-    <p v-if="subtitle" class="mt-1 text-xs text-muted" :class="subtitleClass">{{ subtitle }}</p>
+    <p v-if="subtitle" class="privacy-sensitive mt-1 text-xs text-muted" :class="subtitleClass">{{ subtitle }}</p>
     <slot />
   </UiCard>
 </template>

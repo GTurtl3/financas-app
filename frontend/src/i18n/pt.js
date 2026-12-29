@@ -1945,4 +1945,13 @@ export default {
   "Ocultar montantes": "Ocultar montantes",
   "Privacidade": "Privacidade",
   "Export CSV não encriptado: pede PIN.": "Export CSV não encriptado: pede PIN.",
+  "Escolhe uma conta…": "Escolhe uma conta…",
+  " (inativa)": " (inativa)",
+  "A automação trata do resto. Aqui decides uma vez por grupo: mais movimentos primeiro, impacto € a desempatar.": "A automação trata do resto. Aqui decides uma vez por grupo: mais movimentos primeiro, impacto € a desempatar.",
+  "{0} grupo(s) por decidir, mais movimentos primeiro (impacto € desempata).": "{0} grupo(s) por decidir, mais movimentos primeiro (impacto € desempata).",
+  "Cartão": "Cartão",
+  "Outro": "Outro",
+  "Qualquer banco": "Qualquer banco",
+  "A carregar estado de segurança…": "A carregar estado de segurança…",
+  "Ocultar montantes (só visual; não bloqueia a sessão)": "Ocultar montantes (só visual; não bloqueia a sessão)",
 };

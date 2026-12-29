@@ -58,8 +58,8 @@ onUnmounted(() => clearTimeout(searchTimer));
 
 <template>
   <UiCard :padded="false" class="space-y-3 p-4">
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-      <UiInput v-model="props.filters.search" class="lg:col-span-2" type="search"
+    <div class="grid min-w-0 grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-3">
+      <UiInput v-model="props.filters.search" class="min-w-0 xl:col-span-2" type="search"
         :aria-label="t('Pesquisar descrição')" :placeholder="t('Pesquisar descrição...')"
         @input="onSearchInput" @keyup.enter="triggerApply" />
       <UiSelect v-model="props.filters.accountId" :aria-label="t('Filtrar por conta')" @change="triggerApply">
