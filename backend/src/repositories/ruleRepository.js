@@ -36,7 +36,7 @@ export function findActive() {
   const db = getDatabase();
   const rows = db.prepare(`
     SELECT * FROM categorization_rules
-    WHERE is_active = 1
+    WHERE is_active = 1 AND auto_apply_enabled = 1
     ORDER BY priority ASC, id ASC
   `).all();
 

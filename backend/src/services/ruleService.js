@@ -8,6 +8,7 @@ import * as transactionRepo from '../repositories/transactionRepository.js';
 import * as tagRepo from '../repositories/tagRepository.js';
 import * as tagService from './tagService.js';
 import { captureAfterState } from './auditSnapshot.js';
+import { isGenericKeyword } from '../utils/merchant.js';
 import {
   createHttpError,
   optionalId,
@@ -93,6 +94,17 @@ export function createRuleMatcher(activeRules = ruleRepo.findActive()) {
 }
 
 // Validation
+function validateKeyword(keyword, matchType) {
+  const value = requireNonEmptyString(keyword, 'keyword');
+  const normalized = normalizeRuleText(value).replace(/[^a-z0-9]/g, '');
+  const minimum = matchType === 'CONTAINS' ? 3 : 2;
+  if (normalized.length < minimum || isGenericKeyword(value)) {
+    throw createHttpError(400,
+      `A palavra-chave é demasiado genérica: usa pelo menos ${minimum} caracteres e um termo específico.`);
+  }
+  return value;
+}
+
 function validateCreatePayload(payload) {
   requirePlainObject(payload);
   const categoryId = optionalId(payload.category_id, 'category_id');
@@ -101,9 +113,10 @@ function validateCreatePayload(payload) {
   const tagIds = payload.tag_ids !== undefined ? tagService.assertTagIdsExist(payload.tag_ids) : [];
   assertRelationsExist(categoryId, personId, accountId);
 
+  const matchType = requireEnum(payload.match_type || 'CONTAINS', MATCH_TYPES, 'match_type');
   return {
-    keyword: requireNonEmptyString(payload.keyword, 'keyword'),
-    match_type: requireEnum(payload.match_type || 'CONTAINS', MATCH_TYPES, 'match_type'),
+    keyword: validateKeyword(payload.keyword, matchType),
+    match_type: matchType,
     category_id: categoryId,
     person_id: personId,
     auto_type: payload.auto_type ? requireEnum(payload.auto_type, AUTO_TYPES, 'auto_type') : null,
@@ -131,11 +144,13 @@ function validateUpdatePayload(existing, payload) {
 
   assertRelationsExist(categoryId, personId, accountId);
 
+  const matchType = payload.match_type !== undefined
+    ? requireEnum(payload.match_type, MATCH_TYPES, 'match_type')
+    : existing.match_type;
   return {
-    keyword: payload.keyword !== undefined ? requireNonEmptyString(payload.keyword, 'keyword') : existing.keyword,
-    match_type: payload.match_type !== undefined
-      ? requireEnum(payload.match_type, MATCH_TYPES, 'match_type')
-      : existing.match_type,
+    keyword: validateKeyword(
+      payload.keyword !== undefined ? payload.keyword : existing.keyword, matchType),
+    match_type: matchType,
     category_id: categoryId,
     person_id: personId,
     auto_type: payload.auto_type !== undefined
