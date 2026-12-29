@@ -208,6 +208,7 @@ export function initDatabase() {
   restrictPermissions(dbPath, 0o600);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
+  db.pragma('busy_timeout = 5000');
   // WAL/SHM nascem com o journal: restringir depois de existirem.
   hardenSensitivePaths(dbPath);
   applySchemaAndSeed(db, (versions) => {
@@ -278,6 +279,7 @@ export function initMemoryDatabase(buffer) {
   const db = wrapDatabaseWrites(new Database(normalizeDatabaseBuffer(buffer)));
   try {
     db.pragma('foreign_keys = ON');
+    db.pragma('busy_timeout = 5000');
     applySchemaAndSeed(db);
   } catch (error) {
     db.close();
