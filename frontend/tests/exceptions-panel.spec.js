@@ -90,7 +90,7 @@ describe('ExceptionsPanel', () => {
     await button.trigger('click');
     await flushPromises();
     expect(mocks.groupDecision).toHaveBeenCalledWith({
-      group_key: 'continente', category_id: 2, expected_count: 40
+      group_key: 'continente', category_id: 2, expected_count: 40, create_rule: false
     });
     expect(w.emitted('refresh')).toBeTruthy();
   });
