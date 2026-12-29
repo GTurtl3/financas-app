@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Accessibility gate: axe-core 4.14.1 (dev-only, exact pin) now checks the five main pages (Home, Transactions, Organize, Analysis, More) in CI for critical/serious WCAG 2.x A/AA violations with synthetic data; jsdom cannot measure color-contrast, so that rule stays covered by the existing contrast tests and real-browser checks. More section ids no longer contain spaces, so their aria-labelledby references resolve.
+
 - Unencrypted CSV exports (Reports and Insights annual) now require a reauthenticated session/PIN (PIN_NOT_SET when no PIN is set, like backup/recovery kit/vault plain export), with the requirement stated before the click. New global Privacy toggle (mobile + desktop) blurs amounts and charts, persists only the on/off preference on this device and reverses in one click.
 
 - Transaction form: Direction only appears for Transfer/Debt settlement (Expense/Income/Refund already fix the sign), profile picker is searchable and renders at most 51 options while keeping the selected profile, and the date field follows the app language. Transactions now explains, with a cent-exact formula, why the all-history balance excluding transfers differs from the current account balance (opening balance, excluded transfers and statement adjustment; API summary gains `balance_context`).
