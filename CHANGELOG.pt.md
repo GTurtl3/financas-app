@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Gate de acessibilidade: axe-core 4.14.1 (só dev, versão exata) passa a verificar em CI as cinco páginas principais (Início, Movimentos, Organizar, Análise, Mais) contra violações críticas/sérias WCAG 2.x A/AA com dados sintéticos; o jsdom não mede color-contrast, que continua coberto pelos testes de contraste próprios e por verificação em browser real. IDs das secções de Mais deixam de ter espaços, para o aria-labelledby resolver.
+
 - Exports CSV não encriptados (Relatórios e anual de Insights) passam a exigir sessão reautenticada/PIN (PIN_NOT_SET sem PIN, como backup/kit/export em claro do Cofre), com o requisito dito antes do clique. Novo botão global Privacidade (telemóvel + desktop) desfoca montantes e gráficos, guarda só a preferência ligada/desligada neste dispositivo e reverte num clique.
 
 - Formulário de movimento: Sentido só aparece em Transferência/Acerto Dívida (Despesa/Entrada/Reembolso já fixam o sinal), perfil pesquisável com no máximo 51 opções renderizadas sem perder o selecionado e data no idioma da app. Movimentos explica, com fórmula ao cêntimo, porque o balanço de todo o histórico sem transferências difere do saldo atual (saldo inicial, transferências excluídas e ajuste do extrato; summary da API ganha `balance_context`).

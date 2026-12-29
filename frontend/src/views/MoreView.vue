@@ -9,12 +9,14 @@ import PageHeader from '../components/layout/PageHeader.vue';
 // --- Variables ---
 const groups = [
   {
+    id: 'pessoas',
     title: 'Pessoas',
     items: [
       { to: '/pessoas', label: 'Perfis', description: 'Pessoas, entidades e saldos partilhados.', icon: Users }
     ]
   },
   {
+    id: 'futuro',
     title: 'Futuro',
     items: [
       { to: '/planeamento', label: 'Planeamento', description: 'Recorrentes, faturas, orçamentos e previsão.', icon: CalendarClock },
@@ -25,6 +27,7 @@ const groups = [
     ]
   },
   {
+    id: 'dados-sistema',
     title: 'Dados e sistema',
     items: [
       { to: '/importar', label: 'Importar extrato', description: 'Extratos bancários e quarentena.', icon: Upload },
@@ -42,8 +45,8 @@ const groups = [
       :description="t('Áreas que usas menos vezes, agrupadas por tema.')"
     />
 
-    <section v-for="group in groups" :key="group.title" :aria-labelledby="`mais-${group.title}`">
-      <h2 :id="`mais-${group.title}`" class="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">
+    <section v-for="group in groups" :key="group.title" :aria-labelledby="`mais-${group.id}`">
+      <h2 :id="`mais-${group.id}`" class="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">
         {{ t(group.title) }}
       </h2>
       <ul class="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
