@@ -18,6 +18,18 @@ export function discover(req, res, next) {
   }
 }
 
+export function cleanupPreview(req, res, next) {
+  try { res.json(personService.previewProfileCleanup()); } catch (error) { next(error); }
+}
+
+export function cleanupApply(req, res, next) {
+  try { res.json(personService.applyProfileCleanup(req.body || {})); } catch (error) { next(error); }
+}
+
+export function cleanupUndo(req, res, next) {
+  try { res.json(personService.undoProfileCleanup(req.body?.batch_id)); } catch (error) { next(error); }
+}
+
 export function bulkCreate(req, res, next) {
   try {
     res.status(201).json(personService.bulkCreateProfiles(req.body));

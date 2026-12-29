@@ -15,6 +15,7 @@ import AvulsaDebtModal from '../components/people/AvulsaDebtModal.vue';
 import SettlementFormModal from '../components/people/SettlementFormModal.vue';
 import PersonDetailPanel from '../components/people/PersonDetailPanel.vue';
 import DiscoverProfilesModal from '../components/people/DiscoverProfilesModal.vue';
+import ProfileCleanupModal from '../components/people/ProfileCleanupModal.vue';
 import CompanyLookupModal from '../components/people/CompanyLookupModal.vue';
 import LinkProfileTransactionsModal from '../components/people/LinkProfileTransactionsModal.vue';
 import TransactionFormModal from '../components/transactions/TransactionFormModal.vue';
@@ -48,6 +49,7 @@ const editingPerson = ref(null);
 const showDebtModal = ref(false);
 const showSettlementModal = ref(false);
 const showDiscoverModal = ref(false);
+const showCleanupModal = ref(false);
 const showCompanyLookup = ref(false);
 const showLinkTxModal = ref(false);
 const showEditTxModal = ref(false);
@@ -263,6 +265,7 @@ onUnmounted(() => clearTimeout(feedbackTimer));
           <Sparkles class="w-4 h-4" />
 {{ t('Detetar nos Movimentos') }} </UiButton>
 
+        <UiButton class="gap-1.5" @click="showCleanupModal = true">{{ t('Limpar perfis') }}</UiButton>
         <UiButton class="gap-1.5" @click="showCompanyLookup = true">{{ t('Descobrir empresa online') }}</UiButton>
         <RouterLink to="/organizar?tab=CLEANUP#unificar-perfis"
           class="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink hover:bg-surface-2">
@@ -400,6 +403,7 @@ onUnmounted(() => clearTimeout(feedbackTimer));
       @close="showDiscoverModal = false"
       @created="handleProfilesDiscovered"
     />
+    <ProfileCleanupModal :open="showCleanupModal" @close="showCleanupModal = false" @cleaned="loadPeople(true)" />
     <CompanyLookupModal :open="showCompanyLookup" :categories="categories" @close="showCompanyLookup = false" @success="showTemporaryFeedback" @error="errorMessage = $event" />
 
     <LinkProfileTransactionsModal

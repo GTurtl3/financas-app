@@ -574,7 +574,7 @@ export function groupsBulk(payload = {}) {
           expected_count: item.expected_count,
           create_rule: item.create_rule === true
         });
-        if (item.create_entity === true) {
+        if (item.create_entity === true && !isChannelKey(entityKey)) {
           const name = entityKey.toLowerCase().split(' ').filter(Boolean)
             .map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
           db.prepare(`INSERT OR IGNORE INTO people (name, type) VALUES (?, 'ENTITY')`)

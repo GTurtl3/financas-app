@@ -294,17 +294,31 @@ export function bulkUpdateTransactions(payload) {
 
 export function getUncategorizedGroups() {
   const rows = transactionRepo.findUncategorizedForGrouping();
+  // Canal sem subcomerciante (PAYPAL EUROPE) nunca se categoriza inteiro:
+  // só clusters de montante exato repetido (≥3, típico de subscrição)
+  // são decidíveis, um a um; o resto fica por rever à mão.
+  const channelAmounts = new Map();
+  for (const tx of rows) {
+    const key = extractCleanEntityKey(tx.description);
+    if (!isChannelKey(key)) continue;
+    const amountKey = `${key}|${tx.amount}`;
+    channelAmounts.set(amountKey, (channelAmounts.get(amountKey) || 0) + 1);
+  }
   const groupMap = new Map();
 
   for (const tx of rows) {
-    const entityKey = extractCleanEntityKey(tx.description);
+    const baseKey = extractCleanEntityKey(tx.description);
+    const isChannel = isChannelKey(baseKey);
+    const isCluster = isChannel && channelAmounts.get(`${baseKey}|${tx.amount}`) >= 3;
+    const entityKey = isCluster ? `${baseKey} (${tx.amount})` : baseKey;
     if (!groupMap.has(entityKey)) {
       groupMap.set(entityKey, {
         entityKey,
-        // Opaco (OUTROS ...) nunca decidível em grupo; canal nunca
-        // entra em lote automático (contraparte não é categoria).
-        decidable: !entityKey.startsWith('OUTROS'), // OPACO com entidade é decidível
-        isChannel: isChannelKey(entityKey),
+        // Opaco/canal inteiro nunca decidível; cluster de canal e
+        // OPACO com entidade são decidíveis manualmente.
+        decidable: isCluster || (!entityKey.startsWith('OUTROS') && !isChannel),
+        isChannel,
+        isChannelCluster: isCluster,
         sampleDescription: tx.description,
         count: 0,
         totalAmount: 0,

@@ -1921,4 +1921,12 @@ export default {
   "A aplicar regras e entidades…": "A aplicar regras e entidades…",
   "A correr o motor calibrado…": "A correr o motor calibrado…",
   "A preparar sugestões para reveres…": "A preparar sugestões para reveres…",
+  "Limpar perfis": "Limpar perfis",
+  "Canais, rótulos genéricos, códigos e variantes duplicadas. Nada é apagado sem confirmares; movimentos e categorias ficam intactos e podes desfazer.": "Canais, rótulos genéricos, códigos e variantes duplicadas. Nada é apagado sem confirmares; movimentos e categorias ficam intactos e podes desfazer.",
+  "Não foi possível analisar os perfis.": "Não foi possível analisar os perfis.",
+  "Não foi possível limpar os perfis.": "Não foi possível limpar os perfis.",
+  "Não foi possível desfazer.": "Não foi possível desfazer.",
+  "Sem perfis lixo detetados.": "Sem perfis lixo detetados.",
+  "Desfazer limpeza": "Desfazer limpeza",
+  "Remover {0} perfil(is)": "Remover {0} perfil(is)",
 };

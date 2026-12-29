@@ -4,6 +4,12 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Canais de pagamento sem subcomerciante (ex.: PayPal Europe) deixam de poder ser categorizados como grupo inteiro ou virar regra/perfil; só clusters de montante exato repetido (3+, tipo subscrição) são decidíveis um a um. Pessoas & Entidades ganha limpeza reversível de perfis lixo com preview/desfazer (movimentos/categorias intactos, dívidas bloqueiam remoção).
+
+- A deteção de perfis deixa de sugerir canais de pagamento/rótulos bancários genéricos (COB REC, compras estrangeiras/cartão/MBW/TPA, códigos de débito direto, referências numéricas): reutiliza a extração do motor, fica o subcomerciante real e funde variantes truncadas do mesmo nome num só candidato.
+
+- Título de página compacto sticky no desktop: quando o título sai de vista ao fazer scroll, fica visível como chip pequeno na mesma linha flutuante de Bloquear/Ajuda (sem faixa de fundo, sem altura extra); no telemóvel o título já fica na barra superior.
+
 - Organizar simplificado para uma ação principal: "Organizar automaticamente" encadeia regras/entidades, motor calibrado e preview do lote ≥70% (confirmação de lote grande continua primeiro, preview vazio nunca abre); os quatro cartões do pipeline e os botões duplicados motor/lote saíram, ferramentas internas vivem em Avançado.
 
 - Fundação de motion premium: tokens de movimento centralizados (durações/easings/deslocamentos), animações só com transform/opacity, microinteração ao premir botões, `UiProgressBar` (scaleX) e `useAnimatedNumber` para KPIs principais, tudo a respeitar prefers-reduced-motion; Organizar passa a mostrar barra de progresso animada de movimentos categorizados. Sem dependências novas.
