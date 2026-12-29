@@ -51,20 +51,20 @@ const {
       {{ t('Mudaste a conta, o perfil ou o mapeamento depois da pré-visualização. Reanalisa antes de importar para confirmares os movimentos certos.') }}
     </div>
 
-    <div class="flex flex-col sm:flex-row gap-3 sm:items-end">
-      <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">
+    <div class="flex flex-col flex-wrap gap-3 sm:flex-row sm:items-end">
+      <label class="flex min-w-0 flex-1 basis-48 flex-col gap-1 text-xs font-medium text-ink-2">
 {{ t('Conta') }} <select v-model="selectedAccountId" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" :disabled="busy || importableAccounts.length === 0">
           <option value="">{{ t('Escolhe a conta…') }}</option>
           <option v-for="acc in importableAccounts" :key="acc.id" :value="acc.id">{{ acc.name }} ({{ acc.currency || 'EUR' }})</option>
         </select>
       </label>
-      <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">
+      <label class="flex min-w-0 flex-1 basis-48 flex-col gap-1 text-xs font-medium text-ink-2">
 {{ t('Perfil de importação') }} <select v-model="selectedProfileId" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" :disabled="busy">
           <option value="">{{ t('Deteção automática') }}</option>
           <option v-for="profile in profiles" :key="profile.id" :value="profile.id">{{ profile.name }}</option>
         </select>
       </label>
-      <label class="flex flex-col gap-1 text-xs font-medium text-ink-2 flex-1" @dragover.prevent @drop.prevent="onDrop">
+      <label class="flex min-w-0 flex-1 basis-64 flex-col gap-1 text-xs font-medium text-ink-2" @dragover.prevent @drop.prevent="onDrop">
 {{ t('Ficheiros do extrato (vários de uma vez)') }} <input ref="fileInput" type="file" multiple accept=".csv,.tsv,.txt,.xls,.xlsx,.ofx,.qfx,.qif,.mt940,.sta,.pdf" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink file:mr-3 file:rounded-md file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-xs file:font-medium file:text-ink-2" :disabled="busy" @change="onFileChange" />
         <span v-if="selectedFiles.length" class="text-xs text-muted">{{ selectedFiles.length }} {{ t('ficheiro(s) selecionado(s)') }} · {{ formatLocaleNumber(selectedBytes / 1024 / 1024, 1) }} MB</span>
       </label>
@@ -234,7 +234,7 @@ const {
         {{ preview.balanceValidation.ok ? t('Saldo inicial + movimentos confere com o saldo final.') : t('Saldo inicial + movimentos NÃO confere com o saldo final.') }}
       </p>
       <div v-if="preview.headers && preview.headers.length" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <label v-for="field in mappingFields" :key="field.key" class="flex flex-col gap-1 text-xs font-medium text-ink-2">
+        <label v-for="field in mappingFields" :key="field.key" class="flex min-w-0 flex-1 basis-48 flex-col gap-1 text-xs font-medium text-ink-2">
           {{ t(field.label) }}
           <select v-model.number="mapping[field.key]" class="min-h-11 rounded-lg border border-line-strong bg-surface px-2 py-1.5 text-sm text-ink" :disabled="busy">
             <option :value="undefined">{{ t('— nenhuma —') }}</option>
@@ -245,7 +245,7 @@ const {
           <input v-model="mapping.invertSign" type="checkbox" class="h-4 w-4" :disabled="busy" /> {{ t('Inverter sinal dos valores') }} </label>
         <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm font-medium text-ink-2" :disabled="previewing" @click="runPreview(true)">
 {{ t('Reanalisar com este mapeamento') }} </button>
-        <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">
+        <label class="flex min-w-0 flex-1 basis-48 flex-col gap-1 text-xs font-medium text-ink-2">
 {{ t('Guardar mapeamento como perfil (opcional)') }} <input v-model="saveProfileName" type="text" :placeholder="t('Ex.: Banco Exemplo CSV')" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink" />
         </label>
       </div>

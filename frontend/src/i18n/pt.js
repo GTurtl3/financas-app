@@ -1928,5 +1928,6 @@ export default {
   "Não foi possível desfazer.": "Não foi possível desfazer.",
   "Sem perfis lixo detetados.": "Sem perfis lixo detetados.",
   "Desfazer limpeza": "Desfazer limpeza",
+  "Limpar filtros": "Limpar filtros",
   "Remover {0} perfil(is)": "Remover {0} perfil(is)",
 };

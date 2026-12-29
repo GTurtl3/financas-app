@@ -4,6 +4,7 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Guardas responsive: sem overflow horizontal da página, botões fazem wrap em vez de ficarem cortados, coluna de ações das tabelas sempre visível (sticky), nomes longos encurtam com tooltip; “Sem Categoria” na Análise abre movimentos sem categoria; limpar filtros repõe também a ordenação; limpeza de perfis só pré-seleciona perfis com zero movimentos associados.
 - Canais de pagamento sem subcomerciante (ex.: PayPal Europe) deixam de poder ser categorizados como grupo inteiro ou virar regra/perfil; só clusters de montante exato repetido (3+, tipo subscrição) são decidíveis um a um. Pessoas & Entidades ganha limpeza reversível de perfis lixo com preview/desfazer (movimentos/categorias intactos, dívidas bloqueiam remoção).
 
 - A deteção de perfis deixa de sugerir canais de pagamento/rótulos bancários genéricos (COB REC, compras estrangeiras/cartão/MBW/TPA, códigos de débito direto, referências numéricas): reutiliza a extração do motor, fica o subcomerciante real e funde variantes truncadas do mesmo nome num só candidato.

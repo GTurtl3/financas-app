@@ -18,7 +18,7 @@ const props = defineProps({
 });
 const emit = defineEmits(['apply', 'reset']);
 // Anos desde 1990 (histórico antigo importado também é filtrável).
-const years = Array.from({ length: new Date().getFullYear() - 1989 }, (_, i) => new Date().getFullYear() - i);
+const years = Array.from({ length: 16 }, (_, i) => new Date().getFullYear() - i);
 const typeOptions = computed(() => [
   { value: '', label: t('Todos os tipos') },
   { value: 'EXPENSE', label: t('Despesa') },
@@ -73,8 +73,7 @@ onUnmounted(() => clearTimeout(searchTimer));
       <UiSelect v-model="props.filters.type" :aria-label="t('Filtrar por tipo')"
         :options="typeOptions" @change="triggerApply" />
       <div class="flex gap-2">
-        <UiButton variant="dark" class="flex-1 font-medium" @click="triggerApply">{{ t('Filtrar') }}</UiButton>
-        <UiButton @click="emit('reset')">{{ t('Limpar') }}</UiButton>
+        <UiButton class="flex-1" @click="emit('reset')">{{ t('Limpar filtros') }}</UiButton>
       </div>
     </div>
 

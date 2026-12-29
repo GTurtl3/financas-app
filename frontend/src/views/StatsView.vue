@@ -202,8 +202,9 @@ async function handleSelectPeriod(period) {
 // Categoria clicável: abre Movimentos filtrados (pesquisa + intervalo ativo).
 function categoryMovementsLink(cat) {
   const range = getOverviewDateRange();
-  const query = { search: cat.category_name };
+  const query = {};
   if (cat.category_id) query.categoryId = String(cat.category_id);
+  else query.uncategorized = 'true'; // Sem Categoria não é texto de pesquisa
   if (range.startDate) query.startDate = range.startDate;
   if (range.endDate) query.endDate = range.endDate;
   return { path: '/movimentos', query };

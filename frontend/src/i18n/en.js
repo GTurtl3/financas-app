@@ -1928,5 +1928,6 @@ export default {
   "Não foi possível desfazer.": "Could not undo.",
   "Sem perfis lixo detetados.": "No junk profiles detected.",
   "Desfazer limpeza": "Undo cleanup",
+  "Limpar filtros": "Clear filters",
   "Remover {0} perfil(is)": "Remove {0} profile(s)",
 };

@@ -29,7 +29,7 @@ async function load() {
   try {
     const res = await personService.cleanupPreview();
     candidates.value = res.candidates || [];
-    selected.value = new Set(selectable.value.map((c) => c.id));
+    selected.value = new Set(selectable.value.filter((c) => !c.linked_transactions).map((c) => c.id));
   } catch (error) {
     errorMessage.value = error?.message || t('Não foi possível analisar os perfis.');
   } finally { loading.value = false; }
