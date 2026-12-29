@@ -17,7 +17,10 @@ import {
   requirePositiveInteger
 } from '../utils/validation.js';
 
+import { merchantKey, isChannelKey, isGenericKeyword } from '../utils/merchant.js';
+
 export { deletePerson, undoDeletePerson } from './person/deletion.js';
+export { previewProfileCleanup, applyProfileCleanup, undoProfileCleanup } from './person/cleanup.js';
 
 // Variables
 const PROFILE_TYPES = ['PERSON', 'ENTITY'];
@@ -62,16 +65,17 @@ function extractCandidateFromDescription(description) {
   if (!raw) return null;
 
   const personMatch = raw.match(
-    /^(?:trf\.?\s*mb\s*way\s+(?:para|de)|trf\.?\s*imed\.?\s+(?:para|de)|transfer[eê]ncia\s+(?:para|de)|transfer\s+(?:to|from))\s+(.+)$/i
+    /^(?:trf\.?\s*mb\s*way\s+(?:para|de)|trf\.?\s*mbway\s+(?:para|de)|mb\s*way\s+(?:para|de)|trf\.?\s*imed\.?\s+(?:para|de)|transfer[eê]ncia\s+(?:para|de)|transfer\s+(?:to|from))\s+(.+)$/i
   );
   if (personMatch) {
     const cleanedName = personMatch[1]
       .replace(/-[a-z]?\d{5,}$/i, '')
       .replace(/[*,._]+/g, ' ')
+      .replace(/\b\d{3,}\b/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
 
-    if (!cleanedName || isOpaqueReference(cleanedName)) return null;
+    if (!cleanedName || isOpaqueReference(cleanedName) || isGenericKeyword(cleanedName)) return null;
     return { name: toTitleCase(cleanedName), suggestedType: 'PERSON' };
   }
 
@@ -79,22 +83,25 @@ function extractCandidateFromDescription(description) {
     return null;
   }
 
-  const entityText = raw
-    .replace(/^compra\s*\*\d+\s*/i, '')
-    .replace(/^pagamento\s+(?:de\s+conta\s+|serv\s+|ao\s+)?/i, '')
-    .replace(/\(\d+\/\d+\)/g, ' ')
-    .replace(/[*,._/]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  // Mesma extração do motor: remove canais/prefixos genéricos
+  // (COB REC, COMPRA ESTRANG/MBW/TPA, DÉBITO DIRETO-…), códigos
+  // numéricos e fica o subcomerciante real (PAYPAL *NETFLIX → Netflix).
+  // Canal sem subcomerciante e genéricos nunca viram perfil.
+  const key = merchantKey(raw);
+  if (!key || isChannelKey(key) || isGenericKeyword(key) || isOpaqueReference(key)) return null;
+  return { name: toTitleCase(key), suggestedType: 'ENTITY' };
+}
 
-  if (!entityText || isOpaqueReference(entityText)) return null;
-
-  const words = entityText.split(' ').filter(Boolean);
-  const takeCount = words[0].length <= 2 && words.length >= 3 ? 3 : Math.min(2, words.length);
-  const entityName = toTitleCase(words.slice(0, takeCount).join(' '));
-
-  if (isOpaqueReference(entityName)) return null;
-  return { name: entityName, suggestedType: 'ENTITY' };
+// Variantes do mesmo nome: um é prefixo do outro (truncado), aceitando
+// última palavra como inicial ("Ana Maria S" ~ "Ana Maria Silva").
+function isNameVariant(a, b) {
+  const ta = normalizeForMatch(a).split(' ').filter(Boolean);
+  const tb = normalizeForMatch(b).split(' ').filter(Boolean);
+  if (!ta.length || !tb.length || ta[0] !== tb[0]) return false;
+  const shared = Math.min(ta.length, tb.length);
+  return ta.slice(0, shared).every((word, i) => word === tb[i]
+    || (i === shared - 1 && ((word.length === 1 && tb[i].startsWith(word))
+      || (tb[i].length === 1 && word.startsWith(tb[i])))));
 }
 
 function buildExistingProfileSet(existingPeople) {
@@ -292,7 +299,8 @@ export function linkTransactionsToPerson(personId, payload) {
 
 export function discoverProfiles() {
   const transactions = personRepo.findTransactionsForDiscovery();
-  const existingSet = buildExistingProfileSet(personRepo.findAllForDedup());
+  const existingPeople = personRepo.findAllForDedup();
+  const existingSet = buildExistingProfileSet(existingPeople);
   const candidateMap = new Map();
 
   for (const tx of transactions) {
@@ -301,6 +309,10 @@ export function discoverProfiles() {
 
     const key = normalizeForMatch(extracted.name);
     if (!key || existingSet.has(key)) continue;
+    // Self/variante truncada de perfil existente não é perfil novo
+    // (exige 2+ palavras no nome mais curto para não fundir homónimos).
+    if (existingPeople.some((p) => Math.min(p.name.split(' ').length, extracted.name.split(' ').length) >= 2
+      && isNameVariant(p.name, extracted.name))) continue;
 
     if (!candidateMap.has(key)) {
       candidateMap.set(key, {
@@ -317,7 +329,20 @@ export function discoverProfiles() {
     entry.totalAmount += tx.amount;
   }
 
-  const candidates = Array.from(candidateMap.values())
+  // Fundir variantes (truncado/completo) no nome mais longo, somando
+  // contagens — uma decisão por pessoa/entidade, não por grafia.
+  const merged = [];
+  for (const candidate of candidateMap.values()) {
+    const twin = merged.find((c) => c.suggestedType === candidate.suggestedType
+      && Math.min(c.name.split(' ').length, candidate.name.split(' ').length) >= 2
+      && isNameVariant(c.name, candidate.name));
+    if (!twin) { merged.push(candidate); continue; }
+    twin.count += candidate.count;
+    twin.totalAmount += candidate.totalAmount;
+    if (candidate.name.length > twin.name.length) twin.name = candidate.name;
+  }
+
+  const candidates = merged
     .filter((c) => c.suggestedType === 'PERSON' || c.count >= 2)
     .sort((a, b) => b.count - a.count || Math.abs(b.totalAmount) - Math.abs(a.totalAmount));
 

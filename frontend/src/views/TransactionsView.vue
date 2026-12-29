@@ -179,6 +179,7 @@ function resetFilters() {
   filters.endDate = '';
   filters.uncategorized = false;
   filters.year = '';
+  setSort('date', 'desc');
   applyFilters();
 }
 
@@ -333,7 +334,7 @@ onUnmounted(() => { window.removeEventListener('keydown', onEscapeClear); clearT
         @delete="handleDeleteTransaction"
       />
       <div class="flex items-center justify-between text-xs text-ink-2">
-        <span>{{ t('{0} de {1} movimentos', [transactions.length, totalCount]) }}</span>
+        <span>{{ totalCount ? pagination.offset + 1 : 0 }}–{{ pagination.offset + transactions.length }} / {{ totalCount }}</span>
         <div class="flex gap-2">
           <UiButton class="rounded-md px-3" :disabled="pagination.offset === 0"
             @click="prevPage">{{ t('Anterior') }}</UiButton>

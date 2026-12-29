@@ -4,6 +4,13 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Responsive guardrails: no horizontal page overflow, buttons wrap instead of being cut, table actions column stays visible (sticky), long names truncate with tooltip; Analysis “No category” now opens uncategorized transactions; clearing filters also resets sorting; junk-profile cleanup only pre-selects profiles with zero linked transactions.
+- Payment channels without a sub-merchant (e.g. PayPal Europe) can no longer be categorized as one whole group or turned into a rule/profile; only repeated exact-amount clusters (3+, subscription-like) are decidable one by one. People & Entities gains reversible junk-profile cleanup with preview/undo (transactions/categories untouched, debts block removal).
+
+- Profile discovery no longer suggests payment channels/generic bank labels (COB REC, foreign/card/MBW/TPA purchases, direct-debit codes, numeric references): it reuses the engine extraction, keeps the real sub-merchant, and merges truncated name variants into one candidate.
+
+- Compact sticky page title on desktop: once the page heading scrolls away, the title stays visible as a small chip on the same floating row as Lock/Help (no background band, no extra height); mobile already keeps the title in its top bar.
+
 - Organize simplified to one primary action: "Organize automatically" chains rules/entities, the calibrated engine and the >=70% batch preview (large-batch confirmation still first, empty preview never opens); the four pipeline cards and duplicate engine/batch buttons are gone, internal tools live under Advanced.
 
 - Premium motion foundation: centralized motion tokens (durations/easings/shifts), transform/opacity-only animations, button press microinteraction, `UiProgressBar` (scaleX) and `useAnimatedNumber` for headline KPIs, all honoring prefers-reduced-motion; Organize now shows an animated categorized-movements progress bar. No new dependencies.

@@ -8,6 +8,9 @@ const router = Router();
 // Routes
 router.get('/', personController.getAll);
 router.get('/discover', personController.discover);
+router.get('/cleanup-preview', personController.cleanupPreview);
+router.post('/cleanup', personController.cleanupApply);
+router.post('/cleanup-undo', personController.cleanupUndo);
 router.post('/bulk', personController.bulkCreate);
 router.post('/bulk-undo', personController.bulkUndo);
 router.post('/delete-undo', personController.deleteUndo);

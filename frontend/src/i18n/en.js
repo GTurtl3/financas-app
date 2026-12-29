@@ -1921,4 +1921,13 @@ export default {
   "A aplicar regras e entidades…": "Applying rules and entities…",
   "A correr o motor calibrado…": "Running the calibrated engine…",
   "A preparar sugestões para reveres…": "Preparing suggestions for your review…",
+  "Limpar perfis": "Clean up profiles",
+  "Canais, rótulos genéricos, códigos e variantes duplicadas. Nada é apagado sem confirmares; movimentos e categorias ficam intactos e podes desfazer.": "Channels, generic labels, codes and duplicate variants. Nothing is deleted without your confirmation; transactions and categories stay intact and you can undo.",
+  "Não foi possível analisar os perfis.": "Could not analyze profiles.",
+  "Não foi possível limpar os perfis.": "Could not clean up profiles.",
+  "Não foi possível desfazer.": "Could not undo.",
+  "Sem perfis lixo detetados.": "No junk profiles detected.",
+  "Desfazer limpeza": "Undo cleanup",
+  "Limpar filtros": "Clear filters",
+  "Remover {0} perfil(is)": "Remove {0} profile(s)",
 };

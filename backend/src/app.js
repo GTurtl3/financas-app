@@ -178,7 +178,7 @@ function configureMiddleware(app, auth) {
     '/planning/reconcile/confirm','/automation/duplicates/dismiss',
     '/automation/recurring-candidates/dismiss','/automation/recurring-candidates/create',
     '/debts/split','/debts/settlements','/transactions/link',
-    '/people/bulk'
+    '/people/bulk', '/people/cleanup', '/people/cleanup-undo'
   ]);
   const STEP_UP_PATTERNS = [
     { method: 'PATCH', pattern: /^\/transactions\/bulk$/ },

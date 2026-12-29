@@ -37,6 +37,7 @@ const quickToast = ref('');
 const quickError = ref('');
 const pinSet = ref(false);
 const locking = ref(false);
+const showCompactTitle = ref(false);
 const { busy: quickBusy, error: quickSubmitError, run: runQuickSubmit, reset: resetQuickSubmit } = useModalSubmission();
 let quickToastTimer = null;
 let organizeRefreshInFlight = null;
@@ -122,7 +123,14 @@ function onGlobalShortcut(event) {
   if (navItems[index]) { event.preventDefault(); router.push(navItems[index].to); }
 }
 
+// Título compacto só depois de o h1 sair de vista: sem duplicar no topo.
+function onMainScroll() {
+  showCompactTitle.value = (mainEl.value?.scrollTop ?? 0) > 72;
+}
+
 async function lockNow() {
+  // Estado fresco: PIN pode ter sido definido nesta sessão (Sistema).
+  try { pinSet.value = Boolean((await authService.status()).pin_set); } catch { /* mantém último */ }
   if (!pinSet.value) { router.push('/manutencao'); return; }
   if (locking.value) return;
   locking.value = true;
@@ -150,9 +158,10 @@ onUnmounted(() => {
   clearTimeout(quickToastTimer);
 });
 
-watch(() => route.fullPath, refreshOrganizeCount);
+watch(() => route.fullPath, () => { refreshOrganizeCount(); authService.status().then((s) => { pinSet.value = Boolean(s.pin_set); }).catch(() => {}); });
 // Nova área começa no topo e com foco no conteúdo (teclado/leitor de ecrã).
 watch(() => route.path, () => {
+  showCompactTitle.value = false;
   if (mainEl.value) { mainEl.value.scrollTop = 0; mainEl.value.focus({ preventScroll: true }); }
 });
 watch([() => route.meta?.title, locale], ([title]) => { document.title = `${t(title || 'FinançasApp')} · ${t('Finanças Pessoais')}`; }, { immediate: true });
@@ -187,7 +196,7 @@ watch([() => route.meta?.title, locale], ([title]) => { document.title = `${t(ti
     <AppSidebar :organize-count="organizeCount" :organize-breakdown="organizeBreakdown" @quick-add="openQuickAdd" />
 
     <!-- Conteúdo principal -->
-    <main id="conteudo" tabindex="-1" ref="mainEl" class="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 pb-[calc(9rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(9rem+env(safe-area-inset-bottom))] lg:p-8 lg:pb-24 2xl:px-12">
+    <main id="conteudo" tabindex="-1" ref="mainEl" class="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 pb-[calc(9rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(9rem+env(safe-area-inset-bottom))] lg:p-8 lg:pb-24 2xl:px-12" @scroll.passive="onMainScroll">
       <div class="app-shell-width mx-auto w-full max-w-[120rem]">
         <div
           v-if="quickToast"
@@ -206,12 +215,21 @@ watch([() => route.meta?.title, locale], ([title]) => { document.title = `${t(ti
         <p class="sr-only" role="status" aria-live="polite">{{ t(pageTitle) }}</p>
         <!-- Sem faixa: contentor transparente e sem cliques; só os botões
              sólidos flutuam sobre o conteúdo que passa por baixo. -->
-        <div class="pointer-events-none sticky top-2 z-30 mb-2 hidden items-center justify-end gap-2 lg:flex">
-          <button type="button" class="pointer-events-auto flex min-h-11 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink shadow-sm hover:bg-surface-2" :disabled="locking" :title="pinSet ? t('Bloquear agora') : t('Define um PIN em Sistema para bloquear')" @click="lockNow">
-            <Lock class="h-4 w-4" aria-hidden="true" />{{ t('Bloquear') }}
-          </button>
-          <div class="pointer-events-auto rounded-lg border border-line-strong bg-surface text-ink shadow-sm">
-            <ShortcutHelp />
+        <div class="pointer-events-none sticky top-2 z-30 mb-2 hidden items-center justify-between gap-2 lg:flex">
+          <!-- Título da página sempre visível ao fazer scroll, como chip
+               compacto na mesma linha das ações (altura já reservada). -->
+          <span
+            aria-hidden="true"
+            class="flex min-h-11 max-w-[50%] items-center truncate rounded-lg border border-line-strong bg-surface px-3 text-sm font-bold text-ink shadow-sm transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none"
+            :class="showCompactTitle ? 'translate-y-0 opacity-100' : '-translate-y-1 opacity-0'"
+          >{{ t(pageTitle) }}</span>
+          <div class="flex items-center gap-2">
+            <button type="button" class="pointer-events-auto flex min-h-11 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink shadow-sm hover:bg-surface-2" :disabled="locking" :title="pinSet ? t('Bloquear agora') : t('Define um PIN em Sistema para bloquear')" @click="lockNow">
+              <Lock class="h-4 w-4" aria-hidden="true" />{{ t('Bloquear') }}
+            </button>
+            <div class="pointer-events-auto rounded-lg border border-line-strong bg-surface text-ink shadow-sm">
+              <ShortcutHelp />
+            </div>
           </div>
         </div>
         <slot />

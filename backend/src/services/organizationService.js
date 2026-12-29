@@ -131,7 +131,8 @@ function findUncategorizedGroup(entityKey) {
 export function previewClassifyGroup(payload = {}) {
   const db = getDatabase();
   const group = findUncategorizedGroup(payload.entity_key);
-  const createRule = payload.create_rule === true;
+  // Canal nunca vira regra (categorizaria o canal inteiro no futuro).
+  const createRule = payload.create_rule === true && !group.isChannel;
   const groupIds = new Set(group.transactionIds);
   let incompatible = 0;
   if (payload.category_id) {
@@ -180,10 +181,13 @@ export function previewClassifyGroup(payload = {}) {
 export function classifyUncategorizedGroup(payload = {}) {
   const categoryId = Number(payload.category_id);
   if (!categoryId) throw createHttpError(400, 'Escolhe uma categoria.');
-  const createRule = payload.create_rule === true;
   const db = getDatabase();
   return db.transaction(() => {
     const group = findUncategorizedGroup(payload.entity_key);
+    if (!group.decidable) {
+      throw createHttpError(400, 'Este grupo é canal/opaco sem entidade: não se categoriza inteiro. Revê os movimentos ou decide um cluster de montante repetido.');
+    }
+    const createRule = payload.create_rule === true && !group.isChannel;
     if (payload.expected_count !== undefined
       && Number(payload.expected_count) !== group.count) {
       throw createHttpError(409, 'O grupo mudou entretanto. Atualiza a lista e confirma outra vez.');

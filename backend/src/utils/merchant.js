@@ -9,13 +9,13 @@ const NOISE_WORDS = new Set([
   'REEMBOLSO', 'DEPOSITO', 'JUROS', 'SEPA', 'INSTANT', 'INSTANTANEA',
   'ESTRANG', 'ESTRANGEIRO', 'DIRETO', 'COB', 'REC', 'SERV', 'ESTADO',
   'NUMERARIO', 'IMPOSTO', 'COMISSAO', 'COMISS', 'ENTIDADE', 'REFERENCIA',
-  'ONLINE', 'COM', 'WWW', 'HTTP', 'HTTPS'
+  'ONLINE', 'COM', 'WWW', 'HTTP', 'HTTPS', 'TPA', 'MBW'
 ]);
 
 // Canais de pagamento: não são categoria. Com sub-comerciante na
 // descrição (PAYPAL *NETFLIX) o grupo é o comerciante; sem ele, o
 // grupo fica o canal e nunca entra em lote automático.
-const CHANNEL_WORDS = new Set(['PAYPAL', 'REVOLUT', 'CURVE', 'MOEY', 'WISE', 'BUNQ', 'CPR']);
+const CHANNEL_WORDS = new Set(['PAYPAL', 'REVOLUT', 'CURVE', 'MOEY', 'WISE', 'BUNQ', 'CPR', 'N26', 'SKRILL', 'NETELLER', 'MONESE']);
 const CHANNEL_SUFFIXES = new Set(['EUROPE', 'EUROPA', 'PAYMENTS', 'LTD', 'INC', 'SARL', 'GMBH']);
 // Siglas curtas inequívocas que identificam entidade (BP, CP, BK...).
 const KNOWN_SHORT_WORDS = new Set(['BP', 'CP', 'BK']);
@@ -67,7 +67,7 @@ export function merchantKey(description) {
   // Canal com sub-comerciante em compra/pagamento: agrupa pelo
   // comerciante. Em transferência mantém o canal à frente (contraparte
   // não é categoria e nunca entra em lote automático).
-  if ((kind === 'PURCHASE' || kind === 'PAYMENT')
+  if (kind !== 'TRANSFER_TEXT'
     && tokens.some((w) => CHANNEL_WORDS.has(w))) {
     const sub = tokens.filter((w) => !CHANNEL_WORDS.has(w) && !CHANNEL_SUFFIXES.has(w));
     if (sub.length && !isGenericKeyword(sub.slice(0, 3).join(' '))) tokens = sub;

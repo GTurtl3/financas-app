@@ -546,12 +546,26 @@
   .batch-toolbar { @apply flex flex-wrap items-center gap-2; }
   .batch-row { @apply rounded-lg border border-line p-3; }
 
+  /* Responsive sem overflow: conteúdo importante nunca sai do ecrã;
+     nomes longos encurtam (ellipsis) e a última coluna (ações) fica
+     fixa à direita dentro do scroll da tabela. */
+  html, body { overflow-x: clip; }
+  .btn-primary, .btn-secondary, .btn-danger, .btn-danger-outline, .btn-ghost, .btn-dark {
+    max-width: 100%; min-width: 0; white-space: normal; text-align: center;
+  }
+  .truncate-tip { @apply block max-w-full truncate; }
   .data-table { @apply w-full text-left text-sm; }
   .data-table thead { @apply border-b border-line bg-surface-2 text-xs uppercase text-muted; }
-  .data-table th { @apply px-4 py-2.5 font-semibold; }
+  .data-table th { @apply px-3 py-2.5 font-semibold xl:px-4; }
   .data-table tbody { @apply divide-y divide-line; }
-  .data-table td { @apply px-4 py-3; }
+  .data-table td { @apply max-w-[16rem] px-3 py-3 xl:px-4; overflow-wrap: anywhere; }
   .data-table tbody tr:hover { @apply bg-surface-2; }
+  .data-table th:last-child, .data-table td:last-child {
+    position: sticky; right: 0; background: var(--color-surface, inherit);
+    box-shadow: -6px 0 8px -6px rgb(0 0 0 / 0.18);
+  }
+  .data-table thead th:last-child { background: var(--color-surface-2, inherit); }
+  select, input { min-width: 0; max-width: 100%; }
 
   /* Link "saltar para o conteúdo" visível apenas com foco. */
   .skip-link {

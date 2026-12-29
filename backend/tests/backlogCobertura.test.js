@@ -74,10 +74,10 @@ test('grupos backlog: OUTROS decomposto e flags decidable/channel', () => {
   assert.equal(byKey.get('NETFLIX').isChannel, false);
   assert.equal(byKey.get('PAYPAL EUROPE').isChannel, true);
   assert.equal(byKey.get('BK').decidable, true);
-  // Opacos decompostos por tipo, nunca decidíveis em grupo.
+  // Opacos e canal inteiro nunca decidíveis em grupo.
   const opaque = groups.filter((g) => !g.decidable);
-  assert.equal(opaque.length, 2);
-  assert.ok(opaque.every((g) => g.entityKey.startsWith('OUTROS')));
+  assert.equal(opaque.length, 3);
+  assert.ok(opaque.every((g) => g.entityKey.startsWith('OUTROS') || g.isChannel));
   assert.equal(groups.reduce((s, g) => s + g.count, 0), 6);
 });
 

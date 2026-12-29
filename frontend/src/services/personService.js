@@ -12,6 +12,15 @@ export const personService = {
   discover() {
     return apiClient.get('/people/discover');
   },
+  cleanupPreview() {
+    return apiClient.get('/people/cleanup-preview');
+  },
+  cleanup(ids) {
+    return apiClient.post('/people/cleanup', { ids }, { idempotencyKey: true });
+  },
+  cleanupUndo(batchId) {
+    return apiClient.post('/people/cleanup-undo', { batch_id: batchId }, { idempotencyKey: true });
+  },
   bulkCreate(items) {
     return apiClient.post('/people/bulk', { items }, { idempotencyKey: true });
   },
