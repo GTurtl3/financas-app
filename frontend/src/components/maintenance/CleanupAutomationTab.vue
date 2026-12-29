@@ -60,6 +60,7 @@ async function handleAutoOrganize() {
 
 async function handleRulesOnly() {
   if (phase.value) return;
+  if (!window.confirm(t('Aplicar agora as regras explícitas e entidades conhecidas a movimentos sem categoria, criar/associar perfis e ligar transferências internas? Heurísticas incertas continuam como sugestões para confirmares abaixo.'))) return;
   phase.value = 'regras';
   try { await applyRules(); await exceptionsRef.value?.load(); }
   catch (error) { emit('error', error.message); }
