@@ -89,7 +89,7 @@ async function loadMore() {
 }
 
 async function runCalibrated(confirm = false) {
-  if (busy.value) return;
+  if (busy.value) return null;
   busy.value = true;
   try {
     const result = await automationService.runCalibrated({ confirm });
@@ -105,6 +105,7 @@ async function runCalibrated(confirm = false) {
       emit('success', t('Automatizei {0}. Faltam {1} exceções por rever. Podes desfazer.',
         [result.applied || 0, totalGroups.value]));
     }
+    return result;
   } catch (error) {
     emit('error', error.message);
   } finally {
@@ -113,12 +114,15 @@ async function runCalibrated(confirm = false) {
 }
 
 async function openBatchReview() {
-  if (busy.value) return;
+  if (busy.value) return 0;
   busy.value = true;
   try {
-    batchPreview.value = await automationService.batchReview({ confirm: false });
+    const preview = await automationService.batchReview({ confirm: false });
+    // Sem grupos não se abre modal vazio: a ação única termina em silêncio.
+    batchPreview.value = preview.groups?.length ? preview : null;
     batchExcluded.value = new Set();
-  } catch (error) { emit('error', error.message); } finally { busy.value = false; }
+    return preview.groups?.length || 0;
+  } catch (error) { emit('error', error.message); return 0; } finally { busy.value = false; }
 }
 function toggleBatchGroup(key) {
   const next = new Set(batchExcluded.value);
@@ -188,6 +192,8 @@ async function decideGroup(group) {
 }
 
 onMounted(load);
+// Ação única de Organizar encadeia motor + preview daqui.
+defineExpose({ runCalibrated, openBatchReview, load });
 </script>
 
 <template>
@@ -198,14 +204,6 @@ onMounted(load);
         <p class="text-xs text-muted mt-1">
           {{ t('A automação trata do resto. Aqui decides uma vez por grupo, por ordem de impacto.') }}
         </p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <UiButton variant="secondary" :loading="busy" @click="openBatchReview">
-          {{ t('Rever lote de sugestões ≥70%') }}
-        </UiButton>
-        <UiButton variant="primary" :loading="busy" @click="runCalibrated(false)">
-          {{ t('Automatizar com motor calibrado') }}
-        </UiButton>
       </div>
     </div>
 

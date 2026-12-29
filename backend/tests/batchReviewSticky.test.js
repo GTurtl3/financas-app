@@ -51,13 +51,14 @@ test('lote >=70%: preview não altera, confirma aplica, undo repõe', () => {
     'undo repõe o lote');
 });
 
-test('só barra compacta é sticky; cartões expandidos em fluxo normal', () => {
+test('ação única sem sticky/cartões do pipeline', () => {
   const tab = fs.readFileSync(new URL(
     '../../frontend/src/components/maintenance/CleanupAutomationTab.vue', import.meta.url), 'utf8');
-  assert.equal((tab.match(/sticky top-16/g) || []).length, 1);
-  assert.match(tab, /v-if="compactBar" class="sticky/);
-  assert.match(tab, /v-else ref="cardsWrapEl" class="grid/);
-  assert.match(tab, /scrollIntoView/);
+  assert.ok(!tab.includes('sticky top-16'));
+  assert.ok(!tab.includes('compactBar'));
+  assert.ok(!tab.includes('IntersectionObserver'));
+  assert.match(tab, /handleAutoOrganize/);
+  assert.match(tab, /t\('Avançado'\)/);
 });
 
 test('backlog bulk: um pedido transacional, falha não aplica nada', () => {
@@ -83,10 +84,10 @@ test('backlog bulk: um pedido transacional, falha não aplica nada', () => {
   assert.equal(ok.applied_movements, 2);
 });
 
-test('cartões Organizar clicáveis sem botão interno repetido', () => {
+test('Organizar sem cartões clicáveis nem botões internos repetidos', () => {
   const tab = fs.readFileSync(new URL(
     '../../frontend/src/components/maintenance/CleanupAutomationTab.vue', import.meta.url), 'utf8');
   assert.ok(!tab.includes('Abrir Categorização por Grupos'));
   assert.ok(!tab.includes('Abrir Detetor de Perfis'));
-  assert.equal((tab.match(/hover:border-accent-line/g) || []).length, 4);
+  assert.equal((tab.match(/hover:border-accent-line/g) || []).length, 0);
 });

@@ -1,5 +1,5 @@
-// Regressão: cartões de ação de Limpeza & Automação no início da tab,
-// antes das listas de exceções/triagem/sugestões (pedido do David).
+// Regressão redesign: ação única no topo; ferramentas internas em Avançado,
+// sem cartões do pipeline nem barra sticky sobre conteúdo.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,19 +10,25 @@ const tab = fs.readFileSync(
 );
 const template = tab.slice(tab.indexOf('<template>'));
 
-describe('cartões de ação no topo de Limpeza & Automação', () => {
-  it('os 4 cartões vêm antes de Exceções/Triagem/Sugestões', () => {
-    const cards = template.indexOf("t('Aplicar regras explícitas')");
-    assert.ok(cards > -1);
+describe('ação única no topo de Limpeza & Automação', () => {
+  it('ação principal vem antes de Exceções/Triagem/Sugestões', () => {
+    const action = template.indexOf("t('Organizar automaticamente')");
+    assert.ok(action > -1);
     for (const list of ['<ExceptionsPanel', '<TriageQueues', '<OrganizationSuggestions']) {
-      assert.ok(cards < template.indexOf(list), list);
+      assert.ok(action < template.indexOf(list), list);
     }
   });
 
-  it('barra sticky compacta mantém-se e textos apontam para baixo', () => {
-    assert.match(template, /v-if="compactBar" class="sticky/);
-    assert.equal((template.match(/sticky top-16/g) || []).length, 1, 'só barra compacta sticky');
-    assert.match(template, /sticky top-16/);
+  it('sem cartões/sticky; ferramentas só em Avançado', () => {
+    assert.ok(!tab.includes('compactBar'));
+    assert.ok(!tab.includes('IntersectionObserver'));
+    assert.ok(!template.includes('sticky top-16'));
+    const advanced = template.indexOf("t('Avançado')");
+    assert.ok(advanced > -1);
+    for (const tool of ["t('Aplicar regras explícitas')", "t('Categorizar Backlog por Grupos')",
+      "t('Auto-ligar Transferências Internas')", "t('Detetar Perfis nos Movimentos')"]) {
+      assert.ok(template.indexOf(tool) > advanced, tool);
+    }
     assert.ok(!tab.includes('confirmares acima'));
     assert.ok(tab.includes('confirmares abaixo'));
   });

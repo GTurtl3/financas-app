@@ -64,12 +64,14 @@ test('listas acionáveis: insights, forecast, orçamentos, contribuições', () 
 
 test('auto-organizar/auto-ligar só com confirmação prévia', () => {
   // ADR 006: auto-organizar de movimentos extraído para useTransactionQuickActions.
-  for (const file of ['frontend/src/composables/useTransactionQuickActions.js',
-    'frontend/src/components/maintenance/CleanupAutomationTab.vue']) {
-    const src = read(file);
-    const confirmAt = src.indexOf('window.confirm');
-    assert.ok(confirmAt >= 0 && confirmAt < src.indexOf('autoOrganize()'), file);
-  }
+  const quick = read('frontend/src/composables/useTransactionQuickActions.js');
+  assert.ok(quick.indexOf('window.confirm') >= 0
+    && quick.indexOf('window.confirm') < quick.indexOf('autoOrganize()'));
+  // Ação única: confirmação antes de regras e do motor encadeados.
+  const cleanup = read('frontend/src/components/maintenance/CleanupAutomationTab.vue');
+  const confirmAt = cleanup.indexOf('window.confirm');
+  assert.ok(confirmAt >= 0 && confirmAt < cleanup.indexOf('await applyRules()'));
+  assert.ok(confirmAt < cleanup.indexOf('runCalibrated(false)'));
   // Auto-ligar: revisão em lote no modal, confirmação antes de ligar.
   const modal = read('frontend/src/components/transactions/InternalTransfersModal.vue');
   assert.ok(modal.indexOf('window.confirm') >= 0

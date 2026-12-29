@@ -14,6 +14,7 @@ templates ainda sem uso atual: usar daqui em vez de recriar markup.
   `.modal-overlay|panel`, `.batch-toolbar|row`, `.data-table`.
 - Alvos ≥44px, foco visível, `prefers-reduced-motion`, densidade e
   tamanho de texto das preferências de acessibilidade.
+- Organizar: 1 ação principal encadeia o pipeline; ferramentas internas em `Avançado` (details), sem cartões do pipeline nem botões duplicados.
 - Motion premium (luxo silencioso): tokens `--motion-instant|fast|base|slow|number`,
   `--ease-enter|standard|exit`, `--motion-shift-sm|md` em `style.css`.
   Animar só `transform`/`opacity` (60fps, sem reflow); proibido animar

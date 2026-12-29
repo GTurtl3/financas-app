@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   getBacktest: vi.fn(),
   getOverview: vi.fn(),
   runCalibrated: vi.fn(),
+  batchReview: vi.fn(),
   groupDecision: vi.fn(),
   undoAutomationRun: vi.fn()
 }));
@@ -19,6 +20,7 @@ vi.mock('../src/services/automationService.js', () => ({
     getAutomationMetrics: mocks.getAutomationMetrics,
     getBacktest: mocks.getBacktest,
     runCalibrated: mocks.runCalibrated,
+    batchReview: mocks.batchReview,
     groupDecision: mocks.groupDecision,
     undoAutomationRun: mocks.undoAutomationRun
   }
@@ -98,7 +100,9 @@ describe('ExceptionsPanel', () => {
       .mockResolvedValueOnce({ status: 'NEEDS_CONFIRMATION', eligible: 500, impact_cents: 2000000 })
       .mockResolvedValueOnce({ status: 'APPLIED', applied: 500, run_id: 7 });
     const w = await mountPanel();
-    await w.findAll('button').find((b) => b.text().includes('motor calibrado')).trigger('click');
+    // Motor/lote já não são botões duplicados: a ação única chama o exposto.
+    expect(w.findAll('button').some((b) => b.text().includes('motor calibrado'))).toBe(false);
+    await w.vm.runCalibrated(false);
     await flushPromises();
     expect(w.text()).toContain('Lote grande: 500 movimentos');
     await w.findAll('button').find((b) => b.text() === 'Confirmar e aplicar').trigger('click');
