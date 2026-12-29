@@ -72,13 +72,13 @@ const ROUTES = [
   ['get', '/stats/periods', 'Estatísticas', 'Agregados por período (read)'],
   ['get', '/insights', 'Insights', 'Insights agregados (read)'],
   ['get', '/insights/annual', 'Insights', 'Insights anuais (read)'],
-  ['get', '/insights/annual.csv', 'Insights', 'Export CSV anual (sessão/admin; nunca read/write)'],
+  ['get', '/insights/annual.csv', 'Insights', 'Export CSV anual não encriptado (sessão reautenticada/PIN; nunca read/write/admin)'],
   ['get', '/reports/monthly', 'Relatórios', 'Relatório mensal agregado (read)'],
   ['get', '/reports/annual', 'Relatórios', 'Relatório anual agregado (read)'],
   ['get', '/reports/irs', 'Relatórios', 'Resumo IRS agregado (read)'],
   ['get', '/reports/subscriptions-cost', 'Relatórios', 'Custo anual de subscrições (read)'],
   ['post', '/reports/simulators/compound', 'Relatórios', 'Simulador de juro composto'],
-  ['get', '/reports/export.csv', 'Relatórios', 'Export CSV de movimentos (nunca read)'],
+  ['get', '/reports/export.csv', 'Relatórios', 'Export CSV não encriptado (sessão reautenticada/PIN; nunca read/write/admin)'],
   ['get', '/planning/recurring', 'Planeamento', 'Listar recorrentes'],
   ['post', '/planning/recurring', 'Planeamento', 'Criar recorrente'],
   ['put', '/planning/recurring/{id}', 'Planeamento', 'Atualizar recorrente'],
@@ -237,7 +237,8 @@ const STEP_UP = new Set([
   'post /investments/import-prices', 'post /planning/reconcile/confirm',
   'post /automation/duplicates/dismiss', 'post /automation/recurring-candidates/dismiss',
   'post /automation/recurring-candidates/create', 'post /debts/split',
-  'post /debts/settlements', 'post /transactions/link'
+  'post /debts/settlements', 'post /transactions/link',
+  'get /reports/export.csv', 'get /insights/annual.csv'
 ]);
 const SESSION_PREFIXES = ['/auth/', '/vault/', '/security/', '/backup/'];
 const MULTIPART = new Set([

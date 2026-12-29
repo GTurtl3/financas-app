@@ -1941,4 +1941,8 @@ export default {
   "A mostrar {0} de {1} perfis. Pesquisa para encontrar outro.": "Showing {0} of {1} profiles. Search to find another.",
   "Porque é que o balanço difere do saldo atual?": "Why does the balance differ from the current account balance?",
   "Saldo inicial {0} + balanço sem transferências {1} + transferências excluídas {2} + ajuste do extrato {3} = saldo atual {4}.": "Opening balance {0} + balance excluding transfers {1} + excluded transfers {2} + statement adjustment {3} = current balance {4}.",
+  "Mostrar montantes": "Show amounts",
+  "Ocultar montantes": "Hide amounts",
+  "Privacidade": "Privacy",
+  "Export CSV não encriptado: pede PIN.": "Unencrypted CSV export: asks for PIN.",
 };

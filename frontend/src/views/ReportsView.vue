@@ -111,6 +111,7 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
         <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Mês') }} <input v-model.number="month" type="number" min="1" max="12" class="min-h-11 w-20 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
         <UiButton type="button" :disabled="isBusy('report')" :aria-pressed="reportMode === 'MONTHLY'" variant="dark" @click="loadMonthly">{{ t('Mensal') }}</UiButton>
         <UiButton type="button" :disabled="isBusy('report')" :aria-pressed="reportMode === 'ANNUAL'" variant="secondary" @click="loadAnnual">{{ t('Anual + IRS') }}</UiButton>
+        <span class="text-xs text-muted">{{ t('Export CSV não encriptado: pede PIN.') }}</span>
         <UiButton type="button" variant="secondary" :disabled="isBusy('export') || !Number.isInteger(year) || year < 1900 || year > 2100 || (reportMode === 'MONTHLY' && (!Number.isInteger(month) || month < 1 || month > 12))" @click="exportCsv">{{ reportMode === 'MONTHLY' ? t('Exportar CSV do mês') : t('Exportar CSV do ano') }}</UiButton>
       </div>
       <div v-if="report" class="space-y-3">

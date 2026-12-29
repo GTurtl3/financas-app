@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Unencrypted CSV exports (Reports and Insights annual) now require a reauthenticated session/PIN (PIN_NOT_SET when no PIN is set, like backup/recovery kit/vault plain export), with the requirement stated before the click. New global Privacy toggle (mobile + desktop) blurs amounts and charts, persists only the on/off preference on this device and reverses in one click.
+
 - Transaction form: Direction only appears for Transfer/Debt settlement (Expense/Income/Refund already fix the sign), profile picker is searchable and renders at most 51 options while keeping the selected profile, and the date field follows the app language. Transactions now explains, with a cent-exact formula, why the all-history balance excluding transfers differs from the current account balance (opening balance, excluded transfers and statement adjustment; API summary gains `balance_context`).
 
 - Navigation state now lives in the URL (Analysis period/mode/account/drilldown, Transactions filters/sort/page, Planning and Organize structure tabs), so Back/refresh restore the same view; Profiles, Planning and System gain More breadcrumbs; Organize opens on categorization when that queue exists and its summary chips are actions; an empty Dashboard month offers a real Import CTA.
