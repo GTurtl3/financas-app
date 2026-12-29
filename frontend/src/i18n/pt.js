@@ -1171,6 +1171,7 @@ export default {
   "Recorrentes e subscrições detetadas ({0})": "Recorrentes e subscrições detetadas ({0})",
   "provável subscrição": "provável subscrição",
   "provável recorrente": "provável recorrente",
+  "valor variável entre {0} e {1}": "valor variável entre {0} e {1}",
   "Aplicar regras explícitas": "Aplicar regras explícitas",
   "Aplica apenas regras explícitas criadas por ti. Heurísticas aparecem abaixo como sugestões para confirmares.": "Aplica apenas regras explícitas criadas por ti. Heurísticas aparecem abaixo como sugestões para confirmares.",
   "A executar...": "A executar...",

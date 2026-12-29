@@ -24,6 +24,27 @@ function confidenceFromHistory(best, total) {
   return Math.round(capped * 100) / 100;
 }
 
+// Palavras inteiras: "ANA" não casa dentro de "BANANA".
+function hasWords(normalized, pattern) {
+  return ` ${normalized} `.includes(` ${pattern} `);
+}
+
+// Ganha a keyword mais longa; empate entre pessoas distintas é ambíguo e
+// não se escolhe ninguém.
+function keywordPerson(people, normalized) {
+  let person = null;
+  let length = 0;
+  let ambiguous = false;
+  for (const candidate of people) {
+    for (const keyword of candidate.keywords) {
+      if (keyword.length < length || !hasWords(normalized, keyword)) continue;
+      if (keyword.length > length) { person = candidate; length = keyword.length; ambiguous = false; }
+      else if (candidate.id !== person.id) ambiguous = true;
+    }
+  }
+  return { person: ambiguous ? null : person, ambiguous };
+}
+
 // --- Data loading ---
 export function loadTransactions(db) {
   return db.prepare(`SELECT t.id, t.account_id, t.category_id, t.person_id, t.date, t.amount,
@@ -161,7 +182,7 @@ function suggestForTransaction(tx, ctx) {
   if (!personId && ctx.aliases?.length) {
     const matches = ctx.aliases.filter((a) => a.match_type === 'STARTS_WITH'
       ? normalized.startsWith(a.normalized_pattern)
-      : normalized.includes(a.normalized_pattern));
+      : hasWords(normalized, a.normalized_pattern));
     const owners = new Set(matches.map((m) => m.person_id));
     if (owners.size === 1) {
       personId = [...owners][0];
@@ -169,12 +190,14 @@ function suggestForTransaction(tx, ctx) {
       reasons.push('ALIAS');
     }
   }
+  let ambiguousPerson = false;
   if (!personId) {
-    const person = ctx.peopleWithKeywords.find((p) => p.keywords.some((k) => normalized.includes(k)));
+    const { person, ambiguous } = keywordPerson(ctx.peopleWithKeywords, normalized);
+    ambiguousPerson = ambiguous;
     if (person) { personId = person.id; confidence = Math.max(confidence, 0.85); reasons.push('PERSON_KEYWORD'); }
   }
 
-  if (!personId && key) {
+  if (!personId && key && !ambiguousPerson) {
     // Nome parecido/parcial: provável >=0,92; médio fica <0,80 para nunca
     // entrar no aplicar-todas sem confirmação manual do utilizador.
     const match = fuzzyPersonMatch(ctx, key);
