@@ -18,11 +18,14 @@ test('exports CSV: PIN_NOT_SET sem PIN, REAUTH_REQUIRED stale, 200 após reauth'
   const app = createApp({ auth: { databasePath, secret, now: () => clock } });
   const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
-  t.after(() => {
-    server.close();
+  t.after(async () => {
+    // Windows: fechar sockets keep-alive antes de apagar a BD temporária,
+    // senão o rmSync pode falhar com EBUSY/EPERM.
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
     if (previousDbPath === undefined) delete process.env.DB_PATH;
     else process.env.DB_PATH = previousDbPath;
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
   const base = `http://127.0.0.1:${server.address().port}`;
   const boot = await fetch(`${base}/auth/bootstrap?code=${encodeURIComponent(createBootstrapCode(secret))}`, { redirect: 'manual' });
@@ -51,6 +54,7 @@ test('exports CSV: PIN_NOT_SET sem PIN, REAUTH_REQUIRED stale, 200 após reauth'
     const res = await get(route);
     assert.equal(res.status, 200, route);
     assert.match(res.headers.get('content-type'), /text\/csv/);
+    await res.text();
   }
   assert.equal(requiredScope('get', '/reports/export.csv'), 'session');
   assert.equal(requiredScope('get', '/insights/annual.csv'), 'session');
