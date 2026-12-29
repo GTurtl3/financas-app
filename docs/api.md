@@ -112,6 +112,17 @@ A UI **Confirmar Saldo com o Banco** (Contas e Organizar) consome
 os checkpoints acima: cria checkpoint manual e mostra a
 divergência do intervalo devolvida pela API.
 
+`GET /api/v1/automation/category-recommendations` devolve preview de
+categorias em falta inventadas a partir de grupos/entidades/recorrentes
+sem categoria (nome PT/EN, motivo, movimentos/impacto em cêntimos e
+categorias semelhantes). Não cria nem aplica nada.
+`POST .../category-recommendations/confirm` exige `confirm: true` e
+sessão reautenticada; aceita renomear (`name`), usar semelhante
+(`existing_category_id`) e aplicar opcionalmente o lote recalculado no
+servidor (`apply_transactions`, `expected_count`). Devolve `batch_id`
+para `POST /automation/cleanup/undo/:batchId`. Rejeitar usa
+`POST .../category-recommendations/dismiss` com `confirm: true`.
+
 ## Desfazer lotes (undo) e conflitos
 
 Ações em lote registam o estado posterior em `audit_log.after_json`.

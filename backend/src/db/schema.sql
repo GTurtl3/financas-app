@@ -437,3 +437,9 @@ CREATE INDEX IF NOT EXISTS idx_tx_links_target ON transaction_links(target_tx_id
 CREATE INDEX IF NOT EXISTS idx_tx_links_type_status ON transaction_links(link_type, status);
 CREATE INDEX IF NOT EXISTS idx_feedback_rule_created ON classification_feedback(rule_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_feedback_key ON classification_feedback(normalized_key);
+
+
+CREATE TABLE IF NOT EXISTS category_recommendation_dismissals (
+  semantic_key TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);

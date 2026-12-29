@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Recommended categories: Organize can now invent missing category names (PT/EN) from uncategorized groups/entities/recurring items with reason, transaction/€ impact and similar existing categories. Preview only — nothing is created or applied until the user verifies, renames or picks a similar category; confirmation can apply the preview batch and undo removes it.
+
 - Entity/person/recurring recognition: legal forms stripped from merchant keys, channel sub-merchant grouping, entity aliases wired into suggestions, truncated-token merchant variants, and recurring candidates with cadence regularity, amount range, next date, majority category and income direction.
 
 - People matching uses whole words ("ANA" no longer matches "BANANA") and abstains when two people tie. Recurring detection now also finds variable-amount direct debits (utilities): 4+ monthly/quarterly charges, identified merchant, under EUR 500, shown with their range; still created only on confirmation, with undo.
