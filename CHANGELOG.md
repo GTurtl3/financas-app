@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Security checklist pass: PIN/pairing limited to 5 failed attempts per 15 min (429 + Retry-After, successes do not count), explicit CSP (scripts same-origin only) + no-referrer, log redaction for IBANs/tokens/long references, session revalidated on bfcache restore (Back button).
+
 - Responsive guardrails: no horizontal page overflow, buttons wrap instead of being cut, table actions column stays visible (sticky), long names truncate with tooltip; Analysis “No category” now opens uncategorized transactions; clearing filters also resets sorting; junk-profile cleanup only pre-selects profiles with zero linked transactions.
 - Payment channels without a sub-merchant (e.g. PayPal Europe) can no longer be categorized as one whole group or turned into a rule/profile; only repeated exact-amount clusters (3+, subscription-like) are decidable one by one. People & Entities gains reversible junk-profile cleanup with preview/undo (transactions/categories untouched, debts block removal).
 

@@ -7,7 +7,14 @@ import { rateLimit } from 'express-rate-limit';
 export function createAuthRouter(auth) {
   const router = Router();
   const recentAuth = auth.requireRecentAuth();
-  const pinLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false });
+  const pinLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false,
+    skipSuccessfulRequests: true,
+    handler: (req, res) => {
+      res.setHeader('Retry-After', String(Math.ceil((req.rateLimit.resetTime - Date.now()) / 1000)));
+      res.status(429).json({ error: 'Demasiadas tentativas. Aguarda antes de tentar outra vez.', code: 'PIN_RATE_LIMITED' });
+    }
+  });
   // O router monta antes do requireAuth geral (status/pair são entrada),
   // por isso os restantes endpoints exigem sessão aqui. API_TOKEN de
   // máquina não substitui a sessão neste router: emparelhar, revogar e
@@ -49,7 +56,7 @@ export function createAuthRouter(auth) {
     });
   });
 
-  router.post('/pair', (req, res) => {
+  router.post('/pair', pinLimiter, (req, res) => {
     const result = auth.redeemPairing(req, res, req.body?.code);
     if (!result) {
       return res.status(401).json({ error: 'Código de emparelhamento inválido ou expirado.' });
