@@ -97,7 +97,7 @@ function resetForm() {
     form.type = props.transaction.type;
     form.notes = props.transaction.notes || '';
   } else {
-    form.account_id = props.accounts[0]?.id || '';
+    form.account_id = props.accounts.find((a) => a.is_active !== 0 && a.is_active !== false && a.type !== 'CASH')?.id || '';
     form.category_id = '';
     form.person_id = '';
     form.tag_ids = [];
@@ -184,7 +184,8 @@ watch(form, () => {
       <fieldset :disabled="busy" class="min-w-0 space-y-3">
         <div class="grid grid-cols-2 gap-3">
           <UiSelect v-model="form.account_id" required :error="fieldErrors.account_id" :label="t('Conta')" label-class="text-xs">
-            <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
+            <option value="">{{ t('Escolhe uma conta…') }}</option>
+            <option v-for="acc in accounts" :key="acc.id" :value="acc.id" :disabled="acc.is_active === 0 || acc.is_active === false">{{ acc.name }}{{ acc.is_active === 0 || acc.is_active === false ? t(' (inativa)') : '' }}</option>
           </UiSelect>
           <UiInput v-model="form.date" type="date" required :lang="intlLocale" :error="fieldErrors.date" :label="t('Data')" label-class="text-xs" />
         </div>

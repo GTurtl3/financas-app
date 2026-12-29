@@ -15,7 +15,7 @@ defineProps({
 </script>
 
 <template>
-  <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+  <header class="flex min-w-0 flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
     <div class="min-w-0">
       <nav v-if="parentLabel && parentTo" :aria-label="t('Navegação estrutural')" class="mb-1">
         <ol class="flex flex-wrap items-center gap-1 text-sm text-muted">
@@ -26,10 +26,10 @@ defineProps({
           <li aria-current="page" class="px-1 font-medium text-ink">{{ title }}</li>
         </ol>
       </nav>
-      <h1 class="text-2xl font-bold tracking-tight text-ink">{{ title }}</h1>
+      <h1 class="break-words text-2xl font-bold tracking-tight text-ink">{{ title }}</h1>
       <p v-if="description" class="mt-1 max-w-2xl text-sm leading-6 text-muted">{{ description }}</p>
     </div>
-    <div v-if="$slots.actions" class="flex shrink-0 flex-wrap items-center gap-2">
+    <div v-if="$slots.actions" class="flex min-w-0 flex-wrap items-center gap-2">
       <slot name="actions" />
     </div>
   </header>

@@ -10,8 +10,8 @@ const { privacyBlur, togglePrivacyBlur } = usePrivacyMode();
 <template>
   <button type="button" class="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-ink hover:bg-surface-2"
     :aria-pressed="privacyBlur"
-    :aria-label="privacyBlur ? t('Mostrar montantes') : t('Ocultar montantes')"
-    :title="privacyBlur ? t('Mostrar montantes') : t('Ocultar montantes')"
+    :aria-label="privacyBlur ? t('Mostrar montantes') : t('Ocultar montantes (só visual; não bloqueia a sessão)')"
+    :title="privacyBlur ? t('Mostrar montantes') : t('Ocultar montantes (só visual; não bloqueia a sessão)')"
     @click="togglePrivacyBlur">
     <EyeOff v-if="privacyBlur" class="h-5 w-5" aria-hidden="true" />
     <Eye v-else class="h-5 w-5" aria-hidden="true" />

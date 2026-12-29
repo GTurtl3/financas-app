@@ -34,7 +34,7 @@ const emit = defineEmits(['toggle-select', 'change-category', 'link', 'split', '
           </p>
         </div>
       </div>
-      <p class="text-sm font-bold whitespace-nowrap shrink-0"
+      <p class="privacy-sensitive tabular-nums text-sm font-bold whitespace-nowrap shrink-0"
         :class="tx.amount >= 0 ? 'text-positive' : 'text-ink'">
         {{ formatCents(tx.amount) }}
       </p>

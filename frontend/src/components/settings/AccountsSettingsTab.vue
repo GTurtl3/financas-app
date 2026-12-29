@@ -29,6 +29,8 @@ const form = reactive({
 });
 
 const { isBusy, run: runBusy } = useActionBusy();
+const accountTypeLabel = (v) => ({ BANK: t('Banco'), REVOLUT: 'Revolut', CASH: t('Dinheiro'), CARD: t('Cartão'), OTHER: t('Outro') }[v] || v);
+const parserLabel = (v) => ({ SANTANDER: 'Santander', REVOLUT: 'Revolut', MANUAL: t('Manual'), GENERIC: t('Qualquer banco') }[v] || v);
 const accountSortOptions = [
   { value: 'name', label: 'Nome', get: (a) => a.name },
   { value: 'balance', label: 'Saldo atual', get: (a) => a.current_balance },
@@ -118,8 +120,8 @@ async function handleDelete(account) {
           <option value="BANK">{{ t('Banco') }}</option>
           <option value="REVOLUT">Revolut</option>
           <option value="CASH">{{ t('Dinheiro') }}</option>
-          <option value="CARD">{{ t('CARD (cartão)') }}</option>
-          <option value="OTHER">{{ t('OTHER (outro)') }}</option>
+          <option value="CARD">{{ t('Cartão') }}</option>
+          <option value="OTHER">{{ t('Outro') }}</option>
         </select>
       </div>
       <div>
@@ -128,7 +130,7 @@ async function handleDelete(account) {
           <option value="SANTANDER">Santander</option>
           <option value="REVOLUT">Revolut</option>
           <option value="MANUAL">{{ t('Manual') }}</option>
-          <option value="GENERIC">{{ t('GENERIC (qualquer banco)') }}</option>
+          <option value="GENERIC">{{ t('Qualquer banco') }}</option>
         </select>
       </div>
       <div>
@@ -162,12 +164,12 @@ async function handleDelete(account) {
             <span v-if="!acc.is_active" class="ml-2 text-xs text-muted">{{ t('(Inativa)') }}</span>
           </p>
           <p class="text-xs text-muted">
-{{ t('Tipo:') }} {{ acc.type }} {{ t('· Parser:') }} {{ acc.parser_type }} {{ t('· Moeda:') }} {{ acc.currency || 'EUR' }} {{ t('· Saldo inicial:') }} {{ formatCents(acc.initial_balance) }}
+{{ t('Tipo:') }} {{ accountTypeLabel(acc.type) }} {{ t('· Parser:') }} {{ parserLabel(acc.parser_type) }} {{ t('· Moeda:') }} {{ acc.currency || 'EUR' }} {{ t('· Saldo inicial:') }} <span class="privacy-sensitive tabular-nums">{{ formatCents(acc.initial_balance) }}</span>
           </p>
         </div>
 
         <div class="flex items-center gap-3">
-          <span class="font-bold text-ink">{{ formatCents(acc.current_balance) }}</span>
+          <span class="privacy-sensitive tabular-nums font-bold text-ink">{{ formatCents(acc.current_balance) }}</span>
           <button type="button" :aria-label="t('Editar conta {0}', [acc.name])" class="min-w-11 min-h-11 flex items-center justify-center text-muted hover:text-ink-2" @click="startEdit(acc)">
             <Pencil class="w-4 h-4" />
           </button>

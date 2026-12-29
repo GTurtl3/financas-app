@@ -556,9 +556,9 @@
   .truncate-tip { @apply block max-w-full truncate; }
   .data-table { @apply w-full text-left text-sm; }
   .data-table thead { @apply border-b border-line bg-surface-2 text-xs uppercase text-muted; }
-  .data-table th { @apply px-3 py-2.5 font-semibold xl:px-4; }
+  .data-table th { @apply px-2 py-2.5 font-semibold 2xl:px-4; }
   .data-table tbody { @apply divide-y divide-line; }
-  .data-table td { @apply max-w-[16rem] px-3 py-3 xl:px-4; overflow-wrap: anywhere; }
+  .data-table td { @apply max-w-[13rem] px-2 py-3 2xl:max-w-[16rem] 2xl:px-4; overflow-wrap: anywhere; }
   .data-table tbody tr:hover { @apply bg-surface-2; }
   .data-table th:last-child, .data-table td:last-child {
     position: sticky; right: 0; background: var(--color-surface, inherit);
@@ -665,6 +665,7 @@ html[data-privacy='blur'] .privacy-sensitive {
   filter: blur(6px);
   user-select: none;
 }
+html[data-privacy='blur'] .privacy-sensitive { filter: blur(6px); user-select: none; }
 html[data-privacy='blur'] canvas {
   filter: blur(8px);
 }

@@ -35,9 +35,9 @@ const someOnPageSelected = computed(() =>
 const columns = computed(() => [
   { key: 'select', label: '', cellClass: 'px-3 py-3' },
   { key: 'date', label: t('Data'), cellClass: 'whitespace-nowrap text-ink-2' },
-  { key: 'description', label: t('Descrição'), cellClass: 'max-w-xs' },
+  { key: 'description', label: t('Descrição'), cellClass: 'max-w-[14rem] xl:max-w-xs' },
   { key: 'account', label: t('Conta'), cellClass: 'whitespace-nowrap text-ink-2' },
-  { key: 'category', label: t('Categoria') },
+  { key: 'category', label: t('Categoria'), cellClass: 'min-w-[9rem]' },
   { key: 'type', label: t('Tipo'), cellClass: 'whitespace-nowrap' },
   { key: 'amount', label: t('Valor'), align: 'right', cellClass: 'whitespace-nowrap font-semibold' },
   { key: 'actions', label: t('Ações'), align: 'right', cellClass: 'whitespace-nowrap' }
@@ -88,7 +88,7 @@ const sortableColumns = ['date', 'description', 'account', 'category', 'type', '
       <template #cell-account="{ row: tx }">{{ tx.account_name }}</template>
       <template #cell-category="{ row: tx }">
         <UiSelect :model-value="tx.category_id || ''" :aria-label="t('Categoria de {0}', [tx.description])"
-          input-class="rounded-md border-line px-2 py-1 text-xs text-ink-2 shadow-none"
+          input-class="w-full min-w-0 rounded-md border-line px-2 py-1 text-xs text-ink-2 shadow-none"
           @change="(value, event) => emit('change-category', tx, value, event)">
           <option value="">{{ t('Sem categoria') }}</option>
           <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
@@ -103,7 +103,7 @@ const sortableColumns = ['date', 'description', 'account', 'category', 'type', '
         </span>
       </template>
       <template #cell-amount="{ row: tx }">
-        <span :class="tx.amount >= 0 ? 'text-positive' : 'text-ink'">{{ formatSignedCents(tx.amount) }}</span>
+        <span class="privacy-sensitive tabular-nums" :class="tx.amount >= 0 ? 'text-positive' : 'text-ink'">{{ formatSignedCents(tx.amount) }}</span>
       </template>
       <template #cell-actions="{ row: tx }">
         <div class="inline-flex items-center gap-1.5">

@@ -58,13 +58,18 @@ test('canal inteiro não decidível; cluster de montante repetido sim', async ()
 test('limpeza de perfis: preview, aplicar sem apagar movimentos, desfazer', () => {
   const ins = db.prepare("INSERT INTO people (name, type) VALUES (?, 'ENTITY')");
   const junkId = Number(ins.run('Paypal Europe').lastInsertRowid);
+  const depId = Number(ins.run('Dep 123456').lastInsertRowid);
+  const levId = Number(ins.run('Lev 98765').lastInsertRowid);
+  const cprId = Number(ins.run('Cpr 55555').lastInsertRowid);
+  const longCodeId = Number(ins.run('123456789012345').lastInsertRowid);
   const codeId = Number(ins.run('123456').lastInsertRowid);
   const goodId = Number(ins.run('Netflix').lastInsertRowid);
   db.prepare('UPDATE transactions SET person_id = ? WHERE id = (SELECT MIN(id) FROM transactions)')
     .run(junkId);
   const preview = personService.previewProfileCleanup();
   const ids = preview.candidates.map((c) => c.id);
-  assert.ok(ids.includes(junkId) && ids.includes(codeId) && !ids.includes(goodId));
+  assert.ok(ids.includes(junkId) && ids.includes(codeId) && ids.includes(depId)
+    && ids.includes(levId) && ids.includes(cprId) && ids.includes(longCodeId) && !ids.includes(goodId), JSON.stringify(preview.candidates));
   const txBefore = db.prepare('SELECT COUNT(*) AS n FROM transactions').get().n;
   const applied = personService.applyProfileCleanup({ ids: [junkId, codeId, goodId] });
   assert.equal(applied.removed_count, 2);

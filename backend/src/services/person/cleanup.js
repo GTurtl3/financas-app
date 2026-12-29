@@ -23,6 +23,20 @@ function junkReason(person, all) {
   if (isChannelKey(person.name) || isChannelKey(key)) return 'canal de pagamento, não é entidade';
   if (!key || isGenericKeyword(person.name) || isGenericKeyword(key)) return 'rótulo genérico/código, sem entidade';
   if (/^\d+$/.test(normalizeText(person.name))) return 'só código numérico';
+  // Abreviaturas bancárias existentes (Dep/Lev/Cpr + código): lixo mesmo
+  // com 0 movimentos; preview continua a exigir confirmação e undo existe.
+  if (/^(DEP|LEV|CPR|TRF|PAG|DD|COB|REC|MBW|TPA)(\s+\d.*)?$/.test(normalizeText(person.name))) {
+    return 'abreviatura/código bancário, sem entidade';
+  }
+  if (/^[A-Z]{2,4}\s+\d{3,}(\s+\d+)*$/.test(normalizeText(person.name))) {
+    return 'código de entidade/operação, sem nome';
+  }
+  const compact = normalizeText(person.name).replace(/ /g, '');
+  if (compact.length >= 8 && /\d/.test(compact)
+    && (compact.replace(/\d/g, '').length <= 3
+      || (compact.match(/\d/g) || []).length / compact.length >= 0.5)) {
+    return 'código longo, sem nome de entidade';
+  }
   const twin = all.find((other) => other.id !== person.id && other.type === person.type
     && Math.min(other.name.split(' ').length, person.name.split(' ').length) >= 2
     && isNameVariant(other.name, person.name)

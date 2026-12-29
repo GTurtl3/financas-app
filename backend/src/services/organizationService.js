@@ -78,6 +78,13 @@ function learnRule(db, item, learned, ctx) {
   if (!existing && sameKeyword.length) { ctx.skipped += 1; return; } // variante com outro âmbito: não duplicar
   if (!existing && ctx.newRules >= LEARN_MAX_NEW_PER_BATCH) { ctx.skipped += 1; return; }
   if (existing) {
+    // Aprendizagem nunca sobrescreve categoria diferente de regra existente:
+    // um lote errado não pode converter regras (ex.: salário) noutra categoria.
+    if (existing.category_id && item.category_id
+      && Number(existing.category_id) !== Number(item.category_id)) {
+      ctx.skipped += 1;
+      return;
+    }
     const previousTags = db.prepare('SELECT tag_id FROM categorization_rule_tags WHERE rule_id = ?').all(existing.id).map((r) => r.tag_id);
     learned.push({ rule_id: existing.id, previous: { ...existing, tag_ids: previousTags } });
     db.prepare('UPDATE categorization_rules SET category_id = COALESCE(?, category_id), person_id = COALESCE(?, person_id), is_active = 1 WHERE id = ?')

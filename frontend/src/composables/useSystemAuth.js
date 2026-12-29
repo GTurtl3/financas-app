@@ -11,8 +11,8 @@ export function useSystemAuth({ emit, runBusy }) {
   const pairingSecondsLeft = ref(0);
   let pairingTimer = null;
   const newPin = ref('');
-  const pinSet = ref(false);
-  const autoLockMinutes = ref(15);
+  const pinSet = ref(null);
+  const autoLockMinutes = ref(0);
   const savedAutoLockMinutes = ref(0);
   const pinFeedback = ref('');
   const pinFeedbackError = ref(false);

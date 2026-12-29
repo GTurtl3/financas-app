@@ -92,7 +92,12 @@ const mocks = vi.hoisted(() => {
         total_transactions: 10, uncategorized: 2, categorized_pct: 80, locked: 0, paused_rules: 0, last_run: null
       }),
       getBacktest: async () => ({ status: 'INSUFFICIENT_LOCKED_DATA', locked_count: 3, dry_run: { uncategorized: 2, coverage: { opaque: 0 } } }),
-      getTriage: async () => ({ queues: [], total: 0 }),
+      getTriage: async () => ({ queues: {
+        uncategorized: { count: 0, group_count: 0, impact_cents: 0, groups: [] },
+        transfers: { pair_count: 0, unpaired_trf_count: 0, impact_cents: 0, pairs: [], unpaired_trf: [] },
+        quarantine_duplicates: { quarantine_pending: 0, duplicate_pairs: 0, impact_cents: 0, duplicates: [] },
+        enrichment: { suggestions: [] }
+      }, total: 0 }),
       getSuggestions: async () => ({ suggestions: [], total: 0 }),
       getCleanupReport: async () => ({ duplicates: 0, recurring: 0 })
     })
@@ -121,12 +126,12 @@ beforeAll(async () => { await initI18n(); await setLocale('pt'); });
 const PAGES = [
   ['Início', DashboardView, '/'],
   ['Movimentos', TransactionsView, '/movimentos'],
-  ['Organizar', MaintenanceView, '/organizar'],
+  ['Organizar', MaintenanceView, '/organizar', { section: 'organize' }],
   ['Análise', StatsView, '/analise'],
   ['Mais', MoreView, '/mais']
 ];
 
-async function mountPage(component, path) {
+async function mountPage(component, path, props = {}) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: PAGES.map(([, view, routePath]) => ({ path: routePath, component: view }))
@@ -135,7 +140,7 @@ async function mountPage(component, path) {
   await router.push(path);
   await router.isReady();
   const wrapper = mount(
-    defineComponent({ render: () => h('main', [h(component)]) }),
+    defineComponent({ render: () => h('main', [h(component, props)]) }),
     { global: { plugins: [router] }, attachTo: document.body }
   );
   await flushPromises();
@@ -144,13 +149,13 @@ async function mountPage(component, path) {
 }
 
 describe('axe-core: páginas principais', () => {
-  it.each(PAGES)('%s sem violações critical/serious', async (_name, component, path) => {
+  it.each(PAGES)('%s sem violações critical/serious', async (_name, component, path, props) => {
     document.documentElement.lang = 'pt-PT';
     document.title = 'Finanças';
-    const wrapper = await mountPage(component, path);
+    const wrapper = await mountPage(component, path, props);
     try {
       const results = await axe.run(wrapper.element, {
-        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+        runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
         rules: { 'color-contrast': { enabled: false } }
       });
       const blocking = results.violations
