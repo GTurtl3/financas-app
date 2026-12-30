@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Segurança: dependências das ferramentas mobile `tar` (baixa, GHSA-h4px-73qx-fmc4) e `minimatch` (moderada, GHSA-p9q2-3w37-w9wr) atualizadas para versões patch corrigidas via overrides. Sem alterações ao código da app.
+
 - Análise e Organizar/Sistema descarregam menos: o Chart.js regista só o que os gráficos usam e cada secção de Organizar/Sistema é carregada quando é aberta (com estado de carregamento e opção de recarregar se falhar). Sem alterações a funções nem dados.
 
 - Correções de segurança de release: tokens API `read` deixam de expor nomes de pessoas/contas e subidas de preço individuais, âmbito `write` documentado como leitura completa, segredos runtime fora de `data/` bloqueados por `.gitignore`/gate de packaging e contrato de idempotência alinhado com as operações sensíveis que a honram.
