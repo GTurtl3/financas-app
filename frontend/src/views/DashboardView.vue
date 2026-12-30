@@ -18,24 +18,30 @@ import UiSelect from '../components/ui/UiSelect.vue';
 import { createRequestSequencer } from '../utils/requestSequence.js';
 
 // --- Variables ---
-const selectedMonth = ref(getCurrentYearMonth());
+const selectedMonth = ref(''); // vazio = backend escolhe o último mês com dados
 const loading = ref(true);
 const errorMessage = ref('');
 const dashboard = ref(null);
 
+const shownMonth = computed(() => selectedMonth.value || dashboard.value?.current_month?.month || getCurrentYearMonth());
 const selectedMonthLabel = computed(() => {
-  const [y, m] = selectedMonth.value.split('-').map(Number);
-  if (!y || !m) return selectedMonth.value;
+  const [y, m] = shownMonth.value.split('-').map(Number);
+  if (!y || !m) return shownMonth.value;
   return new Intl.DateTimeFormat(intlLocale.value, { month: 'long', year: 'numeric' })
     .format(new Date(y, m - 1, 1));
 });
 const monthOptions = computed(() => {
   const [cy, cm] = getCurrentYearMonth().split('-').map(Number);
-  return Array.from({ length: 120 }, (_, i) => {
+  const options = Array.from({ length: 120 }, (_, i) => {
     const d = new Date(cy, cm - 1 - i, 1);
     const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     return { value, label: new Intl.DateTimeFormat(intlLocale.value, { month: 'long', year: 'numeric' }).format(d) };
   });
+  if (!options.some((o) => o.value === shownMonth.value)) {
+    const [y, m] = shownMonth.value.split('-').map(Number);
+    options.push({ value: shownMonth.value, label: new Intl.DateTimeFormat(intlLocale.value, { month: 'long', year: 'numeric' }).format(new Date(y, m - 1, 1)) });
+  }
+  return options;
 });
 const monthIsEmpty = computed(() => dashboard.value
   && dashboard.value.current_month.income === 0
@@ -69,7 +75,7 @@ async function loadDashboard() {
   loading.value = true;
   errorMessage.value = '';
   try {
-    const data = await statsService.getDashboard(selectedMonth.value);
+    const data = await statsService.getDashboard(selectedMonth.value || undefined);
     if (!dashboardSeq.isCurrent(token)) return;
     dashboard.value = data;
   } catch (error) {
@@ -81,7 +87,7 @@ async function loadDashboard() {
 
 // --- Lifecycle ---
 // Trocar mês recarrega sempre (watch, sem depender do @change do select).
-watch(selectedMonth, () => loadDashboard());
+watch(selectedMonth, (month) => { if (month) loadDashboard(); });
 onMounted(() => {
   loadDashboard();
   window.addEventListener('transactions-updated', loadDashboard);
@@ -97,7 +103,7 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
     >
       <template #actions>
         <span class="text-sm font-medium text-ink-2" aria-hidden="true">{{ t('Mês:') }}</span>
-        <UiSelect id="month-picker" v-model="selectedMonth" :aria-label="t('Mês:')" :options="monthOptions" input-class="w-auto capitalize" />
+        <UiSelect id="month-picker" :model-value="shownMonth" :aria-label="t('Mês:')" :options="monthOptions" input-class="w-auto first-letter:uppercase" @update:model-value="selectedMonth = $event" />
       </template>
     </PageHeader>
 
@@ -142,15 +148,13 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
 
         <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <UiCard as="section" aria-labelledby="quanto-tenho">
-          <h2 id="quanto-tenho" class="text-sm font-medium text-muted">{{ t('Quanto tenho') }}</h2>
+          <h2 id="quanto-tenho" class="text-sm font-medium text-muted">{{ t('Saldo das contas') }}</h2>
           <p class="mt-1 text-4xl font-bold tabular-nums tracking-tight text-ink">
             {{ formatCents(dashboard.total_net_worth) }}
           </p>
           <p class="mt-1 text-sm text-muted">{{ t('Soma de todas as contas ativas') }}</p>
 
-          <details class="mt-4 border-t border-line pt-3">
-            <summary class="cursor-pointer py-2 text-sm font-semibold text-ink">{{ t('Saldos por Conta') }}</summary>
-            <ul class="divide-y divide-line">
+          <ul class="mt-4 divide-y divide-line border-t border-line">
               <li v-for="account in dashboard.accounts" :key="account.id" class="flex items-center justify-between gap-3 py-2.5 text-sm">
                 <span class="font-medium text-ink">{{ account.name }}
                   <span v-if="account.statement_balance !== null && account.statement_balance !== undefined" class="block text-xs font-normal text-muted">
@@ -164,8 +168,7 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
                   {{ formatCents(account.current_balance) }}
                 </span>
               </li>
-            </ul>
-          </details>
+          </ul>
         </UiCard>
 
         <UiCard as="section" aria-labelledby="como-vai-mes">
@@ -175,23 +178,24 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
           </div>
           <dl class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
-              <dt class="text-sm text-muted">{{ t('Entradas de {0}', [selectedMonthLabel]) }}</dt>
+              <dt class="text-sm text-muted">{{ t('Entradas') }}</dt>
               <dd class="mt-1 text-xl font-bold tabular-nums text-positive">{{ formatCents(dashboard.current_month.income) }}</dd>
             </div>
             <div>
-              <dt class="text-sm text-muted">{{ t('Despesas reais de {0}', [selectedMonthLabel]) }}</dt>
+              <dt class="text-sm text-muted">{{ t('Despesas reais') }}</dt>
               <dd class="mt-1 text-xl font-bold tabular-nums text-negative">{{ formatCents(dashboard.current_month.expense) }}</dd>
             </div>
             <div>
-              <dt class="text-sm text-muted">{{ t('Balanço líquido de {0}', [selectedMonthLabel]) }}</dt>
+              <dt class="text-sm text-muted">{{ t('Balanço') }}</dt>
               <dd class="mt-1 text-xl font-bold tabular-nums" :class="dashboard.current_month.net >= 0 ? 'text-positive' : 'text-negative'">
                 {{ formatCents(dashboard.current_month.net) }}
               </dd>
             </div>
           </dl>
           <div v-if="monthIsEmpty" class="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-3">
-            <p class="text-sm text-muted">{{ t('Sem movimentos em {0}. Escolhe outro mês ou importa um extrato.', [selectedMonthLabel]) }}</p>
-            <RouterLink to="/importar" class="btn-primary">{{ t('Importar extrato') }}</RouterLink>
+            <p class="text-sm text-muted">{{ t('Sem movimentos em {0}.', [selectedMonthLabel]) }}</p>
+            <button v-if="dashboard.latest_transaction_month && dashboard.latest_transaction_month !== shownMonth" type="button" class="btn-primary" @click="selectedMonth = dashboard.latest_transaction_month">{{ t('Ver último mês com dados') }}</button>
+            <RouterLink v-else to="/importar" class="btn-primary">{{ t('Importar extrato') }}</RouterLink>
           </div>
           <details v-if="dashboard.people_summary.net_balance !== 0" class="mt-4 border-t border-line pt-3">
             <summary class="cursor-pointer py-2 text-sm font-semibold text-ink">{{ t('Saldo com pessoas') }}</summary>
@@ -203,6 +207,22 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
           </details>
         </UiCard>
         </div>
+
+        <UiCard v-if="dashboard.recent_transactions.length" as="section" aria-labelledby="recentes">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="recentes" class="text-base font-semibold text-ink">{{ t('Movimentos recentes') }}</h2>
+            <RouterLink to="/movimentos" class="text-sm font-medium text-accent underline">{{ t('Ver todos →') }}</RouterLink>
+          </div>
+          <ul class="mt-3 divide-y divide-line">
+            <li v-for="tx in dashboard.recent_transactions" :key="tx.id" class="flex items-center justify-between gap-3 py-2.5 text-sm">
+              <span class="min-w-0">
+                <span class="block truncate font-medium text-ink" :title="tx.description">{{ tx.description }}</span>
+                <span class="block text-xs text-muted">{{ tx.date }} · {{ tx.account_name }}<span v-if="tx.category_name"> · {{ tx.category_name }}</span></span>
+              </span>
+              <span class="shrink-0 tabular-nums font-semibold" :class="tx.amount >= 0 ? 'text-positive' : 'text-ink'">{{ formatCents(tx.amount) }}</span>
+            </li>
+          </ul>
+        </UiCard>
       </template>
     </template>
   </div>

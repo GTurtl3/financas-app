@@ -111,7 +111,7 @@ import ListControls from '../components/layout/ListControls.vue';
 
 <template>
   <div class="space-y-6">
-    <PageHeader :parent-label="t('Mais')" parent-to="/mais" :title="t('Património líquido')" :description="t('Contas + bens + investimentos − passivos − dívidas, com evolução no tempo.')" />
+    <PageHeader :parent-label="t('Avançado')" parent-to="/mais" :title="t('Património líquido')" :description="t('Contas + bens + investimentos − passivos − dívidas, com evolução no tempo.')" />
     <ErrorSummary :message="errorMessage" />
 
     <p class="text-sm text-muted">{{ t('Valores de hoje ({0}): saldos atuais de todas as contas ativas, bens/passivos manuais e investimentos, menos dívidas e créditos.', [formatDatePt(localTodayISO())]) }}</p>

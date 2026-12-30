@@ -127,6 +127,14 @@ export function findRecentTransactions(limit = 8) {
   return hydrateTagsInChunks(rows);
 }
 
+// Último mês (YYYY-MM) com movimentos: o Início abre aí, não num mês
+// corrente vazio. MAX(date) usa o índice de data.
+export function latestTransactionMonth() {
+  const db = getDatabase();
+  const row = db.prepare('SELECT MAX(date) AS latest FROM transactions').get();
+  return row?.latest ? String(row.latest).slice(0, 7) : null;
+}
+
 export function countUncategorizedTransactions() {
   const db = getDatabase();
   const row = db.prepare(`

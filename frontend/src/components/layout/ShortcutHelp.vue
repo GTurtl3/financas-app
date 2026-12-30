@@ -6,6 +6,7 @@ import { useI18n } from '../../i18n/index.js';
 import { useModalFocus } from '../../composables/useModalFocus.js';
 const { t } = useI18n();
 
+defineProps({ iconOnly: { type: Boolean, default: false } });
 // Variables
 const open = ref(false);
 const { dialogRef, titleId } = useModalFocus(() => open.value, () => { open.value = false; });
@@ -25,7 +26,7 @@ function hide() { open.value = false; }
     @click="show"
   >
     <CircleHelp class="h-5 w-5" aria-hidden="true" />
-    <span class="hidden xl:inline">{{ t('Ajuda') }}</span>
+    <span v-if="!iconOnly" class="hidden xl:inline">{{ t('Ajuda') }}</span>
   </button>
 
   <!-- Teleport: no body o painel fica sempre no viewport, sem ser cortado

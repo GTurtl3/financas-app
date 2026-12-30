@@ -41,9 +41,7 @@ function parseAccountIdsFilter(query) {
 }
 
 function validateMonthString(month) {
-  if (!month) {
-    return new Date().toISOString().slice(0, 7);
-  }
+  if (!month) return null; // sem mês: último com dados (ou corrente)
   if (typeof month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
     throw createHttpError(400, 'O parâmetro "month" deve estar no formato YYYY-MM.');
   }
@@ -51,7 +49,10 @@ function validateMonthString(month) {
 }
 
 export function getDashboardSummary(query = {}) {
-  const month = validateMonthString(query.month);
+  const latestMonth = statsRepo.latestTransactionMonth();
+  const month = validateMonthString(query.month)
+    || latestMonth
+    || new Date().toISOString().slice(0, 7);
   const startDate = `${month}-01`;
   const endDate = `${month}-31`;
 
@@ -85,6 +86,7 @@ export function getDashboardSummary(query = {}) {
     top_profiles: aggregateByProfile(eurRows(monthRows), 'REAL_COST').slice(0, 5),
     top_profiles_by_currency: aggregateByCurrency(monthRows,
       (list) => aggregateByProfile(list, 'REAL_COST').slice(0, 5)),
+    latest_transaction_month: latestMonth,
     quarantine_pending: quarantineRepo.countPending(),
     uncategorized_count: statsRepo.countUncategorizedTransactions(),
     people_summary: peopleSummary,

@@ -91,7 +91,7 @@ import ListControls from '../components/layout/ListControls.vue';
 </script>
 <template>
   <div class="space-y-6">
-    <PageHeader :parent-label="t('Mais')" parent-to="/mais" :title="t('Investimentos')" :description="t('Posições e dividendos locais. Preços manuais/importados — sem chamadas externas.')" />
+    <PageHeader :parent-label="t('Avançado')" parent-to="/mais" :title="t('Investimentos')" :description="t('Posições e dividendos locais. Preços manuais/importados — sem chamadas externas.')" />
     <ErrorSummary :message="errorMessage" />
     <p class="text-sm text-muted">{{ t('Totais de hoje, todas as posições; dividendos acumulados desde sempre.') }}</p>
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3" :aria-label="t('Totais de investimentos')">

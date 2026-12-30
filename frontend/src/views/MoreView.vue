@@ -3,15 +3,18 @@
 import { useI18n } from '../i18n/index.js';
 const { t } = useI18n();
 import { RouterLink } from 'vue-router';
-import { Users, CalendarClock, Landmark, Target, TrendingUp, CreditCard, Calculator, Settings, ChevronRight, Upload } from 'lucide-vue-next';
+import { BarChart3, Users, CalendarClock, Landmark, Target, TrendingUp, CreditCard, Calculator, Settings, ChevronRight } from 'lucide-vue-next';
 import PageHeader from '../components/layout/PageHeader.vue';
 
 // --- Variables ---
+// Avançado: tudo o que não é o dia a dia (Início/Movimentos/Organizar),
+// numa lista única e visível — sem gavetas fechadas nem entradas duplicadas.
 const groups = [
   {
-    id: 'pessoas',
-    title: 'Pessoas',
+    id: 'analise-pessoas',
+    title: 'Análise e pessoas',
     items: [
+      { to: '/estatisticas', label: 'Análise', description: 'Entradas, despesas e categorias por período.', icon: BarChart3 },
       { to: '/pessoas', label: 'Perfis', description: 'Pessoas, entidades e saldos partilhados.', icon: Users }
     ]
   },
@@ -30,9 +33,8 @@ const groups = [
     id: 'dados-sistema',
     title: 'Dados e sistema',
     items: [
-      { to: '/importar', label: 'Importar extrato', description: 'Extratos bancários e quarentena.', icon: Upload },
       { to: '/relatorios', label: 'Relatórios', description: 'Exportações e simuladores.', icon: Calculator },
-      { to: '/manutencao', label: 'Backup e segurança', description: 'Backup, PIN, sessões e recuperação.', icon: Settings }
+      { to: '/manutencao', label: 'Sistema', description: 'Backup, PIN, sessões e recuperação.', icon: Settings }
     ]
   }
 ];
@@ -41,15 +43,15 @@ const groups = [
 <template>
   <div class="w-full space-y-8">
     <PageHeader
-      :title="t('Mais')"
-      :description="t('Áreas que usas menos vezes, agrupadas por tema.')"
+      :title="t('Avançado')"
+      :description="t('Áreas que usas menos vezes. O dia a dia está em Início, Movimentos e Organizar.')"
     />
 
-    <details v-for="group in groups" :key="group.title" class="group">
-      <summary :id="`mais-${group.id}`" class="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-xl border border-line bg-surface px-4 py-3 text-sm font-semibold uppercase tracking-wide text-muted hover:bg-surface-2">
-        {{ t(group.title) }}<ChevronRight class="h-4 w-4 transition-transform group-open:rotate-90" aria-hidden="true" />
-      </summary>
-      <ul class="mt-2 divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+    <section v-for="group in groups" :key="group.id" :aria-labelledby="`avancado-${group.id}`">
+      <h2 :id="`avancado-${group.id}`" class="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">
+        {{ t(group.title) }}
+      </h2>
+      <ul class="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
         <li v-for="item in group.items" :key="item.to">
           <RouterLink :to="item.to" class="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-surface-2">
             <component :is="item.icon" class="h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
@@ -61,6 +63,6 @@ const groups = [
           </RouterLink>
         </li>
       </ul>
-    </details>
+    </section>
   </div>
 </template>

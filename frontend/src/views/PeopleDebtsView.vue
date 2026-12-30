@@ -273,7 +273,7 @@ onUnmounted(() => clearTimeout(feedbackTimer));
 
 <template>
   <div class="space-y-6">
-    <PageHeader :parent-label="t('Mais')" parent-to="/mais" :title="t('Pessoas & Entidades')"
+    <PageHeader :parent-label="t('Avançado')" parent-to="/mais" :title="t('Pessoas & Entidades')"
       :description="t('Saldos, acertos de dívidas e movimentos associados diretamente')">
       <template #actions>
       <div class="flex max-w-full flex-wrap items-center gap-2">

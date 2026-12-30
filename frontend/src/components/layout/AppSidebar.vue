@@ -108,11 +108,11 @@ function toggleCollapsed() {
     <div class="space-y-3 overflow-hidden border-t border-sidebar-line px-3 py-4">
       <p v-if="!collapsed" class="whitespace-nowrap px-3 text-xs text-sidebar-muted">{{ t('Base de dados local · EUR') }}</p>
       <div class="flex flex-wrap items-center gap-1" :class="collapsed ? 'flex-col' : ''">
-        <PrivacyToggle on-dark />
+        <PrivacyToggle on-dark :icon-only="collapsed" />
         <button type="button" class="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium hover:bg-sidebar-hover" :disabled="locking" :title="pinSet ? t('Bloquear agora') : t('Define um PIN em Sistema para bloquear')" :aria-label="t('Bloquear')" @click="emit('lock')">
           <Lock class="h-5 w-5" aria-hidden="true" /><span v-if="!collapsed">{{ t('Bloquear') }}</span>
         </button>
-        <ShortcutHelp />
+        <ShortcutHelp :icon-only="collapsed" />
       </div>
       <LanguageSwitcher :compact="collapsed" />
     </div>

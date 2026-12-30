@@ -3,11 +3,16 @@ import { readFileSync } from 'node:fs';
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 describe('estrutura simples', () => {
-  it('Mais usa grupos fechados, sem perder rotas', () => {
+  it('Avançado é lista única visível, sem perder rotas nem duplicar Importar', () => {
     const s = read('../src/views/MoreView.vue');
-    expect(s).toContain('<details v-for="group in groups"');
-    expect(s).not.toContain('<details v-for="group in groups" open');
-    for (const route of ['/pessoas','/planeamento','/patrimonio','/objetivos','/investimentos','/creditos','/importar','/relatorios','/manutencao']) expect(s).toContain(route);
+    expect(s).not.toContain('<details');
+    for (const route of ['/estatisticas','/pessoas','/planeamento','/patrimonio','/objetivos','/investimentos','/creditos','/relatorios','/manutencao']) expect(s).toContain(route);
+    expect(s).not.toContain("to: '/importar'");
+  });
+  it('navegação principal tem 4 itens, Análise fora', () => {
+    const s = read('../src/modules/registry.js');
+    expect(s).not.toContain("label: 'Análise', icon");
+    expect(s).toContain("label: 'Avançado'");
   });
   it('Movimentos e Perfis têm menu secundário e uma primária', () => {
     const tx = read('../src/components/transactions/TransactionsActionsHeader.vue');
@@ -49,7 +54,7 @@ describe('release readiness', () => {
     expect(s).toContain('onTabKeydown'); expect(s).toContain('role="tabpanel"'); expect(s).toContain('aria-controls=');
   });
   it('privacidade visível na sidebar e PT sem chunk identidade', () => {
-    expect(read('../src/components/layout/AppSidebar.vue')).toContain('<PrivacyToggle on-dark />');
+    expect(read('../src/components/layout/AppSidebar.vue')).toContain('<PrivacyToggle on-dark :icon-only="collapsed" />');
     expect(read('../src/i18n/index.js')).toContain('pt: async () => ({ default: {} })');
   });
   it('Movimentos renderiza um só layout', () => {

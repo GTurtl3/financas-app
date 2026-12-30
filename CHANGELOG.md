@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Simpler core: 4-item navigation (Home, Transactions, Organize, Advanced; Analysis moved into Advanced, one visible list, no duplicate Import), Home opens on the last month with data with account balances expanded and recent transactions, and the collapsed sidebar never clips Privacy/Help/PT-EN labels. No routes, data or features removed.
+
 - Security: mobile tooling dependencies `tar` (low, GHSA-h4px-73qx-fmc4) and `minimatch` (moderate, GHSA-p9q2-3w37-w9wr) updated to fixed patch versions via overrides. No app code changed.
 
 - Smaller Analysis and Organize/System downloads: Chart.js registers only what the charts use, and each Organize/System section is loaded when opened (with a loading state and a reload option if it fails). No features or data changed.
