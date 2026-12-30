@@ -32,7 +32,7 @@ test('hoje: data local, nunca UTC (perto da meia-noite não muda de dia)', () =>
 test('i18n lazy: só o dicionário ativo é importado (dinâmico)', () => {
   const index = read('frontend/src/i18n/index.js');
   assert.ok(!/import\s+(pt|en)\s+from/.test(index), 'sem import estático de dicionários');
-  assert.ok(index.includes("import('./pt.js')") && index.includes("import('./en.js')"));
+  assert.ok(index.includes("pt: async () => ({ default: {} })") && index.includes("import('./en.js')"));
   assert.ok(read('frontend/src/main.js').includes('initI18n().finally'));
 });
 

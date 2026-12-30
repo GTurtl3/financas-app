@@ -44,6 +44,16 @@ const organizeBreakdown = ref(null);
 const successMessage = ref('');
 
 // Helper Methods
+function onTabKeydown(event) {
+  if (!['ArrowRight','ArrowLeft','Home','End'].includes(event.key)) return;
+  const tabs = [...event.currentTarget.querySelectorAll('[role="tab"]')];
+  const current = tabs.indexOf(document.activeElement);
+  if (current < 0) return;
+  event.preventDefault();
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+    : (current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+  tabs[next].focus(); tabs[next].click();
+}
 function selectMainTab(tab) {
   tabChosenByUser.value = true;
   activeTab.value = tab;
@@ -118,14 +128,14 @@ watch(() => route.query.structure, (next) => {
     </div>
 
     <!-- Separadores de Organizar (backup vive em Mais → Sistema) -->
-    <div v-if="props.section === 'organize'" class="grid grid-cols-1 sm:grid-cols-3 gap-2" role="tablist" :aria-label="t('Organizar')">
+    <div v-if="props.section === 'organize'" class="grid grid-cols-1 sm:grid-cols-3 gap-2" role="tablist" :aria-label="t('Organizar')" @keydown="onTabKeydown">
       <button
         type="button"
         class="min-h-[44px] px-3 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
         :class="activeTab === 'IMPORT'
           ? 'bg-inkbtn text-inkbtn-ink border-inkbtn'
           : 'bg-surface text-ink-2 border-line hover:bg-surface-2'"
-        role="tab" :aria-selected="activeTab === 'IMPORT'" :tabindex="activeTab === 'IMPORT' ? 0 : -1"
+        id="organize-tab-import" aria-controls="organize-panel-import" role="tab" :aria-selected="activeTab === 'IMPORT'" :tabindex="activeTab === 'IMPORT' ? 0 : -1"
         @click="selectMainTab('IMPORT')"
       >
         <UploadCloud class="w-4 h-4 shrink-0" />
@@ -138,7 +148,7 @@ watch(() => route.query.structure, (next) => {
         :class="activeTab === 'CLEANUP'
           ? 'bg-inkbtn text-inkbtn-ink border-inkbtn'
           : 'bg-surface text-ink-2 border-line hover:bg-surface-2'"
-        role="tab" :aria-selected="activeTab === 'CLEANUP'" :tabindex="activeTab === 'CLEANUP' ? 0 : -1"
+        id="organize-tab-cleanup" aria-controls="organize-panel-cleanup" role="tab" :aria-selected="activeTab === 'CLEANUP'" :tabindex="activeTab === 'CLEANUP' ? 0 : -1"
         @click="selectMainTab('CLEANUP')"
       >
         <Sparkles class="w-4 h-4 shrink-0" />
@@ -151,7 +161,7 @@ watch(() => route.query.structure, (next) => {
         :class="activeTab === 'STRUCTURE'
           ? 'bg-inkbtn text-inkbtn-ink border-inkbtn'
           : 'bg-surface text-ink-2 border-line hover:bg-surface-2'"
-        role="tab" :aria-selected="activeTab === 'STRUCTURE'" :tabindex="activeTab === 'STRUCTURE' ? 0 : -1"
+        id="organize-tab-structure" aria-controls="organize-panel-structure" role="tab" :aria-selected="activeTab === 'STRUCTURE'" :tabindex="activeTab === 'STRUCTURE' ? 0 : -1"
         @click="selectMainTab('STRUCTURE')"
       >
         <Sliders class="w-4 h-4 shrink-0" />
@@ -169,27 +179,26 @@ watch(() => route.query.structure, (next) => {
     </div>
 
     <!-- Tab 1: Importar & Quarentena -->
-    <ImportQuarantineView v-if="activeTab === 'IMPORT'" embedded />
+    <div v-if="activeTab === 'IMPORT'" id="organize-panel-import" role="tabpanel" aria-labelledby="organize-tab-import"><ImportQuarantineView embedded /></div>
 
     <!-- Tab 2: Limpeza & Automação -->
-    <CleanupAutomationTab
-      v-else-if="activeTab === 'CLEANUP'"
+    <div v-else-if="activeTab === 'CLEANUP'" id="organize-panel-cleanup" role="tabpanel" aria-labelledby="organize-tab-cleanup"><CleanupAutomationTab
       :categories="categories"
       :accounts="accounts"
       @success="showSuccess"
       @error="showError"
       @refresh="loadStructureData"
       @navigate="selectMainTab"
-    />
+    /></div>
 
     <!-- Tab 3: Contas, categorias e regras -->
-    <div v-else-if="activeTab === 'STRUCTURE'" class="space-y-5">
-      <div class="flex flex-wrap gap-2 border-b border-line pb-3" role="tablist" :aria-label="t('Avançado')">
+    <div v-else-if="activeTab === 'STRUCTURE'" id="organize-panel-structure" role="tabpanel" aria-labelledby="organize-tab-structure" class="space-y-5">
+      <div class="flex flex-wrap gap-2 border-b border-line pb-3" role="tablist" :aria-label="t('Avançado')" @keydown="onTabKeydown">
         <button
           type="button"
           class="min-h-[44px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors"
           :class="structureSubTab === 'RULES' ? 'bg-primary text-primary-ink' : 'bg-surface border border-line text-ink-2'"
-          role="tab" :aria-selected="structureSubTab === 'RULES'" :tabindex="structureSubTab === 'RULES' ? 0 : -1"
+          id="structure-tab-rules" aria-controls="structure-panel-rules" role="tab" :aria-selected="structureSubTab === 'RULES'" :tabindex="structureSubTab === 'RULES' ? 0 : -1"
           @click="structureSubTab = 'RULES'; router.push({ query: { tab: 'STRUCTURE', structure: 'RULES' } })"
         >
 {{ t('Regras (') }}{{ rules.length }})
@@ -198,7 +207,7 @@ watch(() => route.query.structure, (next) => {
           type="button"
           class="min-h-[44px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors"
           :class="structureSubTab === 'TAGS' ? 'bg-primary text-primary-ink' : 'bg-surface border border-line text-ink-2'"
-          role="tab" :aria-selected="structureSubTab === 'TAGS'" :tabindex="structureSubTab === 'TAGS' ? 0 : -1"
+          id="structure-tab-tags" aria-controls="structure-panel-tags" role="tab" :aria-selected="structureSubTab === 'TAGS'" :tabindex="structureSubTab === 'TAGS' ? 0 : -1"
           @click="structureSubTab = 'TAGS'; router.push({ query: { tab: 'STRUCTURE', structure: 'TAGS' } })"
         >
 {{ t('Tags (') }}{{ tags.length }})
@@ -207,7 +216,7 @@ watch(() => route.query.structure, (next) => {
           type="button"
           class="min-h-[44px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors"
           :class="structureSubTab === 'CATEGORIES' ? 'bg-primary text-primary-ink' : 'bg-surface border border-line text-ink-2'"
-          role="tab" :aria-selected="structureSubTab === 'CATEGORIES'" :tabindex="structureSubTab === 'CATEGORIES' ? 0 : -1"
+          id="structure-tab-categories" aria-controls="structure-panel-categories" role="tab" :aria-selected="structureSubTab === 'CATEGORIES'" :tabindex="structureSubTab === 'CATEGORIES' ? 0 : -1"
           @click="structureSubTab = 'CATEGORIES'; router.push({ query: { tab: 'STRUCTURE', structure: 'CATEGORIES' } })"
         >
 {{ t('Categorias (') }}{{ categories.length }})
@@ -216,15 +225,15 @@ watch(() => route.query.structure, (next) => {
           type="button"
           class="min-h-[44px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors"
           :class="structureSubTab === 'ACCOUNTS' ? 'bg-primary text-primary-ink' : 'bg-surface border border-line text-ink-2'"
-          role="tab" :aria-selected="structureSubTab === 'ACCOUNTS'" :tabindex="structureSubTab === 'ACCOUNTS' ? 0 : -1"
+          id="structure-tab-accounts" aria-controls="structure-panel-accounts" role="tab" :aria-selected="structureSubTab === 'ACCOUNTS'" :tabindex="structureSubTab === 'ACCOUNTS' ? 0 : -1"
           @click="structureSubTab = 'ACCOUNTS'; router.push({ query: { tab: 'STRUCTURE', structure: 'ACCOUNTS' } })"
         >
 {{ t('Contas (') }}{{ accounts.length }})
         </button>
       </div>
 
+      <div v-if="structureSubTab === 'RULES'" id="structure-panel-rules" role="tabpanel" aria-labelledby="structure-tab-rules">
       <RulesSettingsTab
-        v-if="structureSubTab === 'RULES'"
         :rules="rules"
         :categories="categories"
         :accounts="accounts"
@@ -234,28 +243,32 @@ watch(() => route.query.structure, (next) => {
         @error="showError"
         @success="showSuccess"
       />
+      </div>
 
+      <div v-else-if="structureSubTab === 'TAGS'" id="structure-panel-tags" role="tabpanel" aria-labelledby="structure-tab-tags">
       <TagsSettingsTab
-        v-else-if="structureSubTab === 'TAGS'"
         :tags="tags"
         @refresh="loadStructureData"
         @error="showError"
       />
+      </div>
 
+      <div v-else-if="structureSubTab === 'CATEGORIES'" id="structure-panel-categories" role="tabpanel" aria-labelledby="structure-tab-categories">
       <CategoriesSettingsTab
-        v-else-if="structureSubTab === 'CATEGORIES'"
         :categories="categories"
         @refresh="loadStructureData"
         @error="showError"
       />
+      </div>
 
+      <div v-else id="structure-panel-accounts" role="tabpanel" aria-labelledby="structure-tab-accounts">
       <AccountsSettingsTab
-        v-else
         :accounts="accounts"
         @refresh="loadStructureData"
         @error="showError"
         @success="showSuccess"
       />
+      </div>
     </div>
 
     <!-- Sistema (Mais → Sistema): backup e segurança -->

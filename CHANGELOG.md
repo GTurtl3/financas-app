@@ -4,6 +4,12 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Release security fixes: `read` API tokens no longer leak person/account names or individual price rises, `write` scope is documented as full-read, runtime secrets outside `data/` are blocked by `.gitignore`/packaging gate, and the idempotency contract now matches the sensitive operations that honour it.
+
+- Release fixes: Organize tabs are keyboard-navigable with tab panels, Privacy is visible in the light-theme sidebar, Transactions renders one layout instead of duplicated mobile/desktop DOM, PT no longer ships the identity dictionary chunk, and charts respect reduced motion/accent changes.
+
+- Simpler structure phase 2: Home shows one next step plus balance/month, Analysis shows summary KPIs before collapsed detail, and secondary forms/optional transaction fields use progressive disclosure. No features or data removed.
+
 - Simpler structure: More groups start closed, Transactions/Profiles keep one visible primary action with secondary actions in a reusable menu, and Organize tabs use plain Import/Review/Advanced labels. No routes, data or features removed (ADR 008).
 
 - Guided path to 100%: ordered exception groups now show decisions remaining, top-5/10 impact, decisions estimated for 80/90/100%, per-group cumulative progress, keyboard navigation/apply/skip/undo, safe-batch entry, similar-group preview with atomic confirmation and undo, and a second wave of recommended categories after decisions. Nothing is invented or applied without verification.

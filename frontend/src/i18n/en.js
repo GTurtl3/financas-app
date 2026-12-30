@@ -1,6 +1,12 @@
 // English translations; keys are the PT-PT source strings.
 // Keep key parity with pt.js (i18nParity test).
 export default {
+  "Depois: {0} outro(s) movimento(s) para rever.": "Then: {0} other transaction(s) to review.",
+  "Saldo com pessoas": "Balance with people",
+  "Detalhe da análise": "Analysis detail",
+  "Editar bem/passivo": "Edit asset/liability",
+  "Adicionar bem/passivo": "Add asset/liability",
+  "Mais opções": "More options",
   "Regras suspeitas para Transferências entre Pessoas": "Suspicious rules for Transfers between People",
   "Preview: salário, seguro ou empresa não devia cair em transferências entre pessoas. Pausar não apaga regras nem recategoriza movimentos; podes desfazer.": "Preview: salary, insurance or a company should not fall into transfers between people. Pausing does not delete rules or recategorize transactions; you can undo.",
   "{0} movimento(s) afetado(s)": "{0} affected transaction(s)",
@@ -1768,7 +1774,7 @@ export default {
   "Em dívida hoje": "Owed today",
   "A aplicar...": "Applying...",
   "Acessos API (agente e scripts)": "API access (agent and scripts)",
-  "Cada acesso tem um âmbito: read vê só agregados em /api/v1, write pode registar sem apagar, admin pode tudo. Para o agente usa read ou write, nunca admin. O token só aparece uma vez.": "Each access has a scope: read sees only aggregates in /api/v1, write can record without deleting, admin can do everything. For the agent use read or write, never admin. The token is shown only once.",
+  "Cada acesso tem um âmbito: read vê só agregados em /api/v1; write lê dados completos e pode registar sem apagar; admin pode tudo. Para o agente usa read, ou write só se precisar de registar — nunca admin. O token só aparece uma vez.": "Each access has a scope: read sees only aggregates in /api/v1; write reads full data and can record without deleting; admin can do everything. For the agent use read, or write only if it must record — never admin. The token is shown only once.",
   "agente local": "local agent",
   "Âmbito": "Scope",
   "Validade (dias)": "Validity (days)",

@@ -22,7 +22,8 @@ const FORBIDDEN_BASENAMES = new Set([
   'instance.secret',
   'auth-settings.json',
   'auth-sessions.json',
-  'financas-kit-recuperacao.json'
+  'financas-kit-recuperacao.json',
+  'api-tokens.json'
 ]);
 
 // Sufixos proibidos. Inclui formatos de extrato aceites pela app
@@ -59,6 +60,7 @@ export function forbiddenReason(relPath) {
   // .env e .env.* sem exceção: nem .env.example pertence a um bundle.
   if (base === '.env' || base.startsWith('.env.')) return 'ficheiro .env';
   if (FORBIDDEN_BASENAMES.has(base)) return `segredo "${base}"`;
+  if (base.startsWith('backup.key.') || base.startsWith('api-usage.log') || base.includes('.tmp-')) return 'ficheiro runtime sensível';
   if (base.startsWith('id_rsa') || base.startsWith('id_ed25519')) return 'chave SSH';
   for (const suffix of FORBIDDEN_SUFFIXES) {
     if (base.endsWith(suffix)) return `extensão proibida "${suffix}"`;

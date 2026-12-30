@@ -4,6 +4,12 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Correções de segurança de release: tokens API `read` deixam de expor nomes de pessoas/contas e subidas de preço individuais, âmbito `write` documentado como leitura completa, segredos runtime fora de `data/` bloqueados por `.gitignore`/gate de packaging e contrato de idempotência alinhado com as operações sensíveis que a honram.
+
+- Correções de release: tabs Organizar navegáveis por teclado com painéis, Privacidade visível na sidebar em tema claro, Movimentos renderiza um só layout sem DOM móvel/desktop duplicado, PT deixa de enviar chunk dicionário identidade e gráficos respeitam reduced motion/accent.
+
+- Estrutura simples fase 2: Início mostra um próximo passo mais saldo/mês, Análise mostra KPIs de resumo antes do detalhe recolhido e formulários secundários/campos opcionais usam progressive disclosure. Sem remover funções nem dados.
+
 - Estrutura mais simples: grupos de Mais fechados por defeito, Movimentos/Perfis com uma ação primária visível e secundárias em menu reutilizável, separadores Organizar Importar/Rever/Avançado. Sem remover rotas, dados ou funções (ADR 008).
 
 - Caminho guiado para 100%: grupos de exceção ordenados mostram decisões restantes, impacto top 5/10, decisões estimadas para 80/90/100%, progresso cumulativo por grupo, atalhos navegar/aplicar/saltar/desfazer, entrada para lote seguro, preview de grupos semelhantes com confirmação atómica e undo, e segunda vaga de categorias recomendadas após decisões. Nada é inventado nem aplicado sem verificação.

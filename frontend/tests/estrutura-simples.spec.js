@@ -23,3 +23,37 @@ describe('estrutura simples', () => {
     expect(s).toContain("t('Avançado')");
   });
 });
+
+describe('estrutura simples fase 2', () => {
+  it('Início tem um próximo passo e detalhe recolhido', () => {
+    const s = read('../src/views/DashboardView.vue');
+    expect(s).toContain('const nextStep');
+    expect(s.match(/v-if="nextStep"/g)).toHaveLength(1);
+    expect(s).toContain("t('Saldo com pessoas')");
+  });
+  it('Análise mostra resumo antes do detalhe fechado', () => {
+    const s = read('../src/views/StatsView.vue');
+    expect(s.indexOf("t('Taxa de Poupança')")).toBeLessThan(s.indexOf("t('Detalhe da análise')"));
+    expect(s).not.toContain('<details class="space-y-6" open');
+  });
+  it('formulários secundários usam progressive disclosure', () => {
+    expect(read('../src/views/NetWorthView.vue')).toContain(':open="formOpen"');
+    expect(read('../src/views/ReportsView.vue')).toContain("t('Simulador juros compostos / poupança mensal')");
+    expect(read('../src/components/transactions/TransactionFormModal.vue')).toContain("t('Mais opções')");
+  });
+});
+
+describe('release readiness', () => {
+  it('tabs Organizar são navegáveis por teclado', () => {
+    const s = read('../src/views/MaintenanceView.vue');
+    expect(s).toContain('onTabKeydown'); expect(s).toContain('role="tabpanel"'); expect(s).toContain('aria-controls=');
+  });
+  it('privacidade visível na sidebar e PT sem chunk identidade', () => {
+    expect(read('../src/components/layout/AppSidebar.vue')).toContain('<PrivacyToggle on-dark />');
+    expect(read('../src/i18n/index.js')).toContain('pt: async () => ({ default: {} })');
+  });
+  it('Movimentos renderiza um só layout', () => {
+    const s = read('../src/views/TransactionsView.vue');
+    expect(s).toContain('v-if="isMobileLayout"'); expect(s).toContain('<TransactionsTable v-else');
+  });
+});

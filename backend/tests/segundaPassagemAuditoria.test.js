@@ -14,7 +14,9 @@ test('write não lê auditoria nem exporta CSV; read só agregados sanitizados',
   assert.equal(authorizeApiAccess({ scope: 'write' }, 'GET', '/v1/transactions'), true);
   assert.deepEqual(sanitizeReadAggregate({
     totals: { expense: 10 }, accounts: [{ name: 'X' }],
-    recent_transactions: [{ description: 'Y' }], by_category: [{ name: 'Casa', total: 10 }]
+    recent_transactions: [{ description: 'Y' }], by_category: [{ name: 'Casa', total: 10 }],
+    top_profiles: [{ name: 'Pessoa', total: 1 }], by_profile: [{ name: 'Pessoa' }],
+    by_account: [{ account: 'Conta', total: 1 }], price_rises: [{ name: 'X', latest_amount: 1 }]
   }), { totals: { expense: 10 }, by_category: [{ name: 'Casa', total: 10 }] });
 });
 

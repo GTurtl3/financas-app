@@ -9,14 +9,14 @@ antigos — mesmos routers, mesmas regras; tokens `read` só têm agregados em
 
 O contrato completo é OpenAPI 3.1 modular em `backend/src/docs/openapi.js`
 (tabela de rotas + construtor), servido em `GET /api/v1/openapi.json`, com
-cobertura de todas as rotas montadas (181 operações), erros
+cobertura de todas as rotas montadas (200 operações), erros
 (`400/401/403/404/409/423/429/503`, schema `Error` com `code` estável),
 autenticação por cookie de sessão (`financas_session`), header
 `X-Session-Token` (shells nativas) ou token `Bearer fin_…` por âmbito
 (`x-min-scope`: `read`/`write`/`admin`/`session` por operação; operações em
 massa/destrutivas são `session` — step-up com sessão reautenticada, token
 sozinho não chega, mesmo `admin`). Valores monetários em cêntimos inteiros.
-Escritas aceitam `Idempotency-Key`.
+`Idempotency-Key` só é honrada nas operações sensíveis (upload/batch de importação, restauro de backup, mutações do Cofre e apagar BD); nas restantes escritas é ignorada — repetir pode duplicar.
 
 ## Autenticação
 
@@ -36,7 +36,7 @@ Uso registado em `api-usage.log` (sem token). Rate limit por token:
 | Âmbito | Pode |
 |---|---|
 | `read` | Só GET de agregados em `/api/v1`: `health`, `modules`, `openapi.json`, `stats/dashboard\|overview\|periods`, `net-worth/summary\|snapshots`, `insights[/annual]`, `reports/monthly\|annual\|irs\|subscriptions-cost`. Nunca movimentos crus nem exports. |
-| `write` | Ler e registar (GET/POST/PUT/PATCH), sem DELETE e sem auth/Cofre/segurança/backup/importação. |
+| `write` | **Lê dados completos** (movimentos/pessoas/contas) e regista (GET/POST/PUT/PATCH), sem DELETE e sem auth/Cofre/segurança/backup/importação/auditoria/CSV. Para agente só de leitura usa `read`. |
 | `admin` | Tudo o resto. **Nunca para agentes.** Operações sensíveis/em massa continuam a exigir sessão reautenticada (step-up), mesmo com admin. |
 
 `API_TOKEN` de ambiente (legado) equivale a `admin`.

@@ -23,7 +23,7 @@ const READ_AGGREGATES = [
 const WRITE_FORBIDDEN = /^\/(v1\/)?(auth|vault|security|backup|imports|audit)(\/|$)/;
 const WRITE_FORBIDDEN_SUFFIX = /\.csv$/i;
 // Campos detalhados removidos das respostas read (só agregados).
-const READ_PRIVATE_KEYS = new Set(['accounts','recent_transactions','people_breakdown','person_costs','top_expenses','items','subscriptions','description','person_name','account_name']);
+const READ_PRIVATE_KEYS = new Set(['accounts','recent_transactions','people_breakdown','person_costs','top_expenses','items','subscriptions','description','person_name','account_name','top_profiles','top_profiles_by_currency','by_profile','by_profile_by_currency','by_account','price_rises']);
 export function sanitizeReadAggregate(value){
  if(Array.isArray(value)) return value.map(sanitizeReadAggregate);
  if(!value||typeof value!=='object') return value;

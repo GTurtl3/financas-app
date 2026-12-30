@@ -23,6 +23,11 @@
 **/.env.*
 !**/.env.example
 **/backup.key
+**/backup.key.*
+**/api-tokens.json
+**/api-usage.log*
+**/*.tmp-*
+**/*.bak
 **/instance.secret
 **/auth-settings.json
 **/auth-sessions.json

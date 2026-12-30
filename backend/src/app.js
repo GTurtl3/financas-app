@@ -277,8 +277,9 @@ function registerStaticFrontend(app) {
       }
     }
   }));
-  app.get(/^(?!\/api(?:\/|$)).*/, (req, res, next) => {
-    if (req.method !== 'GET') return next();
+  // Fallback SPA explícito (Express 5): GET fora de /api serve o shell.
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' || req.path === '/api' || req.path.startsWith('/api/')) return next();
     res.setHeader('Cache-Control', 'no-cache');
     return res.sendFile(indexFile);
   });

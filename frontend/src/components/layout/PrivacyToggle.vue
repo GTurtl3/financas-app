@@ -4,11 +4,12 @@ import { Eye, EyeOff } from 'lucide-vue-next';
 import { useI18n } from '../../i18n/index.js';
 import { usePrivacyMode } from '../../composables/usePrivacyMode.js';
 const { t } = useI18n();
+defineProps({ onDark: { type: Boolean, default: false } });
 const { privacyBlur, togglePrivacyBlur } = usePrivacyMode();
 </script>
 
 <template>
-  <button type="button" class="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-ink hover:bg-surface-2"
+  <button type="button" class="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium" :class="onDark ? 'text-sidebar-ink hover:bg-sidebar-hover' : 'text-ink hover:bg-surface-2'"
     :aria-pressed="privacyBlur"
     :aria-label="privacyBlur ? t('Mostrar montantes') : t('Ocultar montantes (só visual; não bloqueia a sessão)')"
     :title="privacyBlur ? t('Mostrar montantes') : t('Ocultar montantes (só visual; não bloqueia a sessão)')"
