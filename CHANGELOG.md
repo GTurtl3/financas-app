@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Security: mobile tooling dependencies `tar` (low, GHSA-h4px-73qx-fmc4) and `minimatch` (moderate, GHSA-p9q2-3w37-w9wr) updated to fixed patch versions via overrides. No app code changed.
+
 - Smaller Analysis and Organize/System downloads: Chart.js registers only what the charts use, and each Organize/System section is loaded when opened (with a loading state and a reload option if it fails). No features or data changed.
 
 - Release security fixes: `read` API tokens no longer leak person/account names or individual price rises, `write` scope is documented as full-read, runtime secrets outside `data/` are blocked by `.gitignore`/packaging gate, and the idempotency contract now matches the sensitive operations that honour it.

@@ -19,6 +19,7 @@
     "@capacitor/cli": "^9.2.1"
   },
   "overrides": {
-    "tar": "^8.0.2"
+    "tar": "^8.2.2",
+    "minimatch": "^11.0.25"
   }
 }
