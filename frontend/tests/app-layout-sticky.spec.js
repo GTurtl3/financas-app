@@ -10,7 +10,7 @@ describe('AppLayout: ações globais sem overlap', () => {
     expect(layout).toContain('@lock="lockNow"');
   });
   it('Privacidade/Bloquear/Ajuda no rodapé da sidebar', () => {
-    expect(sidebar).toContain('<PrivacyToggle />');
+    expect(sidebar).toContain('<PrivacyToggle on-dark />');
     expect(sidebar).toContain('<ShortcutHelp />');
     expect(sidebar).toContain("emit('lock')");
   });

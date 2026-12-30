@@ -206,6 +206,8 @@ watch(form, () => {
           <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
         </UiSelect>
 
+        <details class="space-y-3" :open="Boolean(form.person_id || form.tag_ids.length || form.notes)">
+          <summary class="min-h-11 cursor-pointer py-2 text-sm font-semibold text-ink">{{ t('Mais opções') }}</summary>
         <div v-if="people.length > 0" class="space-y-2">
           <UiInput v-model="profileQuery" type="search" autocomplete="off"
             :label="t('Pesquisar perfil')" label-class="text-xs text-muted"
@@ -233,6 +235,7 @@ watch(form, () => {
         </div>
 
         <UiInput v-model="form.notes" :label="t('Notas')" label-class="text-xs" />
+        </details>
 
         <div class="flex justify-end gap-2 pt-2">
           <UiButton :disabled="busy" @click="requestClose">{{ t('Cancelar') }}</UiButton>

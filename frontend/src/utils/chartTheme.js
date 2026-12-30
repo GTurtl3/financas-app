@@ -18,6 +18,8 @@ export function applyChartTheme(Chart) {
   Chart.defaults.font.family =
     '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
   Chart.defaults.font.size = 12;
+  const reduced = document.documentElement.dataset.motion === 'reduced' || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  Chart.defaults.animation = reduced ? false : undefined;
   const plugins = Chart.defaults.plugins || {};
   plugins.legend = {
     ...(plugins.legend || {}),
@@ -40,7 +42,7 @@ export function onChartThemeChange(callback) {
   const media = window.matchMedia('(prefers-color-scheme: dark)');
   const observer = new MutationObserver(callback);
   media.addEventListener?.('change', callback);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-accent', 'data-motion'] });
   return () => {
     media.removeEventListener?.('change', callback);
     observer.disconnect();

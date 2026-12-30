@@ -50,6 +50,9 @@ const categories = ref([]);
 const people = ref([]);
 const tags = ref([]);
 const loading = ref(true);
+const isMobileLayout = ref(typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches);
+let mobileLayoutQuery = null;
+function syncMobileLayout(event) { isMobileLayout.value = event.matches; }
 const feedbackMessage = ref('');
 const errorMessage = ref('');
 
@@ -250,10 +253,11 @@ function onEscapeClear(event) {
   showTemporaryFeedback(t('Seleção limpa.'));
 }
 onMounted(async () => {
+  mobileLayoutQuery = window.matchMedia('(max-width: 767px)'); isMobileLayout.value = mobileLayoutQuery.matches; mobileLayoutQuery.addEventListener?.('change', syncMobileLayout);
   window.addEventListener('keydown', onEscapeClear);
   await Promise.allSettled([loadReferenceData(), loadTransactions()]);
 });
-onUnmounted(() => { window.removeEventListener('keydown', onEscapeClear); clearTimeout(feedbackTimer); });
+onUnmounted(() => { mobileLayoutQuery?.removeEventListener?.('change', syncMobileLayout); window.removeEventListener('keydown', onEscapeClear); clearTimeout(feedbackTimer); });
 </script>
 
 <template>
@@ -341,7 +345,7 @@ onUnmounted(() => { window.removeEventListener('keydown', onEscapeClear); clearT
       :retry-label="t('Tentar outra vez')" @retry="loadTransactions()" />
 
     <!-- Cartões em ecrãs pequenos -->
-    <div class="space-y-3 md:hidden">
+    <div v-if="isMobileLayout" class="space-y-3">
       <UiLoadingState v-if="loading" :label="t('A carregar movimentos...')" />
       <UiEmptyState v-else-if="transactions.length === 0"
         :title="t('Nenhum movimento encontrado com estes filtros.')" />
@@ -370,7 +374,7 @@ onUnmounted(() => { window.removeEventListener('keydown', onEscapeClear); clearT
       </div>
     </div>
 
-    <TransactionsTable
+    <TransactionsTable v-else
       :transactions="transactions"
       :categories="categories"
       :loading="loading"

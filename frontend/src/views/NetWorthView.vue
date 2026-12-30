@@ -52,12 +52,15 @@ async function load() {
 }
 
 const editingItemId = ref(null);
+const formOpen = ref(false);
 function resetForm() {
   editingItemId.value = null;
+  formOpen.value = false;
   Object.assign(form, { name: '', kind: 'ASSET', category: 'OTHER', valueEuros: centsToEuroInput(0) });
 }
 function startEditItem(item) {
   editingItemId.value = item.id;
+  formOpen.value = true;
   Object.assign(form, {
     name: item.name, kind: item.kind, category: item.category || 'OTHER',
     valueEuros: centsToEuroInput(item.value_cents)
@@ -144,6 +147,8 @@ import ListControls from '../components/layout/ListControls.vue';
 
     <section class="rounded-xl border border-line bg-surface p-5 space-y-4" aria-labelledby="bens-title">
       <h2 id="bens-title" class="text-base font-semibold text-ink">{{ t('Bens e passivos manuais') }}</h2>
+      <details :open="formOpen" @toggle="formOpen = $event.target.open">
+        <summary class="min-h-11 cursor-pointer py-2 text-sm font-semibold text-ink">{{ editingItemId ? t('Editar bem/passivo') : t('Adicionar bem/passivo') }}</summary>
       <form class="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end" @submit.prevent="addItem">
         <label class="flex flex-col gap-1 text-xs font-medium text-ink-2 sm:col-span-2">{{ t('Nome') }} <input v-model="form.name" required type="text" :placeholder="t('Ex.: Carro, casa, empréstimo familiar')" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </label>
@@ -159,6 +164,7 @@ import ListControls from '../components/layout/ListControls.vue';
           <UiButton v-if="editingItemId" type="button" variant="secondary" class="px-3" @click="resetForm">{{ t('Cancelar') }}</UiButton>
         </span>
       </form>
+      </details>
       <ListControls
         v-if="summary && summary.items.length"
         v-model:query="itemQuery" v-model:sort-value="itemSort" v-model:page="itemPage"

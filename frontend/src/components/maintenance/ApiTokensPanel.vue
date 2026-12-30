@@ -45,7 +45,7 @@ onMounted(load);
 <template>
   <section class="border-t border-line pt-4" aria-labelledby="api-tokens-titulo">
     <h3 id="api-tokens-titulo" class="font-semibold">{{ t('Acessos API (agente e scripts)') }}</h3>
-    <p class="text-sm text-muted">{{ t('Cada acesso tem um âmbito: read vê só agregados em /api/v1, write pode registar sem apagar, admin pode tudo. Para o agente usa read ou write, nunca admin. O token só aparece uma vez.') }}</p>
+    <p class="text-sm text-muted">{{ t('Cada acesso tem um âmbito: read vê só agregados em /api/v1; write lê dados completos e pode registar sem apagar; admin pode tudo. Para o agente usa read, ou write só se precisar de registar — nunca admin. O token só aparece uma vez.') }}</p>
     <form class="mt-3 flex flex-wrap items-end gap-2" @submit.prevent="create">
       <label class="text-sm">{{ t('Nome') }}
         <input v-model="label" required maxlength="80" class="mt-1 block min-h-11 rounded-lg border border-line bg-surface px-3" :placeholder="t('agente local')" />

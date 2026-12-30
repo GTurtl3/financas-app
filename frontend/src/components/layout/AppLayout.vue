@@ -167,13 +167,13 @@ watch([() => route.meta?.title, locale], ([title]) => { document.title = `${t(ti
 
     <!-- Cabeçalho compacto em ecrãs pequenos -->
     <header class="z-30 flex h-14 min-w-0 shrink-0 items-center justify-between gap-1 overflow-hidden border-b border-line bg-surface px-2 sm:px-4 lg:hidden">
-      <RouterLink to="/" class="flex min-h-11 min-w-0 flex-1 items-center truncate text-base font-bold text-ink" :title="t(pageTitle)" :aria-label="t('Início')"><span class="truncate">{{ t(pageTitle) }}</span></RouterLink>
+      <RouterLink to="/" class="flex min-h-11 min-w-0 flex-1 items-center truncate text-base font-bold text-ink" :title="t(pageTitle)"><span class="truncate">{{ t(pageTitle) }}</span></RouterLink>
 
       <div class="flex shrink-0 items-center">
       <LanguageSwitcher compact />
       <PrivacyToggle />
       <ShortcutHelp />
-      <button type="button" class="flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-medium text-ink hover:bg-surface-2" :disabled="locking" :title="pinSet ? t('Bloquear agora') : t('Define um PIN em Sistema para bloquear')" @click="lockNow">
+      <button type="button" class="flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm font-medium text-ink hover:bg-surface-2" :disabled="locking" :aria-label="t('Bloquear')" :title="pinSet ? t('Bloquear agora') : t('Define um PIN em Sistema para bloquear')" @click="lockNow">
         <Lock class="h-5 w-5" aria-hidden="true" /><span class="hidden sm:inline">{{ t('Bloquear') }}</span>
       </button>
       <button

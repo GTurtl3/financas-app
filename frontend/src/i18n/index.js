@@ -16,7 +16,7 @@ export const LOCALES = [
 
 const STORAGE_KEY = 'financas-locale';
 const loaders = {
-  pt: () => import('./pt.js'),
+  pt: async () => ({ default: {} }), // chave PT é o texto; pt.js fica fonte de paridade
   en: () => import('./en.js')
 };
 const cache = new Map();

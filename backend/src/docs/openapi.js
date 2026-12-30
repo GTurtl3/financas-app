@@ -271,6 +271,13 @@ const QUERY_PARAMS = {
   'get /audit': [['limit', 'integer', 'Máximo de registos']]
 };
 
+const IDEMPOTENT_OPS = new Set([
+  'post /imports/upload', 'post /imports/upload-batch', 'post /backup/restore',
+  'post /security/delete-database', 'post /vault/prepare', 'post /vault/enable',
+  'post /vault/disable', 'post /vault/change-passphrase', 'post /vault/rotate-dek',
+  'post /vault/delete-pre-vault-backup', 'post /vault/export-plain'
+]);
+
 export function requiredScope(method, path) {
   if (method === 'get' && READ_AGGREGATES.has(path)) return 'read';
   if (STEP_UP.has(`${method} ${path}`)) return 'session';
@@ -294,7 +301,7 @@ function operation(method, path, tag, summary) {
   for (const [name, type, description] of QUERY_PARAMS[key] || []) {
     parameters.push({ name, in: 'query', required: false, description, schema: { type } });
   }
-  if (['post', 'put', 'patch'].includes(method)) {
+  if (IDEMPOTENT_OPS.has(key)) {
     parameters.push({ $ref: '#/components/parameters/IdempotencyKey' });
   }
   const success = method === 'post' && !key.includes('undo') && !key.includes('preview')

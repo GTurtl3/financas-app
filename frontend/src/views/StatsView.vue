@@ -277,6 +277,8 @@ import PageHeader from '../components/layout/PageHeader.vue';
         {{ t('{0} transferências internas prováveis excluídas de entradas/despesas ({1}). Liga os pares em Movimentos para confirmar.', [activeTotals.internal_transfers_excluded.pairs, formatCents(activeTotals.internal_transfers_excluded.amount)]) }}
       </p>
 
+      <details class="space-y-6">
+        <summary class="min-h-11 cursor-pointer rounded-xl border border-line bg-surface px-5 py-3 text-base font-semibold text-ink">{{ t('Detalhe da análise') }}</summary>
       <details v-if="overviewData.audit" class="bg-surface rounded-xl border border-line p-5 shadow-xs">
         <summary class="min-h-11 cursor-pointer py-2 text-base font-semibold text-ink">{{ t('Auditoria dos cálculos') }}</summary>
         <div class="space-y-2">
@@ -339,6 +341,7 @@ import PageHeader from '../components/layout/PageHeader.vue';
       </div>
 
       <StatsPeopleTable :people="overviewData.people_breakdown" />
+      </details>
     </template>
   </div>
 </template>

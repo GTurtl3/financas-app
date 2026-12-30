@@ -143,8 +143,9 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
         <span class="text-muted">{{ backendText(irs.disclaimer) }}</span>
       </div>
     </section>
-    <section class="rounded-xl border border-line bg-surface p-5 space-y-4" aria-labelledby="sim-title">
-      <h2 id="sim-title" class="text-base font-semibold text-ink">{{ t('Simulador juros compostos / poupança mensal') }}</h2>
+    <details class="rounded-xl border border-line bg-surface px-5 py-2">
+      <summary class="min-h-11 cursor-pointer py-2 text-base font-semibold text-ink">{{ t('Simulador juros compostos / poupança mensal') }}</summary>
+      <div class="space-y-4 pb-4">
       <form class="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end" @submit.prevent="runSimulation">
         <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Inicial (€)') }} <input v-model="sim.initialEuros" type="text" inputmode="decimal" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
         <label class="flex flex-col gap-1 text-xs font-medium text-ink-2">{{ t('Poupança/mês (€)') }} <input v-model="sim.monthlyEuros" type="text" inputmode="decimal" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" /></label>
@@ -155,7 +156,8 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
       <p v-if="simResult" class="text-sm text-ink">
 {{ t('Final:') }} <strong>{{ formatCents(simResult.final_cents) }}</strong> {{ t('· contribuído') }} {{ formatCents(simResult.contributed_cents) }} {{ t('· juros') }} {{ formatCents(simResult.interest_cents) }} {{ t('em {0} meses.', [simResult.months]) }}
       </p>
-    </section>
+      </div>
+    </details>
     <section v-if="subscriptions" class="rounded-xl border border-line bg-surface p-5 space-y-2" aria-labelledby="subs-title">
       <h2 id="subs-title" class="text-base font-semibold text-ink">{{ t('Custo anual das subscrições') }}</h2>
       <p class="text-sm text-ink">{{ t('Total:') }} <strong>{{ t('{0}/ano', [formatCents(subscriptions.total_annual_cents)]) }}</strong> <span class="text-muted">{{ t('(recorrentes ativos, anualizado)') }}</span></p>

@@ -4,7 +4,7 @@ import { useI18n } from '../i18n/index.js';
 const { t } = useI18n();
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import { AlertTriangle, CheckCircle2, Tag, UploadCloud } from 'lucide-vue-next';
+import { AlertTriangle, CheckCircle2, UploadCloud } from 'lucide-vue-next';
 import { statsService } from '../services/statsService.js';
 import { formatCents, getCurrentYearMonth } from '../utils/formatters.js';
 import { intlLocale } from '../i18n/index.js';
@@ -43,6 +43,12 @@ const monthIsEmpty = computed(() => dashboard.value
 const needsAttention = computed(() => dashboard.value
   ? dashboard.value.quarantine_pending + dashboard.value.uncategorized_count
   : 0);
+const nextStep = computed(() => {
+  if (!dashboard.value) return null;
+  if (dashboard.value.quarantine_pending > 0) return { to: '/organizar?tab=IMPORT', count: dashboard.value.quarantine_pending, label: t('{0} movimento(s) em quarentena', [dashboard.value.quarantine_pending]), action: t('Rever agora →') };
+  if (dashboard.value.uncategorized_count > 0) return { to: '/movimentos?uncategorized=true', count: dashboard.value.uncategorized_count, label: t('{0} movimento(s) sem categoria', [dashboard.value.uncategorized_count]), action: t('Categorizar →') };
+  return null;
+});
 const isEmpty = computed(() => dashboard.value
   && dashboard.value.recent_transactions.length === 0
   && dashboard.value.total_net_worth === 0);
@@ -122,28 +128,16 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
             <CheckCircle2 class="h-5 w-5 shrink-0" aria-hidden="true" />
             {{ t('Está tudo organizado. Nada à espera de revisão.') }}
           </p>
-          <RouterLink
-            v-if="dashboard.quarantine_pending > 0"
-            to="/organizar?tab=IMPORT"
-            class="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-ink"
-          >
+          <RouterLink v-if="nextStep" :to="nextStep.to"
+            class="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-warning-line bg-warning-soft px-4 py-3 text-sm text-warning-ink">
             <span class="flex items-center gap-2 font-medium">
-              <AlertTriangle class="h-5 w-5 shrink-0" aria-hidden="true" />
-              {{ t('{0} movimento(s) em quarentena', [dashboard.quarantine_pending]) }}
+              <AlertTriangle class="h-5 w-5 shrink-0" aria-hidden="true" />{{ nextStep.label }}
             </span>
-            <span class="font-semibold underline">{{ t('Rever agora →') }}</span>
+            <span class="font-semibold underline">{{ nextStep.action }}</span>
           </RouterLink>
-          <RouterLink
-            v-if="dashboard.uncategorized_count > 0"
-            to="/movimentos?uncategorized=true"
-            class="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-info-line bg-info-soft px-4 py-3 text-sm text-info-ink"
-          >
-            <span class="flex items-center gap-2 font-medium">
-              <Tag class="h-5 w-5 shrink-0" aria-hidden="true" />
-              {{ t('{0} movimento(s) sem categoria', [dashboard.uncategorized_count]) }}
-            </span>
-            <span class="font-semibold underline">{{ t('Categorizar →') }}</span>
-          </RouterLink>
+          <p v-if="needsAttention > (nextStep?.count || 0)" class="text-sm text-muted">
+            {{ t('Depois: {0} outro(s) movimento(s) para rever.', [needsAttention - nextStep.count]) }}
+          </p>
         </section>
 
         <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
@@ -199,11 +193,14 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
             <p class="text-sm text-muted">{{ t('Sem movimentos em {0}. Escolhe outro mês ou importa um extrato.', [selectedMonthLabel]) }}</p>
             <RouterLink to="/importar" class="btn-primary">{{ t('Importar extrato') }}</RouterLink>
           </div>
-          <p v-if="dashboard.people_summary.net_balance !== 0" class="mt-4 border-t border-line pt-3 text-sm text-muted">
-            {{ t('Saldo atual com pessoas (todas)') }}:
-            <strong class="tabular-nums text-ink">{{ formatCents(dashboard.people_summary.net_balance) }}</strong>
-            · {{ t('Devem-te {0} · Deves {1}', [formatCents(dashboard.people_summary.total_owed_to_me), formatCents(dashboard.people_summary.total_i_owe)]) }}
-          </p>
+          <details v-if="dashboard.people_summary.net_balance !== 0" class="mt-4 border-t border-line pt-3">
+            <summary class="cursor-pointer py-2 text-sm font-semibold text-ink">{{ t('Saldo com pessoas') }}</summary>
+            <p class="text-sm text-muted">
+              {{ t('Saldo atual com pessoas (todas)') }}:
+              <strong class="tabular-nums text-ink">{{ formatCents(dashboard.people_summary.net_balance) }}</strong>
+              · {{ t('Devem-te {0} · Deves {1}', [formatCents(dashboard.people_summary.total_owed_to_me), formatCents(dashboard.people_summary.total_i_owe)]) }}
+            </p>
+          </details>
         </UiCard>
         </div>
       </template>

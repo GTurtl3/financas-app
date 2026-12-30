@@ -24,3 +24,6 @@ principal por peso contabilístico. Plano Gemini já estava parcialmente feito
 Renomear fundir Análise+Planeamento+Património num hub novo e onboarding
 3 passos ficam para PRs seguintes com redirects; risco de quebrar deep-links
 sem ganho imediato proporcional.
+
+## Fase 2
+Início: um próximo passo prioritário, saldo e mês; saldo com pessoas recolhido. Análise: KPIs primeiro, auditoria/gráficos/tabelas/pessoas em detalhe fechado. Formulários secundários e campos opcionais do movimento em progressive disclosure, abrindo automaticamente quando há edição/valores.
