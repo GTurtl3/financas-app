@@ -1774,7 +1774,7 @@ export default {
   "Em dívida hoje": "Em dívida hoje",
   "A aplicar...": "A aplicar...",
   "Acessos API (agente e scripts)": "Acessos API (agente e scripts)",
-  "Cada acesso tem um âmbito: read vê só agregados em /api/v1; write lê dados completos e pode registar sem apagar; admin pode tudo. Para o agente usa read, ou write só se precisar de registar — nunca admin. O token só aparece uma vez.": "Cada acesso tem um âmbito: read vê só agregados em /api/v1, write pode registar sem apagar, admin pode tudo. Para o agente usa read ou write, nunca admin. O token só aparece uma vez.",
+  "Cada acesso tem um âmbito: read vê só agregados em /api/v1; write lê dados completos e pode registar sem apagar; admin pode tudo. Para o agente usa read, ou write só se precisar de registar — nunca admin. O token só aparece uma vez.": "Cada acesso tem um âmbito: read vê só agregados em /api/v1; write lê dados completos e pode registar sem apagar; admin pode tudo. Para o agente usa read, ou write só se precisar de registar — nunca admin. O token só aparece uma vez.",
   "agente local": "agente local",
   "Âmbito": "Âmbito",
   "Validade (dias)": "Validade (dias)",
