@@ -3,14 +3,13 @@
 import { useI18n } from '../../i18n/index.js';
 const { t, intlLocale, locale } = useI18n();
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { Chart, registerables } from 'chart.js';
+import { Chart } from '../../utils/chartSetup.js';
 import { applyChartTheme, onChartThemeChange, tokenColor } from '../../utils/chartTheme.js';
 import { formatCents } from '../../utils/formatters.js';
 import SortableTh from '../SortableTh.vue';
 import UiDataTable from '../ui/UiDataTable.vue';
 import { useSortable } from '../../composables/useSortable.js';
 
-Chart.register(...registerables);
 applyChartTheme(Chart);
 
 // Props

@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Smaller Analysis and Organize/System downloads: Chart.js registers only what the charts use, and each Organize/System section is loaded when opened (with a loading state and a reload option if it fails). No features or data changed.
+
 - Release security fixes: `read` API tokens no longer leak person/account names or individual price rises, `write` scope is documented as full-read, runtime secrets outside `data/` are blocked by `.gitignore`/packaging gate, and the idempotency contract now matches the sensitive operations that honour it.
 
 - Release fixes: Organize tabs are keyboard-navigable with tab panels, Privacy is visible in the light-theme sidebar, Transactions renders one layout instead of duplicated mobile/desktop DOM, PT no longer ships the identity dictionary chunk, and charts respect reduced motion/accent changes.

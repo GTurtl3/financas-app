@@ -2020,4 +2020,6 @@ export default {
   "Saltar": "Skip",
   "Mais ações": "More actions",
   "Rever": "Review",
+  "Não foi possível carregar esta secção.": "Could not load this section.",
+  "Recarregar a página": "Reload the page",
 };
