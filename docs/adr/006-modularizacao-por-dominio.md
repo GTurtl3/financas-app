@@ -156,6 +156,10 @@ só config). Clone local é shallow, por isso churn/co-change de
   `utils/permissions.js`). O estado desbloqueado/DEK em
   memória fica intacto de propósito; o ficheiro continua
   acima de 450 até revisão dedicada dessa parte.
+- Carregamento a pedido (2026-12-30): os separadores de
+  `MaintenanceView.vue` entram via `utils/asyncTab.js` e o
+  Chart.js regista-se só em `utils/chartSetup.js`; um tipo de
+  gráfico, escala ou plugin novo é acrescentado aí.
 
 ## Alternativas rejeitadas
 

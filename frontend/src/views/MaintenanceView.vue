@@ -10,16 +10,18 @@ import { categoryService } from '../services/categoryService.js';
 import { ruleService } from '../services/ruleService.js';
 import { tagService } from '../services/tagService.js';
 import { personService } from '../services/personService.js';
-import ImportQuarantineView from './ImportQuarantineView.vue';
-import CleanupAutomationTab from '../components/maintenance/CleanupAutomationTab.vue';
-import SystemBackupPanel from '../components/maintenance/SystemBackupPanel.vue';
-import RulesSettingsTab from '../components/settings/RulesSettingsTab.vue';
-import CategoriesSettingsTab from '../components/settings/CategoriesSettingsTab.vue';
-import TagsSettingsTab from '../components/settings/TagsSettingsTab.vue';
-import AccountsSettingsTab from '../components/settings/AccountsSettingsTab.vue';
 import { importService } from '../services/importService.js';
 import PageHeader from '../components/layout/PageHeader.vue';
 import { defaultOrganizeTab } from '../utils/queryState.js';
+import { asyncTab } from '../utils/asyncTab.js';
+
+const ImportQuarantineView = asyncTab(() => import('./ImportQuarantineView.vue'));
+const CleanupAutomationTab = asyncTab(() => import('../components/maintenance/CleanupAutomationTab.vue'));
+const SystemBackupPanel = asyncTab(() => import('../components/maintenance/SystemBackupPanel.vue'));
+const RulesSettingsTab = asyncTab(() => import('../components/settings/RulesSettingsTab.vue'));
+const CategoriesSettingsTab = asyncTab(() => import('../components/settings/CategoriesSettingsTab.vue'));
+const TagsSettingsTab = asyncTab(() => import('../components/settings/TagsSettingsTab.vue'));
+const AccountsSettingsTab = asyncTab(() => import('../components/settings/AccountsSettingsTab.vue'));
 
 // --- Public API ---
 const props = defineProps({

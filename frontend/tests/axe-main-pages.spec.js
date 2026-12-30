@@ -144,6 +144,8 @@ async function mountPage(component, path, props = {}) {
     { global: { plugins: [router] }, attachTo: document.body }
   );
   await flushPromises();
+  // Os separadores de Organizar chegam por import(): esperar antes de analisar.
+  await vi.dynamicImportSettled();
   await flushPromises();
   return wrapper;
 }
