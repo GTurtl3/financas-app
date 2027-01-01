@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- TypeScript fase 2 (ADR 009): composables `useAnimatedNumber`, `useRecentChoices` e `usePrivacyMode` convertidos com tipos strict. Sem mudança de comportamento, dependência runtime ou backend.
+
 - Organizar → Rever mais simples: métricas técnicas e backtest local escondidos numa secção fechada "Detalhe técnico", só carregam ao abrir; filas avançadas de triagem e modais só montam ao abrir. Sem funções nem dados removidos.
 
 - Segurança: `POST /automation/apply` com `apply_all` passa a ter piso de confiança de 80% imposto pelo servidor; baixar exige confirmação manual explícita com o total esperado (seleção revista, step-up, desfazer). Itens escolhidos à mão não mudam.

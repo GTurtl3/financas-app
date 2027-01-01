@@ -7,7 +7,7 @@ import { useI18n } from '../../i18n/index.js';
 import { automationService } from '../../services/automationService.js';
 import { statsService } from '../../services/statsService.js';
 import { formatCents } from '../../utils/formatters.js';
-import { useAnimatedNumber } from '../../composables/useAnimatedNumber.js';
+import { useAnimatedNumber } from '../../composables/useAnimatedNumber.ts';
 import {
   UiAlert, UiBadge, UiButton, UiCard, UiEmptyState, UiErrorState,
   UiLoadingState, UiMetricCard, UiModal, UiProgressBar, UiSelect
