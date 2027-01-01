@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const read=(p)=>fs.readFileSync(new URL('../../'+p,import.meta.url),'utf8');
-test('importar acessível em Movimentos e Mais',()=>{
+test('importar acessível sem duplicar em Avançado',()=>{
  assert.match(read('frontend/src/components/transactions/TransactionsActionsHeader.vue'),/to="\/importar"/);
- assert.match(read('frontend/src/views/MoreView.vue'),/to: '\/importar'/);
+ assert.doesNotMatch(read('frontend/src/views/MoreView.vue'),/to: '\/importar'/);
 });
 test('botão bloquear usa lock da sessão',()=>{
  const s=read('frontend/src/components/layout/AppLayout.vue');

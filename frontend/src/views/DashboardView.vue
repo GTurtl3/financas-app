@@ -10,6 +10,7 @@ import { formatCents, getCurrentYearMonth } from '../utils/formatters.js';
 import { intlLocale } from '../i18n/index.js';
 import PageHeader from '../components/layout/PageHeader.vue';
 import OnboardingSteps from '../components/dashboard/OnboardingSteps.vue';
+import UiButton from '../components/ui/UiButton.vue';
 import UiCard from '../components/ui/UiCard.vue';
 import UiEmptyState from '../components/ui/UiEmptyState.vue';
 import UiErrorState from '../components/ui/UiErrorState.vue';
@@ -194,7 +195,7 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
           </dl>
           <div v-if="monthIsEmpty" class="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-3">
             <p class="text-sm text-muted">{{ t('Sem movimentos em {0}.', [selectedMonthLabel]) }}</p>
-            <button v-if="dashboard.latest_transaction_month && dashboard.latest_transaction_month !== shownMonth" type="button" class="btn-primary" @click="selectedMonth = dashboard.latest_transaction_month">{{ t('Ver último mês com dados') }}</button>
+            <UiButton variant="primary" v-if="dashboard.latest_transaction_month && dashboard.latest_transaction_month !== shownMonth" @click="selectedMonth = dashboard.latest_transaction_month">{{ t('Ver último mês com dados') }}</UiButton>
             <RouterLink v-else to="/importar" class="btn-primary">{{ t('Importar extrato') }}</RouterLink>
           </div>
           <details v-if="dashboard.people_summary.net_balance !== 0" class="mt-4 border-t border-line pt-3">
