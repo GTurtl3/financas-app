@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Security: automation policy is server-enforced — a client flag can no longer lift the €500 merchant cap, and locked transactions are untouched (category, person and tags) by suggestion batches.
+
 - Simpler core: 4-item navigation (Home, Transactions, Organize, Advanced; Analysis moved into Advanced, one visible list, no duplicate Import), Home opens on the last month with data with account balances expanded and recent transactions, and the collapsed sidebar never clips Privacy/Help/PT-EN labels. No routes, data or features removed.
 
 - Security: mobile tooling dependencies `tar` (low, GHSA-h4px-73qx-fmc4) and `minimatch` (moderate, GHSA-p9q2-3w37-w9wr) updated to fixed patch versions via overrides. No app code changed.

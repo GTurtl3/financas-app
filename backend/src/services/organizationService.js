@@ -307,10 +307,13 @@ export function applyOrganizationSuggestions(payload = {}, internal = {}) {
     const snapshot = [];
     const learned = [];
     const aliases = [];
+    let skippedLocked = 0;
     const learnCtx = payload.learn ? createLearnContext(db) : null;
     for (const item of items) {
       const tx = db.prepare('SELECT * FROM transactions WHERE id = ?').get(Number(item.transaction_id));
       if (!tx) throw createHttpError(404, 'Movimento não encontrado.');
+      // Bloqueado é intocável por automação/sugestão: categoria, pessoa e tags.
+      if (tx.is_locked) { skippedLocked += 1; continue; }
       assertExists(db, 'categories', item.category_id, 'A categoria indicada não existe.');
       if (item.category_id) {
         const category = db.prepare('SELECT * FROM categories WHERE id = ?').get(Number(item.category_id));
@@ -354,7 +357,7 @@ export function applyOrganizationSuggestions(payload = {}, internal = {}) {
     const audit = db.prepare("INSERT INTO audit_log (action, entity, details, after_json) VALUES ('ORGANIZATION_BATCH', 'transaction', ?, ?)")
       .run(JSON.stringify({ snapshot, learned, aliases, automation: internal.auto ? { safe: true, threshold: 0.95 } : undefined }),
         JSON.stringify(captureAfterState(db, snapshot.map((x) => x.transaction_id))));
-    return { applied: items.length, batch_id: Number(audit.lastInsertRowid), learned_rules: learned.length, learned_aliases: aliases.length, learned_skipped: learnCtx?.skipped || 0 };
+    return { applied: snapshot.length, skipped_locked: skippedLocked, batch_id: Number(audit.lastInsertRowid), learned_rules: learned.length, learned_aliases: aliases.length, learned_skipped: learnCtx?.skipped || 0 };
   })();
 }
 

@@ -29,7 +29,7 @@ test('matriz risco/valor substitui teto plano', () => {
   assert.equal(engine.riskDecision('MERCHANT_EXPENSE', -5000, 90).auto, true);
   assert.equal(engine.riskDecision('MERCHANT_EXPENSE', -20000, 90).auto, false);
   assert.equal(engine.riskDecision('MERCHANT_EXPENSE', -60000, 99).auto, false);
-  assert.equal(engine.riskDecision('MERCHANT_EXPENSE', -60000, 99, { allowLarge: true }).auto, true);
+  assert.equal(engine.riskDecision('MERCHANT_EXPENSE', -60000, 99, { allowLarge: true }).auto, false); // flag do cliente ignorada
   assert.equal(engine.riskDecision('OWN_INTERNAL_TRANSFER', -900000, 95).auto, true);
 });
 

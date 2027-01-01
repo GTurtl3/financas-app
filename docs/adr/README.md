@@ -37,6 +37,14 @@ impacto de segurança/privacidade.
   lote transacional sem 429, métricas 6 blocos, regras TOKEN_WORD,
   canais/sub-comerciantes, entidades semelhantes, walk-forward.
 
+- [ADR 008 — Estrutura simples](008-estrutura-simples.md):
+  core menos mas melhor, navegação de 4 itens, Início no último
+  mês com dados, resto em Avançado sem apagar rotas/dados.
+
+- [ADR 009 — Linguagem e fronteiras](009-linguagem-e-fronteiras.md):
+  sem rewrite; TS incremental no frontend, JS+JSDoc no backend,
+  OpenAPI com schemas, backend como núcleo confiável.
+
 ## Como adicionar
 
 1. Criar `docs/adr/NNN-titulo-curto.md` (numeração sequencial).
