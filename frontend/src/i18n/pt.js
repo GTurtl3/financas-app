@@ -1938,6 +1938,7 @@ export default {
   "Motor calibrado: {0} aplicados de {1} elegíveis. Por rever: {2} abaixo do limiar, {3} ambíguos, {4} valor grande, {5} só ML, {6} bloqueados, {7} sem sugestão.": "Motor calibrado: {0} aplicados de {1} elegíveis. Por rever: {2} abaixo do limiar, {3} ambíguos, {4} valor grande, {5} só ML, {6} bloqueados, {7} sem sugestão.",
   "Nada foi alterado: decide os grupos abaixo ou aceita sugestões no backlog.": "Nada foi alterado: decide os grupos abaixo ou aceita sugestões no backlog.",
   "Organizar automaticamente": "Organizar automaticamente",
+  "Detalhe técnico": "Detalhe técnico",
   "Avançado": "Avançado",
   "Regras, entidades e motor calibrado numa só passagem. O que for incerto fica para confirmares em lote ou nas exceções — nada incerto é aplicado às cegas.": "Regras, entidades e motor calibrado numa só passagem. O que for incerto fica para confirmares em lote ou nas exceções — nada incerto é aplicado às cegas.",
   "A aplicar regras e entidades…": "A aplicar regras e entidades…",

@@ -26,6 +26,7 @@ const phase = ref(''); // '' | 'regras' | 'motor' | 'lote'
 const showTransfersModal = ref(false);
 const showGroupsModal = ref(false);
 const showDiscoverModal = ref(false);
+const advancedOpen = ref(false);
 const exceptionsRef = ref(null);
 const recommendationsRef = ref(null);
 
@@ -121,12 +122,12 @@ const phaseLabel = () => ({
     <ExceptionsPanel ref="exceptionsRef" :categories="categories"
       @success="emit('success', $event)" @error="emit('error', $event)"
       @refresh="recommendationsRef?.load(); emit('refresh')" />
-    <details class="rounded-xl border border-line bg-surface p-4">
+    <details class="rounded-xl border border-line bg-surface p-4" @toggle="advancedOpen = $event.target.open">
       <summary class="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-ink">
         <Settings2 class="h-4 w-4" /> {{ t('Avançado: triagem e sugestões detalhadas') }}
       </summary>
       <p class="mt-1 text-xs text-muted">{{ t('Filas detalhadas e enriquecimento opcional. Não duplicam a ação principal nem o contador do badge.') }}</p>
-      <div class="mt-4 space-y-4">
+      <div v-if="advancedOpen" class="mt-4 space-y-4">
         <TriageQueues :categories="categories" :accounts="accounts"
           @success="emit('success', $event)" @error="emit('error', $event)"
           @refresh="emit('refresh')" @navigate="emit('navigate', $event)" />
@@ -135,9 +136,9 @@ const phaseLabel = () => ({
       </div>
     </details>
 
-    <UncategorizedGroupsModal :open="showGroupsModal" :categories="categories"
+    <UncategorizedGroupsModal v-if="showGroupsModal" :open="showGroupsModal" :categories="categories"
       @close="showGroupsModal = false" @applied="emit('refresh')" />
-    <DiscoverProfilesModal :open="showDiscoverModal"
+    <DiscoverProfilesModal v-if="showDiscoverModal" :open="showDiscoverModal"
       @close="showDiscoverModal = false" @created="handleProfilesCreated" />
     <InternalTransfersModal v-if="showTransfersModal" @close="showTransfersModal = false"
       @success="emit('success', $event)" @error="emit('error', $event)" @refresh="emit('refresh')" />

@@ -28,6 +28,8 @@ const totalGroups = ref(0);
 const nextCursor = ref(null);
 const metrics = ref(null);
 const backtest = ref(null);
+const technicalOpen = ref(false);
+const technicalLoaded = ref(false);
 const breakdown = ref(null);
 const pendingRun = ref(null);
 const lastRun = ref(null);
@@ -59,10 +61,8 @@ async function load() {
   loading.value = true;
   loadError.value = '';
   try {
-    const [excR, metR, btR, overviewR, auditR] = await Promise.allSettled([
+    const [excR, overviewR, auditR] = await Promise.allSettled([
       automationService.getExceptions(),
-      automationService.getAutomationMetrics(),
-      automationService.getBacktest(),
       statsService.getOverview({}),
       automationService.auditRules?.() ?? Promise.resolve({ rules: [] })
     ]);
@@ -76,16 +76,33 @@ async function load() {
     chosen.value = Object.fromEntries(exceptions.value.map((g) => [
       g.group_key, g.confidence > 0 ? (g.suggested_category_id || '') : ''
     ]));
-    metrics.value = metR.status === 'fulfilled' ? metR.value : null;
-    backtest.value = btR.status === 'fulfilled' ? btR.value : null;
     suspiciousRules.value = auditR.status === 'fulfilled' ? (auditR.value.rules || []) : [];
     breakdown.value = overviewR.status === 'fulfilled'
       ? (overviewR.value.economic_breakdown || null) : null;
+    // Detalhe técnico nunca fica stale após ações/refresh.
+    technicalLoaded.value = false;
+    if (technicalOpen.value) loadTechnical();
   } catch (error) {
     loadError.value = error.message;
   } finally {
     loading.value = false;
   }
+}
+
+// Métricas técnicas e backtest só carregam ao abrir o detalhe (lazy).
+async function loadTechnical() {
+  if (technicalLoaded.value) return;
+  technicalLoaded.value = true;
+  const [metR, btR] = await Promise.allSettled([
+    automationService.getAutomationMetrics(),
+    automationService.getBacktest()
+  ]);
+  metrics.value = metR.status === 'fulfilled' ? metR.value : null;
+  backtest.value = btR.status === 'fulfilled' ? btR.value : null;
+}
+function onTechnicalToggle(event) {
+  technicalOpen.value = event.target.open;
+  if (technicalOpen.value) loadTechnical();
 }
 
 async function loadMore() {
@@ -460,6 +477,11 @@ defineExpose({ runCalibrated, openBatchReview, load });
         <UiProgressBar :value="categorizedPct" :label="t('Movimentos categorizados')" />
       </div>
 
+      <details class="rounded-xl border border-line bg-surface p-4" @toggle="onTechnicalToggle">
+        <summary class="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-ink">
+          {{ t('Detalhe técnico') }}
+        </summary>
+        <div v-if="technicalOpen" class="mt-4 space-y-4">
       <div v-if="metrics && breakdown" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
         <UiMetricCard
           :title="t('Movimentos categorizados')"
@@ -508,6 +530,8 @@ defineExpose({ runCalibrated, openBatchReview, load });
              formatCents(backtest.false_positive_cents), backtest.test_count]) }}
         </p>
       </UiCard>
+        </div>
+      </details>
 
       <UiCard v-if="suspiciousRules.length">
         <h4 class="text-sm font-bold text-ink">{{ t('Regras suspeitas para Transferências entre Pessoas') }}</h4>

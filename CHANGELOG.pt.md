@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Organizar → Rever mais simples: métricas técnicas e backtest local escondidos numa secção fechada "Detalhe técnico", só carregam ao abrir; filas avançadas de triagem e modais só montam ao abrir. Sem funções nem dados removidos.
+
 - Segurança: `POST /automation/apply` com `apply_all` passa a ter piso de confiança de 80% imposto pelo servidor; baixar exige confirmação manual explícita com o total esperado (seleção revista, step-up, desfazer). Itens escolhidos à mão não mudam.
 
 - TypeScript fase 1 (ADR 009): dev-only exatos `typescript` 6.0.3 + `vue-tsc` 3.4.5 (o TypeScript 7.1.2 ainda não corre o vue-tsc), `tsconfig` strict mínimo com `allowJs`, `npm run typecheck` e utils puros `queryState`/`asyncTab` convertidos. Sem dependência runtime, backend ou mudança de comportamento.

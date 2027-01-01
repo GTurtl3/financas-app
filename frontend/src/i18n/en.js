@@ -1938,6 +1938,7 @@ export default {
   "Motor calibrado: {0} aplicados de {1} elegíveis. Por rever: {2} abaixo do limiar, {3} ambíguos, {4} valor grande, {5} só ML, {6} bloqueados, {7} sem sugestão.": "Calibrated engine: {0} applied of {1} eligible. To review: {2} below threshold, {3} ambiguous, {4} large amount, {5} ML-only, {6} locked, {7} no suggestion.",
   "Nada foi alterado: decide os grupos abaixo ou aceita sugestões no backlog.": "Nothing was changed: decide the groups below or accept backlog suggestions.",
   "Organizar automaticamente": "Organize automatically",
+  "Detalhe técnico": "Technical detail",
   "Avançado": "Advanced",
   "Regras, entidades e motor calibrado numa só passagem. O que for incerto fica para confirmares em lote ou nas exceções — nada incerto é aplicado às cegas.": "Rules, entities and the calibrated engine in a single pass. Anything uncertain waits for your batch confirmation or the exceptions — nothing uncertain is applied blindly.",
   "A aplicar regras e entidades…": "Applying rules and entities…",
