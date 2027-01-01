@@ -12,10 +12,10 @@
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
-    "chart.js": "^4.4.7",
+    "chart.js": "^4.6.4",
     "lucide-vue-next": "^1.0.0",
     "vue": "^3.5.48",
-    "vue-router": "^5.7.6"
+    "vue-router": "^5.7.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
@@ -25,8 +25,8 @@
     "jsdom": "31.3.0",
     "postcss": "^8.5.2",
     "tailwindcss": "^4.3.5",
-    "typescript": "6.0.3",
-    "vite": "^8.4.5",
+    "typescript": "7.1.2",
+    "vite": "^8.4.6",
     "vitest": "5.1.2",
     "vue-tsc": "3.4.5"
   },
