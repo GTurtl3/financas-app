@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Security: `POST /automation/apply` with `apply_all` now has a server-enforced 80% confidence floor; going below it requires explicit manual confirmation with the expected total (reviewed selection, step-up, undo). Hand-picked items are unchanged.
+
 - TypeScript phase 1 (ADR 009): exact dev-only `typescript` 6.0.3 + `vue-tsc` 3.4.5 (TypeScript 7.1.2 cannot run vue-tsc yet), minimal strict `tsconfig` with `allowJs`, `npm run typecheck`, and the pure `queryState`/`asyncTab` utils converted. No runtime dependency, backend or behaviour change.
 
 - Security: automation policy is server-enforced — a client flag can no longer lift the €500 merchant cap, and locked transactions are untouched (category, person and tags) by suggestion batches.

@@ -47,7 +47,7 @@ test('screenshot 23dez: sem loop 409, COMPRA positiva sem categoria de despesa, 
     const byId = Object.fromEntries(before.suggestions.map((s) => [s.transaction_id, s]));
     let applied = null; let conflict = null;
     try {
-      applied = applyOrganizationSuggestions({ apply_all: true, min_confidence: 0, excluded_ids: [], expected_total: before.total_suggestions, learn: true });
+      applied = applyOrganizationSuggestions({ apply_all: true, min_confidence: 0, manual_confirmation: true, excluded_ids: [], expected_total: before.total_suggestions, learn: true });
     } catch (e) { conflict = e.statusCode || e.status; }
     console.log(JSON.stringify({
       total: before.total_suggestions,

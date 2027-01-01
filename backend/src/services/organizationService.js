@@ -292,8 +292,15 @@ export function applyOrganizationSuggestions(payload = {}, internal = {}) {
   if (payload.apply_all) {
     const excluded = new Set((payload.excluded_ids || []).map(Number));
     const parsedMin = Number(payload.min_confidence);
-    const minConfidence = payload.min_confidence === undefined || !Number.isFinite(parsedMin)
+    const requestedMin = payload.min_confidence === undefined || !Number.isFinite(parsedMin)
       ? 0.8 : Math.min(Math.max(parsedMin, 0), 1);
+    // Piso do servidor: baixar de 80% em apply_all exige confirmação
+    // manual explícita + total esperado (seleção revista na UI, com
+    // step-up e undo). Sem isso, min_confidence do cliente é ignorado
+    // abaixo do piso — nunca aplica baixa confiança em massa às cegas.
+    const manualConfirmed = payload.manual_confirmation === true
+      && Number.isFinite(Number(payload.expected_total));
+    const minConfidence = manualConfirmed ? requestedMin : Math.max(requestedMin, 0.8);
     items = computeAllSuggestions().allSuggestions
       .filter((s) => s.confidence >= minConfidence && !excluded.has(s.transaction_id));
     if (items.length > 5000) throw createHttpError(400, 'Demasiadas sugestões para um lote. Aplica em lotes menores.');

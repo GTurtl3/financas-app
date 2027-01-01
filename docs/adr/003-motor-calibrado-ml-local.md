@@ -21,6 +21,10 @@ backtest, não havia medida de precisão antes de automatizar.
   (ex.: taxa/ATM ≥92 até €250; salário ≥95 sem teto; comerciante
   ≥€500 nunca auto por comerciante; flag do cliente ignorada,
   decisão manual nas exceções).
+- `POST /automation/apply` com `apply_all`: piso do servidor de
+  80% de confiança. Baixar o piso exige `manual_confirmation: true`
+  + `expected_total` (seleção manual revista, step-up e undo);
+  itens explícitos selecionados à mão não mudam.
 - Circuit breaker: lote >200 movimentos ou >€10.000 de impacto
   não-transferência devolve `NEEDS_CONFIRMATION` (dry-run) até
   `confirm=true` com `Idempotency-Key`.
