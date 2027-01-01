@@ -73,6 +73,14 @@ async function mountPanel() {
 describe('ExceptionsPanel', () => {
   it('mostra real vs. bruto, backtest cold-start e grupos por impacto', async () => {
     const w = await mountPanel();
+    // Métricas técnicas/backtest escondidos e sem pedidos até abrir o detalhe.
+    expect(mocks.getAutomationMetrics).not.toHaveBeenCalled();
+    expect(mocks.getBacktest).not.toHaveBeenCalled();
+    expect(w.text()).not.toContain('Backtest local');
+    const details = w.find('details');
+    details.element.open = true;
+    await details.trigger('toggle');
+    await flushPromises();
     const text = w.text();
     expect(text).toContain('Só exceções');
     expect(text).toContain('8,7%');
