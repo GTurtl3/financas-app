@@ -4,7 +4,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { CheckSquare, History, Trash2, X } from 'lucide-vue-next';
 import { useI18n } from '../../i18n/index.js';
-import { lastChoiceId, recentChoiceIds, rememberChoice } from '../../composables/useRecentChoices.js';
+import { lastChoiceId, recentChoiceIds, rememberChoice } from '../../composables/useRecentChoices.ts';
 import UiButton from '../ui/UiButton.vue';
 import UiCard from '../ui/UiCard.vue';
 import UiSelect from '../ui/UiSelect.vue';

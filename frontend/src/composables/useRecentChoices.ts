@@ -1,11 +1,14 @@
 // Memória local de escolhas frequentes (só neste navegador/dispositivo).
+interface RecentChoice { id: string; count: number; at: number }
+type RecentChoices = Record<string, RecentChoice[]>;
+
 const KEY = 'financas-recent-choices-v1';
 
-function readAll() {
+function readAll(): RecentChoices {
   try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; }
 }
 
-export function rememberChoice(kind, value) {
+export function rememberChoice(kind: string, value: string | number | null | undefined): void {
   if (value === '' || value === null || value === undefined) return;
   const all = readAll();
   const list = Array.isArray(all[kind]) ? all[kind] : [];
@@ -17,12 +20,12 @@ export function rememberChoice(kind, value) {
   try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* memória é opcional */ }
 }
 
-export function recentChoiceIds(kind) {
+export function recentChoiceIds(kind: string): string[] {
   const list = readAll()[kind];
   return Array.isArray(list) ? list.map((item) => item.id) : [];
 }
 
-export function lastChoiceId(kind) {
+export function lastChoiceId(kind: string): string {
   const list = readAll()[kind];
   if (!Array.isArray(list) || !list.length) return '';
   return [...list].sort((a, b) => b.at - a.at)[0].id;

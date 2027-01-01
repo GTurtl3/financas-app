@@ -19,7 +19,7 @@ function init() {
   apply();
 }
 
-function setPrivacyBlur(value) {
+function setPrivacyBlur(value: boolean): void {
   init();
   privacyBlur.value = Boolean(value);
   try { localStorage.setItem(STORAGE_KEY, privacyBlur.value ? '1' : '0'); } catch { /* opcional */ }

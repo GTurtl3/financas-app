@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- TypeScript phase 2 (ADR 009): `useAnimatedNumber`, `useRecentChoices` and `usePrivacyMode` composables converted with strict types. No behaviour, runtime dependency or backend change.
+
 - Simpler Organize → Review: technical metrics and the local backtest are hidden behind a closed "Technical detail" section and only load when opened; advanced triage queues and modals only mount when opened. No features or data removed.
 
 - Security: `POST /automation/apply` with `apply_all` now has a server-enforced 80% confidence floor; going below it requires explicit manual confirmation with the expected total (reviewed selection, step-up, undo). Hand-picked items are unchanged.

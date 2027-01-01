@@ -5,7 +5,7 @@ import { mount } from '@vue/test-utils';
 import { nextTick, ref } from 'vue';
 import { readFileSync } from 'node:fs';
 import UiProgressBar from '../src/components/ui/UiProgressBar.vue';
-import { useAnimatedNumber } from '../src/composables/useAnimatedNumber.js';
+import { useAnimatedNumber } from '../src/composables/useAnimatedNumber.ts';
 
 describe('motion premium', () => {
   it('UiProgressBar usa scaleX com clamp e aria', () => {

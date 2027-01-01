@@ -2,7 +2,7 @@
 // Botão global de privacidade: desfoca montantes e gráficos.
 import { Eye, EyeOff } from 'lucide-vue-next';
 import { useI18n } from '../../i18n/index.js';
-import { usePrivacyMode } from '../../composables/usePrivacyMode.js';
+import { usePrivacyMode } from '../../composables/usePrivacyMode.ts';
 const { t } = useI18n();
 defineProps({ onDark: { type: Boolean, default: false }, iconOnly: { type: Boolean, default: false } });
 const { privacyBlur, togglePrivacyBlur } = usePrivacyMode();
