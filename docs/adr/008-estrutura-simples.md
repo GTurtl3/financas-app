@@ -27,3 +27,12 @@ sem ganho imediato proporcional.
 
 ## Fase 2
 Início: um próximo passo prioritário, saldo e mês; saldo com pessoas recolhido. Análise: KPIs primeiro, auditoria/gráficos/tabelas/pessoas em detalhe fechado. Formulários secundários e campos opcionais do movimento em progressive disclosure, abrindo automaticamente quando há edição/valores.
+
+## Fase 3 — core menos mas melhor (2026-12-30)
+Navegação principal 4 itens (Início, Movimentos, Organizar, Avançado);
+Análise sai da nav e vive em Avançado, lista única visível sem gavetas
+fechadas nem Importar duplicado. Início abre no último mês com dados
+(backend escolhe, mês explícito respeitado), mostra saldo das contas com
+saldos expandidos, entradas/despesas reais/balanço do mês e movimentos
+recentes. Sidebar colapsada nunca corta labels: Privacidade/Ajuda só
+ícone com aria/title, PT/EN empilhados. Nada apagado; rotas intactas.

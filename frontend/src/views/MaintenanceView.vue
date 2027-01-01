@@ -117,7 +117,7 @@ watch(() => route.query.structure, (next) => {
 
 <template>
   <div class="space-y-6">
-    <PageHeader v-if="props.section !== 'organize'" :parent-label="t('Mais')" parent-to="/mais"
+    <PageHeader v-if="props.section !== 'organize'" :parent-label="t('Avançado')" parent-to="/mais"
       :title="t('Sistema')" :description="t('Backup, segurança, sessões e recuperação da base de dados local.')" />
     <div v-else>
       <h1 class="text-2xl font-bold text-ink">{{ t('Organizar') }}</h1>

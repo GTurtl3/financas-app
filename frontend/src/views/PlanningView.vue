@@ -160,7 +160,7 @@ onUnmounted(() => clearTimeout(successTimer));
 
 <template>
   <div class="space-y-6">
-    <PageHeader :parent-label="t('Mais')" parent-to="/mais" :title="t('Planeamento')"
+    <PageHeader :parent-label="t('Avançado')" parent-to="/mais" :title="t('Planeamento')"
       :description="t('Subscrições e pagamentos recorrentes, faturas por pagar e previsão de tesouraria')" />
 
     <div class="flex flex-wrap gap-2" role="group" :aria-label="t('Secções do planeamento')">

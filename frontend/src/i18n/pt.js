@@ -2022,4 +2022,13 @@ export default {
   "Rever": "Rever",
   "Não foi possível carregar esta secção.": "Não foi possível carregar esta secção.",
   "Recarregar a página": "Recarregar a página",
+  "Saldo das contas": "Saldo das contas",
+  "Despesas reais": "Despesas reais",
+  "Balanço": "Balanço",
+  "Movimentos recentes": "Movimentos recentes",
+  "Análise e pessoas": "Análise e pessoas",
+  "Ver último mês com dados": "Ver último mês com dados",
+  "Sem movimentos em {0}.": "Sem movimentos em {0}.",
+  "Áreas que usas menos vezes. O dia a dia está em Início, Movimentos e Organizar.": "Áreas que usas menos vezes. O dia a dia está em Início, Movimentos e Organizar.",
+  "Entradas, despesas e categorias por período.": "Entradas, despesas e categorias por período.",
 };

@@ -4,7 +4,7 @@ import { Eye, EyeOff } from 'lucide-vue-next';
 import { useI18n } from '../../i18n/index.js';
 import { usePrivacyMode } from '../../composables/usePrivacyMode.js';
 const { t } = useI18n();
-defineProps({ onDark: { type: Boolean, default: false } });
+defineProps({ onDark: { type: Boolean, default: false }, iconOnly: { type: Boolean, default: false } });
 const { privacyBlur, togglePrivacyBlur } = usePrivacyMode();
 </script>
 
@@ -16,6 +16,6 @@ const { privacyBlur, togglePrivacyBlur } = usePrivacyMode();
     @click="togglePrivacyBlur">
     <EyeOff v-if="privacyBlur" class="h-5 w-5" aria-hidden="true" />
     <Eye v-else class="h-5 w-5" aria-hidden="true" />
-    <span class="hidden xl:inline">{{ privacyBlur ? t('Mostrar') : t('Privacidade') }}</span>
+    <span v-if="!iconOnly" class="hidden xl:inline">{{ privacyBlur ? t('Mostrar') : t('Privacidade') }}</span>
   </button>
 </template>

@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Core mais simples: navegação com 4 itens (Início, Movimentos, Organizar, Avançado; Análise passa para Avançado, lista única visível, sem Importar duplicado), Início abre no último mês com dados com saldos por conta expandidos e movimentos recentes, e a sidebar colapsada nunca corta labels Privacidade/Ajuda/PT-EN. Sem rotas, dados ou funções removidos.
+
 - Segurança: dependências das ferramentas mobile `tar` (baixa, GHSA-h4px-73qx-fmc4) e `minimatch` (moderada, GHSA-p9q2-3w37-w9wr) atualizadas para versões patch corrigidas via overrides. Sem alterações ao código da app.
 
 - Análise e Organizar/Sistema descarregam menos: o Chart.js regista só o que os gráficos usam e cada secção de Organizar/Sistema é carregada quando é aberta (com estado de carregamento e opção de recarregar se falhar). Sem alterações a funções nem dados.

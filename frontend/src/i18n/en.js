@@ -2022,4 +2022,13 @@ export default {
   "Rever": "Review",
   "Não foi possível carregar esta secção.": "Could not load this section.",
   "Recarregar a página": "Reload the page",
+  "Saldo das contas": "Account balance",
+  "Despesas reais": "Real expenses",
+  "Balanço": "Balance",
+  "Movimentos recentes": "Recent transactions",
+  "Análise e pessoas": "Analysis and people",
+  "Ver último mês com dados": "View last month with data",
+  "Sem movimentos em {0}.": "No transactions in {0}.",
+  "Áreas que usas menos vezes. O dia a dia está em Início, Movimentos e Organizar.": "Areas you use less often. Day to day lives in Home, Transactions and Organize.",
+  "Entradas, despesas e categorias por período.": "Income, expenses and categories by period.",
 };
