@@ -9,7 +9,7 @@ import { insightsService } from '../services/insightsService.js';
 import { accountService } from '../services/accountService.js';
 import { formatCents, formatLocaleNumber } from '../utils/formatters.js';
 import { createRequestSequencer } from '../utils/requestSequence.js';
-import { parseStatsQuery, statsQuery } from '../utils/queryState.js';
+import { parseStatsQuery, statsQuery } from '../utils/queryState.ts';
 import MonthlyEvolutionBarChart from '../components/stats/MonthlyEvolutionBarChart.vue';
 import PeriodEvolutionChart from '../components/stats/PeriodEvolutionChart.vue';
 import PeriodComparisonTable from '../components/stats/PeriodComparisonTable.vue';

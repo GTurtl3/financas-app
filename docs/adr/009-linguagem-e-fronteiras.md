@@ -53,3 +53,13 @@ quase sem schemas, linhas SQLite sem forma declarada).
   pacote partilhado ou relaxar packaging-guard volta a David.
 - Tipos não substituem validação runtime server-side nem
   autorização anti-IDOR; complementam-na.
+
+## Fase 1 executada (2027-01-01)
+
+David aprovou as devDependencies. Versões exatas: `typescript`
+6.0.3 + `vue-tsc` 3.4.5 — não 7.1.2 (latest), porque o vue-tsc
+3.4.5 não arranca sobre o TypeScript 7 (API antiga removida; o
+content-mapper Vue ainda é alpha). `tsconfig` strict mínimo,
+`allowJs`, `checkJs` desligado, script `typecheck` fora do build.
+Convertidos só `utils/queryState` e `utils/asyncTab` (fronteira
+pura, sem importadores backend). Próximas fases ≤10 ficheiros/PR.

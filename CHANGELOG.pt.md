@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- TypeScript fase 1 (ADR 009): dev-only exatos `typescript` 6.0.3 + `vue-tsc` 3.4.5 (o TypeScript 7.1.2 ainda não corre o vue-tsc), `tsconfig` strict mínimo com `allowJs`, `npm run typecheck` e utils puros `queryState`/`asyncTab` convertidos. Sem dependência runtime, backend ou mudança de comportamento.
+
 - Segurança: política de automação imposta no servidor — flag do cliente já não levanta o teto de 500 € por comerciante e movimentos bloqueados ficam intocados (categoria, pessoa e tags) em lotes de sugestões.
 
 - Core mais simples: navegação com 4 itens (Início, Movimentos, Organizar, Avançado; Análise passa para Avançado, lista única visível, sem Importar duplicado), Início abre no último mês com dados com saldos por conta expandidos e movimentos recentes, e a sidebar colapsada nunca corta labels Privacidade/Ajuda/PT-EN. Sem rotas, dados ou funções removidos.

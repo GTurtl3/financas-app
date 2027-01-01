@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   parseStatsQuery, parseTransactionsQuery, statsQuery, transactionsQuery
-} from '../src/utils/queryState.js';
+} from '../src/utils/queryState.ts';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 

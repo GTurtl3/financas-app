@@ -12,8 +12,8 @@ import { tagService } from '../services/tagService.js';
 import { personService } from '../services/personService.js';
 import { importService } from '../services/importService.js';
 import PageHeader from '../components/layout/PageHeader.vue';
-import { defaultOrganizeTab } from '../utils/queryState.js';
-import { asyncTab } from '../utils/asyncTab.js';
+import { defaultOrganizeTab } from '../utils/queryState.ts';
+import { asyncTab } from '../utils/asyncTab.ts';
 
 const ImportQuarantineView = asyncTab(() => import('./ImportQuarantineView.vue'));
 const CleanupAutomationTab = asyncTab(() => import('../components/maintenance/CleanupAutomationTab.vue'));

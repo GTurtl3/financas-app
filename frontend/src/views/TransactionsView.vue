@@ -32,7 +32,7 @@ import { useTransactionSelection } from '../composables/useTransactionSelection.
 import TransactionsTable from '../components/transactions/TransactionsTable.vue';
 import TransactionsActionsHeader from '../components/transactions/TransactionsActionsHeader.vue';
 import { createRequestSequencer } from '../utils/requestSequence.js';
-import { parseTransactionsQuery, transactionsQuery } from '../utils/queryState.js';
+import { parseTransactionsQuery, transactionsQuery } from '../utils/queryState.ts';
 import { useActionBusy } from '../composables/useActionBusy.js';
 import { useTransactionBulkActions } from '../composables/useTransactionBulkActions.js';
 import { useTransactionModals } from '../composables/useTransactionModals.js';

@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "prebuild": "node scripts/generate-icons.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
     "chart.js": "^4.4.7",
@@ -24,8 +25,10 @@
     "jsdom": "31.3.0",
     "postcss": "^8.5.2",
     "tailwindcss": "^4.3.5",
+    "typescript": "6.0.3",
     "vite": "^8.4.5",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "vue-tsc": "3.4.5"
   },
   "license": "MIT",
   "overrides": {

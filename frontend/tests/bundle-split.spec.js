@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { h } from 'vue';
 import { initI18n, setLocale } from '../src/i18n/index.js';
 import { Chart } from '../src/utils/chartSetup.js';
-import { asyncTab } from '../src/utils/asyncTab.js';
+import { asyncTab } from '../src/utils/asyncTab.ts';
 
 // Serviços sem rede: qualquer método devolve uma lista vazia.
 const empty = vi.hoisted(() => () => new Proxy({}, { get: () => async () => [] }));
