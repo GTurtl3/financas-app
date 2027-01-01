@@ -117,7 +117,7 @@ const RISK_MATRIX = {
   THIRD_PARTY_PASSTHROUGH: { threshold: 96, capCents: 30000 }
 };
 
-export function riskDecision(kind, amountCents, confidence, { allowLarge = false } = {}) {
+export function riskDecision(kind, amountCents, confidence) {
   const abs = Math.abs(amountCents);
   const rule = RISK_MATRIX[kind];
   if (rule) {
@@ -127,9 +127,9 @@ export function riskDecision(kind, amountCents, confidence, { allowLarge = false
     };
   }
   // MERCHANT_EXPENSE / desconhecido: limiar sobe com o valor.
-  if (abs >= 50000 && !allowLarge) return { auto: false, threshold: 100, cap_cents: 50000 };
+  if (abs >= 50000) return { auto: false, threshold: 100, cap_cents: 50000 };
   const threshold = abs < 10000 ? 90 : 95;
-  return { auto: confidence >= threshold, threshold, cap_cents: allowLarge ? null : 50000 };
+  return { auto: confidence >= threshold, threshold, cap_cents: 50000 };
 }
 
 // Confiança calibrada de uma sugestão existente (0-100).
@@ -409,9 +409,7 @@ export function runCalibratedAutomation(payload = {}) {
     }
     if (s?.ambiguous) { exceptions.ambiguous += 1; continue; }
     if (mlOnly) { exceptions.ml_only += 1; continue; }
-    const decision = riskDecision(kind, tx.amount, confidence, {
-      allowLarge: payload.allow_large_amount === true
-    });
+    const decision = riskDecision(kind, tx.amount, confidence);
     if (!decision.auto) {
       if (Math.abs(tx.amount) > (decision.cap_cents ?? Infinity)) exceptions.large_amount += 1;
       else exceptions.below_threshold += 1;

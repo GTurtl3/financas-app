@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Segurança: política de automação imposta no servidor — flag do cliente já não levanta o teto de 500 € por comerciante e movimentos bloqueados ficam intocados (categoria, pessoa e tags) em lotes de sugestões.
+
 - Core mais simples: navegação com 4 itens (Início, Movimentos, Organizar, Avançado; Análise passa para Avançado, lista única visível, sem Importar duplicado), Início abre no último mês com dados com saldos por conta expandidos e movimentos recentes, e a sidebar colapsada nunca corta labels Privacidade/Ajuda/PT-EN. Sem rotas, dados ou funções removidos.
 
 - Segurança: dependências das ferramentas mobile `tar` (baixa, GHSA-h4px-73qx-fmc4) e `minimatch` (moderada, GHSA-p9q2-3w37-w9wr) atualizadas para versões patch corrigidas via overrides. Sem alterações ao código da app.

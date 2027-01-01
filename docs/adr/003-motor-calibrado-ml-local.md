@@ -19,7 +19,8 @@ backtest, não havia medida de precisão antes de automatizar.
   Zero dependências novas, zero dados fora do PC.
 - Matriz risco/valor por classe económica substitui o teto plano
   (ex.: taxa/ATM ≥92 até €250; salário ≥95 sem teto; comerciante
-  ≥€500 só com `allow_large_amount`).
+  ≥€500 nunca auto por comerciante; flag do cliente ignorada,
+  decisão manual nas exceções).
 - Circuit breaker: lote >200 movimentos ou >€10.000 de impacto
   não-transferência devolve `NEEDS_CONFIRMATION` (dry-run) até
   `confirm=true` com `Idempotency-Key`.
