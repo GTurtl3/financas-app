@@ -36,3 +36,26 @@ test('apply não altera pessoa/tags de movimento bloqueado', () => {
   assert.equal(result.applied, 0);
   assert.equal(result.skipped_locked, 1);
 });
+
+test('apply_all: piso servidor 80% sem confirmação manual explícita', () => {
+  const db = initDatabase();
+  const acc = db.prepare("SELECT id FROM accounts LIMIT 1").get().id;
+  const cat = db.prepare("SELECT id FROM categories WHERE name = 'Supermercado'").get().id;
+  const ins = db.prepare("INSERT INTO transactions (account_id, category_id, date, amount, description, type) VALUES (?, ?, ?, -900, 'LOJA PISO LISBOA', 'EXPENSE')");
+  ins.run(acc, cat, '2026-02-01');
+  const low = Number(ins.run(acc, null, '2026-02-02').lastInsertRowid);
+  const before = org.getOrganizationSuggestions();
+  const lowSuggestion = before.suggestions.find((x) => x.transaction_id === low);
+  assert.ok(lowSuggestion && lowSuggestion.confidence < 0.8, JSON.stringify(lowSuggestion));
+  assert.throws(
+    () => org.applyOrganizationSuggestions({ apply_all: true, min_confidence: 0, expected_total: before.total_suggestions }),
+    /mudaram|confirma/i
+  );
+  assert.equal(db.prepare('SELECT category_id FROM transactions WHERE id = ?').get(low).category_id, null);
+  const confirmed = org.applyOrganizationSuggestions({
+    apply_all: true, min_confidence: 0, manual_confirmation: true,
+    expected_total: before.total_suggestions
+  });
+  assert.ok(confirmed.applied >= 1);
+  assert.equal(db.prepare('SELECT category_id FROM transactions WHERE id = ?').get(low).category_id, cat);
+});

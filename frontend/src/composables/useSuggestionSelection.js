@@ -57,7 +57,7 @@ export function useSuggestionSelection({ emit, suggestions, totalSuggestions, se
       if (lowConfidenceCount.value > 0 && !window.confirm(t('Aplicar {0} sugestões, incluindo {1} com confiança abaixo de 80%? Podes desfazer o lote.', [expected, lowConfidenceCount.value]))) return;
       applying.value = true;
       try {
-        const result = await automationService.applySuggestions({ apply_all: true, min_confidence: 0, excluded_ids: [...excluded.value], expected_total: expected, learn: learn.value });
+        const result = await automationService.applySuggestions({ apply_all: true, min_confidence: 0, manual_confirmation: true, excluded_ids: [...excluded.value], expected_total: expected, learn: learn.value });
         lastBatchId.value = result.batch_id;
         await load(true);
         status.value = t('{0} sugestões aplicadas. Restam {1}.', [result.applied, totalSuggestions.value]);
