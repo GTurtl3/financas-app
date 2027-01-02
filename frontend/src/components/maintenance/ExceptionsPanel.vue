@@ -8,12 +8,13 @@ import { automationService } from '../../services/automationService.js';
 import { statsService } from '../../services/statsService.js';
 import { formatCents, maskSensitiveText } from '../../utils/formatters.js';
 import { useAnimatedNumber } from '../../composables/useAnimatedNumber.ts';
+import { guidedThresholdRows } from '../../utils/guidedEstimate.js';
 import {
   UiAlert, UiBadge, UiButton, UiCard, UiEmptyState, UiErrorState,
   UiLoadingState, UiMetricCard, UiModal, UiProgressBar, UiSelect
 } from '../ui/index.js';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const props = defineProps({
   categories: { type: Array, default: () => [] }
 });
@@ -52,6 +53,9 @@ const categoryOptions = computed(() => [
   ...props.categories.map((c) => ({ value: c.id, label: c.name }))
 ]);
 const categorizedPct = computed(() => breakdown.value?.categorized_movements_pct ?? 0);
+const guidedRows = computed(() => guidedThresholdRows(guided.value));
+const guidedCollapsed = computed(() => guidedRows.value.some((r) => r.pcts.length > 1));
+const pctLabel = (row) => row.pcts.join(locale.value === 'en' ? '% and ' : '% e ');
 const animatedPct = useAnimatedNumber(categorizedPct);
 const pct = (v) => (v === null || v === undefined ? '—' : `${String(v).replace('.', ',')}%`);
 const ratioPct = (v) => (v === null || v === undefined ? '—' : pct(Math.round(v * 1000) / 10));
@@ -433,17 +437,30 @@ defineExpose({ runCalibrated, openBatchReview, load });
       <UiCard v-if="guided && exceptions.length">
         <h4 class="text-sm font-bold text-ink">{{ t('Caminho guiado para 100%') }}</h4>
         <p class="mt-1 text-xs text-muted">
-          {{ t('{0} decisão(ões) restantes · {1} movimento(s) · {2} de impacto. As 5 maiores resolvem {3}; as 10 maiores, {4}.',
+          {{ t('{0} decisão(ões) restantes para {1} movimento(s) sem categoria nesta fila · impacto bruto {2} (entradas+saídas em valor absoluto, todos os anos; não é saldo nem despesa). As 5 maiores decisões resolvem {3} movimentos; as 10 maiores, {4} movimentos.',
             [guided.decisions_remaining, guided.total_movements, formatCents(guided.impact_cents),
              guided.top_5_movements, guided.top_10_movements]) }}
         </p>
         <p class="mt-1 text-xs text-muted">
-          {{ t('Estimativa por grupos ordenados: {0} decisão(ões) para 80% destes movimentos, {1} para 90%, {2} para 100%. Nada é inventado sem a tua verificação.',
-            [guided.decisions_to_80_pct, guided.decisions_to_90_pct, guided.decisions_to_100_pct]) }}
+          {{ t('Estimativa por grupos ordenados (mais movimentos primeiro). As percentagens são sobre estes {0} movimentos restantes, não sobre todos os movimentos nem sobre a percentagem de movimentos já categorizados. Nada é inventado sem a tua verificação.', [guided.total_movements]) }}
+        </p>
+        <ul class="mt-2 space-y-1 text-xs text-muted">
+          <li v-for="row in guidedRows" :key="row.pcts.join('-')">
+            <template v-if="row.covered !== null">
+              {{ t('{0} decisão(ões) cobrem {1}% destes movimentos ({2} de {3}; faltam {4} movimentos).',
+                [row.decisions, pctLabel(row), row.covered, guided.total_movements, row.remaining]) }}
+            </template>
+            <template v-else>
+              {{ t('{0} decisão(ões) para {1}% destes movimentos.', [row.decisions, pctLabel(row)]) }}
+            </template>
+          </li>
+        </ul>
+        <p v-if="guidedCollapsed" class="mt-1 text-xs text-muted">
+          {{ t('Dois limiares pedem as mesmas decisões porque o último grupo concentra uma fatia grande dos movimentos restantes (grupos opacos ficam no fim da fila) — não é um erro de contas.') }}
         </p>
         <p class="mt-1 text-xs text-muted">{{ t('Atalhos: J/K navegar · A aplicar grupo atual · S saltar · U desfazer.') }}</p>
         <div class="mt-3 flex flex-wrap gap-2">
-          <UiButton variant="primary" :loading="busy" @click="openBatchReview">{{ t('Rever lote seguro ≥70%') }}</UiButton>
+          <UiButton variant="secondary" :loading="busy" @click="openBatchReview">{{ t('Rever lote seguro ≥70%') }}</UiButton>
           <UiButton variant="secondary" @click="focusGroup(0)">{{ t('Começar pelo maior grupo') }}</UiButton>
           <UiButton v-if="lastGuidedBatchIds.length" variant="secondary" :loading="busy" @click="undoGuided">{{ t('Desfazer decisão guiada') }}</UiButton>
         </div>

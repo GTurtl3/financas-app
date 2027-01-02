@@ -21,6 +21,7 @@ function hide() { open.value = false; }
     type="button"
     class="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium text-current hover:bg-surface-2"
     :aria-label="t('Ajuda e atalhos de teclado')"
+    :title="t('Ajuda e atalhos de teclado')"
     aria-haspopup="dialog"
     :aria-expanded="open"
     @click="show"

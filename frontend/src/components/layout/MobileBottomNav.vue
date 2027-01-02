@@ -30,11 +30,12 @@ function isActive(path) {
         :key="item.to"
         :to="item.to"
         :aria-current="isActive(item.to) ? 'page' : undefined"
-        class="relative flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-semibold"
+        :aria-label="t(item.label)"
+        class="relative flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 text-xs font-semibold"
         :class="isActive(item.to) ? 'text-positive-strong' : 'text-muted'"
       >
         <component :is="item.icon" class="h-5 w-5" aria-hidden="true" />
-        <span>{{ t(item.label) }}</span>
+        <span class="max-w-full truncate" :title="t(item.label)">{{ t(item.label) }}</span>
         <span
           v-if="item.showOrganizeBadge && organizeCount > 0"
           class="absolute right-2 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-warning-solid px-1 text-xs font-bold text-warning-solid-ink"

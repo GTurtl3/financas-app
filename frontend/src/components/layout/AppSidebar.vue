@@ -39,18 +39,18 @@ function toggleCollapsed() {
     :class="collapsed ? 'w-[4.5rem]' : 'w-64'"
     :data-collapsed="collapsed"
   >
-    <div class="flex items-start justify-between gap-2 border-b border-sidebar-line px-3 py-5" :class="collapsed ? 'flex-col items-center' : 'px-6'">
+    <div class="flex shrink-0 items-start justify-between gap-2 border-b border-sidebar-line px-3 py-4" :class="collapsed ? 'flex-col items-center' : 'px-6'">
       <RouterLink
         to="/"
         class="flex min-h-11 min-w-0 items-center rounded-lg transition-colors hover:text-sidebar-ink"
         :class="collapsed ? 'min-w-11 justify-center' : ''"
         :aria-label="t('Início')"
-        :title="collapsed ? t('Início') : undefined"
+        :title="t('Início')"
       >
         <Home v-if="collapsed" class="h-5 w-5 shrink-0" aria-hidden="true" />
         <span v-else class="min-w-0 overflow-hidden whitespace-nowrap">
-          <span class="block text-lg font-bold tracking-tight">{{ t('FinançasApp') }}</span>
-          <span class="mt-0.5 block text-xs text-sidebar-muted">{{ t('Centro Financeiro Pessoal') }}</span>
+          <span class="block truncate text-lg font-bold tracking-tight">{{ t('FinançasApp') }}</span>
+          <span class="mt-0.5 block truncate text-xs text-sidebar-muted" :title="t('Centro Financeiro Pessoal')">{{ t('Centro Financeiro Pessoal') }}</span>
         </span>
       </RouterLink>
       <button
@@ -65,33 +65,33 @@ function toggleCollapsed() {
       </button>
     </div>
 
-    <div class="px-3 pt-4">
+    <div class="shrink-0 px-3 pt-3">
       <button
         type="button"
         class="btn-primary w-full overflow-hidden whitespace-nowrap"
         :class="collapsed ? 'justify-center px-0' : ''"
         :aria-label="t('Novo movimento')"
-        :title="collapsed ? t('Novo movimento') : undefined"
+        :title="t('Novo movimento')"
         @click="emit('quick-add')"
       >
         <Plus class="h-5 w-5 shrink-0" aria-hidden="true" />
-        <span v-if="!collapsed">{{ t('Novo movimento') }}</span>
+        <span v-if="!collapsed" class="min-w-0 truncate">{{ t('Novo movimento') }}</span>
       </button>
     </div>
 
-    <nav :aria-label="t('Navegação principal')" class="flex-1 space-y-1 px-3 py-4">
+    <nav :aria-label="t('Navegação principal')" class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-3 py-3">
       <RouterLink
         v-for="item in navItems"
         :key="item.to"
         :to="item.to"
         :aria-current="isActive(item.to) ? 'page' : undefined"
         :aria-label="t(item.label)"
-        :title="collapsed ? t(item.label) : undefined"
+        :title="t(item.label)"
         class="relative flex min-h-11 items-center gap-3 overflow-hidden whitespace-nowrap rounded-lg px-3 py-2.5 text-sm font-medium transition-colors"
         :class="[isActive(item.to) ? 'bg-primary text-primary-ink' : 'text-sidebar-ink/80 hover:bg-sidebar-hover hover:text-sidebar-ink', collapsed ? 'justify-center px-0' : '']"
       >
         <component :is="item.icon" class="h-5 w-5 shrink-0" aria-hidden="true" />
-        <span v-if="!collapsed" class="flex-1">{{ t(item.label) }}</span>
+        <span v-if="!collapsed" class="min-w-0 flex-1 truncate">{{ t(item.label) }}</span>
         <span
           v-if="item.showOrganizeBadge && organizeCount > 0 && !collapsed"
           class="rounded-full bg-warning-solid px-2 py-0.5 text-xs font-semibold text-warning-solid-ink"
@@ -105,8 +105,8 @@ function toggleCollapsed() {
       </RouterLink>
     </nav>
 
-    <div class="space-y-3 overflow-hidden border-t border-sidebar-line px-3 py-4">
-      <p v-if="!collapsed" class="whitespace-nowrap px-3 text-xs text-sidebar-muted">{{ t('Base de dados local · EUR') }}</p>
+    <div class="shrink-0 space-y-2 overflow-hidden border-t border-sidebar-line px-3 py-3">
+      <p v-if="!collapsed" class="truncate px-3 text-xs text-sidebar-muted" :title="t('Base de dados local · EUR')">{{ t('Base de dados local · EUR') }}</p>
       <div class="flex flex-wrap items-center gap-1" :class="collapsed ? 'flex-col' : ''">
         <PrivacyToggle on-dark :icon-only="collapsed" />
         <button type="button" class="flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium hover:bg-sidebar-hover" :disabled="locking" :title="pinSet ? t('Bloquear agora') : t('Define um PIN em Sistema para bloquear')" :aria-label="t('Bloquear')" @click="emit('lock')">

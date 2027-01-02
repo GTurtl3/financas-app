@@ -307,8 +307,10 @@ onUnmounted(() => { mobileLayoutQuery?.removeEventListener?.('change', syncMobil
       <UiSegmentedControl variant="primary" :model-value="dateSortValue"
         :options="dateSortOptions" :aria-label="t('Ordenar por data')" @change="onDateSortChange" />
       <span role="status">{{ totalCount }} {{ t('movimentos no total') }}</span>
-      <UiButton v-if="totalCount > transactions.length && !allFilteredSelected"
-        class="px-3 font-medium text-ink" @click="selectAllFiltered">
+      <UiButton v-if="totalCount > transactions.length && !allFilteredSelected" variant="ghost"
+        class="px-2 text-sm font-medium underline underline-offset-4"
+        :title="t('Seleciona também as páginas não visíveis; ações em lote sobre esta seleção pedem confirmação explícita.')"
+        @click="selectAllFiltered">
         {{ t('Selecionar todos os {0} filtrados', [totalCount]) }}
       </UiButton>
     </div>

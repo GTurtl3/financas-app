@@ -101,6 +101,12 @@ test('caminho guiado: resumo decisões/impacto cumulativo sem baixar limiares', 
   assert.ok(res.exceptions[0].cumulative_movements >= res.exceptions[0].count);
   assert.ok(res.guided.top_5_movements >= res.exceptions[0].count);
   assert.ok(res.guided.decisions_to_90_pct >= 1);
+  // Cobertos/restantes reconciliam com o total da fila.
+  assert.equal(res.guided.movements_to_100_pct, res.guided.total_movements);
+  assert.ok(res.guided.movements_to_80_pct <= res.guided.movements_to_90_pct);
+  assert.ok(res.guided.movements_to_90_pct <= res.guided.movements_to_100_pct);
+  assert.ok(res.guided.movements_to_90_pct >= Math.ceil(res.guided.total_movements * 0.9) - 1);
+  assert.equal(res.guided.decisions_to_100_pct, res.guided.decisions_remaining);
 });
 
 test('Organizar sem cartões clicáveis nem botões internos repetidos', () => {

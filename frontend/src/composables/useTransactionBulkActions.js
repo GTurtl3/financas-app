@@ -7,6 +7,11 @@ import { ref } from 'vue';
 import { transactionService } from '../services/transactionService.js';
 import { undoWithForce } from '../services/undoWithForce.js';
 
+// Acima da maior página (200), ou com "todos os filtrados" (inclui
+// páginas não visíveis), qualquer ação em lote pede confirmação
+// explícita com ação, contagem e âmbito antes de tocar em dados.
+export const BULK_CONFIRM_THRESHOLD = 200;
+
 // Main Logic
 export function useTransactionBulkActions({
   t, selection, buildApiFilters, runBusy, loadTransactions,
@@ -22,8 +27,14 @@ export function useTransactionBulkActions({
     const { limit, offset, sortBy: _s, sortDir: _d, ...filtersOnly } = buildApiFilters();
     return { all_filtered: true, filters: filtersOnly, excluded_ids: excludedIds.value, expected_count: selectedCount.value, ...extra };
   }
-  function confirmBulk() {
-    return !allFilteredSelected.value || window.confirm(t('Aplicar a {0} movimento(s) selecionado(s)?', [selectedCount.value]));
+  function confirmBulk(action, { always = false } = {}) {
+    const huge = allFilteredSelected.value || selectedCount.value > BULK_CONFIRM_THRESHOLD;
+    if (!always && !huge) return true;
+    const scope = allFilteredSelected.value
+      ? t('todos os filtrados, incluindo páginas não visíveis')
+      : t('seleção atual');
+    return window.confirm(t('Confirmas {0} {1} movimento(s) — {2}? Podes desfazer o lote depois.',
+      [action, selectedCount.value, scope]));
   }
   async function undoBulk() {
     if (!lastBulkBatchId.value) return;
@@ -39,7 +50,7 @@ export function useTransactionBulkActions({
     });
   }
   async function handleBulkCategory(categoryId) {
-    if (!confirmBulk()) return;
+    if (!confirmBulk(t('alterar a categoria de'))) return;
     errorMessage.value = '';
     await runBusy('bulk', async () => {
     try {
@@ -55,7 +66,7 @@ export function useTransactionBulkActions({
   }
 
   async function handleBulkType(type) {
-    if (!confirmBulk()) return;
+    if (!confirmBulk(t('alterar o tipo de'))) return;
     errorMessage.value = '';
     await runBusy('bulk', async () => {
     try {
@@ -71,7 +82,7 @@ export function useTransactionBulkActions({
   }
 
   async function handleBulkTag(tagId) {
-    if (!confirmBulk()) return;
+    if (!confirmBulk(t('adicionar a tag a'))) return;
     errorMessage.value = '';
     await runBusy('bulk', async () => {
     try {
@@ -87,7 +98,7 @@ export function useTransactionBulkActions({
   }
 
   async function handleBulkDelete() {
-    if (!window.confirm(t('Eliminar {0} movimento(s) selecionado(s)? Podes desfazer depois.', [selectedCount.value]))) return;
+    if (!confirmBulk(t('eliminar'), { always: true })) return;
     errorMessage.value = '';
     await runBusy('bulk', async () => {
       try {

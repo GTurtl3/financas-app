@@ -111,7 +111,7 @@ watch(() => props.open, (isOpen) => {
 
       <div class="flex flex-wrap items-center gap-2 text-sm text-ink" role="status">
         <span>{{ t('Selecionados: {0} · Prontos: {1} · Sem categoria: {2}', [groupSelection.selectedCount.value, selectedValid.length, selectedSkipped.length]) }}</span>
-        <UiButton variant="primary" :disabled="batchApplying || !highConfidenceGroups.length"
+        <UiButton variant="secondary" :disabled="batchApplying || !highConfidenceGroups.length"
           @click="acceptHighConfidenceSuggestions">
           {{ t('Aceitar sugestões ≥{0}% ({1} grupos)', [SUGGESTION_THRESHOLD, highConfidenceGroups.length]) }}
         </UiButton>

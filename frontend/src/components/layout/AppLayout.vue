@@ -190,8 +190,9 @@ watch([() => route.meta?.title, locale], ([title]) => { document.title = `${t(ti
     <!-- Sidebar em ecrãs grandes -->
     <AppSidebar :organize-count="organizeCount" :organize-breakdown="organizeBreakdown" :pin-set="pinSet" :locking="locking" @quick-add="openQuickAdd" @lock="lockNow" />
 
-    <!-- Conteúdo principal -->
-    <main id="conteudo" tabindex="-1" ref="mainEl" class="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 pb-[calc(9rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(9rem+env(safe-area-inset-bottom))] lg:p-8 lg:pb-24 2xl:px-12">
+    <!-- Conteúdo principal: sm:pr-20/lg:pr-24 reserva a calha do botão flutuante de
+         acessibilidade (h-12 em right-4/bottom-6) para nunca cobrir conteúdo. -->
+    <main id="conteudo" tabindex="-1" ref="mainEl" class="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 pb-[calc(9rem+env(safe-area-inset-bottom))] sm:p-6 sm:pr-20 sm:pb-[calc(9rem+env(safe-area-inset-bottom))] lg:p-8 lg:pr-24 lg:pb-24 2xl:pl-12">
       <div class="app-shell-width mx-auto w-full max-w-[120rem]">
         <div
           v-if="quickToast"
