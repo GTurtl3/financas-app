@@ -236,5 +236,9 @@ test('packaging workflows: latest só tag, .rpm, npm ci, docker-build no CI', ()
   assert.match(ci, /^ {2}docker-build:$/m);
   assert.match(ci, /docker build -t financas-app:ci \./);
   assert.match(ci, /\/api\/health/);
+  // Smoke Docker bate também em / (shell SPA), não só na API.
+  assert.match(ci, /curl -fsS http:\/\/127\.0\.0\.1:3001\/ \| grep 'id="app"' > \/dev\/null/);
+  // Gate de auditoria de dependências nos dois lados (high+).
+  assert.equal((ci.match(/npm audit --audit-level=high/g) || []).length, 2);
   assert.doesNotMatch(ci, /git ls-files \| grep/);
 });
