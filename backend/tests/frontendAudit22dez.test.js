@@ -143,7 +143,12 @@ test('P1-4: POST de criação levam idempotencyKey nos serviços', () => {
 
 test('P1-4: payNext confirma e tem busy (não duplica prestação)', () => {
   const loans = read('frontend/src/views/LoansView.vue');
-  assert.match(loans, /payNext[\s\S]{0,600}window\.confirm/);
+  // UiConfirmModal (confirmDialog) substitui window.confirm: a confirmação
+  // aguardada tem de preceder o registo da prestação dentro de payNext.
+  const payNext = loans.slice(loans.indexOf('async function payNext'),
+    loans.indexOf('async function remove'));
+  const confirmAt = payNext.indexOf('await confirmDialog(');
+  assert.ok(confirmAt >= 0 && confirmAt < payNext.indexOf('loanService.addPayment('));
   assert.match(loans, /isBusy\(`pay:/);
 });
 
