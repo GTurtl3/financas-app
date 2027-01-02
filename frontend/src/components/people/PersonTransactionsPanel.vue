@@ -84,7 +84,7 @@ const visibleTransactions = computed(() => sortedTransactions.value.slice(0, txL
           <span class="block max-w-xs truncate" :title="maskSensitiveText(tx.description)">{{ maskSensitiveText(tx.description) }}</span>
         </template>
         <template #cell-account_name="{ row: tx }">{{ maskSensitiveText(tx.account_name) }}</template>
-        <template #cell-category_name="{ row: tx }">{{ tx.category_name || t('Sem categoria') }}</template>
+        <template #cell-category_name="{ row: tx }">{{ maskSensitiveText(tx.category_name) || t('Sem categoria') }}</template>
         <template #cell-type="{ row: tx }">
           <UiBadge variant="neutral" :class="getTransactionTypeMeta(tx.type).badgeClass">{{ getTransactionTypeMeta(tx.type).label }}</UiBadge>
         </template>

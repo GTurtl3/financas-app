@@ -8,9 +8,9 @@ import { applyChartTheme, onChartThemeChange, tokenColor } from '../../utils/cha
 import SortableTh from '../SortableTh.vue';
 import UiDataTable from '../ui/UiDataTable.vue';
 import { useSortable } from '../../composables/useSortable.js';
-import { formatEuros } from '../../utils/formatters.js';
+import { formatEuros, maskSensitiveText } from '../../utils/formatters.js';
 import { usePrivacyMode } from '../../composables/usePrivacyMode.ts';
-const { privacyBlur } = usePrivacyMode();
+const { privacyMasked } = usePrivacyMode();
 
 applyChartTheme(Chart);
 
@@ -52,7 +52,7 @@ async function renderChart() {
   chartInstance = new Chart(canvasRef.value, {
     type: 'doughnut',
     data: {
-      labels: props.categories.map((c) => c.category_name),
+      labels: props.categories.map((c) => maskSensitiveText(c.category_name)),
       datasets: [
         {
           data: props.categories.map((c) => Number((c.total_amount / 100).toFixed(2))),
@@ -68,7 +68,7 @@ async function renderChart() {
       plugins: {
         legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
         tooltip: {
-          enabled: !privacyBlur.value,
+          enabled: !privacyMasked.value,
           callbacks: {
             label: (ctx) => `${ctx.label}: ${formatEuroTooltip(ctx.raw)}`
           }
@@ -81,7 +81,7 @@ async function renderChart() {
 // Lifecycle
 let stopThemeWatch = null;
 onMounted(() => { renderChart(); stopThemeWatch = onChartThemeChange(renderChart); });
-watch(() => [props.categories, locale.value, privacyBlur.value], renderChart, { deep: true });
+watch(() => [props.categories, locale.value, privacyMasked.value], renderChart, { deep: true });
 onBeforeUnmount(() => { destroyChart(); stopThemeWatch?.(); });
 </script>
 
@@ -100,7 +100,7 @@ onBeforeUnmount(() => { destroyChart(); stopThemeWatch?.(); });
         <SortableTh class="py-2 pr-3" :column="column.key" :label="column.label"
           :align="column.align || 'left'" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" />
       </template>
-      <template #cell-category_name="{ row: c }">{{ c.category_name }}</template>
+      <template #cell-category_name="{ row: c }">{{ maskSensitiveText(c.category_name) }}</template>
       <template #cell-total_amount="{ row: c }">{{ formatEuroTooltip(c.total_amount / 100) }}</template>
     </UiDataTable>
   </details>

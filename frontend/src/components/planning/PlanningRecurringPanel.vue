@@ -3,7 +3,7 @@
 // formulário + lista; as ações são emitidas para a vista tratar.
 import { Pencil, Trash2 } from 'lucide-vue-next';
 import { useI18n } from '../../i18n/index.js';
-import { formatDatePt, formatSignedCents } from '../../utils/formatters.js';
+import { formatDatePt, formatSignedCents, maskSensitiveText } from '../../utils/formatters.js';
 import ListControls from '../layout/ListControls.vue';
 import UiButton from '../ui/UiButton.vue';
 import UiCheckbox from '../ui/UiCheckbox.vue';
@@ -115,7 +115,7 @@ const emit = defineEmits(['submit', 'reset', 'generate-bill', 'edit', 'remove',
             <p class="text-xs text-muted">
               {{ periodicityLabel[item.periodicity] }} {{ t('· próxima') }} {{ formatDatePt(item.next_due_date) }}
               <template v-if="item.account_name"> · {{ item.account_name }}</template>
-              <template v-if="item.category_name"> · {{ item.category_name }}</template>
+              <template v-if="item.category_name"> · {{ maskSensitiveText(item.category_name) }}</template>
               <template v-if="item.tag_name"> · #{{ item.tag_name }}</template>
             </p>
           </div>

@@ -11,6 +11,7 @@ import { categoryService } from '../services/categoryService.js';
 import { ruleService } from '../services/ruleService.js';
 import StatementUploadCard from '../components/imports/StatementUploadCard.vue';
 import QuarantineItemCard from '../components/imports/QuarantineItemCard.vue';
+import { maskSensitiveText } from '../utils/formatters.js';
 
 defineProps({ embedded: { type: Boolean, default: false } });
 
@@ -213,7 +214,7 @@ onMounted(async () => {
         <li v-for="suggestion in ruleSuggestions" :key="suggestion.keyword" class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3">
           <span class="text-sm text-ink">
             <strong>{{ suggestion.keyword }}</strong> — {{ t('{0} movimentos', [suggestion.count]) }}
-            <span v-if="suggestion.suggested_category_name" class="text-muted">{{ t('· categoria sugerida:') }} {{ suggestion.suggested_category_name }}</span>
+            <span v-if="suggestion.suggested_category_name" class="text-muted">{{ t('· categoria sugerida:') }} {{ maskSensitiveText(suggestion.suggested_category_name) }}</span>
           </span>
           <button
             v-if="suggestion.suggested_category_id"

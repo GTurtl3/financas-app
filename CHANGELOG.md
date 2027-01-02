@@ -4,7 +4,7 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
-- Privacy is now real masking, not blur: with Privacy on, amounts render as fixed-width •••• from the shared formatters and descriptions, person/account names, chart values/tooltips and one-time secrets (pairing code, recovery key, API token) are masked too — the real value is not in the DOM, tooltips or the accessibility tree. Editable form fields keep their value while you edit them. System PIN controls stay disabled while the PIN state is unknown, and the pairing-code field is a password field. Privacy still does not lock the session (that is the PIN).
+- Privacy is now real masking, not blur: with Privacy on, amounts render as fixed-width •••• from the shared formatters and descriptions, person/account/category names, chart values/tooltips/Y-axis ticks and one-time secrets (pairing code, recovery key, API token) are masked too — the real value is not in the DOM, tooltips or the accessibility tree. Editable form fields keep their value while you edit them. System PIN controls stay disabled while the PIN state is unknown, and the pairing-code field is a password field. Privacy still does not lock the session (that is the PIN).
 
 - TypeScript phase 2 (ADR 009): `useAnimatedNumber`, `useRecentChoices` and `usePrivacyMode` composables converted with strict types. No behaviour, runtime dependency or backend change.
 

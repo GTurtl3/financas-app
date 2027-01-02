@@ -6,8 +6,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Chart } from '../../utils/chartSetup.js';
 import { applyChartTheme, onChartThemeChange, tokenColor } from '../../utils/chartTheme.js';
 import { formatCents, formatEuros } from '../../utils/formatters.js';
-import { usePrivacyMode } from '../../composables/usePrivacyMode.ts';
-const { privacyBlur } = usePrivacyMode();
+import { PRIVACY_MASK, usePrivacyMode } from '../../composables/usePrivacyMode.ts';
+const { privacyMasked } = usePrivacyMode();
 import SortableTh from '../SortableTh.vue';
 import UiDataTable from '../ui/UiDataTable.vue';
 import { useSortable } from '../../composables/useSortable.js';
@@ -64,14 +64,14 @@ async function renderChart() {
       plugins: {
         legend: { position: 'bottom' },
         tooltip: {
-          enabled: !privacyBlur.value,
+          enabled: !privacyMasked.value,
           callbacks: {
             label: (ctx) => `${ctx.dataset.label}: ${formatEuroTooltip(ctx.raw)}`
           }
         }
       },
       scales: {
-        y: { beginAtZero: true, ticks: { callback: (v) => (privacyBlur.value ? '' : v) } }
+        y: { beginAtZero: true, ticks: { callback: (v) => (privacyMasked.value ? PRIVACY_MASK : v) } }
       }
     }
   });
@@ -93,7 +93,7 @@ const tableColumns = computed(() => [
 // Lifecycle
 let stopThemeWatch = null;
 onMounted(() => { renderChart(); stopThemeWatch = onChartThemeChange(renderChart); });
-watch(() => [props.months, locale.value, privacyBlur.value], renderChart, { deep: true });
+watch(() => [props.months, locale.value, privacyMasked.value], renderChart, { deep: true });
 onBeforeUnmount(() => { destroyChart(); stopThemeWatch?.(); });
 </script>
 

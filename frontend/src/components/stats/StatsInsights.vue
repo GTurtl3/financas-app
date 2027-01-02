@@ -5,7 +5,7 @@ import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../../i18n/index.js';
 import { insightsService } from '../../services/insightsService.js';
-import { formatCents, formatLocaleNumber } from '../../utils/formatters.js';
+import { formatCents, formatLocaleNumber, maskSensitiveText } from '../../utils/formatters.js';
 import UiCard from '../ui/UiCard.vue';
 import UiButton from '../ui/UiButton.vue';
 const { t } = useI18n();
@@ -33,8 +33,8 @@ const hasInsights = computed(() => props.insights
       </ul>
       <ul v-if="insights.anomalies.length" class="mt-2 space-y-1 text-sm text-ink">
         <li v-for="item in insights.anomalies" :key="item.category" class="flex flex-wrap items-center justify-between gap-2">
-          <span>{{ t('Despesa anómala em') }} <strong>{{ item.category }}</strong>: {{ formatCents(-item.current_month_spent) }} {{ t('este mês,') }} {{ formatLocaleNumber(item.ratio, 1) }}{{ t('× a mediana dos meses anteriores (') }}{{ formatCents(-item.previous_median) }}).</span>
-          <RouterLink :to="{ path: '/movimentos', query: { search: item.category } }" class="shrink-0 text-xs font-medium text-accent underline" :aria-label="t('Ver movimentos de {0}', [item.category])">{{ t('Ver movimentos') }}</RouterLink>
+          <span>{{ t('Despesa anómala em') }} <strong>{{ maskSensitiveText(item.category) }}</strong>: {{ formatCents(-item.current_month_spent) }} {{ t('este mês,') }} {{ formatLocaleNumber(item.ratio, 1) }}{{ t('× a mediana dos meses anteriores (') }}{{ formatCents(-item.previous_median) }}).</span>
+          <RouterLink :to="{ path: '/movimentos', query: { search: item.category } }" class="shrink-0 text-xs font-medium text-accent underline" :aria-label="t('Ver movimentos de {0}', [maskSensitiveText(item.category)])">{{ t('Ver movimentos') }}</RouterLink>
         </li>
       </ul>
       <div v-if="insights.person_costs.length" class="mt-3">

@@ -127,7 +127,7 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
             <thead><tr class="text-left text-xs text-muted"><SortableTh class="py-1 pr-3" column="category" :label="t('Categoria')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-1 pr-3" column="type" :label="t('Tipo')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /><SortableTh class="py-1" column="total_cents" align="right" :label="t('Total')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /></tr></thead>
             <tbody>
               <tr v-for="(row, idx) in filteredCategories" :key="`${row.category}-${row.type}-${idx}`" class="border-t border-line">
-                <td class="py-1 pr-3 text-ink">{{ row.category }}</td>
+                <td class="py-1 pr-3 text-ink">{{ maskSensitiveText(row.category) }}</td>
                 <td class="py-1 pr-3 text-muted">{{ backendText(row.type) }}</td>
                 <td class="py-1 text-right tabular-nums text-ink">{{ formatSignedCents(row.total_cents) }}</td>
               </tr>

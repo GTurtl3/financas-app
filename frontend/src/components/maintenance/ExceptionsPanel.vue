@@ -366,7 +366,7 @@ defineExpose({ runCalibrated, openBatchReview, load });
               <span class="min-w-0 flex-1">
                 <span class="block truncate font-semibold">{{ g.group_key }}</span>
                 <span class="block text-xs text-muted">
-                  {{ g.category_name }} · {{ g.source === 'ML' ? t('ML local') : t('grupo') }}
+                  {{ maskSensitiveText(g.category_name) }} · {{ g.source === 'ML' ? t('ML local') : t('grupo') }}
                   · {{ t('confiança ≥{0}%', [g.min_confidence]) }}
                 </span>
               </span>
@@ -538,7 +538,7 @@ defineExpose({ runCalibrated, openBatchReview, load });
         <p class="text-xs text-muted mt-1">{{ t('Preview: salário, seguro ou empresa não devia cair em transferências entre pessoas. Pausar não apaga regras nem recategoriza movimentos; podes desfazer.') }}</p>
         <label v-for="rule in suspiciousRules" :key="rule.rule_id" class="mt-2 flex items-start gap-2 text-sm text-ink">
           <input type="checkbox" :checked="selectedRules.has(rule.rule_id)" @change="toggleRule(rule.rule_id)">
-          <span class="min-w-0 break-words">{{ rule.keyword }} · {{ t('{0} movimento(s) afetado(s)', [rule.affected_movements]) }}<span v-if="rule.suggested_category_name"> · {{ t('sugestão: {0}', [rule.suggested_category_name]) }}</span></span>
+          <span class="min-w-0 break-words">{{ rule.keyword }} · {{ t('{0} movimento(s) afetado(s)', [rule.affected_movements]) }}<span v-if="rule.suggested_category_name"> · {{ t('sugestão: {0}', [maskSensitiveText(rule.suggested_category_name)]) }}</span></span>
         </label>
         <UiButton class="mt-3" variant="primary" :loading="busy" :disabled="!selectedRules.size" @click="pauseRules">{{ t('Pausar selecionadas') }}</UiButton>
       </UiCard>

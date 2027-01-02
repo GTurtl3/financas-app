@@ -11,7 +11,7 @@ import { accountService } from '../services/accountService.js';
 import { categoryService } from '../services/categoryService.js';
 import { formatCents, maskSensitiveText } from '../utils/formatters.js';
 import { usePrivacyMode } from '../composables/usePrivacyMode.ts';
-const { privacyBlur } = usePrivacyMode();
+const { privacyMasked } = usePrivacyMode();
 import PersonFormModal from '../components/people/PersonFormModal.vue';
 import AvulsaDebtModal from '../components/people/AvulsaDebtModal.vue';
 import SettlementFormModal from '../components/people/SettlementFormModal.vue';
@@ -364,7 +364,7 @@ onUnmounted(() => clearTimeout(feedbackTimer));
               class="privacy-sensitive tabular-nums text-xs font-bold whitespace-nowrap"
               :class="getSidebarSummaryValue(p) > 0 ? 'text-positive' : getSidebarSummaryValue(p) < 0 ? 'text-negative' : 'text-muted'"
             >
-              {{ getSidebarSummaryValue(p) === 0 && !privacyBlur ? '—' : formatCents(getSidebarSummaryValue(p)) }}
+              {{ getSidebarSummaryValue(p) === 0 && !privacyMasked ? '—' : formatCents(getSidebarSummaryValue(p)) }}
             </span>
           </UiButton>
         </div>

@@ -8,6 +8,7 @@ import { categoryService } from '../../services/categoryService.js';
 import { useActionBusy } from '../../composables/useActionBusy.js';
 import { useListControls } from '../../composables/useListControls.js';
 import ListControls from '../layout/ListControls.vue';
+import { maskSensitiveText } from '../../utils/formatters.js';
 
 // Props & Emits
 const props = defineProps({
@@ -121,17 +122,17 @@ async function handleDelete(cat) {
         <div class="flex items-center gap-2.5">
           <span class="w-3.5 h-3.5 rounded-full shrink-0" :style="{ backgroundColor: cat.color }"></span>
           <div>
-            <p class="text-sm font-semibold text-ink">{{ cat.name }}</p>
+            <p class="text-sm font-semibold text-ink">{{ maskSensitiveText(cat.name) }}</p>
             <p class="text-xs text-muted">
               {{ cat.type === 'EXPENSE' ? t('Despesa') : cat.type === 'INCOME' ? t('Entrada') : t('Ambos (Misto)') }}
             </p>
           </div>
         </div>
         <div class="flex items-center gap-1">
-          <button type="button" :aria-label="t('Editar categoria {0}', [cat.name])" class="min-w-11 min-h-11 flex items-center justify-center text-muted hover:text-ink-2" @click="startEdit(cat)">
+          <button type="button" :aria-label="t('Editar categoria {0}', [maskSensitiveText(cat.name)])" class="min-w-11 min-h-11 flex items-center justify-center text-muted hover:text-ink-2" @click="startEdit(cat)">
             <Pencil class="w-4 h-4" />
           </button>
-          <button type="button" :disabled="isBusy(`category-delete:${cat.id}`)" :aria-label="t('Eliminar categoria {0}', [cat.name])" class="min-w-11 min-h-11 flex items-center justify-center text-muted hover:text-negative" @click="handleDelete(cat)">
+          <button type="button" :disabled="isBusy(`category-delete:${cat.id}`)" :aria-label="t('Eliminar categoria {0}', [maskSensitiveText(cat.name)])" class="min-w-11 min-h-11 flex items-center justify-center text-muted hover:text-negative" @click="handleDelete(cat)">
             <Trash2 class="w-4 h-4" />
           </button>
         </div>

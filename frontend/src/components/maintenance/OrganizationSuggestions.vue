@@ -282,7 +282,7 @@ onMounted(async () => {
                 {{ s.reasons.map(reasonLabel).join(', ') }}
               </span>
               <span class="mt-1 block text-sm text-ink-2">
-                <template v-if="s.category_name">{{ t('Categoria') }}: <strong>{{ s.category_name }}</strong></template>
+                <template v-if="s.category_name">{{ t('Categoria') }}: <strong>{{ maskSensitiveText(s.category_name) }}</strong></template>
                 <template v-if="s.person_name"> · {{ t('Perfil') }}: <strong>{{ s.person_name }}</strong></template>
                 <template v-if="s.tag_names.length"> · {{ t('Tags') }}: <strong>{{ s.tag_names.join(', ') }}</strong></template>
               </span>
@@ -318,7 +318,7 @@ onMounted(async () => {
               <span>
                 {{ formatDatePt(tx.date) }} · {{ maskSensitiveText(tx.description) }}
                 <template v-if="maskSensitiveText(tx.account_name)"> · {{ maskSensitiveText(tx.account_name) }}</template>
-                <template v-if="tx.category_name"> · {{ tx.category_name }}</template>
+                <template v-if="tx.category_name"> · {{ maskSensitiveText(tx.category_name) }}</template>
                 <template v-if="tx.person_name"> · {{ tx.person_name }}</template>
               </span>
               <button type="button" class="btn-secondary" :disabled="dupBusy" @click="deleteOne(d, tx.id)">{{ t('Apagar este') }}</button>

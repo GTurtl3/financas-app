@@ -9,6 +9,7 @@ import { backendText } from '../../utils/backendText.js';
 import { useActionBusy } from '../../composables/useActionBusy.js';
 import { useListControls } from '../../composables/useListControls.js';
 import ListControls from '../layout/ListControls.vue';
+import { maskSensitiveText } from '../../utils/formatters.js';
 
 // Props & Emits
 const props = defineProps({
@@ -246,7 +247,7 @@ async function handleApplyRetroactively() {
             <span class="text-xs font-normal text-muted">({{ matchTypeLabel(rule.match_type) }} · {{ t('prioridade {0}', [rule.priority]) }})</span>
           </p>
           <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
-            <span v-if="rule.category_name">{{ t('Categoria:') }} <strong>{{ rule.category_name }}</strong></span>
+            <span v-if="rule.category_name">{{ t('Categoria:') }} <strong>{{ maskSensitiveText(rule.category_name) }}</strong></span>
             <span v-if="rule.person_name">{{ t('· Perfil:') }} <strong>{{ rule.person_name }}</strong></span>
             <span v-if="rule.auto_type">{{ t('· Tipo:') }} {{ backendText(rule.auto_type) }}</span>
             <span

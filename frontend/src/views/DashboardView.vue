@@ -218,7 +218,7 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
             <li v-for="tx in dashboard.recent_transactions" :key="tx.id" class="flex items-center justify-between gap-3 py-2.5 text-sm">
               <span class="min-w-0">
                 <span class="block truncate font-medium text-ink" :title="maskSensitiveText(tx.description)">{{ maskSensitiveText(tx.description) }}</span>
-                <span class="block text-xs text-muted">{{ tx.date }} · {{ maskSensitiveText(tx.account_name) }}<span v-if="tx.category_name"> · {{ tx.category_name }}</span></span>
+                <span class="block text-xs text-muted">{{ tx.date }} · {{ maskSensitiveText(tx.account_name) }}<span v-if="tx.category_name"> · {{ maskSensitiveText(tx.category_name) }}</span></span>
               </span>
               <span class="shrink-0 tabular-nums font-semibold" :class="tx.amount >= 0 ? 'text-positive' : 'text-ink'">{{ formatCents(tx.amount) }}</span>
             </li>

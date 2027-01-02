@@ -6,6 +6,7 @@ import { useI18n } from '../../i18n/index.js';
 import UiAlert from '../ui/UiAlert.vue';
 import UiButton from '../ui/UiButton.vue';
 import UiInput from '../ui/UiInput.vue';
+import { maskSensitiveText } from '../../utils/formatters.js';
 const { t } = useI18n();
 
 // Props & Emits
@@ -43,7 +44,7 @@ watch(() => props.suggestion, (nextVal) => {
       <span>{{ t('Criar regra automática:') }}</span>
       <UiInput v-model="editableKeyword" class="w-44" :aria-label="t('Criar regra automática:')"
         input-class="rounded-md border-positive-line px-2 py-1 text-xs font-semibold" />
-      <span>→ <strong>{{ suggestion.categoryName }}</strong></span>
+      <span>→ <strong>{{ maskSensitiveText(suggestion.categoryName) }}</strong></span>
     </div>
     <div class="flex items-center gap-2 shrink-0">
       <UiButton variant="primary" class="px-3 py-1.5 text-xs" :disabled="saving || !editableKeyword.trim()"
