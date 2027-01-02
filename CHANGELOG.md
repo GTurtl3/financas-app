@@ -4,6 +4,8 @@ All notable changes to FinançasApp. Versions follow the GitHub releases.
 
 ## Unreleased
 
+- Accessibility contrast: computed WCAG AA audit of the design tokens (light/dark x 5 accent colours; a real-browser axe run is still pending — no usable headless browser in the build environment). Fixed the failing pairs: light `faint` text on raised surfaces (3.86:1 -> 4.66:1), dark `muted`/`faint` on `surface-3` (4.04:1 -> 4.80:1), the focus ring on the dark sidebar now uses `sidebar-ink` (purple/pink accents were 2.51:1/2.96:1, now >=16:1), and the bulk-bar selected icon uses `text-primary` instead of the dark-surface-only `primary-bright` (~1.9:1 on a light card). New `token-contrast` test asserts every core pair (text, badges, solid buttons, selected/disabled, sidebar, placeholder, focus, input borders, progress, chart series) so tokens cannot regress silently. No features, dependencies or data changed.
+
 - Confirmations use the design system instead of the browser dialog: all 55 `window.confirm` call sites now go through `UiConfirmModal`/`confirmDialog` (promise-based, queued, `role=alertdialog`, focus trap, Escape/backdrop cancels, focus returns to the opener; destructive actions get a danger button and initial focus on Cancel so an accidental Enter never executes them). Same messages, same cancel-is-a-no-op semantics, PIN/step-up gates unchanged. No features, dependencies or data changed.
 
 - Release evidence: the prepared CI template (`packaging/ci/ci.yml`) Docker smoke now also requests `/` and checks the compiled SPA shell, not only `/api/health` (dependency-audit gates for backend and frontend were already in the template and are now asserted by tests). No app behaviour, dependency or data change.

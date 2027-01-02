@@ -111,7 +111,7 @@
   --rgb-ink: 15 23 42;
   --rgb-ink-2: 51 65 85;
   --rgb-muted: 71 85 105;
-  --rgb-faint: 100 116 139;
+  --rgb-faint: 88 103 126;
   --rgb-line: 226 232 240;
   --rgb-line-strong: 100 116 139;
 
@@ -184,8 +184,8 @@
     --rgb-surface-3: 51 65 85;
     --rgb-ink: 241 245 249;
     --rgb-ink-2: 203 213 225;
-    --rgb-muted: 148 163 184;
-    --rgb-faint: 148 163 184;
+    --rgb-muted: 163 178 198;
+    --rgb-faint: 163 178 198;
     --rgb-line: 30 41 59;
     --rgb-line-strong: 100 116 139;
 
@@ -251,8 +251,8 @@
     --rgb-surface-3: 51 65 85;
     --rgb-ink: 241 245 249;
     --rgb-ink-2: 203 213 225;
-    --rgb-muted: 148 163 184;
-    --rgb-faint: 148 163 184;
+    --rgb-muted: 163 178 198;
+    --rgb-faint: 163 178 198;
     --rgb-line: 30 41 59;
     --rgb-line-strong: 100 116 139;
 
@@ -353,6 +353,12 @@
     outline: 2px solid rgb(var(--rgb-focus));
     outline-offset: 2px;
     border-radius: 4px;
+  }
+
+  /* Na sidebar escura o anel usa sidebar-ink: algumas cores principais
+     (roxo/rosa no tema claro) ficam abaixo de 3:1 sobre o fundo escuro. */
+  aside.bg-sidebar :focus-visible {
+    outline-color: rgb(var(--rgb-sidebar-ink));
   }
 
   /* Alvos de toque mínimos de 44px em controlos (WCAG 2.5.8). */

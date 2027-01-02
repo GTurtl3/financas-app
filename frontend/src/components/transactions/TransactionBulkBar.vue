@@ -102,7 +102,7 @@ onUnmounted(() => window.removeEventListener('keydown', onShortcut));
     :aria-label="t('Ações em lote')" class="px-4 py-3 text-ink">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <p class="flex items-center gap-2 text-sm font-semibold" role="status">
-        <CheckSquare class="h-5 w-5 text-primary-bright" aria-hidden="true" />
+        <CheckSquare class="h-5 w-5 text-primary" aria-hidden="true" />
         {{ selectedCount }} {{ t('movimento(s) selecionado(s)') }}
       </p>
       <div class="flex flex-wrap gap-2">
