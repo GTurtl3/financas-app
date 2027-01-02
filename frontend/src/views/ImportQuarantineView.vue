@@ -12,6 +12,7 @@ import { ruleService } from '../services/ruleService.js';
 import StatementUploadCard from '../components/imports/StatementUploadCard.vue';
 import QuarantineItemCard from '../components/imports/QuarantineItemCard.vue';
 import { maskSensitiveText } from '../utils/formatters.js';
+import { confirmDialog } from '../services/confirmDialog.js';
 
 defineProps({ embedded: { type: Boolean, default: false } });
 
@@ -128,7 +129,7 @@ async function handleResolveItem({ id, action, category_id, type }) {
 async function handleBulkAction(action, ids = selectedIds.value) {
   if (!ids.length) return;
   const label = action === 'IGNORE' ? t('ignorar selecionados como duplicados') : t('importar selecionados');
-  if (!window.confirm(t('Confirmas {0} ({1} itens)?', [label, ids.length]))) return;
+  if (!await confirmDialog(t('Confirmas {0} ({1} itens)?', [label, ids.length]), { danger: action === 'IGNORE' })) return;
   errorMessage.value = '';
   await runBusy('quarantine-bulk', async () => {
     try {

@@ -7,6 +7,7 @@ import { formatCents, formatDatePt, parseEurosToCents, centsToEuroInput } from '
 import { localTodayISO } from '../utils/localDate.js';
 import { useActionBusy } from '../composables/useActionBusy.js';
 import { useListControls } from '../composables/useListControls.js';
+import { confirmDanger } from '../services/confirmDialog.js';
 
 const summary = ref(null);
 const snapshots = ref([]);
@@ -82,7 +83,7 @@ async function addItem() {
 }
 
 async function removeItem(item) {
-  if (!window.confirm(t('Eliminar "{0}" do património?', [item.name]))) return;
+  if (!await confirmDanger(t('Eliminar "{0}" do património?', [item.name]))) return;
   errorMessage.value = '';
   await runBusy(`item-delete:${item.id}`, async () => {
     try {

@@ -10,6 +10,7 @@ export { default as UiInput } from './UiInput.vue';
 export { default as UiSelect } from './UiSelect.vue';
 export { default as UiCheckbox } from './UiCheckbox.vue';
 export { default as UiModal } from './UiModal.vue';
+export { default as UiConfirmModal } from './UiConfirmModal.vue';
 export { default as UiBatchToolbar } from './UiBatchToolbar.vue';
 export { default as UiBatchList } from './UiBatchList.vue';
 export { default as UiDataTable } from './UiDataTable.vue';

@@ -1,7 +1,10 @@
 // Defeitos de screenshot (item 2): sidebar cortada, botão flutuante sobre
 // conteúdo, dois primários em Organizar, estimativa guiada confusa,
 // cartão vazio grande e "selecionar todos" sem confirmação explícita.
-import { describe, it, expect, beforeAll, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeAll, vi } from 'vitest';
+import { mount } from '@vue/test-utils';
+import { nextTick } from 'vue';
+import UiConfirmModal from '../src/components/ui/UiConfirmModal.vue';
 import { readFileSync } from 'node:fs';
 import { ref } from 'vue';
 import { initI18n, setLocale, t } from '../src/i18n/index.js';
@@ -102,24 +105,28 @@ describe('Movimentos: selecionar todos os filtrados é seguro', () => {
     });
   }
 
+  let confirmHost;
+  afterEach(() => { confirmHost?.unmount(); confirmHost = null; });
+
   it('seleção enorme pede confirmação explícita com ação, contagem e âmbito', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    confirmHost = mount(UiConfirmModal, { attachTo: document.body });
     const bulk = bulkHarness({ allFiltered: true, count: 5000 });
-    await bulk.handleBulkCategory(3);
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(confirm.mock.calls[0][0]).toContain('5000');
-    expect(confirm.mock.calls[0][0]).toContain('todos os filtrados');
+    const pending = bulk.handleBulkCategory(3);
+    await nextTick();
+    const dialog = document.querySelector('[role="alertdialog"]');
+    expect(dialog.textContent).toContain('5000');
+    expect(dialog.textContent).toContain('todos os filtrados');
+    [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Cancelar').click();
+    await pending;
     expect(mocks.bulkUpdate).not.toHaveBeenCalled();
-    confirm.mockRestore();
   });
 
   it('seleção pequena não pede confirmação extra', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    confirmHost = mount(UiConfirmModal, { attachTo: document.body });
     const bulk = bulkHarness({ allFiltered: false, count: 5 });
     await bulk.handleBulkCategory(3);
-    expect(confirm).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
     expect(mocks.bulkUpdate).toHaveBeenCalledTimes(1);
-    confirm.mockRestore();
   });
 
   it('limiar de confirmação é a maior página (200)', () => {

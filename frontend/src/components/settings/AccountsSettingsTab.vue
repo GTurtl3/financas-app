@@ -10,6 +10,7 @@ import { useActionBusy } from '../../composables/useActionBusy.js';
 import { useListControls } from '../../composables/useListControls.js';
 import ListControls from '../layout/ListControls.vue';
 import BalanceReconcilePanel from '../maintenance/BalanceReconcilePanel.vue';
+import { confirmDanger } from '../../services/confirmDialog.js';
 
 // Props & Emits
 const props = defineProps({
@@ -93,7 +94,7 @@ async function handleSubmit() {
 }
 
 async function handleDelete(account) {
-  if (!window.confirm(t('Eliminar a conta "{0}"?', [account.name]))) return;
+  if (!await confirmDanger(t('Eliminar a conta "{0}"?', [account.name]))) return;
   await runBusy(`account-delete:${account.id}`, async () => {
     try {
       await accountService.remove(account.id);

@@ -8,6 +8,7 @@ import { tagService } from '../../services/tagService.js';
 import { useActionBusy } from '../../composables/useActionBusy.js';
 import { useListControls } from '../../composables/useListControls.js';
 import ListControls from '../layout/ListControls.vue';
+import { confirmDanger } from '../../services/confirmDialog.js';
 
 // Props & Emits
 const props = defineProps({
@@ -62,7 +63,7 @@ async function handleSubmit() {
 }
 
 async function handleDelete(tag) {
-  if (!window.confirm(t('Eliminar a tag "#{0}"?', [tag.name]))) return;
+  if (!await confirmDanger(t('Eliminar a tag "#{0}"?', [tag.name]))) return;
   await runBusy(`tag-delete:${tag.id}`, async () => {
     try {
       await tagService.remove(tag.id);

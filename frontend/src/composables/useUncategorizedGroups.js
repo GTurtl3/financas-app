@@ -12,6 +12,7 @@ import { automationService } from '../services/automationService.js';
 import { useBatchSelection } from './useBatchSelection.js';
 import { useSortable } from './useSortable.js';
 import { isPrivacyMasked, PRIVACY_MASK } from './usePrivacyMode.ts';
+import { confirmDialog } from '../services/confirmDialog.js';
 
 function toEntityTitleCase(text) {
   return String(text || '')
@@ -166,7 +167,7 @@ export function useUncategorizedGroups({ onApplied }) {
     const confirmText = skipped
       ? `${summary} ` + t('{0} grupo(s) sem categoria ({1} movimentos) ficam por categorizar.', [skipped, skippedMovements])
       : summary;
-    if (!window.confirm(confirmText)) return;
+    if (!await confirmDialog(confirmText)) return;
     batchApplying.value = true;
     errorMessage.value = '';
     try {

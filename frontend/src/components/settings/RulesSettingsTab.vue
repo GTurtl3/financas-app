@@ -10,6 +10,7 @@ import { useActionBusy } from '../../composables/useActionBusy.js';
 import { useListControls } from '../../composables/useListControls.js';
 import ListControls from '../layout/ListControls.vue';
 import { maskSensitiveText } from '../../utils/formatters.js';
+import { confirmDanger, confirmDialog } from '../../services/confirmDialog.js';
 
 // Props & Emits
 const props = defineProps({
@@ -114,7 +115,7 @@ async function handleSubmit() {
 }
 
 async function handleDelete(rule) {
-  if (!window.confirm(t('Eliminar a regra "{0}"?', [rule.keyword]))) return;
+  if (!await confirmDanger(t('Eliminar a regra "{0}"?', [rule.keyword]))) return;
   await runBusy(`rule-delete:${rule.id}`, async () => {
     try {
       await ruleService.remove(rule.id);
@@ -129,7 +130,7 @@ async function handleDelete(rule) {
 async function handleApplyRetroactively() {
   if (applying.value) return;
   // O rótulo/confirmação dizem os efeitos: categoriza, associa perfis/tipos e adiciona tags.
-  if (!window.confirm(t('Aplicar todas as regras aos movimentos existentes? Isto pode categorizar movimentos sem categoria, associar perfis, mudar tipos e adicionar tags onde a palavra-chave corresponder.'))) return;
+  if (!await confirmDialog(t('Aplicar todas as regras aos movimentos existentes? Isto pode categorizar movimentos sem categoria, associar perfis, mudar tipos e adicionar tags onde a palavra-chave corresponder.'))) return;
   applying.value = true;
   try {
     const res = await ruleService.applyRetroactively();

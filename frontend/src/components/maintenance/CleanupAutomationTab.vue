@@ -14,6 +14,7 @@ import InternalTransfersModal from '../transactions/InternalTransfersModal.vue';
 import TriageQueues from './TriageQueues.vue';
 import ExceptionsPanel from './ExceptionsPanel.vue';
 import CategoryRecommendations from './CategoryRecommendations.vue';
+import { confirmDialog } from '../../services/confirmDialog.js';
 
 const { t } = useI18n();
 defineProps({
@@ -42,7 +43,7 @@ async function applyRules() {
 
 async function handleAutoOrganize() {
   if (phase.value) return;
-  if (!window.confirm(t('Aplicar agora as regras explícitas e entidades conhecidas a movimentos sem categoria, criar/associar perfis e ligar transferências internas? Heurísticas incertas continuam como sugestões para confirmares abaixo.'))) return;
+  if (!await confirmDialog(t('Aplicar agora as regras explícitas e entidades conhecidas a movimentos sem categoria, criar/associar perfis e ligar transferências internas? Heurísticas incertas continuam como sugestões para confirmares abaixo.'))) return;
   phase.value = 'regras';
   try {
     await applyRules();
@@ -63,7 +64,7 @@ async function handleAutoOrganize() {
 
 async function handleRulesOnly() {
   if (phase.value) return;
-  if (!window.confirm(t('Aplicar agora as regras explícitas e entidades conhecidas a movimentos sem categoria, criar/associar perfis e ligar transferências internas? Heurísticas incertas continuam como sugestões para confirmares abaixo.'))) return;
+  if (!await confirmDialog(t('Aplicar agora as regras explícitas e entidades conhecidas a movimentos sem categoria, criar/associar perfis e ligar transferências internas? Heurísticas incertas continuam como sugestões para confirmares abaixo.'))) return;
   phase.value = 'regras';
   try { await applyRules(); await exceptionsRef.value?.load(); }
   catch (error) { emit('error', error.message); }

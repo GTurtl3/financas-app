@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from '../i18n/index.js';
 import { automationService } from '../services/automationService.js';
 import { undoWithForce } from '../services/undoWithForce.js';
+import { confirmDialog } from '../services/confirmDialog.js';
 
 export function useSuggestionSelection({ emit, suggestions, totalSuggestions, selectableSuggestions, status, load }) {
   const { t } = useI18n();
@@ -54,7 +55,7 @@ export function useSuggestionSelection({ emit, suggestions, totalSuggestions, se
     if (selectAllMode.value) {
       const expected = selectedCount.value;
       if (!expected) return;
-      if (lowConfidenceCount.value > 0 && !window.confirm(t('Aplicar {0} sugestões, incluindo {1} com confiança abaixo de 80%? Podes desfazer o lote.', [expected, lowConfidenceCount.value]))) return;
+      if (lowConfidenceCount.value > 0 && !await confirmDialog(t('Aplicar {0} sugestões, incluindo {1} com confiança abaixo de 80%? Podes desfazer o lote.', [expected, lowConfidenceCount.value]))) return;
       applying.value = true;
       try {
         const result = await automationService.applySuggestions({ apply_all: true, min_confidence: 0, manual_confirmation: true, excluded_ids: [...excluded.value], expected_total: expected, learn: learn.value });
@@ -68,7 +69,7 @@ export function useSuggestionSelection({ emit, suggestions, totalSuggestions, se
     const items = suggestions.value.filter((s) => selected.value.has(s.transaction_id));
     if (!items.length) return;
     const low = items.filter((s) => s.confidence < 0.8).length;
-    if (low > 0 && !window.confirm(t('Aplicar {0} sugestões, incluindo {1} com confiança abaixo de 80%? Podes desfazer o lote.', [items.length, low]))) return;
+    if (low > 0 && !await confirmDialog(t('Aplicar {0} sugestões, incluindo {1} com confiança abaixo de 80%? Podes desfazer o lote.', [items.length, low]))) return;
     applying.value = true;
     try {
       const result = await automationService.applySuggestions({ items, learn: learn.value });
@@ -89,7 +90,7 @@ export function useSuggestionSelection({ emit, suggestions, totalSuggestions, se
     const excluded = deselectedSelectableIds.value;
     const expected = applyAllCount.value;
     if (!expected) return;
-    if (!window.confirm(t('Aplicar {0} sugestões selecionáveis (confiança ≥ 80%)? Podes desfazer o lote.', [expected]))) return;
+    if (!await confirmDialog(t('Aplicar {0} sugestões selecionáveis (confiança ≥ 80%)? Podes desfazer o lote.', [expected]))) return;
     applying.value = true;
     try {
       const result = await automationService.applySuggestions({ apply_all: true, min_confidence: 0.8, excluded_ids: excluded, expected_total: expected, learn: learn.value });

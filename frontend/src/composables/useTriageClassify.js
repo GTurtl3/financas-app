@@ -3,6 +3,7 @@
 import { ref } from 'vue';
 import { useI18n } from '../i18n/index.js';
 import { automationService } from '../services/automationService.js';
+import { confirmDialog } from '../services/confirmDialog.js';
 
 export function useTriageClassify({ run, errorMessage, groupSel }) {
   const { t } = useI18n();
@@ -60,7 +61,7 @@ export function useTriageClassify({ run, errorMessage, groupSel }) {
       return;
     }
     const affects = chosen.reduce((sum, g) => sum + g.count, 0);
-    if (!window.confirm(t('Classificar {0} grupos ({1} movimentos) sem criar regras? Podes desfazer o último lote.', [chosen.length, affects]))) return;
+    if (!await confirmDialog(t('Classificar {0} grupos ({1} movimentos) sem criar regras? Podes desfazer o último lote.', [chosen.length, affects]))) return;
     await run(async () => {
       let applied = 0;
       let lastBatch = null;

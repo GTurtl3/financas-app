@@ -3,6 +3,7 @@
 import { onUnmounted, ref } from 'vue';
 import { useI18n } from '../i18n/index.js';
 import { authService } from '../services/authService.js';
+import { confirmDanger } from '../services/confirmDialog.js';
 
 export function useSystemAuth({ emit, runBusy }) {
   const { t } = useI18n();
@@ -66,7 +67,7 @@ export function useSystemAuth({ emit, runBusy }) {
     const warning = session.current
       ? t('Revogar ESTA sessão? Vais ser desligado neste dispositivo e terás de emparelhar outra vez.')
       : t('Revogar a sessão "{0}"?', [session.label]);
-    if (!window.confirm(warning)) return;
+    if (!await confirmDanger(warning)) return;
     await runBusy(`revoke:${session.id}`, async () => {
       try {
         await authService.revokeSession(session.id);
@@ -105,7 +106,7 @@ export function useSystemAuth({ emit, runBusy }) {
   }
 
   async function removePin() {
-    if (!window.confirm(t('Remover o PIN de bloqueio?'))) return;
+    if (!await confirmDanger(t('Remover o PIN de bloqueio?'))) return;
     await runBusy('pin-remove', async () => {
     try {
       await authService.removePin();

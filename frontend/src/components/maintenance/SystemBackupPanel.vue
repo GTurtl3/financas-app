@@ -18,6 +18,7 @@ import { undoWithForce } from '../../services/undoWithForce.js';
 import { requestPin } from '../../services/reauthService.js';
 import VaultSettingsSection from './VaultSettingsSection.vue';
 import ApiTokensPanel from './ApiTokensPanel.vue';
+import { confirmDanger } from '../../services/confirmDialog.js';
 
 // --- Public API ---
 const emit = defineEmits(['success', 'error']);
@@ -94,7 +95,7 @@ async function runBackupNow() {
 
 async function handleRestore() {
   if (!restoreFile.value) return;
-  if (!window.confirm(t('Restaurar substitui a base de dados atual (é criado um backup pré-restauro). Continuar?'))) return;
+  if (!await confirmDanger(t('Restaurar substitui a base de dados atual (é criado um backup pré-restauro). Continuar?'))) return;
   await runBusy('restore', async () => {
   try {
     await backupService.restore(restoreFile.value, restorePassphrase.value);
@@ -200,7 +201,7 @@ async function handleDownloadKit() {
 }
 
 async function handleImportKit() {
-  if (!window.confirm(t('Importar o kit substitui a chave de backup local. Continuar?'))) return;
+  if (!await confirmDanger(t('Importar o kit substitui a chave de backup local. Continuar?'))) return;
   await runBusy('kit-import', async () => {
   try {
     await backupService.importRecoveryKit(recoveryKitText.value);

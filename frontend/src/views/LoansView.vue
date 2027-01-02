@@ -7,6 +7,7 @@ import { loanService } from '../services/loanService.js';
 import { formatCents, formatDatePt, formatLocaleNumber, parseEurosToCents, parseLocaleDecimal, centsToEuroInput } from '../utils/formatters.js';
 import { useActionBusy } from '../composables/useActionBusy.js';
 import { useListControls } from '../composables/useListControls.js';
+import { confirmDanger, confirmDialog } from '../services/confirmDialog.js';
 const loans = ref([]); const errorMessage = ref('');
 const { isBusy, run: runBusy } = useActionBusy();
 const loanSortOptions = [
@@ -75,7 +76,7 @@ async function addLoan() {
 }
 async function payNext(loan) {
   // Confirmação + busy: duplo clique não duplica a prestação.
-  if (!window.confirm(t('Registar prestação de {0} para "{1}" hoje?', [formatCents(loan.monthly_payment_cents), loan.name]))) return;
+  if (!await confirmDialog(t('Registar prestação de {0} para "{1}" hoje?', [formatCents(loan.monthly_payment_cents), loan.name]))) return;
   errorMessage.value = '';
   await runBusy(`pay:${loan.id}`, async () => {
     try {
@@ -85,7 +86,7 @@ async function payNext(loan) {
   });
 }
 async function remove(loan) {
-  if (!window.confirm(t('Eliminar o crédito "{0}"?', [loan.name]))) return;
+  if (!await confirmDanger(t('Eliminar o crédito "{0}"?', [loan.name]))) return;
   errorMessage.value = '';
   await runBusy(`loan-delete:${loan.id}`, async () => {
     try {
