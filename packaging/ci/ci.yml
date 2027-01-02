@@ -92,7 +92,7 @@ jobs:
             test ! -e /app/backend/.env.example &&
             test -z "$(find /app \( -name .env -o -name "*.sqlite" -o -name "*.vault" -o -name "*.csv" -o -name backup.key -o -name instance.secret \) | head -1)"
           '
-      - name: Smoke /api/health
+      - name: Smoke /api/health e shell em /
         run: |
           docker run -d --name financas-ci -p 127.0.0.1:3001:3001 financas-app:ci
           for i in $(seq 1 30); do
@@ -100,6 +100,9 @@ jobs:
             sleep 2
           done
           curl -fsS http://127.0.0.1:3001/api/health
+          # / tem de servir o shell SPA compilado, não só a API responder:
+          # apanha staticDir/index.html partido na imagem.
+          curl -fsS http://127.0.0.1:3001/ | grep 'id="app"' > /dev/null
       - name: Logs do contentor se falhar
         if: failure()
         run: docker logs financas-ci || true
