@@ -28,6 +28,14 @@ const formatters = await loadWithShims('frontend/src/utils/formatters.js', [
   [
     "import { localYearMonth } from './localDate.js';",
     "const localYearMonth = () => '2026-12';"
+  ],
+  [
+    "import { isPrivacyMasked, PRIVACY_MASK } from '../composables/usePrivacyMode.ts';",
+    "const isPrivacyMasked = () => false; const PRIVACY_MASK = '••••';"
+  ],
+  [
+    "export { maskSensitiveText } from '../composables/usePrivacyMode.ts';",
+    "export const maskSensitiveText = (value) => (value == null ? '' : String(value));"
   ]
 ]);
 
@@ -70,6 +78,14 @@ test('centsToEuroInput: vírgula em PT-PT, ponto em EN', async () => {
     [
       "import { localYearMonth } from './localDate.js';",
       "const localYearMonth = () => '2026-12';"
+    ],
+    [
+      "import { isPrivacyMasked, PRIVACY_MASK } from '../composables/usePrivacyMode.ts';",
+      "const isPrivacyMasked = () => false; const PRIVACY_MASK = '••••';"
+    ],
+    [
+      "export { maskSensitiveText } from '../composables/usePrivacyMode.ts';",
+      "export const maskSensitiveText = (value) => (value == null ? '' : String(value));"
     ]
   ]);
   assert.match(formatters.centsToEuroInput(123456), /,56$/);

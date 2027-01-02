@@ -190,7 +190,7 @@ onUnmounted(() => {
           class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-ink" />
       </template>
       <label class="block text-sm font-medium text-ink" for="pair-code">{{ t('Código de emparelhamento') }}</label>
-      <input id="pair-code" v-model="pairCode" type="text" autocomplete="one-time-code" autocapitalize="characters"
+      <input id="pair-code" v-model="pairCode" type="password" autocomplete="one-time-code" autocapitalize="characters"
         class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-ink" />
       <button type="submit" :disabled="pairing || !pairCode" class="min-h-[44px] w-full rounded-lg bg-inkbtn px-5 py-2.5 font-semibold text-inkbtn-ink">
         {{ pairing ? t('A emparelhar…') : t('Emparelhar dispositivo') }}

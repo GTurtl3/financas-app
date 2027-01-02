@@ -4,6 +4,8 @@ Alterações relevantes da FinançasApp. As versões seguem as releases do GitHu
 
 ## Por lançar
 
+- Privacidade passa a máscara real, não blur: com a Privacidade ligada, os montantes renderizam •••• de largura fixa a partir dos formatadores partilhados e descrições, nomes de pessoas/contas, valores/tooltips de gráficos e segredos mostrados uma vez (código de emparelhamento, recovery key, token API) também ficam mascarados — o valor real não está no DOM, em tooltips nem na árvore de acessibilidade. Campos editáveis mantêm o valor enquanto os editas. Os controlos de PIN em Sistema ficam desativados enquanto o estado do PIN é desconhecido e o campo do código de emparelhamento passa a password. A Privacidade continua a não bloquear a sessão (isso é o PIN).
+
 - TypeScript fase 2 (ADR 009): composables `useAnimatedNumber`, `useRecentChoices` e `usePrivacyMode` convertidos com tipos strict. Sem mudança de comportamento, dependência runtime ou backend.
 
 - Organizar → Rever mais simples: métricas técnicas e backtest local escondidos numa secção fechada "Detalhe técnico", só carregam ao abrir; filas avançadas de triagem e modais só montam ao abrir. Sem funções nem dados removidos.

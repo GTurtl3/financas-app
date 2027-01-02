@@ -2,7 +2,7 @@
 // Painel de reconciliação do Planeamento (extraído de PlanningView): só
 // apresentação; confirmar o match é emitido para a vista tratar.
 import { useI18n } from '../../i18n/index.js';
-import { formatLocaleNumber, formatSignedCents, formatDatePt } from '../../utils/formatters.js';
+import { formatLocaleNumber, formatSignedCents, formatDatePt, maskSensitiveText } from '../../utils/formatters.js';
 import UiButton from '../ui/UiButton.vue';
 import UiBadge from '../ui/UiBadge.vue';
 import UiCard from '../ui/UiCard.vue';
@@ -39,7 +39,7 @@ const emit = defineEmits(['confirm-match']);
           class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-2 px-3 py-2"
         >
           <span class="text-sm text-ink-2">
-            {{ match.transaction.description }}
+            {{ maskSensitiveText(match.transaction.description) }}
             <span class="text-muted">
               · {{ formatDatePt(match.transaction.date) }} · {{ formatSignedCents(match.transaction.amount) }}
 {{ t('· confiança') }} {{ formatLocaleNumber(match.score, 2) }}
@@ -48,7 +48,7 @@ const emit = defineEmits(['confirm-match']);
           <UiButton variant="primary"
            
             class="min-h-[44px] rounded-lg bg-primary px-3 text-xs font-semibold text-primary-ink hover:bg-primary-hover"
-            :disabled="busyKeys.has(`confirm-match:${suggestion.expected.kind}:${suggestion.expected.id}:${match.transaction.id}`)" :aria-label="t('Confirmar match de {0} com {1}', [suggestion.expected.name, match.transaction.description])"
+            :disabled="busyKeys.has(`confirm-match:${suggestion.expected.kind}:${suggestion.expected.id}:${match.transaction.id}`)" :aria-label="t('Confirmar match de {0} com {1}', [suggestion.expected.name, maskSensitiveText(match.transaction.description)])"
             @click="emit('confirm-match', suggestion, match)"
           >
 {{ t('Confirmar match') }} </UiButton>

@@ -3,7 +3,7 @@ import { useI18n } from '../i18n/index.js';
 const { t } = useI18n();
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { reportService } from '../services/reportService.js';
-import { formatCents, formatLocaleNumber, formatSignedCents, parseEurosToCents, parseLocaleDecimal } from '../utils/formatters.js';
+import { formatCents, formatLocaleNumber, formatSignedCents, maskSensitiveText, parseEurosToCents, parseLocaleDecimal } from '../utils/formatters.js';
 import { backendText } from '../utils/backendText.js';
 import { useActionBusy } from '../composables/useActionBusy.js';
 const now = new Date();
@@ -135,7 +135,7 @@ import ErrorSummary from '../components/layout/ErrorSummary.vue';
           </table>
         </div>
         <p v-if="report.top_expenses.length" class="text-sm text-muted">
-{{ t('Top despesas:') }} {{ report.top_expenses.map((t) => `${t.description} (${formatCents(t.total_cents)})`).join(' · ') }}
+{{ t('Top despesas:') }} {{ report.top_expenses.map((item) => `${maskSensitiveText(item.description)} (${formatCents(item.total_cents)})`).join(' · ') }}
         </p>
       </div>
       <div v-if="irs" class="rounded-lg bg-surface-2 border border-line p-3 text-sm text-ink-2" role="status">

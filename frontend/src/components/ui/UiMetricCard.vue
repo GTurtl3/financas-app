@@ -2,6 +2,7 @@
 // Cartão de métrica/KPI: título, valor (tabular), subtítulo com âmbito/
 // período e tone neutral|positive|negative|accent. Slot para extra.
 import UiCard from './UiCard.vue';
+import { maskSensitiveText } from '../../utils/formatters.js';
 defineProps({
   title: { type: String, required: true },
   value: { type: String, required: true },
@@ -21,8 +22,8 @@ const TONES = {
 <template>
   <UiCard :padded="padded">
     <p class="text-xs font-medium uppercase tracking-wider text-muted" :class="titleClass">{{ title }}</p>
-    <p class="mt-2 text-2xl font-bold tabular-nums tracking-tight" :class="[TONES[tone] || TONES.neutral, valueClass]">{{ value }}</p>
-    <p v-if="subtitle" class="privacy-sensitive mt-1 text-xs text-muted" :class="subtitleClass">{{ subtitle }}</p>
+    <p class="mt-2 text-2xl font-bold tabular-nums tracking-tight" :class="[TONES[tone] || TONES.neutral, valueClass]">{{ maskSensitiveText(value) }}</p>
+    <p v-if="subtitle" class="privacy-sensitive mt-1 text-xs text-muted" :class="subtitleClass">{{ maskSensitiveText(subtitle) }}</p>
     <slot />
   </UiCard>
 </template>

@@ -8,6 +8,9 @@ import { applyChartTheme, onChartThemeChange, tokenColor } from '../../utils/cha
 import SortableTh from '../SortableTh.vue';
 import UiDataTable from '../ui/UiDataTable.vue';
 import { useSortable } from '../../composables/useSortable.js';
+import { formatEuros } from '../../utils/formatters.js';
+import { usePrivacyMode } from '../../composables/usePrivacyMode.ts';
+const { privacyBlur } = usePrivacyMode();
 
 applyChartTheme(Chart);
 
@@ -45,9 +48,7 @@ function formatPeriodLabel(period) {
   return period;
 }
 
-function formatEuroTooltip(value) {
-  return new Intl.NumberFormat(intlLocale.value, { style: 'currency', currency: 'EUR' }).format(value);
-}
+const formatEuroTooltip = formatEuros; // mascarado com privacidade ligada
 
 function destroyChart() {
   if (chartInstance) {
@@ -100,13 +101,14 @@ async function renderChart() {
       plugins: {
         legend: { position: 'bottom' },
         tooltip: {
+          enabled: !privacyBlur.value,
           callbacks: {
             label: (ctx) => `${ctx.dataset.label}: ${formatEuroTooltip(ctx.raw)}`
           }
         }
       },
       scales: {
-        y: { beginAtZero: true }
+        y: { beginAtZero: true, ticks: { callback: (v) => (privacyBlur.value ? '' : v) } }
       }
     }
   });
@@ -115,7 +117,7 @@ async function renderChart() {
 // Lifecycle
 let stopThemeWatch = null;
 onMounted(() => { renderChart(); stopThemeWatch = onChartThemeChange(renderChart); });
-watch(() => [props.periods, props.granularity, locale.value], renderChart, { deep: true });
+watch(() => [props.periods, props.granularity, locale.value, privacyBlur.value], renderChart, { deep: true });
 onBeforeUnmount(() => { destroyChart(); stopThemeWatch?.(); });
 </script>
 

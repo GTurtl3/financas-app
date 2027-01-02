@@ -6,7 +6,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { AlertTriangle, CheckCircle2, UploadCloud } from 'lucide-vue-next';
 import { statsService } from '../services/statsService.js';
-import { formatCents, getCurrentYearMonth } from '../utils/formatters.js';
+import { formatCents, getCurrentYearMonth, maskSensitiveText } from '../utils/formatters.js';
 import { intlLocale } from '../i18n/index.js';
 import PageHeader from '../components/layout/PageHeader.vue';
 import OnboardingSteps from '../components/dashboard/OnboardingSteps.vue';
@@ -157,7 +157,7 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
 
           <ul class="mt-4 divide-y divide-line border-t border-line">
               <li v-for="account in dashboard.accounts" :key="account.id" class="flex items-center justify-between gap-3 py-2.5 text-sm">
-                <span class="font-medium text-ink">{{ account.name }}
+                <span class="font-medium text-ink">{{ maskSensitiveText(account.name) }}
                   <span v-if="account.statement_balance !== null && account.statement_balance !== undefined" class="block text-xs font-normal text-muted">
                     {{ t('Saldo do extrato') }}<span v-if="account.statement_balance_date"> · {{ account.statement_balance_date }}</span>
                     <span v-if="account.balance_difference"> · {{ t('diferença movimentos vs extrato: {0}', [formatCents(account.balance_difference)]) }}</span>
@@ -217,8 +217,8 @@ onUnmounted(() => window.removeEventListener('transactions-updated', loadDashboa
           <ul class="mt-3 divide-y divide-line">
             <li v-for="tx in dashboard.recent_transactions" :key="tx.id" class="flex items-center justify-between gap-3 py-2.5 text-sm">
               <span class="min-w-0">
-                <span class="block truncate font-medium text-ink" :title="tx.description">{{ tx.description }}</span>
-                <span class="block text-xs text-muted">{{ tx.date }} · {{ tx.account_name }}<span v-if="tx.category_name"> · {{ tx.category_name }}</span></span>
+                <span class="block truncate font-medium text-ink" :title="maskSensitiveText(tx.description)">{{ maskSensitiveText(tx.description) }}</span>
+                <span class="block text-xs text-muted">{{ tx.date }} · {{ maskSensitiveText(tx.account_name) }}<span v-if="tx.category_name"> · {{ tx.category_name }}</span></span>
               </span>
               <span class="shrink-0 tabular-nums font-semibold" :class="tx.amount >= 0 ? 'text-positive' : 'text-ink'">{{ formatCents(tx.amount) }}</span>
             </li>

@@ -3,7 +3,7 @@
 import { onMounted, ref } from 'vue';
 import { useI18n } from '../../i18n/index.js';
 import { automationService } from '../../services/automationService.js';
-import { formatLocaleNumber, formatSignedCents, formatDatePt } from '../../utils/formatters.js';
+import { formatLocaleNumber, formatSignedCents, formatDatePt, maskSensitiveText } from '../../utils/formatters.js';
 import { DUPLICATE_THRESHOLDS, duplicateKey, countDuplicatesByThreshold } from '../../utils/duplicateSelection.js';
 import { useBatchSelection } from '../../composables/useBatchSelection.js';
 import { useSuggestionSelection } from '../../composables/useSuggestionSelection.js';
@@ -271,11 +271,11 @@ onMounted(async () => {
               type="checkbox"
               class="mt-1 h-5 w-5 shrink-0"
               :checked="isSuggestionSelected(s)"
-              :aria-label="t('Selecionar sugestão para {0}', [s.description])"
+              :aria-label="t('Selecionar sugestão para {0}', [maskSensitiveText(s.description)])"
               @change="toggle(s.transaction_id, $event.target.checked)"
             />
             <span class="min-w-0 flex-1">
-              <span class="block truncate text-sm font-semibold text-ink">{{ s.description }}</span>
+              <span class="block truncate text-sm font-semibold text-ink">{{ maskSensitiveText(s.description) }}</span>
               <span class="block text-xs text-muted">
                 {{ formatDatePt(s.date) }} · {{ formatSignedCents(s.amount) }} ·
                 {{ t('Confiança {0}%', [formatLocaleNumber(s.confidence * 100, 0)]) }} ·
@@ -310,14 +310,14 @@ onMounted(async () => {
       <ul class="mt-3 space-y-3">
         <li v-for="d in duplicates" :key="dupKey(d)" class="rounded-lg border border-line p-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-sm font-semibold text-ink">{{ d.description }} · {{ formatSignedCents(d.amount) }}</span>
+            <span class="text-sm font-semibold text-ink">{{ maskSensitiveText(d.description) }} · {{ formatSignedCents(d.amount) }}</span>
             <span class="text-xs text-muted">{{ t('Confiança {0}%', [formatLocaleNumber(d.confidence * 100, 0)]) }}</span>
           </div>
           <ul class="mt-2 space-y-2">
             <li v-for="tx in d.transactions" :key="tx.id" class="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
               <span>
-                {{ formatDatePt(tx.date) }} · {{ tx.description }}
-                <template v-if="tx.account_name"> · {{ tx.account_name }}</template>
+                {{ formatDatePt(tx.date) }} · {{ maskSensitiveText(tx.description) }}
+                <template v-if="maskSensitiveText(tx.account_name)"> · {{ maskSensitiveText(tx.account_name) }}</template>
                 <template v-if="tx.category_name"> · {{ tx.category_name }}</template>
                 <template v-if="tx.person_name"> · {{ tx.person_name }}</template>
               </span>
@@ -342,7 +342,7 @@ onMounted(async () => {
       <h4 class="text-sm font-bold text-ink">{{ t('Recorrentes e subscrições detetadas ({0})', [recurring.length]) }}</h4>
       <ul class="mt-3 space-y-3">
         <li v-for="r in recurring" :key="r.keyword" class="rounded-lg border border-line p-3">
-          <span class="block text-sm font-semibold text-ink">{{ r.description }} · {{ formatSignedCents(r.amount) }}</span>
+          <span class="block text-sm font-semibold text-ink">{{ maskSensitiveText(r.description) }} · {{ formatSignedCents(r.amount) }}</span>
           <span class="block text-xs text-muted">
             {{ periodicityLabel(r.periodicity) }} · {{ r.count }} {{ t('movimentos') }} ·
             {{ r.is_subscription ? t('provável subscrição') : t('provável recorrente') }} ·
@@ -358,7 +358,7 @@ onMounted(async () => {
           </div>
           <ul v-if="openRecurring.has(r.keyword)" class="mt-2 space-y-1 text-sm text-muted">
             <li v-for="tx in r.transactions" :key="tx.id">
-              {{ formatDatePt(tx.date) }} · {{ tx.description }} · {{ formatSignedCents(tx.amount) }}
+              {{ formatDatePt(tx.date) }} · {{ maskSensitiveText(tx.description) }} · {{ formatSignedCents(tx.amount) }}
             </li>
           </ul>
         </li>

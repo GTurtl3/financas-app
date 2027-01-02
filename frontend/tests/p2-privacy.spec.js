@@ -1,4 +1,4 @@
-// P2: privacy blur global, persistente e reversível num clique.
+// P2: privacidade global (máscara real), persistente e reversível num clique.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { initI18n, setLocale } from '../src/i18n/index.js';
@@ -20,7 +20,7 @@ describe('PrivacyToggle', () => {
     expect(button.attributes('aria-pressed')).toBe('false');
     await button.trigger('click');
     expect(button.attributes('aria-pressed')).toBe('true');
-    expect(document.documentElement.dataset.privacy).toBe('blur');
+    expect(document.documentElement.dataset.privacy).toBe('masked');
     expect(localStorage.getItem('financas-privacy-blur')).toBe('1');
     await button.trigger('click');
     expect(button.attributes('aria-pressed')).toBe('false');

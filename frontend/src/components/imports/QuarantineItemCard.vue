@@ -3,7 +3,7 @@
 import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
 import { computed, ref } from 'vue';
-import { formatCents, formatDatePt, getTransactionTypeMeta } from '../../utils/formatters.js';
+import { formatCents, formatDatePt, getTransactionTypeMeta, maskSensitiveText } from '../../utils/formatters.js';
 
 // Props & Emits
 const props = defineProps({
@@ -47,12 +47,12 @@ function resolve(action) {
       <div class="min-w-0 flex gap-3">
         <label class="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center">
           <input type="checkbox" class="h-5 w-5" :checked="selected"
-            :aria-label="t('Selecionar movimento em quarentena {0}', [item.description])" @change="emit('toggle-select', item.id)" />
+            :aria-label="t('Selecionar movimento em quarentena {0}', [maskSensitiveText(item.description)])" @change="emit('toggle-select', item.id)" />
         </label>
         <div class="min-w-0">
-        <p class="text-sm font-semibold text-ink">{{ item.description }}</p>
+        <p class="text-sm font-semibold text-ink">{{ maskSensitiveText(item.description) }}</p>
         <p class="text-xs text-muted mt-1">
-          {{ formatDatePt(item.date) }} · {{ item.account_name }} · {{ reasonLabel }}
+          {{ formatDatePt(item.date) }} · {{ maskSensitiveText(item.account_name) }} · {{ reasonLabel }}
         </p>
         <p class="text-xs mt-1"><strong>{{ item.duplicate_confidence }}%</strong> {{ t('confiança de duplicado') }} · {{ item.recommendation === 'IGNORE' ? t('Recomendado ignorar') : t('Rever manualmente') }}</p>
         </div>
@@ -70,7 +70,7 @@ function resolve(action) {
       class="rounded-lg bg-surface-2 border border-line p-3 text-xs text-ink-2"
     >
       <span class="font-medium text-ink-2">{{ t('Já existe:') }}</span>
-      {{ item.matched_description }} · {{ formatDatePt(item.matched_date) }} ·
+      {{ maskSensitiveText(item.matched_description) }} · {{ formatDatePt(item.matched_date) }} ·
       {{ formatCents(item.matched_amount) }}
     </div>
 
@@ -99,13 +99,13 @@ function resolve(action) {
       <div class="flex items-center gap-2 lg:ml-auto">
         <button
           type="button"
-          :disabled="busy" :aria-label="t('Ignorar {0} como duplicado', [item.description])" class="min-h-11 rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink-2 hover:bg-surface-2"
+          :disabled="busy" :aria-label="t('Ignorar {0} como duplicado', [maskSensitiveText(item.description)])" class="min-h-11 rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink-2 hover:bg-surface-2"
           @click="resolve('IGNORE')"
         >
 {{ t('Ignorar (duplicado)') }} </button>
         <button
           type="button"
-          :disabled="busy" :aria-label="t('Importar {0} mesmo assim', [item.description])" class="min-h-11 rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink hover:bg-inkbtn-hover"
+          :disabled="busy" :aria-label="t('Importar {0} mesmo assim', [maskSensitiveText(item.description)])" class="min-h-11 rounded-lg bg-inkbtn px-4 py-2 text-sm font-medium text-inkbtn-ink hover:bg-inkbtn-hover"
           @click="resolve('IMPORT')"
         >
 {{ t('Importar mesmo assim') }} </button>

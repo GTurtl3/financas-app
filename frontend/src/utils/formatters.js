@@ -1,5 +1,8 @@
 import { intlLocale, t } from '../i18n/index.js';
 import { localYearMonth } from './localDate.js';
+import { isPrivacyMasked, PRIVACY_MASK } from '../composables/usePrivacyMode.ts';
+
+export { maskSensitiveText } from '../composables/usePrivacyMode.ts';
 
 // Variables
 const TYPE_LABELS = {
@@ -111,7 +114,11 @@ export function parseLocaleDecimal(rawValue) {
 }
 
 // Main Logic
+// Privacidade ligada: máscara fixa na fonte partilhada — o montante não
+// chega ao DOM/tooltip/aria. Campos editáveis (centsToEuroInput) ficam
+// de fora: mascarar o valor em edição partiria o formulário.
 export function formatCents(cents) {
+  if (isPrivacyMasked()) return PRIVACY_MASK;
   const euros = (Number(cents) || 0) / 100;
   return new Intl.NumberFormat(intlLocale.value, {
     style: 'currency',
@@ -121,12 +128,22 @@ export function formatCents(cents) {
 
 // Com sinal explícito (+/−) para não depender só da cor.
 export function formatSignedCents(cents) {
+  if (isPrivacyMasked()) return PRIVACY_MASK;
   const euros = (Number(cents) || 0) / 100;
   return new Intl.NumberFormat(intlLocale.value, {
     style: 'currency',
     currency: 'EUR',
     signDisplay: 'exceptZero'
   }).format(euros);
+}
+
+// Euros (float de gráfico/tooltip) com a mesma máscara de privacidade.
+export function formatEuros(euros) {
+  if (isPrivacyMasked()) return PRIVACY_MASK;
+  return new Intl.NumberFormat(intlLocale.value, {
+    style: 'currency',
+    currency: 'EUR'
+  }).format(Number(euros) || 0);
 }
 
 // Valor para input monetário no formato do idioma ativo (PT: "1 234,56",

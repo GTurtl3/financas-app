@@ -6,7 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from '../../i18n/index.js';
 import { automationService } from '../../services/automationService.js';
 import { statsService } from '../../services/statsService.js';
-import { formatCents } from '../../utils/formatters.js';
+import { formatCents, maskSensitiveText } from '../../utils/formatters.js';
 import { useAnimatedNumber } from '../../composables/useAnimatedNumber.ts';
 import {
   UiAlert, UiBadge, UiButton, UiCard, UiEmptyState, UiErrorState,
@@ -558,7 +558,7 @@ defineExpose({ runCalibrated, openBatchReview, load });
           :class="index === currentIndex ? 'ring-2 ring-accent-line' : ''">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
-              <p class="text-sm font-bold text-ink break-words">{{ group.group_key }}</p>
+              <p class="text-sm font-bold text-ink break-words">{{ maskSensitiveText(group.group_key) }}</p>
               <p class="privacy-sensitive text-xs text-muted mt-1">
                 {{ t('{0} movimento(s) · {1} no total', [group.count, formatCents(group.total_cents)]) }}
                 <span v-if="group.agreement_count"> · {{ t('{0} concordam com a sugestão', [group.agreement_count]) }}</span>
@@ -569,7 +569,7 @@ defineExpose({ runCalibrated, openBatchReview, load });
                    group.cumulative_movements, String(group.cumulative_pct).replace('.', ',')]) }}
                 <span v-if="skipped.has(group.group_key)"> · {{ t('saltado por agora') }}</span>
               </p>
-              <p v-for="sample in group.sample_descriptions || []" :key="sample" class="privacy-sensitive text-xs text-muted break-words">{{ sample }}</p>
+              <p v-for="sample in group.sample_descriptions || []" :key="sample" class="privacy-sensitive text-xs text-muted break-words">{{ maskSensitiveText(sample) }}</p>
             </div>
             <UiBadge v-if="group.confidence" :variant="group.confidence >= 90 ? 'positive' : 'warning'">
               {{ t('Confiança {0}%', [group.confidence]) }}

@@ -3,7 +3,7 @@
 import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../../i18n/index.js';
-import { formatCents } from '../../utils/formatters.js';
+import { formatCents, maskSensitiveText } from '../../utils/formatters.js';
 import { useSortable } from '../../composables/useSortable.js';
 import SortableTh from '../SortableTh.vue';
 import UiDataTable from '../ui/UiDataTable.vue';
@@ -55,7 +55,7 @@ const columns = computed(() => [
           :align="column.align || 'left'" :active-key="sortKey" :direction="sortDir"
           @sort="toggleSort" />
       </template>
-      <template #cell-name="{ row: p }">{{ p.name }}</template>
+      <template #cell-name="{ row: p }">{{ maskSensitiveText(p.name) }}</template>
       <template #cell-owed_to_me_total="{ row: p }">{{ formatCents(p.owed_to_me_total) }}</template>
       <template #cell-paid_me_total="{ row: p }">{{ formatCents(p.paid_me_total) }}</template>
       <template #cell-i_owe_total="{ row: p }">{{ formatCents(p.i_owe_total) }}</template>
