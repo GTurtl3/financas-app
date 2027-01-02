@@ -9,6 +9,7 @@ import UiButton from '../ui/UiButton.vue';
 import UiInput from '../ui/UiInput.vue';
 import UiModal from '../ui/UiModal.vue';
 import UiSelect from '../ui/UiSelect.vue';
+import { confirmDanger } from '../../services/confirmDialog.js';
 const { t, intlLocale } = useI18n();
 
 // Props & Emits
@@ -23,10 +24,16 @@ const props = defineProps({
   tags: { type: Array, default: () => [] }
 });
 const emit = defineEmits(['close', 'save']);
-function requestClose() {
-  if (props.busy) return;
+let closeConfirming = false;
+async function requestClose() {
+  if (props.busy || closeConfirming) return;
   // Draft por guardar: Escape/Cancelar/✕ não descartam em silêncio.
-  if (isDirty() && !window.confirm(t('Descartar as alterações por guardar?'))) return;
+  if (isDirty()) {
+    closeConfirming = true;
+    try {
+      if (!await confirmDanger(t('Descartar as alterações por guardar?'))) return;
+    } finally { closeConfirming = false; }
+  }
   emit('close');
 }
 const typeOptions = computed(() => [

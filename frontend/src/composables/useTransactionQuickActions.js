@@ -7,6 +7,7 @@ import { transactionService } from '../services/transactionService.js';
 import { ruleService } from '../services/ruleService.js';
 import { automationService } from '../services/automationService.js';
 import { formatCents } from '../utils/formatters.js';
+import { confirmDanger, confirmDialog } from '../services/confirmDialog.js';
 
 export function useTransactionQuickActions({
   categories, errorMessage, runBusy, loadTransactions, loadReferenceData,
@@ -81,7 +82,7 @@ export function useTransactionQuickActions({
 
   async function handleAutoLinkTransfers() {
     if (autoLinking.value) return;
-    if (!window.confirm(t('Procurar e ligar automaticamente pares de transferências internas (mesmo valor, sinais opostos, contas diferentes)? Os movimentos ligados deixam de contar como entrada/despesa.'))) return;
+    if (!await confirmDialog(t('Procurar e ligar automaticamente pares de transferências internas (mesmo valor, sinais opostos, contas diferentes)? Os movimentos ligados deixam de contar como entrada/despesa.'))) return;
     autoLinking.value = true;
     errorMessage.value = '';
     try {
@@ -101,7 +102,7 @@ export function useTransactionQuickActions({
 
   async function handleAutoOrganizeAll() {
     if (autoOrganizing.value) return;
-    if (!window.confirm(t('Auto-organizar tudo agora? Aplica as tuas regras explícitas e entidades conhecidas a movimentos sem categoria, cria/associa perfis e liga transferências internas. Heurísticas incertas continuam a aparecer como sugestões para confirmares.'))) return;
+    if (!await confirmDialog(t('Auto-organizar tudo agora? Aplica as tuas regras explícitas e entidades conhecidas a movimentos sem categoria, cria/associa perfis e liga transferências internas. Heurísticas incertas continuam a aparecer como sugestões para confirmares.'))) return;
     autoOrganizing.value = true;
     errorMessage.value = '';
     try {
@@ -120,7 +121,7 @@ export function useTransactionQuickActions({
   }
 
   async function handleDeleteTransaction(tx) {
-    if (!window.confirm(t('Eliminar "{0}" ({1})?', [tx.description, formatCents(tx.amount)]))) return;
+    if (!await confirmDanger(t('Eliminar "{0}" ({1})?', [tx.description, formatCents(tx.amount)]))) return;
     errorMessage.value = '';
     await runBusy(`delete:${tx.id}`, async () => {
       try {

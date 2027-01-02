@@ -7,6 +7,7 @@ import { useI18n } from '../../i18n/index.js';
 import { automationService } from '../../services/automationService.js';
 import { formatCents } from '../../utils/formatters.js';
 import { UiButton, UiCard } from '../ui/index.js';
+import { confirmDialog } from '../../services/confirmDialog.js';
 
 const { t, locale } = useI18n();
 const emit = defineEmits(['success', 'error', 'refresh']);
@@ -44,7 +45,7 @@ async function load() {
 
 async function confirm(item) {
   const draft = drafts[item.semantic_key];
-  if (!window.confirm(t('Criar/usar esta categoria e aplicar aos movimentos do preview? Podes desfazer depois.'))) return;
+  if (!await confirmDialog(t('Criar/usar esta categoria e aplicar aos movimentos do preview? Podes desfazer depois.'))) return;
   busyKey.value = item.semantic_key;
   try {
     const res = await automationService.confirmCategoryRecommendation({
@@ -60,7 +61,7 @@ async function confirm(item) {
 }
 
 async function reject(item) {
-  if (!window.confirm(t('Rejeitar esta categoria recomendada?'))) return;
+  if (!await confirmDialog(t('Rejeitar esta categoria recomendada?'))) return;
   busyKey.value = item.semantic_key;
   try {
     await automationService.dismissCategoryRecommendation({ confirm: true, semantic_key: item.semantic_key });

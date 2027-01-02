@@ -8,6 +8,7 @@ import { accountService } from '../services/accountService.js';
 import { formatCents, formatDatePt, formatLocaleNumber, parseEurosToCents, centsToEuroInput } from '../utils/formatters.js';
 import { useActionBusy } from '../composables/useActionBusy.js';
 import { useListControls } from '../composables/useListControls.js';
+import { confirmDanger } from '../services/confirmDialog.js';
 const goals = ref([]); const accounts = ref([]); const errorMessage = ref('');
 const form = reactive({ name: '', targetEuros: '', deadline: '', account_id: '' });
 const contribution = reactive({});
@@ -70,14 +71,14 @@ async function addContribution(goal) {
   });
 }
 async function removeContribution(goal, item) {
-  if (!window.confirm(t('Eliminar a contribuição de {0} em {1} para "{2}"?', [formatCents(item.amount_cents), formatDatePt(item.date), goal.name]))) return;
+  if (!await confirmDanger(t('Eliminar a contribuição de {0} em {1} para "{2}"?', [formatCents(item.amount_cents), formatDatePt(item.date), goal.name]))) return;
   errorMessage.value = '';
   await runBusy(`contribution-delete:${item.id}`, async () => {
     try { await goalService.deleteContribution(item.id); await load(); } catch (error) { errorMessage.value = error.message; }
   });
 }
 async function removeGoal(goal) {
-  if (!window.confirm(t('Eliminar o objetivo "{0}"?', [goal.name]))) return;
+  if (!await confirmDanger(t('Eliminar o objetivo "{0}"?', [goal.name]))) return;
   errorMessage.value = '';
   await runBusy(`goal-delete:${goal.id}`, async () => {
     try {

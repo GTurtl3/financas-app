@@ -2,6 +2,7 @@
 // Dependências injetadas (estado/modais/carregamento/feedback da vista).
 import { useI18n } from '../i18n/index.js';
 import { debtService } from '../services/debtService.js';
+import { confirmDanger } from '../services/confirmDialog.js';
 
 export function usePeopleDebtActions({
   runDebtSave, runSettlementSave, showDebtModal, showSettlementModal,
@@ -53,7 +54,7 @@ export function usePeopleDebtActions({
   }
 
   async function handleDeleteDebt(debt) {
-    if (!window.confirm(t('Eliminar a dívida "{0}"?', [debt.description]))) return;
+    if (!await confirmDanger(t('Eliminar a dívida "{0}"?', [debt.description]))) return;
     errorMessage.value = '';
     await runBusy(`debt-delete:${debt.id}`, async () => {
       try {
@@ -66,7 +67,7 @@ export function usePeopleDebtActions({
   }
 
   async function handleDeleteSettlement(settlement) {
-    if (!window.confirm(t('Desfazer este acerto de contas?'))) return;
+    if (!await confirmDanger(t('Desfazer este acerto de contas?'))) return;
     errorMessage.value = '';
     await runBusy(`settlement-delete:${settlement.id}`, async () => {
       try {

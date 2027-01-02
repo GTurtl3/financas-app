@@ -36,6 +36,7 @@ import UiCard from '../components/ui/UiCard.vue';
 import UiSegmentedControl from '../components/ui/UiSegmentedControl.vue';
 import UiLoadingState from '../components/ui/UiLoadingState.vue';
 import UiEmptyState from '../components/ui/UiEmptyState.vue';
+import { confirmDanger, confirmDialog } from '../services/confirmDialog.js';
 
 // Variables
 const people = ref([]);
@@ -204,7 +205,7 @@ async function handleSavePerson({ id, payload }) {
 }
 
 async function handleDeletePerson(person) {
-  if (!window.confirm(t('Eliminar "{0}" e todo o histórico de dívidas associado?', [person.name]))) return;
+  if (!await confirmDanger(t('Eliminar "{0}" e todo o histórico de dívidas associado?', [person.name]))) return;
   errorMessage.value = '';
   await runBusy(`person-delete:${person.id}`, async () => {
     try {
@@ -238,7 +239,7 @@ async function handleSaveEditedTransaction({ id, payload }) {
 }
 
 async function handleUnlinkTransaction(tx) {
-  if (!window.confirm(t('Desassociar "{0}" deste perfil? (O movimento não será apagado.)', [maskSensitiveText(tx.description)]))) return;
+  if (!await confirmDialog(t('Desassociar "{0}" deste perfil? (O movimento não será apagado.)', [maskSensitiveText(tx.description)]))) return;
   errorMessage.value = '';
   await runBusy(`unlink:${tx.id}`, async () => {
     try {

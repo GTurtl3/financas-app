@@ -5,6 +5,7 @@ import { RouterView } from 'vue-router';
 import AppLayout from './components/layout/AppLayout.vue';
 import LanguageSwitcher from './components/layout/LanguageSwitcher.vue';
 import ReauthModal from './components/layout/ReauthModal.vue';
+import UiConfirmModal from './components/ui/UiConfirmModal.vue';
 import { authService } from './services/authService.js';
 import { vaultService } from './services/vaultService.js';
 import { useI18n } from './i18n/index.js';
@@ -148,6 +149,7 @@ onUnmounted(() => {
 
 <template>
   <ReauthModal />
+  <UiConfirmModal />
   <AppLayout v-if="ready && authenticated && !locked && !vaultLocked">
     <RouterView />
   </AppLayout>

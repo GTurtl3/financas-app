@@ -64,18 +64,25 @@ test('listas acionáveis: insights, forecast, orçamentos, contribuições', () 
 
 test('auto-organizar/auto-ligar só com confirmação prévia', () => {
   // ADR 006: auto-organizar de movimentos extraído para useTransactionQuickActions.
+  // UiConfirmModal (confirmDialog) substitui window.confirm: em cada ação a
+  // confirmação aguardada tem de preceder a ação, dentro da própria função
+  // (não basta o import nem uma confirmação de outra ação anterior).
   const quick = read('frontend/src/composables/useTransactionQuickActions.js');
-  assert.ok(quick.indexOf('window.confirm') >= 0
-    && quick.indexOf('window.confirm') < quick.indexOf('autoOrganize()'));
+  const autoOrganizeAll = quick.slice(quick.indexOf('async function handleAutoOrganizeAll'));
+  assert.ok(autoOrganizeAll.indexOf('await confirmDialog(') >= 0
+    && autoOrganizeAll.indexOf('await confirmDialog(') < autoOrganizeAll.indexOf('autoOrganize()'));
   // Ação única: confirmação antes de regras e do motor encadeados.
   const cleanup = read('frontend/src/components/maintenance/CleanupAutomationTab.vue');
-  const confirmAt = cleanup.indexOf('window.confirm');
-  assert.ok(confirmAt >= 0 && confirmAt < cleanup.indexOf('await applyRules()'));
-  assert.ok(confirmAt < cleanup.indexOf('runCalibrated(false)'));
+  const handleAutoOrganize = cleanup.slice(cleanup.indexOf('async function handleAutoOrganize'),
+    cleanup.indexOf('async function handleRulesOnly'));
+  const confirmAt = handleAutoOrganize.indexOf('await confirmDialog(');
+  assert.ok(confirmAt >= 0 && confirmAt < handleAutoOrganize.indexOf('await applyRules()'));
+  assert.ok(confirmAt < handleAutoOrganize.indexOf('runCalibrated(false)'));
   // Auto-ligar: revisão em lote no modal, confirmação antes de ligar.
   const modal = read('frontend/src/components/transactions/InternalTransfersModal.vue');
-  assert.ok(modal.indexOf('window.confirm') >= 0
-    && modal.indexOf('window.confirm') < modal.indexOf('autoLinkTransfers('));
+  const linkSelected = modal.slice(modal.indexOf('async function linkSelected'));
+  assert.ok(linkSelected.indexOf('await confirmDialog(') >= 0
+    && linkSelected.indexOf('await confirmDialog(') < linkSelected.indexOf('autoLinkTransfers('));
 });
 
 test('números com âmbito/período e aria-labels contextuais', () => {

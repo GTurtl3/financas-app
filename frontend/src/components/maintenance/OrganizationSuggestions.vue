@@ -8,6 +8,7 @@ import { DUPLICATE_THRESHOLDS, duplicateKey, countDuplicatesByThreshold } from '
 import { useBatchSelection } from '../../composables/useBatchSelection.js';
 import { useSuggestionSelection } from '../../composables/useSuggestionSelection.js';
 import UiBatchToolbar from '../ui/UiBatchToolbar.vue';
+import { confirmDanger, confirmDialog } from '../../services/confirmDialog.js';
 
 const { t } = useI18n();
 const emit = defineEmits(['success', 'error', 'refresh']);
@@ -95,19 +96,19 @@ async function dupAction(fn, message) {
 function keepBoth(d) {
   return dupAction(() => automationService.dismissDuplicate(d.transaction_ids), t('Par mantido. Não volta a aparecer.'));
 }
-function deleteOne(d, deleteId) {
+async function deleteOne(d, deleteId) {
   const keepId = d.transaction_ids.find((id) => id !== deleteId);
-  if (!window.confirm(t('Apagar este movimento duplicado? Podes desfazer depois.'))) return;
+  if (!await confirmDanger(t('Apagar este movimento duplicado? Podes desfazer depois.'))) return;
   return dupAction(() => automationService.resolveDuplicates([{ keep_id: keepId, delete_id: deleteId }]), t('Duplicado apagado. Podes desfazer.'));
 }
-function keepBothSelected() {
+async function keepBothSelected() {
   const pairs = duplicates.value.filter((d) => selectedDups.value.has(dupKey(d)))
     .map((d) => d.transaction_ids);
   if (!pairs.length) return;
-  if (!window.confirm(t('Manter os dois em {0} pares selecionados? Não voltam a aparecer. Podes desfazer o lote.', [pairs.length]))) return;
+  if (!await confirmDialog(t('Manter os dois em {0} pares selecionados? Não voltam a aparecer. Podes desfazer o lote.', [pairs.length]))) return;
   return dupAction(() => automationService.dismissDuplicates(pairs), t('{0} pares mantidos. Podes desfazer.', [pairs.length]));
 }
-function deleteSelectedDups() {
+async function deleteSelectedDups() {
   const chosen = duplicates.value.filter((d) => selectedDups.value.has(dupKey(d)));
   const items = chosen.map((d) => ({ keep_id: d.transaction_ids[0], delete_id: d.transaction_ids[1] }));
   if (!items.length) return;
@@ -115,7 +116,7 @@ function deleteSelectedDups() {
   const message = below95
     ? t('Apagar {0} duplicados selecionados, incluindo {1} com confiança abaixo de 95% (mantém o primeiro de cada par)? Podes desfazer o lote.', [items.length, below95])
     : t('Apagar {0} duplicados de alta confiança (mantém o primeiro de cada par)? Podes desfazer o lote.', [items.length]);
-  if (!window.confirm(message)) return;
+  if (!await confirmDanger(message)) return;
   return dupAction(() => automationService.resolveDuplicates(items), t('{0} duplicados apagados. Podes desfazer.', [items.length]));
 }
 function undoDup() {
@@ -163,34 +164,34 @@ async function mergeSimilarAccount(group) {
   try {
     const preview = await automationService.mergeAccounts(
       { target_id: targetId, source_ids: sourceIds, preview: true });
-    if (!window.confirm(t('Fundir {0} conta(s) em {1}? Movimentos: {2}. Podes desfazer depois.',
+    if (!await confirmDanger(t('Fundir {0} conta(s) em {1}? Movimentos: {2}. Podes desfazer depois.',
       [sourceIds.length, target?.name || group.name, preview.totals?.movements || 0]))) return;
   } catch (error) { emit('error', error.message); return; }
   return cleanupAction(() => automationService.mergeAccounts(
     { target_id: targetId, source_ids: sourceIds }), t('Contas fundidas. Podes desfazer.'));
 }
-function mergeAccount(o) {
-  if (!window.confirm(t('Fundir a conta {0} em {1}? Os movimentos passam para {1} e {0} é removida. Podes desfazer depois.', [o.source_name, o.target_name]))) return;
+async function mergeAccount(o) {
+  if (!await confirmDanger(t('Fundir a conta {0} em {1}? Os movimentos passam para {1} e {0} é removida. Podes desfazer depois.', [o.source_name, o.target_name]))) return;
   return cleanupAction(() => automationService.mergeAccounts({
     source_id: o.source_id, target_id: o.target_id, expected_source_transactions: o.source_transactions
   }), t('Contas fundidas. Podes desfazer.'));
 }
-function resolveExact() {
+async function resolveExact() {
   const n = cleanup.value?.exact_duplicates?.removable || 0;
-  if (!n || !window.confirm(t('Remover {0} duplicados exatos (mantém um de cada grupo)? Podes desfazer o lote.', [n]))) return;
+  if (!n || !await confirmDanger(t('Remover {0} duplicados exatos (mantém um de cada grupo)? Podes desfazer o lote.', [n]))) return;
   return cleanupAction(async () => {
     const result = await automationService.resolveExactDuplicates({ confirm: true, expected_removable: n });
     return { ...result, message: t('{0} duplicados exatos removidos. Podes desfazer.', [result.deleted]) };
   }, t('{0} duplicados exatos removidos. Podes desfazer.', [n]));
 }
-function cleanRules() {
+async function cleanRules() {
   const items = (cleanup.value?.duplicate_rules || []).filter((g) => !g.conflict).map((g) => ({ keep_id: g.keep_id }));
-  if (!items.length || !window.confirm(t('Remover regras duplicadas sem conflito? Podes desfazer.'))) return;
+  if (!items.length || !await confirmDanger(t('Remover regras duplicadas sem conflito? Podes desfazer.'))) return;
   return cleanupAction(() => automationService.cleanupRules({ items }), t('{0} regras duplicadas removidas. Podes desfazer.', [items.length]));
 }
-function cleanUnusedRules() {
+async function cleanUnusedRules() {
   const n = cleanup.value?.unused_rules?.count || 0;
-  if (!n || !window.confirm(t('Remover {0} regras sem uso (não correspondem a nenhum movimento)? Podes desfazer.', [n]))) return;
+  if (!n || !await confirmDanger(t('Remover {0} regras sem uso (não correspondem a nenhum movimento)? Podes desfazer.', [n]))) return;
   return cleanupAction(async () => {
     const result = await automationService.cleanupRules({ unused: true, confirm: true, expected_count: n });
     return { ...result, message: t('{0} regras sem uso removidas. Podes desfazer.', [result.deleted]) };
@@ -204,15 +205,15 @@ async function mergePerson(group) {
     const preview = await automationService.mergePeople(
       { target_id: targetId, source_ids: sourceIds, preview: true });
     const tot = preview.totals || {};
-    if (!window.confirm(t('Fundir {0} perfil(is) em {1}? Movimentos: {2} · Dívidas: {3} · Aliases: {4} · Regras: {5}. Podes desfazer depois.',
+    if (!await confirmDanger(t('Fundir {0} perfil(is) em {1}? Movimentos: {2} · Dívidas: {3} · Aliases: {4} · Regras: {5}. Podes desfazer depois.',
       [sourceIds.length, target?.name || group.name, tot.movements || 0, tot.debts || 0, tot.aliases || 0, tot.rules || 0]))) return;
   } catch (error) { emit('error', error.message); return; }
   return cleanupAction(() => automationService.mergePeople(
     { target_id: targetId, source_ids: sourceIds }), t('Perfis fundidos. Podes desfazer.'));
 }
-function mergeNamed(kind, group, sourceId) {
+async function mergeNamed(kind, group, sourceId) {
   if (group.conflict) { emit('error', t('Conflito detetado: revê antes de fundir.')); return; }
-  if (!window.confirm(t('Fundir o duplicado em {0}? Podes desfazer depois.', [group.name]))) return;
+  if (!await confirmDanger(t('Fundir o duplicado em {0}? Podes desfazer depois.', [group.name]))) return;
   const fn = kind === 'category' ? automationService.mergeCategories : automationService.mergeTags;
   return cleanupAction(() => fn({ source_id: sourceId, target_id: group.target_id }), t('Fundido. Podes desfazer.'));
 }

@@ -5,6 +5,7 @@ import { onMounted, ref } from 'vue';
 import { useI18n } from '../../i18n/index.js';
 import { authService } from '../../services/authService.js';
 import { maskSensitiveText } from '../../utils/formatters.js';
+import { confirmDanger } from '../../services/confirmDialog.js';
 const { t } = useI18n();
 const emit = defineEmits(['success', 'error']);
 const tokens = ref([]);
@@ -36,7 +37,7 @@ async function copyToken() {
   catch { emit('error', t('Não foi possível copiar automaticamente. Copia o token manualmente.')); }
 }
 async function revoke(token) {
-  if (!window.confirm(t('Revogar o acesso "{0}"? Quem o usa deixa de conseguir entrar.', [token.label]))) return;
+  if (!await confirmDanger(t('Revogar o acesso "{0}"? Quem o usa deixa de conseguir entrar.', [token.label]))) return;
   try { await authService.revokeApiToken(token.id); await load(); }
   catch (error) { emit('error', error.message); }
 }

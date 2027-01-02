@@ -9,6 +9,7 @@ import { useActionBusy } from '../../composables/useActionBusy.js';
 import { useListControls } from '../../composables/useListControls.js';
 import ListControls from '../layout/ListControls.vue';
 import { maskSensitiveText } from '../../utils/formatters.js';
+import { confirmDanger } from '../../services/confirmDialog.js';
 
 // Props & Emits
 const props = defineProps({
@@ -70,7 +71,7 @@ async function handleSubmit() {
 }
 
 async function handleDelete(cat) {
-  if (!window.confirm(t('Eliminar a categoria "{0}"?', [cat.name]))) return;
+  if (!await confirmDanger(t('Eliminar a categoria "{0}"?', [cat.name]))) return;
   await runBusy(`category-delete:${cat.id}`, async () => {
     try {
       await categoryService.remove(cat.id);

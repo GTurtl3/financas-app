@@ -20,6 +20,7 @@ import UiEmptyState from '../ui/UiEmptyState.vue';
 import UiErrorState from '../ui/UiErrorState.vue';
 import UiModal from '../ui/UiModal.vue';
 import UiSelect from '../ui/UiSelect.vue';
+import { confirmDanger, confirmDialog } from '../../services/confirmDialog.js';
 
 const { t } = useI18n();
 const props = defineProps({
@@ -90,7 +91,7 @@ async function run(action, message) {
 }
 
 async function runSafeAutomation() {
-  if (!window.confirm(t('Automatizar só movimentos com confiança ≥95%, sem ambiguidade e abaixo de 1 000 €? O resto fica para reveres. Podes desfazer o lote.'))) return;
+  if (!await confirmDialog(t('Automatizar só movimentos com confiança ≥95%, sem ambiguidade e abaixo de 1 000 €? O resto fica para reveres. Podes desfazer o lote.'))) return;
   await run(async () => {
     const result = await automationService.runSafeAutomation({ learn: learnRules.value });
     return { ...result, undo: result.batch_id ? { kind: 'organization', batchId: result.batch_id } : null };
@@ -122,7 +123,7 @@ const {
 async function linkSelectedPairs() {
   const chosen = pairSel.selectedItems.value;
   if (!chosen.length) return;
-  if (!window.confirm(t('Ligar {0} pares como transferências internas? Podes desfazer.', [chosen.length]))) return;
+  if (!await confirmDialog(t('Ligar {0} pares como transferências internas? Podes desfazer.', [chosen.length]))) return;
   await run(async () => {
     const result = await transactionService.autoLinkTransfers(
       chosen.map((p) => [p.out_transaction.id, p.in_transaction.id]));
@@ -137,17 +138,17 @@ function dupAction(action, message) {
     return { ...result, undo: result?.batch_id ? { kind: 'duplicate', batchId: result.batch_id } : null };
   }, message);
 }
-function keepBothSelected() {
+async function keepBothSelected() {
   const chosen = dupSel.selectedItems.value;
   if (!chosen.length) return;
-  if (!window.confirm(t('Manter os dois em {0} pares selecionados? Não voltam a aparecer. Podes desfazer o lote.', [chosen.length]))) return;
+  if (!await confirmDialog(t('Manter os dois em {0} pares selecionados? Não voltam a aparecer. Podes desfazer o lote.', [chosen.length]))) return;
   dupAction(() => automationService.dismissDuplicates(chosen.map((d) => d.transaction_ids)),
     t('{0} pares mantidos. Podes desfazer.', [chosen.length]));
 }
-function deleteSelectedDups() {
+async function deleteSelectedDups() {
   const chosen = dupSel.selectedItems.value;
   if (!chosen.length) return;
-  if (!window.confirm(t('Apagar {0} duplicados selecionados (mantém o primeiro de cada par)? Podes desfazer o lote.', [chosen.length]))) return;
+  if (!await confirmDanger(t('Apagar {0} duplicados selecionados (mantém o primeiro de cada par)? Podes desfazer o lote.', [chosen.length]))) return;
   dupAction(() => automationService.resolveDuplicates(
     chosen.map((d) => ({ keep_id: d.transaction_ids[0], delete_id: d.transaction_ids[1] }))),
   t('{0} duplicados apagados. Podes desfazer.', [chosen.length]));

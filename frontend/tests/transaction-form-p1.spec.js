@@ -5,10 +5,12 @@ import { mount } from '@vue/test-utils';
 import { initI18n, setLocale } from '../src/i18n/index.js';
 import TransactionFormModal from '../src/components/transactions/TransactionFormModal.vue';
 import AccessibilityPanel from '../src/components/layout/AccessibilityPanel.vue';
+import UiConfirmModal from '../src/components/ui/UiConfirmModal.vue';
+import { nextTick } from 'vue';
 
 beforeAll(async () => { await initI18n(); await setLocale('pt'); });
-let wrapper;
-afterEach(() => { wrapper?.unmount(); vi.restoreAllMocks(); });
+let wrapper; let confirmHost;
+afterEach(() => { wrapper?.unmount(); confirmHost?.unmount(); confirmHost = null; vi.restoreAllMocks(); });
 
 function mountForm(props = {}) {
   wrapper = mount(TransactionFormModal, {
@@ -36,22 +38,29 @@ describe('TransactionFormModal: validação acessível', () => {
   });
 
   it('Escape/Cancelar com draft pede confirmação; sem alterações fecha direto', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    confirmHost = mount(UiConfirmModal, { attachTo: document.body });
     mountForm();
     await field('Descrição').setValue('Café');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(confirm).toHaveBeenCalled();
+    await nextTick();
+    const dialog = document.querySelector('[role="alertdialog"]');
+    expect(dialog.textContent).toContain('Descartar as alterações por guardar?');
+    [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Cancelar').click();
+    await nextTick();
     expect(wrapper.emitted('close')).toBeUndefined();
-    confirm.mockReturnValue(true);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await nextTick();
+    [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Confirmar').click();
+    await nextTick();
     expect(wrapper.emitted('close')).toHaveLength(1);
   });
 
   it('sem draft fecha sem confirmar', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    confirmHost = mount(UiConfirmModal, { attachTo: document.body });
     mountForm();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(confirm).not.toHaveBeenCalled();
+    await nextTick();
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
     expect(wrapper.emitted('close')).toHaveLength(1);
   });
 });

@@ -11,6 +11,7 @@ import UiBatchList from '../ui/UiBatchList.vue';
 import UiBadge from '../ui/UiBadge.vue';
 import UiAlert from '../ui/UiAlert.vue';
 import UiButton from '../ui/UiButton.vue';
+import { confirmDialog } from '../../services/confirmDialog.js';
 
 const { t } = useI18n();
 const emit = defineEmits(['close', 'success', 'error', 'refresh']);
@@ -50,7 +51,7 @@ async function linkSelected() {
   const chosen = selection.selectedItems.value;
   if (!chosen.length || linking.value) return;
   const total = chosen.reduce((sum, pair) => sum + pair.amount, 0);
-  if (!window.confirm(t('Ligar {0} par(es) como transferências internas ({1})? Deixam de contar como entradas/despesas. Podes desfazer.', [chosen.length, formatSignedCents(total)]))) return;
+  if (!await confirmDialog(t('Ligar {0} par(es) como transferências internas ({1})? Deixam de contar como entradas/despesas. Podes desfazer.', [chosen.length, formatSignedCents(total)]))) return;
   linking.value = true;
   try {
     const res = await transactionService.autoLinkTransfers(

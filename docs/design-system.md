@@ -18,7 +18,7 @@ alerts, empty/loading states, modals, batch lists and data tables.
 `loading`), `UiInput`/`UiSelect` (accessible label/hint/error,
 type-preserving select values), `UiCheckbox` (44px target,
 indeterminate), `UiModal` (focus trap, Escape, scroll-lock, `size` sm/md/lg/2xl/xl,
-`busy` blocks close), `UiCard`, `UiBadge`, `UiMetricCard` (KPI with
+`busy` blocks close), `UiConfirmModal` + `confirmDialog`/`confirmDanger` (`services/confirmDialog.js`, promise-based replacement for `window.confirm`: single host in `App.vue`, queued requests, `role=alertdialog`, Escape/backdrop cancels, destructive variant focuses Cancel), `UiCard`, `UiBadge`, `UiMetricCard` (KPI with
 scope subtitle, optional `padded`/`title-class`/`value-class` for
 migrating existing cards without changing the look), `UiSegmentedControl` (radiogroup, arrow/Home/End
 keys), `UiAlert`, `UiEmptyState`, `UiLoadingState`, `UiErrorState`,

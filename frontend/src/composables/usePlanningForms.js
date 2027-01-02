@@ -6,6 +6,7 @@ import { useI18n } from '../i18n/index.js';
 import { planningService } from '../services/planningService.js';
 import { budgetService } from '../services/budgetService.js';
 import { parseEurosToCents, centsToEuroInput } from '../utils/formatters.js';
+import { confirmDanger } from '../services/confirmDialog.js';
 
 export function usePlanningForms({ activeTab, recurring, bills, budgetStatus, errorMessage, loadAll, showSuccess, showError, runBusy }) {
   const { t } = useI18n();
@@ -92,7 +93,7 @@ export function usePlanningForms({ activeTab, recurring, bills, budgetStatus, er
   }
 
   async function removeRecurring(item) {
-    if (!window.confirm(t('Eliminar o recorrente "{0}"?', [item.name]))) return;
+    if (!await confirmDanger(t('Eliminar o recorrente "{0}"?', [item.name]))) return;
     errorMessage.value = '';
     await runBusy(`recurring-delete:${item.id}`, async () => {
       try {
@@ -181,7 +182,7 @@ export function usePlanningForms({ activeTab, recurring, bills, budgetStatus, er
   }
 
   async function removeBill(bill) {
-    if (!window.confirm(t('Eliminar a fatura "{0}"?', [bill.name]))) return;
+    if (!await confirmDanger(t('Eliminar a fatura "{0}"?', [bill.name]))) return;
     errorMessage.value = '';
     await runBusy(`bill-delete:${bill.id}`, async () => {
       try {
@@ -293,7 +294,7 @@ export function usePlanningForms({ activeTab, recurring, bills, budgetStatus, er
   }
 
   async function removeBudget(item) {
-    if (!window.confirm(t('Eliminar o orçamento de "{0}"?', [item.name]))) return;
+    if (!await confirmDanger(t('Eliminar o orçamento de "{0}"?', [item.name]))) return;
     errorMessage.value = '';
     await runBusy(`budget-delete:${item.id}`, async () => {
       try {

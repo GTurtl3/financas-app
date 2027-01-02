@@ -10,6 +10,7 @@ import { useActionBusy } from './useActionBusy.js';
 import { useListControls } from './useListControls.js';
 import { isPreviewStale } from '../utils/importPreview.js';
 import { useSortable } from './useSortable.js';
+import { confirmDanger } from '../services/confirmDialog.js';
 import {
   UPLOAD_QUEUE_LIMITS,
   dedupeUploadFiles,
@@ -327,7 +328,7 @@ export function useStatementUpload(props, emit) {
     }
   }
   async function removeProfile(profile) {
-    if (!window.confirm(t('Eliminar o perfil de importação "{0}"?', [profile.name]))) return;
+    if (!await confirmDanger(t('Eliminar o perfil de importação "{0}"?', [profile.name]))) return;
     localError.value = '';
     await runProfileBusy(`profile-delete:${profile.id}`, async () => {
       try {

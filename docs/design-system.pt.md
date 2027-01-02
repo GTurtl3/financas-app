@@ -30,6 +30,7 @@ templates ainda sem uso atual: usar daqui em vez de recriar markup.
 | `UiInput` / `UiSelect` | label ou `aria-label`, hint, erro acessível (`aria-describedby`/`aria-invalid`), `v-model`, emite `change(valor, evento)`; o select preserva o tipo da opção (número continua número) |
 | `UiCheckbox` | alvo ≥44px pelo label, estado `indeterminate`, texto no slot ou `aria-label` |
 | `UiModal` | focus trap, Escape, scroll-lock, retorno do foco; `size` sm/md/lg/2xl/xl, `busy` (fechar/Escape bloqueados, `aria-busy`), slots `#header`/`#footer` |
+| `UiConfirmModal` + `confirmDialog`/`confirmDanger` (`services/confirmDialog.js`) | confirmação promise-based que substitui `window.confirm` (host único em `App.vue`, fila de pedidos); `role=alertdialog` rotulado/descrito, focus trap, Escape/clique fora = cancelar, retorno do foco; destrutivo (`confirmDanger`) com botão danger e foco inicial em Cancelar |
 | `UiCard`, `UiBadge` | contentor e etiquetas de estado |
 | `UiMetricCard` | KPI: título, valor tabular, subtítulo com âmbito/período, tone, `padded`/`title-class`/`value-class` opcionais p/ migrar cartões sem mudar o aspeto |
 | `UiSegmentedControl` | alternador vista/modo: `radiogroup` com roving tabindex, ←/→/Home/End selecionam |

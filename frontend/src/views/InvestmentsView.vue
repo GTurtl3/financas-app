@@ -7,6 +7,7 @@ import { investmentService } from '../services/investmentService.js';
 import { centsToEuroInput, formatCents, formatLocaleNumber, formatSignedCents, parseEurosToCents, parseLocaleDecimal } from '../utils/formatters.js';
 import { useActionBusy } from '../composables/useActionBusy.js';
 import { useListControls } from '../composables/useListControls.js';
+import { confirmDanger } from '../services/confirmDialog.js';
 const data = ref({ positions: [], totals: {} });
 const errorMessage = ref('');
 const pricesCsv = ref('');
@@ -77,7 +78,7 @@ async function importPrices() {
   });
 }
 async function remove(position) {
-  if (!window.confirm(t('Eliminar a posição {0}?', [position.symbol]))) return;
+  if (!await confirmDanger(t('Eliminar a posição {0}?', [position.symbol]))) return;
   errorMessage.value = '';
   await runBusy(`position-delete:${position.id}`, async () => {
     try { await investmentService.delete(position.id); await load(); } catch (error) { errorMessage.value = error.message; }
