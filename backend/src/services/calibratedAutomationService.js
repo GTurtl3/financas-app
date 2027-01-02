@@ -350,6 +350,13 @@ export function getExceptions({ cursor = null, limit = 50 } = {}) {
     const target = totalMovements * pct;
     return weighted.findIndex((g) => g.cumulative_movements >= target) + 1 || weighted.length;
   };
+  // Movimentos cobertos ao atingir cada limiar (para a UI mostrar
+  // cobertos/restantes, não só decisões — 90% e 100% podem pedir as
+  // mesmas decisões quando o último grupo é grande/opaco).
+  const movementsTo = (pct) => {
+    const decisions = decisionsTo(pct);
+    return decisions > 0 ? (weighted[decisions - 1]?.cumulative_movements ?? totalMovements) : 0;
+  };
   const pageSize = Math.min(Math.max(Number(limit) || 50, 1), 200);
   const page = weighted.slice(start, start + pageSize);
   const hasMore = start + pageSize < weighted.length;
@@ -364,7 +371,10 @@ export function getExceptions({ cursor = null, limit = 50 } = {}) {
       top_10_movements: weighted.slice(0, 10).reduce((n, g) => n + g.count, 0),
       decisions_to_80_pct: decisionsTo(0.8),
       decisions_to_90_pct: decisionsTo(0.9),
-      decisions_to_100_pct: weighted.length
+      decisions_to_100_pct: weighted.length,
+      movements_to_80_pct: movementsTo(0.8),
+      movements_to_90_pct: movementsTo(0.9),
+      movements_to_100_pct: totalMovements
     },
     next_cursor: hasMore
       ? Buffer.from(page[page.length - 1].group_key).toString('base64url') : null

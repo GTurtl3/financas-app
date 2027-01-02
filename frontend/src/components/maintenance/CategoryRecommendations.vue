@@ -81,7 +81,16 @@ defineExpose({ load });
 </script>
 
 <template>
-  <UiCard class="rise-in">
+  <!-- Vazio: uma linha colapsável descobrível, sem cartão grande vazio.
+       Com itens (ou desfazer pendente) volta o cartão completo. -->
+  <details v-if="!loading && !items.length && !lastBatch" class="rise-in rounded-xl border border-line bg-surface px-4 py-2">
+    <summary class="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-ink">
+      <Lightbulb class="h-5 w-5 shrink-0" /> {{ t('Categorias recomendadas') }}
+      <span class="min-w-0 truncate font-normal text-muted">· {{ t('Sem categorias recomendadas por verificar.') }}</span>
+    </summary>
+    <p class="pb-2 text-xs text-muted">{{ t('As já confirmadas ou rejeitadas não voltam. Novas surgem quando houver grupos, entidades ou recorrentes com evidência suficiente.') }}</p>
+  </details>
+  <UiCard v-else class="rise-in">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0">
         <h3 class="flex items-center gap-2 text-base font-bold text-ink">
@@ -112,7 +121,7 @@ defineExpose({ load });
           {{ item.reason_codes.map(reasonLabel).join(' · ') }}
         </p>
         <p class="mt-2 text-sm text-ink">
-          {{ t('{0} movimento(s) · impacto {1} · {2} entidade(s) · {3} recorrente(s)',
+          {{ t('{0} movimento(s) sem categoria (todos os anos) · impacto bruto {1} (valor absoluto) · {2} entidade(s) · {3} recorrente(s)',
             [item.transaction_count, formatCents(item.impact_cents), item.entity_count, item.recurring_count]) }}
         </p>
         <p v-if="item.top_entities.length" class="mt-1 truncate text-xs text-muted"

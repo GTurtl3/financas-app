@@ -43,7 +43,8 @@ function seedMocks() {
     total_groups: 3, next_cursor: null,
     guided: { decisions_remaining: 3, total_movements: 350, impact_cents: 2000000,
       top_5_movements: 350, top_10_movements: 350,
-      decisions_to_80_pct: 3, decisions_to_90_pct: 3, decisions_to_100_pct: 3 }
+      decisions_to_80_pct: 3, decisions_to_90_pct: 3, decisions_to_100_pct: 3,
+      movements_to_80_pct: 350, movements_to_90_pct: 350, movements_to_100_pct: 350 }
   });
   mocks.getAutomationMetrics.mockResolvedValue({
     total_transactions: 5435, uncategorized: 4276, categorized_pct: 21.3, locked: 0, paused_rules: 0, last_run: null
@@ -94,6 +95,10 @@ describe('ExceptionsPanel', () => {
     expect(buttons[0].attributes('disabled')).toBeUndefined();
     expect(buttons[2].attributes('disabled')).toBeDefined();
     expect(text).toContain('Caminho guiado para 100%');
+    // Limiares iguais colapsam numa linha honesta, impacto rotulado bruto.
+    expect(text).toContain('3 decisão(ões) cobrem 80% e 90% e 100% destes movimentos (350 de 350; faltam 0 movimentos).');
+    expect(text).toContain('impacto bruto');
+    expect(text).toContain('não é um erro de contas');
     expect(text).toContain('Atalhos: J/K');
   });
 
