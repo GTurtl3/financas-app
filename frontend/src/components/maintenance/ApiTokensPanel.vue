@@ -4,6 +4,7 @@
 import { onMounted, ref } from 'vue';
 import { useI18n } from '../../i18n/index.js';
 import { authService } from '../../services/authService.js';
+import { maskSensitiveText } from '../../utils/formatters.js';
 const { t } = useI18n();
 const emit = defineEmits(['success', 'error']);
 const tokens = ref([]);
@@ -64,7 +65,7 @@ onMounted(load);
     </form>
     <div v-if="createdToken" class="mt-3 rounded-lg border border-line p-3" role="status">
       <p class="text-sm font-semibold">{{ t('Guarda este token agora — não volta a aparecer:') }}</p>
-      <code class="mt-1 block break-all text-sm">{{ createdToken }}</code>
+      <code class="mt-1 block break-all text-sm">{{ maskSensitiveText(createdToken) }}</code>
       <button type="button" class="mt-2 min-h-11 rounded-lg border border-line px-4" @click="copyToken">{{ t('Copiar token') }}</button>
     </div>
     <ul class="mt-3 space-y-2">

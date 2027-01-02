@@ -4,7 +4,7 @@ import { computed, ref, watch } from 'vue';
 import { Link2, Search } from 'lucide-vue-next';
 import { useI18n } from '../../i18n/index.js';
 import { transactionService } from '../../services/transactionService.js';
-import { formatCents, formatDatePt } from '../../utils/formatters.js';
+import { formatCents, formatDatePt, maskSensitiveText } from '../../utils/formatters.js';
 import UiAlert from '../ui/UiAlert.vue';
 import UiBadge from '../ui/UiBadge.vue';
 import UiButton from '../ui/UiButton.vue';
@@ -120,8 +120,8 @@ watch(() => props.open, (isOpen) => {
       <div v-if="transaction" class="rounded-xl bg-surface-2 border border-line p-3 text-sm flex items-center justify-between gap-3">
         <div class="min-w-0">
           <p class="text-xs font-semibold uppercase text-muted">{{ t('Movimento Selecionado') }}</p>
-          <p class="font-medium text-ink truncate">{{ transaction.description }}</p>
-          <p class="text-xs text-muted">{{ formatDatePt(transaction.date) }} · {{ transaction.account_name }}</p>
+          <p class="font-medium text-ink truncate">{{ maskSensitiveText(transaction.description) }}</p>
+          <p class="text-xs text-muted">{{ formatDatePt(transaction.date) }} · {{ maskSensitiveText(transaction.account_name) }}</p>
         </div>
         <span class="font-bold whitespace-nowrap" :class="transaction.amount >= 0 ? 'text-positive' : 'text-ink'">
           {{ formatCents(transaction.amount) }}
@@ -170,11 +170,11 @@ watch(() => props.open, (isOpen) => {
           @click="selectedTargetId = cand.id">
           <span class="min-w-0">
             <span class="flex items-center gap-2">
-              <span class="font-medium text-ink truncate">{{ cand.description }}</span>
+              <span class="font-medium text-ink truncate">{{ maskSensitiveText(cand.description) }}</span>
               <UiBadge v-if="isExactOppositeMatch(cand)" variant="positive"
                 class="shrink-0 rounded px-1.5 font-semibold">{{ t('Valor exato') }}</UiBadge>
             </span>
-            <span class="block text-muted mt-0.5">{{ formatDatePt(cand.date) }} · {{ cand.account_name }}</span>
+            <span class="block text-muted mt-0.5">{{ formatDatePt(cand.date) }} · {{ maskSensitiveText(cand.account_name) }}</span>
           </span>
           <span class="font-bold whitespace-nowrap" :class="cand.amount >= 0 ? 'text-positive' : 'text-ink'">
             {{ formatCents(cand.amount) }}

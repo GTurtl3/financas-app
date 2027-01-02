@@ -4,7 +4,7 @@
 import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
 import { CalendarClock, AlertTriangle } from 'lucide-vue-next';
-import { formatCents, formatSignedCents, formatDatePt } from '../../utils/formatters.js';
+import { formatCents, formatSignedCents, formatDatePt, maskSensitiveText } from '../../utils/formatters.js';
 import UiButton from '../ui/UiButton.vue';
 import UiMetricCard from '../ui/UiMetricCard.vue';
 import UiSegmentedControl from '../ui/UiSegmentedControl.vue';
@@ -84,7 +84,7 @@ const emit = defineEmits(['horizon', 'mark-paid', 'edit-bill', 'edit-recurring']
             <p class="text-xs text-muted">
               {{ formatDatePt(event.due_date) }}
               <template v-if="event.account_name"> · {{ event.account_name }}</template>
-              <template v-if="event.category_name"> · {{ event.category_name }}</template>
+              <template v-if="event.category_name"> · {{ maskSensitiveText(event.category_name) }}</template>
               <template v-if="event.tag_name"> · #{{ event.tag_name }}</template>
               · {{ event.kind === 'bill' ? t('Fatura') : t('Recorrente') }}
             </p>

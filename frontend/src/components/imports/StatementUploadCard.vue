@@ -2,7 +2,7 @@
 // Imports
 import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
-import { formatCents, formatLocaleNumber, formatSignedCents } from '../../utils/formatters.js';
+import { formatCents, formatLocaleNumber, formatSignedCents, maskSensitiveText } from '../../utils/formatters.js';
 import { backendText } from '../../utils/backendText.js';
 import ListControls from '../layout/ListControls.vue';
 import SortableTh from '../SortableTh.vue';
@@ -219,11 +219,11 @@ const {
         <div v-if="preview.samples" class="grid gap-2 sm:grid-cols-2 text-xs text-muted">
           <div>
             <p class="font-semibold text-ink-2">{{ t('Primeiros movimentos') }}</p>
-            <ul><li v-for="(m, i) in preview.samples.first" :key="i">{{ m.date }} · {{ m.description }} · {{ formatSignedCents(m.amount) }}</li></ul>
+            <ul><li v-for="(m, i) in preview.samples.first" :key="i">{{ m.date }} · {{ maskSensitiveText(m.description) }} · {{ formatSignedCents(m.amount) }}</li></ul>
           </div>
           <div>
             <p class="font-semibold text-ink-2">{{ t('Últimos movimentos') }}</p>
-            <ul><li v-for="(m, i) in preview.samples.last" :key="i">{{ m.date }} · {{ m.description }} · {{ formatSignedCents(m.amount) }}</li></ul>
+            <ul><li v-for="(m, i) in preview.samples.last" :key="i">{{ m.date }} · {{ maskSensitiveText(m.description) }} · {{ formatSignedCents(m.amount) }}</li></ul>
           </div>
         </div>
       </div>
@@ -262,7 +262,7 @@ const {
           <tbody>
             <tr v-for="(movement, idx) in sortedPreview" :key="idx" class="border-t border-line">
               <td class="py-1 pr-3 text-ink-2">{{ movement.date }}</td>
-              <td class="py-1 pr-3 text-ink">{{ movement.description }}</td>
+              <td class="py-1 pr-3 text-ink">{{ maskSensitiveText(movement.description) }}</td>
               <td class="py-1 text-right tabular-nums text-ink">{{ formatSignedCents(movement.amount) }}</td>
             </tr>
           </tbody>

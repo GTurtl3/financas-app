@@ -9,7 +9,9 @@ import { personService } from '../services/personService.js';
 import { transactionService } from '../services/transactionService.js';
 import { accountService } from '../services/accountService.js';
 import { categoryService } from '../services/categoryService.js';
-import { formatCents } from '../utils/formatters.js';
+import { formatCents, maskSensitiveText } from '../utils/formatters.js';
+import { usePrivacyMode } from '../composables/usePrivacyMode.ts';
+const { privacyMasked } = usePrivacyMode();
 import PersonFormModal from '../components/people/PersonFormModal.vue';
 import AvulsaDebtModal from '../components/people/AvulsaDebtModal.vue';
 import SettlementFormModal from '../components/people/SettlementFormModal.vue';
@@ -103,7 +105,7 @@ function profileSecondaryLine(person) {
   const keywords = String(person.match_keywords || '').trim();
   const distinct = keywords && keywords.toLowerCase() !== String(person.name).trim().toLowerCase();
   return distinct
-    ? t('{0} mov. associado(s) · {1}', [count, keywords])
+    ? t('{0} mov. associado(s) · {1}', [count, maskSensitiveText(keywords)])
     : t('{0} mov. associado(s)', [count]);
 }
 
@@ -236,7 +238,7 @@ async function handleSaveEditedTransaction({ id, payload }) {
 }
 
 async function handleUnlinkTransaction(tx) {
-  if (!window.confirm(t('Desassociar "{0}" deste perfil? (O movimento não será apagado.)', [tx.description]))) return;
+  if (!window.confirm(t('Desassociar "{0}" deste perfil? (O movimento não será apagado.)', [maskSensitiveText(tx.description)]))) return;
   errorMessage.value = '';
   await runBusy(`unlink:${tx.id}`, async () => {
     try {
@@ -347,7 +349,7 @@ onUnmounted(() => clearTimeout(feedbackTimer));
           >
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
-                <p class="text-sm font-semibold text-ink truncate">{{ p.name }}</p>
+                <p class="text-sm font-semibold text-ink truncate">{{ maskSensitiveText(p.name) }}</p>
                 <UiBadge variant="neutral" :class="p.type === 'ENTITY' ? 'bg-warning-soft text-warning-ink' : 'bg-info-soft text-info-ink'" class="px-1.5 font-semibold shrink-0">
                   {{ p.type === 'ENTITY' ? t('Entidade') : t('Pessoa') }}
                 </UiBadge>
@@ -362,7 +364,7 @@ onUnmounted(() => clearTimeout(feedbackTimer));
               class="privacy-sensitive tabular-nums text-xs font-bold whitespace-nowrap"
               :class="getSidebarSummaryValue(p) > 0 ? 'text-positive' : getSidebarSummaryValue(p) < 0 ? 'text-negative' : 'text-muted'"
             >
-              {{ getSidebarSummaryValue(p) === 0 ? '—' : formatCents(getSidebarSummaryValue(p)) }}
+              {{ getSidebarSummaryValue(p) === 0 && !privacyMasked ? '—' : formatCents(getSidebarSummaryValue(p)) }}
             </span>
           </UiButton>
         </div>

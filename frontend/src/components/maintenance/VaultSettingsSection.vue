@@ -3,6 +3,7 @@
 import { onMounted, ref } from 'vue';
 import { useI18n } from '../../i18n/index.js';
 import { vaultService } from '../../services/vaultService.js';
+import { maskSensitiveText } from '../../utils/formatters.js';
 
 const { t, locale } = useI18n();
 const emit = defineEmits(['success', 'error']);
@@ -155,7 +156,7 @@ onMounted(loadStatus);
       </button>
       <div v-if="recoveryKeyShown" class="space-y-3 rounded-lg border border-negative-line bg-negative-soft p-3">
         <p class="text-sm font-semibold text-negative">{{ t('Guarda esta Recovery Key fora do computador. É mostrada uma única vez e é a única forma de recuperar o Cofre se esqueceres a passphrase.') }}</p>
-        <p class="break-all font-mono text-sm font-bold text-ink">{{ recoveryKeyShown }}</p>
+        <p class="break-all font-mono text-sm font-bold text-ink">{{ maskSensitiveText(recoveryKeyShown) }}</p>
         <div>
           <label for="vault-recovery-input" class="mb-1 block text-xs font-medium text-ink-2">{{ t('Reintroduz a Recovery Key para provar que a guardaste') }}</label>
           <input id="vault-recovery-input" v-model="recoveryKeyInput" type="password" autocomplete="off" autocapitalize="characters" class="min-h-[44px] w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />

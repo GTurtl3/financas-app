@@ -2,7 +2,7 @@
 // Despesas por categoria: gráfico + lista acionável para Movimentos.
 import { RouterLink } from 'vue-router';
 import { useI18n } from '../../i18n/index.js';
-import { formatCents, formatLocaleNumber } from '../../utils/formatters.js';
+import { formatCents, formatLocaleNumber, maskSensitiveText } from '../../utils/formatters.js';
 import CategoryDoughnutChart from './CategoryDoughnutChart.vue';
 import UiButton from '../ui/UiButton.vue';
 import UiCard from '../ui/UiCard.vue';
@@ -36,10 +36,10 @@ const emit = defineEmits(['clear-filter']);
     <div v-if="categories.length > 0" class="divide-y divide-line pt-2">
       <RouterLink v-for="cat in categories" :key="cat.category_name" :to="linkFor(cat)"
         class="flex min-h-11 items-center justify-between gap-2 py-2 text-xs hover:bg-surface-2"
-        :aria-label="t('Ver movimentos de {0} no período selecionado', [cat.category_name])">
+        :aria-label="t('Ver movimentos de {0} no período selecionado', [maskSensitiveText(cat.category_name)])">
         <span class="flex items-center gap-2">
           <span class="w-2.5 h-2.5 rounded-full" :style="{ backgroundColor: cat.category_color }" aria-hidden="true"></span>
-          <span class="font-medium text-ink">{{ cat.category_name }}</span>
+          <span class="font-medium text-ink">{{ maskSensitiveText(cat.category_name) }}</span>
           <span class="text-muted">({{ cat.transaction_count }})</span>
         </span>
         <span class="flex items-center gap-3">

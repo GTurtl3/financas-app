@@ -6,7 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from '../../i18n/index.js';
 import { automationService } from '../../services/automationService.js';
 import { statsService } from '../../services/statsService.js';
-import { formatCents } from '../../utils/formatters.js';
+import { formatCents, maskSensitiveText } from '../../utils/formatters.js';
 import { useAnimatedNumber } from '../../composables/useAnimatedNumber.ts';
 import {
   UiAlert, UiBadge, UiButton, UiCard, UiEmptyState, UiErrorState,
@@ -366,7 +366,7 @@ defineExpose({ runCalibrated, openBatchReview, load });
               <span class="min-w-0 flex-1">
                 <span class="block truncate font-semibold">{{ g.group_key }}</span>
                 <span class="block text-xs text-muted">
-                  {{ g.category_name }} · {{ g.source === 'ML' ? t('ML local') : t('grupo') }}
+                  {{ maskSensitiveText(g.category_name) }} · {{ g.source === 'ML' ? t('ML local') : t('grupo') }}
                   · {{ t('confiança ≥{0}%', [g.min_confidence]) }}
                 </span>
               </span>
@@ -538,7 +538,7 @@ defineExpose({ runCalibrated, openBatchReview, load });
         <p class="text-xs text-muted mt-1">{{ t('Preview: salário, seguro ou empresa não devia cair em transferências entre pessoas. Pausar não apaga regras nem recategoriza movimentos; podes desfazer.') }}</p>
         <label v-for="rule in suspiciousRules" :key="rule.rule_id" class="mt-2 flex items-start gap-2 text-sm text-ink">
           <input type="checkbox" :checked="selectedRules.has(rule.rule_id)" @change="toggleRule(rule.rule_id)">
-          <span class="min-w-0 break-words">{{ rule.keyword }} · {{ t('{0} movimento(s) afetado(s)', [rule.affected_movements]) }}<span v-if="rule.suggested_category_name"> · {{ t('sugestão: {0}', [rule.suggested_category_name]) }}</span></span>
+          <span class="min-w-0 break-words">{{ rule.keyword }} · {{ t('{0} movimento(s) afetado(s)', [rule.affected_movements]) }}<span v-if="rule.suggested_category_name"> · {{ t('sugestão: {0}', [maskSensitiveText(rule.suggested_category_name)]) }}</span></span>
         </label>
         <UiButton class="mt-3" variant="primary" :loading="busy" :disabled="!selectedRules.size" @click="pauseRules">{{ t('Pausar selecionadas') }}</UiButton>
       </UiCard>
@@ -558,7 +558,7 @@ defineExpose({ runCalibrated, openBatchReview, load });
           :class="index === currentIndex ? 'ring-2 ring-accent-line' : ''">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
-              <p class="text-sm font-bold text-ink break-words">{{ group.group_key }}</p>
+              <p class="text-sm font-bold text-ink break-words">{{ maskSensitiveText(group.group_key) }}</p>
               <p class="privacy-sensitive text-xs text-muted mt-1">
                 {{ t('{0} movimento(s) · {1} no total', [group.count, formatCents(group.total_cents)]) }}
                 <span v-if="group.agreement_count"> · {{ t('{0} concordam com a sugestão', [group.agreement_count]) }}</span>
@@ -569,7 +569,7 @@ defineExpose({ runCalibrated, openBatchReview, load });
                    group.cumulative_movements, String(group.cumulative_pct).replace('.', ',')]) }}
                 <span v-if="skipped.has(group.group_key)"> · {{ t('saltado por agora') }}</span>
               </p>
-              <p v-for="sample in group.sample_descriptions || []" :key="sample" class="privacy-sensitive text-xs text-muted break-words">{{ sample }}</p>
+              <p v-for="sample in group.sample_descriptions || []" :key="sample" class="privacy-sensitive text-xs text-muted break-words">{{ maskSensitiveText(sample) }}</p>
             </div>
             <UiBadge v-if="group.confidence" :variant="group.confidence >= 90 ? 'positive' : 'warning'">
               {{ t('Confiança {0}%', [group.confidence]) }}

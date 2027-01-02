@@ -11,6 +11,7 @@ import { transactionService } from '../services/transactionService.js';
 import { automationService } from '../services/automationService.js';
 import { useBatchSelection } from './useBatchSelection.js';
 import { useSortable } from './useSortable.js';
+import { isPrivacyMasked, PRIVACY_MASK } from './usePrivacyMode.ts';
 
 function toEntityTitleCase(text) {
   return String(text || '')
@@ -159,7 +160,7 @@ export function useUncategorizedGroups({ onApplied }) {
     }
     invalidKeys.value = selected.filter((g) => !chosen.some((c) => c.group === g)).map((g) => g.entityKey);
     const chosenMovements = chosen.reduce((sum, c) => sum + c.group.count, 0);
-    const chosenTotal = (chosen.reduce((sum, c) => sum + (c.group.totalAmount || 0), 0) / 100).toFixed(2);
+    const chosenTotal = isPrivacyMasked() ? PRIVACY_MASK : (chosen.reduce((sum, c) => sum + (c.group.totalAmount || 0), 0) / 100).toFixed(2);
     const rulesCount = chosen.filter((c) => bulkCreateRule.value || c.group.createRule).length;
     const summary = t('Resumo: {0} grupos, {1} movimentos, {2} € no total, {3} regra(s) a aprender. Movimentos já confirmados não são alterados.', [chosen.length, chosenMovements, chosenTotal, rulesCount]);
     const confirmText = skipped

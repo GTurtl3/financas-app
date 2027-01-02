@@ -7,6 +7,7 @@ import { useI18n } from '../../i18n/index.js';
 const { t, intlLocale } = useI18n();
 import { computed, onMounted, ref } from 'vue';
 import { backendText } from '../../utils/backendText.js';
+import { maskSensitiveText } from '../../utils/formatters.js';
 import { useActionBusy } from '../../composables/useActionBusy.js';
 import { useListControls } from '../../composables/useListControls.js';
 import { useSystemAuth } from '../../composables/useSystemAuth.js';
@@ -315,7 +316,7 @@ onMounted(() => { loadBackupTab(); loadAuthTab(); });
       <div class="mt-3 flex flex-wrap items-center gap-3">
         <button type="button" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" :disabled="isBusy('pairing-code')" @click="generatePairingCode">{{ t('Gerar código de emparelhamento') }}</button>
         <span v-if="pairingCode" class="flex flex-wrap items-center gap-2">
-          <strong class="privacy-sensitive text-lg tracking-widest text-ink" :aria-label="t('Código de emparelhamento')">{{ pairingCode }}</strong>
+          <strong class="privacy-sensitive text-lg tracking-widest text-ink" :aria-label="t('Código de emparelhamento')">{{ maskSensitiveText(pairingCode) }}</strong>
           <span class="text-sm text-muted" role="status">{{ t('Expira em {0} s', [pairingSecondsLeft]) }}</span>
           <button type="button" class="min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-ink" @click="copyPairingCode">{{ t('Copiar código') }}</button>
         </span>
@@ -336,18 +337,18 @@ onMounted(() => { loadBackupTab(); loadAuthTab(); });
       <h4 class="mt-5 text-sm font-bold text-ink">{{ t('Bloqueio automático') }}</h4>
       <p class="mt-1 text-sm text-muted">{{ t('Escolhe quanto tempo sem atividade na app até a sessão bloquear e pedir o PIN. Atividade real (clique, tecla, scroll) reinicia a contagem. Nunca = só bloqueia quando carregares em Bloquear.') }}</p>
       <div class="mt-2 flex flex-wrap gap-2" role="group" :aria-label="t('Tempo de bloqueio automático')">
-        <button v-for="preset in AUTO_LOCK_PRESETS" :key="preset" type="button" class="min-h-11 rounded-lg border px-3 text-sm font-medium" :class="autoLockMinutes === preset ? 'border-line-strong bg-surface-2 text-ink' : 'border-line bg-surface text-ink-2'" :aria-pressed="autoLockMinutes === preset" @click="autoLockMinutes = preset">
+        <button v-for="preset in AUTO_LOCK_PRESETS" :key="preset" type="button" :disabled="pinSet === null" class="min-h-11 rounded-lg border px-3 text-sm font-medium disabled:opacity-50" :class="autoLockMinutes === preset ? 'border-line-strong bg-surface-2 text-ink' : 'border-line bg-surface text-ink-2'" :aria-pressed="autoLockMinutes === preset" @click="autoLockMinutes = preset">
           {{ preset === 0 ? t('Nunca') : t('{0} min', [preset]) }}
         </button>
       </div>
       <div class="mt-2 flex flex-wrap items-end gap-3">
         <div>
           <label for="new-pin" class="mb-1 block text-xs font-medium text-ink-2">{{ t('PIN de bloqueio (4 a 8 dígitos)') }}</label>
-          <input id="new-pin" v-model="newPin" type="password" inputmode="numeric" autocomplete="new-password" class="min-h-[44px] w-40 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
+          <input id="new-pin" v-model="newPin" type="password" inputmode="numeric" autocomplete="new-password" :disabled="pinSet === null" class="min-h-[44px] w-40 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </div>
         <div>
           <label for="auto-lock" class="mb-1 block text-xs font-medium text-ink-2">{{ t('Bloquear após (minutos, 0 = nunca)') }}</label>
-          <input id="auto-lock" v-model.number="autoLockMinutes" type="number" min="0" max="1440" class="min-h-[44px] w-28 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
+          <input id="auto-lock" v-model.number="autoLockMinutes" type="number" min="0" max="1440" :disabled="pinSet === null" class="min-h-[44px] w-28 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink" />
         </div>
         <button type="button" :disabled="pinSet !== true || isBusy('auto-lock-save')" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="saveAutoLock">{{ t('Guardar tempo de bloqueio') }}</button>
         <button type="button" :disabled="pinSet === null || (!pinSet && !newPin) || isBusy('pin-save')" class="min-h-[44px] rounded-lg border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-surface-2" @click="savePin">{{ t('Guardar PIN') }}</button>

@@ -2,7 +2,7 @@
 // Cartão de movimento em ecrãs pequenos (Ui* do design system).
 import { Link2, Users, Pencil, Trash2 } from 'lucide-vue-next';
 import { useI18n } from '../../i18n/index.js';
-import { formatCents, formatDatePt, getTransactionTypeMeta } from '../../utils/formatters.js';
+import { formatCents, formatDatePt, getTransactionTypeMeta, maskSensitiveText } from '../../utils/formatters.js';
 import UiBadge from '../ui/UiBadge.vue';
 import UiButton from '../ui/UiButton.vue';
 import UiCard from '../ui/UiCard.vue';
@@ -25,12 +25,12 @@ const emit = defineEmits(['toggle-select', 'change-category', 'link', 'split', '
     <div class="flex items-start justify-between gap-3">
       <div class="flex items-start gap-2.5 min-w-0">
         <UiCheckbox class="min-w-11 justify-center" :model-value="selected"
-          :aria-label="t('Selecionar movimento {0}', [tx.description])"
+          :aria-label="t('Selecionar movimento {0}', [maskSensitiveText(tx.description)])"
           @change="emit('toggle-select', tx.id)" />
         <div class="min-w-0">
-          <p class="text-sm font-semibold text-ink leading-snug break-words">{{ tx.description }}</p>
+          <p class="text-sm font-semibold text-ink leading-snug break-words">{{ maskSensitiveText(tx.description) }}</p>
           <p class="text-xs text-muted mt-0.5">
-            {{ formatDatePt(tx.date) }} · {{ tx.account_name }}
+            {{ formatDatePt(tx.date) }} · {{ maskSensitiveText(tx.account_name) }}
           </p>
         </div>
       </div>
@@ -47,7 +47,7 @@ const emit = defineEmits(['toggle-select', 'change-category', 'link', 'split', '
       <UiBadge v-if="tx.linked_transaction_id" class="text-muted">
         <Link2 class="w-3 h-3" aria-hidden="true" /> {{ t('Ligado') }}
       </UiBadge>
-      <UiBadge v-if="tx.person_name" variant="accent" class="font-semibold">{{ tx.person_name }}</UiBadge>
+      <UiBadge v-if="tx.person_name" variant="accent" class="font-semibold">{{ maskSensitiveText(tx.person_name) }}</UiBadge>
       <UiBadge v-for="tag in (tx.tags || [])" :key="tag.id" class="font-semibold">
         <span class="h-2 w-2 rounded-full" :style="{ backgroundColor: tag.color }" aria-hidden="true"></span>
         #{{ tag.name }}
@@ -56,7 +56,7 @@ const emit = defineEmits(['toggle-select', 'change-category', 'link', 'split', '
 
     <div class="pt-2 border-t border-line flex items-center justify-between gap-2">
       <UiSelect class="flex-1" :model-value="tx.category_id || ''"
-        :aria-label="t('Categoria de {0}', [tx.description])"
+        :aria-label="t('Categoria de {0}', [maskSensitiveText(tx.description)])"
         input-class="px-2.5 py-1.5 text-xs text-ink-2"
         @change="(value, event) => emit('change-category', tx, value, event)">
         <option value="">{{ t('Sem categoria') }}</option>
@@ -64,23 +64,23 @@ const emit = defineEmits(['toggle-select', 'change-category', 'link', 'split', '
       </UiSelect>
       <div class="flex items-center gap-1 shrink-0">
         <UiButton variant="icon" class="text-info hover:bg-info-soft"
-          :title="t('Ligar {0} a outro movimento', [tx.description])"
-          :aria-label="t('Ligar {0} a outro movimento', [tx.description])" @click="emit('link', tx)">
+          :title="t('Ligar {0} a outro movimento', [maskSensitiveText(tx.description)])"
+          :aria-label="t('Ligar {0} a outro movimento', [maskSensitiveText(tx.description)])" @click="emit('link', tx)">
           <Link2 class="w-4 h-4" aria-hidden="true" />
         </UiButton>
         <UiButton variant="icon" class="text-accent hover:bg-accent-soft"
-          :title="t('Dividir {0} com pessoas', [tx.description])"
-          :aria-label="t('Dividir {0} com pessoas', [tx.description])" @click="emit('split', tx)">
+          :title="t('Dividir {0} com pessoas', [maskSensitiveText(tx.description)])"
+          :aria-label="t('Dividir {0} com pessoas', [maskSensitiveText(tx.description)])" @click="emit('split', tx)">
           <Users class="w-4 h-4" aria-hidden="true" />
         </UiButton>
         <UiButton variant="icon" class="text-ink-2 hover:bg-surface-2"
-          :title="t('Editar movimento {0}', [tx.description])"
-          :aria-label="t('Editar movimento {0}', [tx.description])" @click="emit('edit', tx)">
+          :title="t('Editar movimento {0}', [maskSensitiveText(tx.description)])"
+          :aria-label="t('Editar movimento {0}', [maskSensitiveText(tx.description)])" @click="emit('edit', tx)">
           <Pencil class="w-4 h-4" aria-hidden="true" />
         </UiButton>
         <UiButton variant="icon" class="text-negative hover:bg-negative-soft"
-          :title="t('Eliminar movimento {0}', [tx.description])"
-          :aria-label="t('Eliminar movimento {0}', [tx.description])" @click="emit('delete', tx)">
+          :title="t('Eliminar movimento {0}', [maskSensitiveText(tx.description)])"
+          :aria-label="t('Eliminar movimento {0}', [maskSensitiveText(tx.description)])" @click="emit('delete', tx)">
           <Trash2 class="w-4 h-4" aria-hidden="true" />
         </UiButton>
       </div>

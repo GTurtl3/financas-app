@@ -4,7 +4,7 @@ import { useI18n } from '../../i18n/index.js';
 const { t } = useI18n();
 import { computed, watch } from 'vue';
 import { Sparkles, Link2, CheckCheck } from 'lucide-vue-next';
-import { formatCents, formatDatePt } from '../../utils/formatters.js';
+import { formatCents, formatDatePt, maskSensitiveText } from '../../utils/formatters.js';
 import { backendTextList } from '../../utils/backendText.js';
 import UiButton from '../ui/UiButton.vue';
 import UiCheckbox from '../ui/UiCheckbox.vue';
@@ -75,18 +75,18 @@ watch(() => props.suggestions, () => { clear(); });
              
               :model-value="selected.has(tx.id)"
               :disabled="busy"
-              :aria-label="t('Selecionar sugestão {0}', [tx.description])"
+              :aria-label="t('Selecionar sugestão {0}', [maskSensitiveText(tx.description)])"
              
               @change="(checked) => toggle(tx, checked)" class="flex min-w-11 items-start justify-center"></UiCheckbox>
           <div class="min-w-0">
             <div class="flex items-center gap-2 text-sm">
-              <span class="font-medium text-ink truncate">{{ tx.description }}</span>
+              <span class="font-medium text-ink truncate">{{ maskSensitiveText(tx.description) }}</span>
               <span class="font-bold whitespace-nowrap" :class="tx.amount >= 0 ? 'text-positive' : 'text-negative'">
                 {{ formatCents(tx.amount) }}
               </span>
             </div>
             <p class="text-xs text-muted mt-0.5">
-              {{ formatDatePt(tx.date) }} · {{ tx.account_name }} · {{ backendTextList(tx.match_reasons) }}
+              {{ formatDatePt(tx.date) }} · {{ maskSensitiveText(tx.account_name) }} · {{ backendTextList(tx.match_reasons) }}
             </p>
           </div>
         </div>
@@ -94,7 +94,7 @@ watch(() => props.suggestions, () => { clear(); });
         <UiButton variant="primary"
          
           class="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink hover:bg-accent-hover shrink-0"
-          :disabled="busy" :aria-label="t('Associar acerto {0}', [tx.description])" @click="emit('accept', tx)"
+          :disabled="busy" :aria-label="t('Associar acerto {0}', [maskSensitiveText(tx.description)])" @click="emit('accept', tx)"
         >
           <Link2 class="w-3.5 h-3.5" />
 {{ t('Associar Acerto') }} </UiButton>

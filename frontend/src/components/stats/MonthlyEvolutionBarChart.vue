@@ -5,7 +5,9 @@ const { t, intlLocale, locale } = useI18n();
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Chart } from '../../utils/chartSetup.js';
 import { applyChartTheme, onChartThemeChange, tokenColor } from '../../utils/chartTheme.js';
-import { formatCents } from '../../utils/formatters.js';
+import { formatCents, formatEuros } from '../../utils/formatters.js';
+import { PRIVACY_MASK, usePrivacyMode } from '../../composables/usePrivacyMode.ts';
+const { privacyMasked } = usePrivacyMode();
 import SortableTh from '../SortableTh.vue';
 import UiDataTable from '../ui/UiDataTable.vue';
 import { useSortable } from '../../composables/useSortable.js';
@@ -22,9 +24,7 @@ const canvasRef = ref(null);
 let chartInstance = null;
 
 // Helper Methods
-function formatEuroTooltip(value) {
-  return new Intl.NumberFormat(intlLocale.value, { style: 'currency', currency: 'EUR' }).format(value);
-}
+const formatEuroTooltip = formatEuros; // mascarado com privacidade ligada
 
 function destroyChart() {
   if (chartInstance) {
@@ -64,13 +64,14 @@ async function renderChart() {
       plugins: {
         legend: { position: 'bottom' },
         tooltip: {
+          enabled: !privacyMasked.value,
           callbacks: {
             label: (ctx) => `${ctx.dataset.label}: ${formatEuroTooltip(ctx.raw)}`
           }
         }
       },
       scales: {
-        y: { beginAtZero: true }
+        y: { beginAtZero: true, ticks: { callback: (v) => (privacyMasked.value ? PRIVACY_MASK : v) } }
       }
     }
   });
@@ -92,7 +93,7 @@ const tableColumns = computed(() => [
 // Lifecycle
 let stopThemeWatch = null;
 onMounted(() => { renderChart(); stopThemeWatch = onChartThemeChange(renderChart); });
-watch(() => [props.months, locale.value], renderChart, { deep: true });
+watch(() => [props.months, locale.value, privacyMasked.value], renderChart, { deep: true });
 onBeforeUnmount(() => { destroyChart(); stopThemeWatch?.(); });
 </script>
 

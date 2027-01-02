@@ -5,7 +5,7 @@ const { t } = useI18n();
 import { computed, ref, watch } from 'vue';
 import { Link2, Search } from 'lucide-vue-next';
 import { personService } from '../../services/personService.js';
-import { formatCents, formatDatePt, getTransactionTypeMeta } from '../../utils/formatters.js';
+import { formatCents, formatDatePt, getTransactionTypeMeta, maskSensitiveText } from '../../utils/formatters.js';
 import SortableTh from '../SortableTh.vue';
 import { useSortable } from '../../composables/useSortable.js';
 import UiButton from '../ui/UiButton.vue';
@@ -168,14 +168,14 @@ watch(() => props.open, (isOpen) => {
           <template #head-amount><SortableTh class="px-3 py-2.5" column="amount" align="right" :label="t('Valor')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /></template>
           <template #cell-select="{ row: tx }">
             <span @click.stop>
-              <UiCheckbox :model-value="selected.has(tx.id)" :aria-label="t('Selecionar movimento {0}', [tx.description])" class="flex min-w-11 items-center justify-center" @change="(checked) => toggle(tx, checked)" />
+              <UiCheckbox :model-value="selected.has(tx.id)" :aria-label="t('Selecionar movimento {0}', [maskSensitiveText(tx.description)])" class="flex min-w-11 items-center justify-center" @change="(checked) => toggle(tx, checked)" />
             </span>
           </template>
           <template #cell-date="{ row: tx }">{{ formatDatePt(tx.date) }}</template>
           <template #cell-description="{ row: tx }">
-            <span class="block max-w-xs truncate" :title="tx.description">{{ tx.description }}</span>
+            <span class="block max-w-xs truncate" :title="maskSensitiveText(tx.description)">{{ maskSensitiveText(tx.description) }}</span>
           </template>
-          <template #cell-account_name="{ row: tx }">{{ tx.account_name }}</template>
+          <template #cell-account_name="{ row: tx }">{{ maskSensitiveText(tx.account_name) }}</template>
           <template #cell-type="{ row: tx }">
             <UiBadge variant="neutral" :class="getTransactionTypeMeta(tx.type).badgeClass">{{ getTransactionTypeMeta(tx.type).label }}</UiBadge>
           </template>

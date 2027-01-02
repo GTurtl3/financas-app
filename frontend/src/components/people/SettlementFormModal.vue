@@ -5,7 +5,7 @@ import { localTodayISO } from '../../utils/localDate.js';
 const { t } = useI18n();
 import { computed, reactive, ref, watch } from 'vue';
 import { transactionService } from '../../services/transactionService.js';
-import { centsToEuroInput, formatCents, formatDatePt, parseEurosToCents } from '../../utils/formatters.js';
+import { centsToEuroInput, formatCents, formatDatePt, parseEurosToCents, maskSensitiveText } from '../../utils/formatters.js';
 import UiButton from '../ui/UiButton.vue';
 import UiModal from '../ui/UiModal.vue';
 import UiInput from '../ui/UiInput.vue';
@@ -195,7 +195,7 @@ watch(() => props.open, (isOpen) => {
           </div>
 
           <UiAlert variant="success" v-if="selectedTx" class="p-2 text-xs">
-            <strong>{{ t('Selecionada:') }}</strong> {{ formatDatePt(selectedTx.date) }} · {{ selectedTx.description }} ({{ formatCents(selectedTx.amount) }})
+            <strong>{{ t('Selecionada:') }}</strong> {{ formatDatePt(selectedTx.date) }} · {{ maskSensitiveText(selectedTx.description) }} ({{ formatCents(selectedTx.amount) }})
           </UiAlert>
 
           <UiCard as="div" :padded="false" v-if="searchedTransactions.length > 0" class="max-h-36 overflow-y-auto divide-y divide-line">
@@ -206,7 +206,7 @@ watch(() => props.open, (isOpen) => {
               class="w-full px-2.5 py-1.5 text-left text-xs hover:bg-surface-2 flex items-center justify-between gap-2"
               @click="handlePickTransaction(tx)"
             >
-              <span class="truncate">{{ formatDatePt(tx.date) }} · {{ tx.description }}</span>
+              <span class="truncate">{{ formatDatePt(tx.date) }} · {{ maskSensitiveText(tx.description) }}</span>
               <span class="font-semibold whitespace-nowrap">{{ formatCents(tx.amount) }}</span>
             </UiButton>
           </UiCard>
@@ -226,7 +226,7 @@ watch(() => props.open, (isOpen) => {
             <UiSelect id="settlementformmodal-field-2" v-model="form.debt_id" :label="t('Dívida a Abater')" label-class="text-xs" class="w-full">
               <option value="">{{ t('Saldo global da pessoa') }}</option>
               <option v-for="d in openDebts" :key="d.id" :value="d.id">
-                {{ d.description }} ({{ formatCents(d.amount - d.settled_amount) }} {{ t('em falta)') }} </option>
+                {{ maskSensitiveText(d.description) }} ({{ formatCents(d.amount - d.settled_amount) }} {{ t('em falta)') }} </option>
             </UiSelect>
           </div>
         </div>

@@ -4,7 +4,7 @@
 import { computed, ref, watch } from 'vue';
 import { Trash2 } from 'lucide-vue-next';
 import { useI18n } from '../../i18n/index.js';
-import { formatCents, formatDatePt } from '../../utils/formatters.js';
+import { formatCents, formatDatePt, maskSensitiveText } from '../../utils/formatters.js';
 import UiButton from '../ui/UiButton.vue';
 import UiBadge from '../ui/UiBadge.vue';
 import UiCard from '../ui/UiCard.vue';
@@ -51,7 +51,7 @@ const visibleSettlements = computed(() => [...(props.person.settlements || [])]
         <div v-for="debt in visibleDebts" :key="debt.id" class="px-5 py-3 flex items-center justify-between gap-4 text-sm">
           <div class="min-w-0">
             <div class="flex items-center gap-2">
-              <p class="font-medium text-ink truncate">{{ debt.description }}</p>
+              <p class="font-medium text-ink truncate">{{ maskSensitiveText(debt.description) }}</p>
               <UiBadge variant="neutral" :class="statusBadge[debt.status]">
                 {{ t(statusLabel[debt.status]) }}
               </UiBadge>
@@ -73,7 +73,7 @@ const visibleSettlements = computed(() => [...(props.person.settlements || [])]
               @click="emit('settle-debt', debt)"
             >
   {{ t('Acertar') }} </UiButton>
-            <UiButton variant="icon" :aria-label="t('Eliminar dívida {0}', [debt.description])"
+            <UiButton variant="icon" :aria-label="t('Eliminar dívida {0}', [maskSensitiveText(debt.description)])"
              
               class="p-1 text-muted hover:text-negative"
               :title="t('Eliminar dívida')"
@@ -108,9 +108,9 @@ const visibleSettlements = computed(() => [...(props.person.settlements || [])]
             </p>
             <p class="text-xs text-muted mt-0.5">
               {{ formatDatePt(st.date) }}
-              <span v-if="st.debt_description"> {{ t('· Dívida:') }} {{ st.debt_description }}</span>
+              <span v-if="maskSensitiveText(st.debt_description)"> {{ t('· Dívida:') }} {{ maskSensitiveText(st.debt_description) }}</span>
               <span v-else> {{ t('· Saldo global') }}</span>
-              <span v-if="st.transaction_description"> · {{ st.account_name }}: {{ st.transaction_description }}</span>
+              <span v-if="maskSensitiveText(st.transaction_description)"> · {{ maskSensitiveText(st.account_name) }}: {{ maskSensitiveText(st.transaction_description) }}</span>
             </p>
           </div>
 

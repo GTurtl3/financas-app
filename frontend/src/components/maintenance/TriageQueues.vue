@@ -7,7 +7,7 @@ import { useI18n } from '../../i18n/index.js';
 import { automationService } from '../../services/automationService.js';
 import { transactionService } from '../../services/transactionService.js';
 import { undoWithForce } from '../../services/undoWithForce.js';
-import { formatCents, formatSignedCents, formatDatePt } from '../../utils/formatters.js';
+import { formatCents, formatSignedCents, formatDatePt, maskSensitiveText } from '../../utils/formatters.js';
 import { useBatchSelection } from '../../composables/useBatchSelection.js';
 import { useTriageClassify } from '../../composables/useTriageClassify.js';
 import BalanceReconcilePanel from './BalanceReconcilePanel.vue';
@@ -232,7 +232,7 @@ async function applyEnrichment() {
             <span class="block text-sm text-muted">
               {{ t('{0} movimentos · total {1} · impacto {2} · {3} a {4}', [group.count, formatSignedCents(group.total_cents), formatCents(group.impact_cents), formatDatePt(group.first_date), formatDatePt(group.last_date)]) }}
             </span>
-            <span class="block truncate text-xs text-muted">{{ group.sample_description }}</span>
+            <span class="block truncate text-xs text-muted">{{ maskSensitiveText(group.sample_description) }}</span>
           </template>
           <template #row-actions="{ item: group }">
             <div class="mt-2 flex flex-wrap items-end gap-2 pl-8">
@@ -271,9 +271,9 @@ async function applyEnrichment() {
               <UiBadge variant="info">{{ Math.round(pair.confidence * 100) }}%</UiBadge>
             </span>
             <span class="block text-sm text-muted">
-              {{ pair.out_transaction.account_name }} · {{ formatDatePt(pair.out_transaction.date) }} → {{ pair.in_transaction.account_name }} · {{ formatDatePt(pair.in_transaction.date) }}
+              {{ maskSensitiveText(pair.out_transaction.account_name) }} · {{ formatDatePt(pair.out_transaction.date) }} → {{ maskSensitiveText(pair.in_transaction.account_name) }} · {{ formatDatePt(pair.in_transaction.date) }}
             </span>
-            <span class="block truncate text-xs text-muted">{{ pair.out_transaction.description }} / {{ pair.in_transaction.description }}</span>
+            <span class="block truncate text-xs text-muted">{{ maskSensitiveText(pair.out_transaction.description) }} / {{ maskSensitiveText(pair.in_transaction.description) }}</span>
           </template>
         </UiBatchList>
         <div class="mt-4">
@@ -284,8 +284,8 @@ async function applyEnrichment() {
             <li v-for="tx in queues.transfers.unpaired_trf" :key="tx.id" class="flex flex-wrap gap-x-3 text-sm">
               <span>{{ formatDatePt(tx.date) }}</span>
               <strong class="text-ink">{{ formatSignedCents(tx.amount) }}</strong>
-              <span class="min-w-0 flex-1 truncate text-muted">{{ tx.description }}</span>
-              <UiBadge>{{ tx.account_name }}</UiBadge>
+              <span class="min-w-0 flex-1 truncate text-muted">{{ maskSensitiveText(tx.description) }}</span>
+              <UiBadge>{{ maskSensitiveText(tx.account_name) }}</UiBadge>
             </li>
           </ul>
         </div>
@@ -305,7 +305,7 @@ async function applyEnrichment() {
         <UiBatchList class="mt-3" :items="duplicates" :key-fn="(d) => d.transaction_ids.join(':')"
           :selected="dupSel.selected.value" :busy="busy" :loading="loading" :thresholds="dupThresholds"
           :empty-title="t('Sem duplicados prováveis.')"
-          :item-label="(d) => t('Selecionar duplicado {0}', [d.description])"
+          :item-label="(d) => t('Selecionar duplicado {0}', [maskSensitiveText(d.description)])"
           @toggle="dupSel.toggle" @select-all="dupSel.selectAll" @select-none="dupSel.selectNone"
           @select-threshold="(value) => dupSel.selectWhere((d) => d.confidence >= value)">
           <template #actions>
@@ -317,7 +317,7 @@ async function applyEnrichment() {
               {{ formatSignedCents(dup.amount) }}
               <UiBadge variant="warning">{{ Math.round(dup.confidence * 100) }}%</UiBadge>
             </span>
-            <span class="block truncate text-sm text-muted">{{ dup.description }}</span>
+            <span class="block truncate text-sm text-muted">{{ maskSensitiveText(dup.description) }}</span>
             <span class="block text-xs text-muted">{{ dup.dates.map((d) => formatDatePt(d)).join(' · ') }}</span>
           </template>
         </UiBatchList>
@@ -339,7 +339,7 @@ async function applyEnrichment() {
         <UiBatchList v-if="enrichmentOpen" class="mt-3" :items="enrichment" :key-fn="(s) => s.transaction_id"
           :selected="enrichSel.selected.value" :busy="busy" :loading="loading"
           :empty-title="t('Sem sugestões de enriquecimento.')"
-          :item-label="(s) => t('Selecionar sugestão para {0}', [s.description])"
+          :item-label="(s) => t('Selecionar sugestão para {0}', [maskSensitiveText(s.description)])"
           @toggle="enrichSel.toggle" @select-all="enrichSel.selectAll" @select-none="enrichSel.selectNone">
           <template #actions>
             <UiButton variant="primary" :disabled="busy || enrichSel.selectedCount.value === 0" @click="applyEnrichment">
@@ -347,7 +347,7 @@ async function applyEnrichment() {
             </UiButton>
           </template>
           <template #item="{ item: s }">
-            <span class="block truncate font-semibold text-ink">{{ s.description }}</span>
+            <span class="block truncate font-semibold text-ink">{{ maskSensitiveText(s.description) }}</span>
             <span class="block text-sm text-muted">
               {{ formatDatePt(s.date) }} · {{ formatSignedCents(s.amount) }}
               <template v-if="s.person_name"> · {{ s.person_name }}</template>

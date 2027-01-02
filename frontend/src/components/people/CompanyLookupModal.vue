@@ -9,6 +9,7 @@ import UiButton from '../ui/UiButton.vue';
 import UiInput from '../ui/UiInput.vue';
 import UiSelect from '../ui/UiSelect.vue';
 import UiCheckbox from '../ui/UiCheckbox.vue';
+import { maskSensitiveText } from '../../utils/formatters.js';
 
 const { t } = useI18n();
 const props = defineProps({ open: Boolean, categories: { type: Array, default: () => [] } });
@@ -35,7 +36,7 @@ async function confirm() {
     const res = await automationService.confirmCompanyLookup({
       keyword: name.value || preview.value.company_name, category_id: categoryId.value
     });
-    emit('success', t('Regra criada: {0} → {1}.', [res.keyword, res.category_name]));
+    emit('success', t('Regra criada: {0} → {1}.', [res.keyword, maskSensitiveText(res.category_name)]));
     emit('close');
   } catch (e) { emit('error', e.message); } finally { busy.value = false; }
 }
@@ -54,7 +55,7 @@ async function confirm() {
       <p><strong>{{ preview.company_name || t('Sem resultado') }}</strong>
         <span v-if="preview.description" class="text-muted"> · {{ preview.description }}</span></p>
       <p class="mt-1 text-xs text-muted">{{ t('Fonte: {0}', [preview.source]) }}<span v-if="preview.cached"> · {{ t('cache local, nada foi enviado') }}</span></p>
-      <p v-if="preview.suggestion" class="mt-2">{{ t('Categoria sugerida: {0} ({1}%)', [preview.suggestion.category_name, preview.suggestion.confidence]) }}</p>
+      <p v-if="preview.suggestion" class="mt-2">{{ t('Categoria sugerida: {0} ({1}%)', [maskSensitiveText(preview.suggestion.category_name), preview.suggestion.confidence]) }}</p>
       <UiSelect v-model="categoryId" class="mt-3" :label="t('Categoria a aplicar')"
         :options="categories.map((c) => ({ value: c.id, label: c.name }))" />
       <UiButton class="mt-3" variant="primary" :disabled="!categoryId || busy" :loading="busy" @click="confirm">

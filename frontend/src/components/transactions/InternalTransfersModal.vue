@@ -5,7 +5,7 @@ import { useI18n } from '../../i18n/index.js';
 import { transactionService } from '../../services/transactionService.js';
 import { undoWithForce } from '../../services/undoWithForce.js';
 import { useBatchSelection } from '../../composables/useBatchSelection.js';
-import { formatDatePt, formatLocaleNumber, formatSignedCents } from '../../utils/formatters.js';
+import { formatDatePt, formatLocaleNumber, formatSignedCents, maskSensitiveText } from '../../utils/formatters.js';
 import UiModal from '../ui/UiModal.vue';
 import UiBatchList from '../ui/UiBatchList.vue';
 import UiBadge from '../ui/UiBadge.vue';
@@ -114,10 +114,10 @@ onMounted(loadPairs);
           <span class="text-xs text-muted">{{ pair.days_diff === 0 ? t('mesmo dia') : t('{0} dia(s) de diferença', [pair.days_diff]) }}</span>
         </span>
         <span class="mt-1 block text-xs text-muted">
-          {{ formatDatePt(pair.out_transaction.date) }} · {{ pair.out_transaction.account_name }} · {{ pair.out_transaction.description }}
+          {{ formatDatePt(pair.out_transaction.date) }} · {{ maskSensitiveText(pair.out_transaction.account_name) }} · {{ maskSensitiveText(pair.out_transaction.description) }}
         </span>
         <span class="block text-xs text-muted">
-          {{ formatDatePt(pair.in_transaction.date) }} · {{ pair.in_transaction.account_name }} · {{ pair.in_transaction.description }}
+          {{ formatDatePt(pair.in_transaction.date) }} · {{ maskSensitiveText(pair.in_transaction.account_name) }} · {{ maskSensitiveText(pair.in_transaction.description) }}
         </span>
       </template>
     </UiBatchList>

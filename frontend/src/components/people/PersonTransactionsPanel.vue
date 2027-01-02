@@ -4,7 +4,7 @@
 import { computed, ref, watch } from 'vue';
 import { Pencil, Unlink } from 'lucide-vue-next';
 import { useI18n } from '../../i18n/index.js';
-import { formatCents, formatDatePt, getTransactionTypeMeta } from '../../utils/formatters.js';
+import { formatCents, formatDatePt, getTransactionTypeMeta, maskSensitiveText } from '../../utils/formatters.js';
 import SortableTh from '../SortableTh.vue';
 import { useSortable } from '../../composables/useSortable.js';
 import UiButton from '../ui/UiButton.vue';
@@ -81,10 +81,10 @@ const visibleTransactions = computed(() => sortedTransactions.value.slice(0, txL
         <template #head-amount><SortableTh class="px-4 py-2.5" column="amount" align="right" :label="t('Valor')" :active-key="sortKey" :direction="sortDir" @sort="toggleSort" /></template>
         <template #cell-date="{ row: tx }">{{ formatDatePt(tx.date) }}</template>
         <template #cell-description="{ row: tx }">
-          <span class="block max-w-xs truncate" :title="tx.description">{{ tx.description }}</span>
+          <span class="block max-w-xs truncate" :title="maskSensitiveText(tx.description)">{{ maskSensitiveText(tx.description) }}</span>
         </template>
-        <template #cell-account_name="{ row: tx }">{{ tx.account_name }}</template>
-        <template #cell-category_name="{ row: tx }">{{ tx.category_name || t('Sem categoria') }}</template>
+        <template #cell-account_name="{ row: tx }">{{ maskSensitiveText(tx.account_name) }}</template>
+        <template #cell-category_name="{ row: tx }">{{ maskSensitiveText(tx.category_name) || t('Sem categoria') }}</template>
         <template #cell-type="{ row: tx }">
           <UiBadge variant="neutral" :class="getTransactionTypeMeta(tx.type).badgeClass">{{ getTransactionTypeMeta(tx.type).label }}</UiBadge>
         </template>
@@ -93,10 +93,10 @@ const visibleTransactions = computed(() => sortedTransactions.value.slice(0, txL
         </template>
         <template #cell-actions="{ row: tx }">
           <div class="inline-flex items-center gap-1">
-            <UiButton variant="icon" :aria-label="t('Editar movimento {0}', [tx.description])" :title="t('Editar movimento')" class="p-1 rounded text-muted hover:bg-surface-2 hover:text-ink" @click="emit('edit-transaction', tx)">
+            <UiButton variant="icon" :aria-label="t('Editar movimento {0}', [maskSensitiveText(tx.description)])" :title="t('Editar movimento')" class="p-1 rounded text-muted hover:bg-surface-2 hover:text-ink" @click="emit('edit-transaction', tx)">
               <Pencil class="w-3.5 h-3.5" />
             </UiButton>
-            <UiButton variant="icon" :aria-label="t('Desassociar {0} deste perfil', [tx.description])" :title="t('Desassociar deste perfil')" class="p-1 rounded text-muted hover:bg-negative-soft hover:text-negative" @click="emit('unlink-transaction', tx)">
+            <UiButton variant="icon" :aria-label="t('Desassociar {0} deste perfil', [maskSensitiveText(tx.description)])" :title="t('Desassociar deste perfil')" class="p-1 rounded text-muted hover:bg-negative-soft hover:text-negative" @click="emit('unlink-transaction', tx)">
               <Unlink class="w-3.5 h-3.5" />
             </UiButton>
           </div>

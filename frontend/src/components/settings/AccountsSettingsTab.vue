@@ -5,7 +5,7 @@ const { t } = useI18n();
 import { reactive, ref } from 'vue';
 import { Pencil, Trash2 } from 'lucide-vue-next';
 import { accountService } from '../../services/accountService.js';
-import { centsToEuroInput, formatCents, parseEurosToCents } from '../../utils/formatters.js';
+import { centsToEuroInput, formatCents, maskSensitiveText, parseEurosToCents } from '../../utils/formatters.js';
 import { useActionBusy } from '../../composables/useActionBusy.js';
 import { useListControls } from '../../composables/useListControls.js';
 import ListControls from '../layout/ListControls.vue';
@@ -160,7 +160,7 @@ async function handleDelete(account) {
       <div v-for="acc in visibleAccounts" :key="acc.id" class="px-4 py-3 bg-surface flex items-center justify-between gap-4 text-sm">
         <div>
           <p class="font-semibold text-ink">
-            {{ acc.name }}
+            {{ maskSensitiveText(acc.name) }}
             <span v-if="!acc.is_active" class="ml-2 text-xs text-muted">{{ t('(Inativa)') }}</span>
           </p>
           <p class="text-xs text-muted">
@@ -170,10 +170,10 @@ async function handleDelete(account) {
 
         <div class="flex items-center gap-3">
           <span class="privacy-sensitive tabular-nums font-bold text-ink">{{ formatCents(acc.current_balance) }}</span>
-          <button type="button" :aria-label="t('Editar conta {0}', [acc.name])" class="min-w-11 min-h-11 flex items-center justify-center text-muted hover:text-ink-2" @click="startEdit(acc)">
+          <button type="button" :aria-label="t('Editar conta {0}', [maskSensitiveText(acc.name)])" class="min-w-11 min-h-11 flex items-center justify-center text-muted hover:text-ink-2" @click="startEdit(acc)">
             <Pencil class="w-4 h-4" />
           </button>
-          <button type="button" :disabled="isBusy(`account-delete:${acc.id}`)" :aria-label="t('Eliminar conta {0}', [acc.name])" class="min-w-11 min-h-11 flex items-center justify-center text-muted hover:text-negative" @click="handleDelete(acc)">
+          <button type="button" :disabled="isBusy(`account-delete:${acc.id}`)" :aria-label="t('Eliminar conta {0}', [maskSensitiveText(acc.name)])" class="min-w-11 min-h-11 flex items-center justify-center text-muted hover:text-negative" @click="handleDelete(acc)">
             <Trash2 class="w-4 h-4" />
           </button>
         </div>
